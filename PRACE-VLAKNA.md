@@ -28,6 +28,7 @@ je stará Pokelandia, zůstává beze změny a do ní se nepíše.
 | Magic H0+H1 | nové `server/mtg*.mjs`, `scripts/mtg-*.mjs`, `data/mtg*`, migrace **22** | `server/catalog.mjs`, `server/cardmarket.mjs`, `server/migrations.mjs` |
 | Market a navigace | `public/v2-trades.js`, Market části `views.js`, `v2.css` | `app.js`, `index.html`, `app.css` |
 | iOS obal (Capacitor) | nová složka `ios/`, `capacitor.config.*` | `package.json` (závislosti), `public/index.html` (meta) |
+| Nahlašování a blokování (D) | nové `server/v2/safety.mjs`, `public/v2-safety.js`, `tests/safety.test.mjs`, migrace **23** | `server/v2/{market-hub,market-geo,trades,profile,trust}.mjs`, `server/market.mjs`, `server/lots.mjs`, `public/v2-trades.js`, `v2-profile.js`, `lot-view.js`, `v2.js`, `features.js`, `app.js` (záložka Moderace), `app.css`, `sw.js` (jen seznam souborů) |
 | App Store příprava | `docs/appstore/`, ikony a texty pro obchod | `public/assets/` ikony |
 
 Pravidla pro sdílené soubory:
