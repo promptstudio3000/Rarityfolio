@@ -979,12 +979,22 @@ export const jpOn = () => localStore('poke-jp') === '1';
 export function setJp(on) {
   localStore('poke-jp', on ? '1' : null);
 }
+// A tip is a first-run hint: it shows on the first visit of its screen and stays for the rest of
+// that session (a re-render or a step back keeps it), then never again on this device.
+const tipsSeen = new Set();
+const keepClosed = (key) => localStore('poke-tips-closed', JSON.stringify([...tipsClosed().add(key)]));
+/** Closed with its ×: gone at once, also for the rest of this session. */
 export function closeTip(key) {
-  localStore('poke-tips-closed', JSON.stringify([...tipsClosed().add(key)]));
+  tipsSeen.delete(key);
+  keepClosed(key);
 }
 /** tip('collection', 'Plain sentence') → HTML, or '' when the tip is closed or tips are off. */
 export function tip(key, text) {
-  if (!text || !tipsOn() || tipsClosed().has(key)) return '';
+  if (!text || !tipsOn() || (tipsClosed().has(key) && !tipsSeen.has(key))) return '';
+  if (!tipsSeen.has(key)) {
+    tipsSeen.add(key);
+    keepClosed(key);
+  }
   return (
     '<p class="tip" data-tip="' +
     e(key) +
