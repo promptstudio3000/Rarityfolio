@@ -982,7 +982,7 @@ export async function detail(q) {
     '</div><div class="chip-row v2-traits" id="card-traits" hidden></div><div class="own-summary' +
     (owned ? ' is-owned' : '') +
     '"><span class="row-icon">' +
-    icon(owned ? 'check' : 'pokeball', 18) +
+    icon(owned ? 'check' : isMtg(c) || isYgo(c) ? 'cards' : 'pokeball', 18) +
     '</span><span class="row-main"><b>' +
     (owned ? f(owned) + ' ' + t('ks ve sbírce', 'in collection') : t('Zatím ji nemáš', 'Not in your collection yet')) +
     '</b>' +
