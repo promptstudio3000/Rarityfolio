@@ -307,6 +307,17 @@ const errors = {
     'Session expired. Reload the app.',
   ],
   request_failed: ['Server neodpověděl.', 'The server did not respond.'],
+  // Own collections (server/collections*.mjs).
+  storage_full: ['Místo na fotky je plné. Smaž některé fotky nebo napiš správci.', 'Photo storage is full. Delete some photos or contact the admin.'],
+  too_many_photos: ['Předmět už má 12 fotek.', 'The item already has 12 photos.'],
+  field_exists: ['Podobné pole už ve sbírce je.', 'A similar field already exists.'],
+  field_type_locked: ['Pole už obsahuje data, typ změnit nejde. Přidej nové pole.', 'The field holds data; its type cannot change. Add a new field.'],
+  options_required: ['Zadej aspoň jednu možnost.', 'Enter at least one option.'],
+  confirm_name: ['Název nesouhlasí, sbírka zůstala.', 'The name does not match; nothing was deleted.'],
+  collection_not_found: ['Sbírka neexistuje.', 'Collection not found.'],
+  item_not_found: ['Předmět neexistuje.', 'Item not found.'],
+  too_many_collections: ['Víc sbírek už založit nejde.', 'No more collections can be created.'],
+  invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
 };
 export const message = (err) =>
   errors[err.message]
