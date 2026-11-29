@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'poke-mkt-escrow-'));
 process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+// This suite covers the escrow sandbox, which is off by default (docs/appstore/plan-kodu.md).
+process.env.RARITYFOLIO_ESCROW = '1';
 
 const { db, run, changeQuantity, quantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');

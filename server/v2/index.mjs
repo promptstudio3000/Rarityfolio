@@ -24,7 +24,8 @@ import './market-geo.mjs';
 import '../affiliate.mjs';
 import './market-hub.mjs';
 import './trade-escrow.mjs';
-import '../near-testnet.mjs';
+// NEAR Testnet routes exist only with escrow switched on (RARITYFOLIO_ESCROW=1).
+if (env('ESCROW') === '1') await import('../near-testnet.mjs');
 import './grade-ai.mjs';
 import './grade-batch.mjs';
 import './safety.mjs';
