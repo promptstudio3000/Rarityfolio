@@ -5,12 +5,13 @@
 // Forms and buttons of these screens carry data-form="c-…" / data-c-action and are handled here
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
-  t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
+  state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
   pager, plural, message,
 } from './ui.js';
 import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
+import { chartBlock } from './chart.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
 const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
@@ -655,6 +656,25 @@ document.addEventListener('click', async (ev) => {
 });
 
 /* ---------------- Value ---------------- */
+// The value over time: one point a day stored with the account (server/collections.mjs
+// recordPoint), drawn once there are two days; until then a line says when it starts.
+function historyChart(v, cur) {
+  const h = v.history || [];
+  if (h.length > 1)
+    return (
+      '<section class="panel">' +
+      chartBlock({
+        id: 'c-value-history',
+        currency: cur,
+        label: t('Vývoj hodnoty sbírky', 'Collection value over time'),
+        series: [{ key: 'value', label: t('Odhad hodnoty', 'Estimated value'), cls: 's1', points: h.map((x) => [x.day, x.amount]) }],
+        range: 0,
+      }) +
+      '</section>'
+    );
+  if (!v.items || v.unconverted || !state.user?.member) return '';
+  return '<p class="fineprint">' + e(t('Hodnota se ukládá každý den k tvému účtu. Graf vývoje se ukáže od druhého dne.', 'The value is saved to your account every day. The chart appears from the second day.')) + '</p>';
+}
 export async function valueView(q) {
   const cur = CURRENCIES.includes(q.currency) ? q.currency : 'CZK';
   const v = await api('v2/collection/value?sp=' + sp() + '&currency=' + cur);
@@ -670,6 +690,7 @@ export async function valueView(q) {
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
     statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Pořizovací cena', 'Paid'), ['c-items', {}]) +
     '</div>' +
+    historyChart(v, cur) +
     (missing
       ? '<p class="notice">' + e(t(missing + ' ' + plural(missing, ['předmět nemá', 'předměty nemají', 'předmětů nemá'], ['item has', 'items have']) + ' odhad. Do součtu se nepočítají jako nula, jen chybí.', missing + ' ' + plural(missing, ['', ''], ['item has', 'items have']) + ' no estimate; they are left out, not counted as zero.')) + ' ' + anchor('c-items', { unpriced: '1' }, t('Doplnit', 'Add estimates')) + '</p>'
       : '') +

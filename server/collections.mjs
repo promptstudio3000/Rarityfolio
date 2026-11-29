@@ -8,6 +8,7 @@
 import { one, all, run, str, int, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
+import { pragueDay } from './price-history.mjs';
 import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
@@ -606,13 +607,8 @@ export function spaceDetail(u, sp) {
   };
 }
 
-/**
- * Value of a collection: estimates × pieces converted to the shown currency. An item without an
- * estimate does not count as zero; "priced 34 of 120" says how many are valued.
- */
-export function spaceValue(u, sp, currency = 'CZK') {
-  const s = ownSpace(u, sp);
-  const cur = CURRENCIES.includes(currency) ? currency : 'CZK';
+/** Estimates × pieces of the owned items of collection `s`, in `cur`. */
+function valueIn(u, s, cur) {
   const rows = all(
     `SELECT id,title,qty,est_amount,est_currency,paid_amount,paid_currency,album_id FROM items
      WHERE space_id=? AND user_id=? AND removed IS NULL AND state='owned'`,
@@ -634,29 +630,64 @@ export function spaceValue(u, sp, currency = 'CZK') {
     }
     priced++;
     amount += one_ * r.qty;
-    top.push({ id: r.id, title: r.title, qty: r.qty, amount: Math.round(one_ * r.qty * 100) / 100 });
+    top.push({ id: r.id, title: r.title, qty: r.qty, amount: round2(one_ * r.qty) });
   }
   top.sort((a, b) => b.amount - a.amount);
-  const round = (n) => Math.round(n * 100) / 100;
-  const history = all('SELECT day,amount,currency,priced,items FROM space_snapshots WHERE space_id=? ORDER BY day', s.id);
-  return { space: summary(u, s), currency: cur, amount: round(amount), paid: round(paid), priced, items: rows.length, unconverted, top: top.slice(0, 10), history };
+  return { amount: round2(amount), paid: round2(paid), priced, items: rows.length, unconverted, top };
+}
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Stores the day's value point of a collection (space_snapshots, in CZK, Prague day like the
+ * Pokémon portfolio). Only for registered accounts, and only once the collection holds something
+ * or already has a history (a collection emptied later still records its zero). Without a fresh
+ * ČNB rate an estimate in € or $ cannot be counted, so the day keeps its last full point instead
+ * of a partial sum.
+ */
+function recordPoint(s, czk, day = pragueDay()) {
+  if (czk.unconverted) return;
+  if (!one('SELECT 1 FROM users WHERE id=? AND password IS NOT NULL', s.user_id)) return;
+  if (!czk.items && !one('SELECT 1 FROM space_snapshots WHERE space_id=?', s.id)) return;
+  run(
+    `INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,?,?,?,?,?)
+     ON CONFLICT(space_id,day) DO UPDATE SET amount=excluded.amount,priced=excluded.priced,items=excluded.items`,
+    s.id,
+    day,
+    czk.amount,
+    'CZK',
+    czk.priced,
+    czk.items,
+  );
 }
 
-/** One value snapshot per collection and day (called with the daily portfolio snapshot). */
-export function snapshotSpaces(dayIso = new Date().toISOString().slice(0, 10)) {
-  for (const s of all('SELECT id,user_id FROM spaces WHERE archived IS NULL')) {
-    const v = spaceValue(s.user_id, s.id, 'CZK');
-    run(
-      `INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(space_id,day) DO UPDATE SET amount=excluded.amount,priced=excluded.priced,items=excluded.items`,
-      s.id,
-      dayIso,
-      v.amount,
-      'CZK',
-      v.priced,
-      v.items,
-    );
+/**
+ * Value of a collection: estimates × pieces converted to the shown currency. An item without an
+ * estimate does not count as zero; "priced 34 of 120" says how many are valued. Opening it stores
+ * today's point, so the history grows with use and not only with the daily job; the history is
+ * shown in the chosen currency at today's rate.
+ */
+export function spaceValue(u, sp, currency = 'CZK') {
+  const s = ownSpace(u, sp);
+  const cur = CURRENCIES.includes(currency) ? currency : 'CZK';
+  const v = valueIn(u, s, cur);
+  recordPoint(s, cur === 'CZK' ? v : valueIn(u, s, 'CZK'));
+  const history = all('SELECT day,amount,currency,priced,items FROM space_snapshots WHERE space_id=? ORDER BY day', s.id)
+    .map((h) => ({ ...h, amount: h.currency === cur ? h.amount : convert(h.amount, h.currency, cur), currency: cur }))
+    .filter((h) => h.amount != null)
+    .map((h) => ({ ...h, amount: round2(h.amount) }));
+  return { space: summary(u, s), currency: cur, ...v, top: v.top.slice(0, 10), history };
+}
+
+/** One value point per collection and day, for every registered account (the daily job in main.mjs). */
+export function snapshotSpaces(day = pragueDay()) {
+  let n = 0;
+  for (const s of all(
+    'SELECT s.id,s.user_id FROM spaces s JOIN users u ON u.id=s.user_id WHERE s.archived IS NULL AND u.password IS NOT NULL',
+  )) {
+    recordPoint(s, valueIn(s.user_id, s, 'CZK'), day);
+    n++;
   }
+  return n;
 }
 
 /** Overview of a collection: totals, newest items, by album / tag / country / period. */
