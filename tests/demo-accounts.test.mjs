@@ -53,15 +53,15 @@ after(() => {
 
 test('seed creates the demo collectors with sets over 20 %, offers, wants and trades', () => {
   const out = seedDemo({ password: 'demo-test-123' });
-  assert.equal(out.logins.length, 5);
+  assert.equal(out.logins.length, 7);
   assert.ok(out.logins.every((l) => l.password === 'demo-test-123'));
   const ids = [...demoIds()];
-  assert.equal(ids.length, 5);
+  assert.equal(ids.length, 7);
   const pokemon = one("SELECT id FROM users WHERE handle='demo-pokemon'").id;
   const owned = one("SELECT count(DISTINCT p.card_id) n FROM holdings h JOIN printings p ON p.id=h.printing_id JOIN cards c ON c.id=p.card_id WHERE h.user_id=? AND c.set_id='sv03.5'", pokemon).n;
   assert.ok(owned >= 0.2 * 60, `owns ${owned} of 60`);
-  // demo-yugioh has no set in this catalogue (no Yu-Gi-Oh! here), the others do.
-  for (const l of listDemo()) if (l.handle !== 'demo-yugioh') assert.ok(l.cards > 0, l.handle);
+  // demo-yugioh and demo-onepiece have no set in this catalogue (only 151 and Bloomburrow), the others do.
+  for (const l of listDemo()) if (!['demo-yugioh', 'demo-onepiece'].includes(l.handle)) assert.ok(l.cards > 0, l.handle);
   assert.ok(one("SELECT count(*) n FROM listings WHERE kind='offer' AND user_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids)).n > 10);
   assert.ok(one("SELECT count(*) n FROM listings WHERE kind='want' AND user_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids)).n > 0);
   assert.ok(out.trades >= 4);
@@ -70,6 +70,27 @@ test('seed creates the demo collectors with sets over 20 %, offers, wants and tr
   const mince = one("SELECT id FROM users WHERE handle='demo-mince'").id;
   assert.ok(one("SELECT count(*) n FROM items i JOIN spaces s ON s.id=i.space_id WHERE i.user_id=? AND s.kind='coins' AND i.state='owned'", mince).n > 20);
   assert.ok(one("SELECT count(*) n FROM spaces WHERE user_id=? AND preset='postcards'", mince).n === 1);
+  // The central account holds every card and own-collection item of the others.
+  const central = one("SELECT id FROM users WHERE handle='demo-vse'").id;
+  const others = JSON.stringify(ids.filter((id) => id !== central));
+  const distinct = (u) => one('SELECT count(DISTINCT printing_id) n FROM holdings WHERE user_id IN (SELECT value FROM json_each(?))', JSON.stringify(u)).n;
+  // (apart from cards that changed hands in its own completed trades afterwards)
+  const missing = one(
+    `SELECT count(DISTINCT printing_id) n FROM holdings WHERE user_id IN (SELECT value FROM json_each(?))
+     AND printing_id NOT IN (SELECT printing_id FROM holdings WHERE user_id=?)
+     AND printing_id NOT IN (SELECT i.printing_id FROM trade2_items i JOIN trade2 t ON t.id=i.trade_id WHERE (t.a_user=? OR t.b_user=?) AND t.state='completed')`,
+    others,
+    central,
+    central,
+    central,
+  ).n;
+  assert.equal(missing, 0);
+  assert.ok(distinct([central]) >= distinct(JSON.parse(others)) - 10);
+  assert.equal(
+    one('SELECT count(*) n FROM items WHERE user_id=? AND removed IS NULL', central).n,
+    one('SELECT count(*) n FROM items WHERE user_id IN (SELECT value FROM json_each(?)) AND removed IS NULL', others).n,
+  );
+  assert.ok(one('SELECT count(*) n FROM trade2 WHERE a_user=? OR b_user=?', central, central).n > 0);
   // Demo accounts trade with each other.
   assert.ok(call('GET trade-matches', pokemon, { scope: 'world' }).length > 0);
 });
@@ -93,7 +114,7 @@ test('seed again keeps passwords; remove leaves nothing of the demo accounts', (
   assert.ok(again.logins.every((l) => l.password === '(beze změny)'));
   assert.equal(one("SELECT password FROM users WHERE handle='demo-magic'").password, before);
   const removed = removeDemo();
-  assert.equal(removed.length, 5);
+  assert.equal(removed.length, 7);
   assert.equal(demoIds().size, 0);
   assert.equal(one("SELECT count(*) n FROM users WHERE handle LIKE 'demo-%'").n, 0);
   assert.equal(one('SELECT count(*) n FROM trade2').n, 0);

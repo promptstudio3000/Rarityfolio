@@ -1,5 +1,5 @@
-// Demo accounts for testing every collection layer: Pokémon, Magic, Yu-Gi-Oh!, Coins and own
-// collections. Each account collects a few real sets (20–60 % of the cards), has duplicates on
+// Demo accounts for testing every collection layer: Pokémon, Magic, Yu-Gi-Oh!, One Piece, Coins and
+// own collections, plus the central account demo-vse with all of their content together. Each account collects a few real sets (20–60 % of the cards), has duplicates on
 // offer, wants and watched cards, and trades with the other demo accounts in every state, so the
 // Market tabs (Nabídky, Výměny, Hlídám) and the profiles have something to show.
 //
@@ -74,11 +74,25 @@ export const ACCOUNTS = [
     ],
   },
   {
+    handle: 'demo-onepiece',
+    bio: 'Demo: One Piece TCG od Romance Dawn. Leadery a alt arty, výměny v Liberci nebo poštou.',
+    since: 2022,
+    place: { country: 'CZ', area: 'LBK', city: 'Liberec' },
+    games: ['op', 'pokemon'],
+    sets: [
+      ['op-op01', 0.45],
+      ['op-op05', 0.36],
+      ['op-op09', 0.26],
+      ['op-op13', 0.22],
+      ['sv08.5', 0.12],
+    ],
+  },
+  {
     handle: 'demo-mix',
     bio: 'Demo: od všeho trochu. Pokémon, Magic, Yu-Gi-Oh!, k tomu odznaky a pár mincí.',
     since: 2012,
     place: { country: 'SK', area: 'BA', city: 'Bratislava' },
-    games: ['pokemon', 'mtg', 'ygo'],
+    games: ['pokemon', 'mtg', 'ygo', 'op'],
     sets: [
       ['sv08.5', 0.3],
       ['sv08', 0.25],
@@ -86,6 +100,7 @@ export const ACCOUNTS = [
       ['mtg-mh3', 0.1],
       ['ygo-lob', 0.24],
       ['ygo-blc1', 0.32],
+      ['op-op01', 0.22],
     ],
     own: 'pins',
     coins: [
@@ -115,7 +130,16 @@ export const ACCOUNTS = [
     ],
   },
 ];
-const GAME_ORDER = { pokemon: 'pokemon', mtg: 'mtg', ygo: 'ygo' };
+// The central account holds everything of all the demo accounts above together (one login to see it all).
+export const CENTRAL = {
+  handle: 'demo-vse',
+  main: 'vše',
+  bio: 'Demo: centrální účet se vším obsahem ostatních demo účtů. Všechny hry, mince, odznaky i pohlednice.',
+  since: 2000,
+  place: { country: 'CZ', area: 'HKK', city: 'Hradec Králové' },
+  sets: [],
+};
+const GAME_ORDER = { pokemon: 'pokemon', mtg: 'mtg', ygo: 'ygo', op: 'op' };
 
 /* ---------- Deterministic randomness (same seed, same collection) ---------- */
 function rng(seedText) {
@@ -136,7 +160,7 @@ const shuffle = (list, r) => {
   }
   return a;
 };
-const gameOfSet = (id) => (id.startsWith('mtg-') ? 'mtg' : id.startsWith('ygo-') ? 'ygo' : 'pokemon');
+const gameOfSet = (id) => (id.startsWith('mtg-') ? 'mtg' : id.startsWith('ygo-') ? 'ygo' : id.startsWith('op-') ? 'op' : 'pokemon');
 const BASE_VARIANT = /^(normal|nonfoil|unlimited|1st edition)$/i;
 
 /** Cards of a set with their base printing, extra printings and reference price (USD/EUR). */
@@ -402,10 +426,91 @@ function collectOwn(u, a) {
   return n;
 }
 
+/* ---------- Central account: everything of the others together ---------- */
+function mergeInto(c, sources) {
+  const ids = JSON.stringify(sources.map((s) => s.id));
+  const albums = new Map();
+  const albumOf = (name) => {
+    if (!albums.has(name)) albums.set(name, Number(run('INSERT INTO albums(user_id,name) VALUES(?,?)', c, name).lastInsertRowid));
+    return albums.get(name);
+  };
+  for (const h of all(
+    `SELECT h.printing_id p,sum(h.qty) q,min(a.name) name FROM holdings h JOIN albums a ON a.id=h.album_id
+     WHERE h.user_id IN (SELECT value FROM json_each(?)) GROUP BY h.printing_id ORDER BY min(a.id)`,
+    ids,
+  ))
+    changeQuantity(c, h.p, albumOf(h.name), Math.min(h.q, 999));
+  const first = [...albums.values()][0];
+  if (first) run('INSERT OR IGNORE INTO album_showcase(album_id,user_id) VALUES(?,?)', first, c);
+  run(
+    `INSERT INTO listings(user_id,printing_id,kind,qty)
+     SELECT ?,l.printing_id,'offer',min(sum(l.qty),(SELECT sum(qty) FROM holdings WHERE user_id=? AND printing_id=l.printing_id))
+     FROM listings l WHERE l.kind='offer' AND l.user_id IN (SELECT value FROM json_each(?)) GROUP BY l.printing_id`,
+    c,
+    c,
+    ids,
+  );
+  const notOwned = `printing_id NOT IN (SELECT printing_id FROM holdings WHERE user_id=${Number(c)})`;
+  run(
+    `INSERT OR IGNORE INTO listings(user_id,printing_id,kind,qty) SELECT DISTINCT ?,printing_id,'want',1 FROM listings
+     WHERE kind='want' AND user_id IN (SELECT value FROM json_each(?)) AND ${notOwned}`,
+    c,
+    ids,
+  );
+  run(
+    `INSERT OR IGNORE INTO wish_items(user_id,printing_id,discount) SELECT ?,printing_id,max(discount) FROM wish_items
+     WHERE user_id IN (SELECT value FROM json_each(?)) AND ${notOwned} GROUP BY printing_id`,
+    c,
+    ids,
+  );
+  for (const g of all(`SELECT DISTINCT set_id,mode FROM goals WHERE user_id IN (SELECT value FROM json_each(?))`, ids))
+    call('POST goal', c, { set: g.set_id, mode: g.mode });
+  // Own collections: one per preset (coins of two accounts land in one Mince collection).
+  const cols = all('PRAGMA table_info(items)')
+    .map((x) => x.name)
+    .filter((n) => !['id', 'user_id', 'space_id', 'album_id'].includes(n));
+  const spaces = new Map();
+  let items = 0;
+  for (const s of all(`SELECT * FROM spaces WHERE user_id IN (SELECT value FROM json_each(?)) AND archived IS NULL ORDER BY id`, ids)) {
+    if (!spaces.has(s.preset)) spaces.set(s.preset, saveSpace(c, { preset: s.preset, name: s.name, palette: s.palette, mark: s.mark }).id);
+    const target = spaces.get(s.preset);
+    for (const a of all('SELECT name,position FROM space_albums WHERE space_id=? ORDER BY position', s.id))
+      if (!one('SELECT 1 FROM space_albums WHERE space_id=? AND name=?', target, a.name))
+        run('INSERT INTO space_albums(space_id,name,position) VALUES(?,?,?)', target, a.name, a.position);
+    for (const it of all('SELECT * FROM items WHERE space_id=? AND removed IS NULL ORDER BY id', s.id)) {
+      const albumName = it.album_id ? one('SELECT name FROM space_albums WHERE id=?', it.album_id)?.name : null;
+      const album = albumName ? one('SELECT id FROM space_albums WHERE space_id=? AND name=?', target, albumName)?.id ?? null : null;
+      const id = Number(
+        run(
+          `INSERT INTO items(user_id,space_id,album_id,${cols.join(',')}) VALUES(?,?,?,${cols.map(() => '?').join(',')})`,
+          c,
+          target,
+          album,
+          ...cols.map((k) => it[k]),
+        ).lastInsertRowid,
+      );
+      run('INSERT INTO item_tags(item_id,tag) SELECT ?,tag FROM item_tags WHERE item_id=?', id, it.id);
+      items++;
+    }
+  }
+  return {
+    cards: one('SELECT coalesce(sum(qty),0) n FROM holdings WHERE user_id=?', c).n,
+    offers: one("SELECT count(*) n FROM listings WHERE user_id=? AND kind='offer'", c).n,
+    wants: one("SELECT count(*) n FROM listings WHERE user_id=? AND kind='want'", c).n,
+    watched: one('SELECT count(*) n FROM wish_items WHERE user_id=?', c).n,
+    items,
+  };
+}
+
 /* ---------- Trades between the demo accounts ---------- */
 const STATES = ['proposed', 'accepted', 'completed', 'proposed', 'declined'];
 function tradeBetween(a, b, game, state, i) {
-  const prefix = { mtg: "p.id LIKE 'mtg-%'", ygo: "p.id LIKE 'ygo-%'", pokemon: "p.id NOT LIKE 'mtg-%' AND p.id NOT LIKE 'ygo-%'" }[game];
+  const prefix = {
+    mtg: "p.id LIKE 'mtg-%'",
+    ygo: "p.id LIKE 'ygo-%'",
+    op: "p.id LIKE 'op-%'",
+    pokemon: "p.id NOT LIKE 'mtg-%' AND p.id NOT LIKE 'ygo-%' AND p.id NOT LIKE 'op-%'",
+  }[game];
   // What a asks for: b's offers, preferably cards a wants.
   const bOffers = all(
     `SELECT l.printing_id p,(l.printing_id IN (SELECT printing_id FROM listings WHERE user_id=? AND kind='want')) wanted
@@ -443,11 +548,11 @@ function tradeBetween(a, b, game, state, i) {
   run(`UPDATE trade2 SET created=datetime('now',?),updated=datetime('now',?) WHERE id=?`, `-${days} days`, `-${Math.max(0, days - 1)} days`, id);
   return id;
 }
-function makeTrades(users) {
+function makeTrades(users, pairs = users.flatMap((a) => users.map((b) => [a, b]))) {
   const made = [];
   let i = 0;
-  for (const a of users)
-    for (const b of users) {
+  for (const [a, b] of pairs) {
+    {
       if (a.id === b.id) continue;
       const shared = a.games.filter((g) => b.games.includes(g));
       if (!shared.length) continue;
@@ -462,6 +567,7 @@ function makeTrades(users) {
       }
       i++;
     }
+  }
   return made;
 }
 
@@ -512,6 +618,16 @@ function seedFresh(password, kept) {
   // Wants after every account has its offers, so they can match each other.
   for (const u of users) Object.assign(report.find((r) => r.handle === u.handle), transaction(() => wish(u.id, u, catalogue)));
   const trades = makeTrades(users);
+  // The central account gets everything of the others, then trades with each of them both ways.
+  const central = { ...CENTRAL, games: [...new Set(users.flatMap((u) => u.games))] };
+  const cpass = password || (kept.has(central.handle) ? null : makePassword());
+  central.id = createUser(central, cpass ? hashPassword(cpass) : kept.get(central.handle));
+  saveDemoIds([...users.map((u) => u.id), central.id]);
+  logins.push({ handle: central.handle, password: cpass || '(beze změny)', main: central.main });
+  report.push({ handle: central.handle, ...mergeInto(central.id, users) });
+  const spaces = all('SELECT id FROM spaces WHERE user_id=? ORDER BY position', central.id).map((s) => String(s.id));
+  saveOrder(central.id, { order: [...central.games.map((g) => GAME_ORDER[g]), ...spaces], hidden: [] });
+  trades.push(...makeTrades([central, ...users], users.flatMap((u) => [[central, u], [u, central]])));
   return { logins, report, trades: trades.length, tradeStates: trades.reduce((m, t) => ((m[t.state] = (m[t.state] || 0) + 1), m), {}) };
 }
 
