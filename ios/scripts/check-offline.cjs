@@ -61,6 +61,8 @@ let offline = false;
     out.newCopy = await post('v2/copy', { printing: 'me06-001:Normal:', album, add: true });
     const card = await (await fetch('/api/card?id=me06-001')).json();
     out.savedCard = { qty: card.printings.find((x) => x.id === 'me06-001:Normal:').qty, note: card.note };
+    out.savedDashboard = (await (await fetch('/api/dashboard?currency=USD')).json()).totals.copies;
+    out.savedCopies = await fetch('/api/v2/copies?card=me06-001').then((r) => r.json()).then((d) => d.holdings.map((h) => h.qty), () => 'not saved');
     out.banner = document.querySelector('.rf-offline').textContent;
     return out;
   });

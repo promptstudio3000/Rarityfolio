@@ -248,6 +248,7 @@
       return upstream(input, init).then(
         function (res) {
           if (res.ok && SESSION_CHANGE.test(name)) clearResponses();
+          else if (res.ok) refreshSoon();
           if (canQueue && res.status >= 502 && res.status <= 504 && rule.safe(parse(body))) return queueIt();
           return res;
         },
@@ -366,6 +367,29 @@
               return x.qty > 0;
             });
           }),
+          patchSaved(
+            function (key) {
+              return new RegExp('^v2/copies\\?(.*&)?card=' + encodeURIComponent(card).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(&|$)').test(key);
+            },
+            function (d) {
+              var list = d.holdings || [];
+              var h = list.filter(function (x) {
+                return x.printing_id === b.printing && (!b.album || x.album_id === b.album);
+              })[0];
+              if (!h) return false;
+              h.qty = Math.max(0, (Number(h.qty) || 0) + delta);
+              if (typeof h.without === 'number') h.without = Math.max(0, h.without + delta);
+            },
+          ),
+          patchSaved(
+            function (key) {
+              return /^dashboard(\?|$)/.test(key);
+            },
+            function (d) {
+              if (d.totals && typeof d.totals.copies === 'number') d.totals.copies = Math.max(0, d.totals.copies + delta);
+              if (d.portfolio && typeof d.portfolio.copies === 'number') d.portfolio.copies = Math.max(0, d.portfolio.copies + delta);
+            },
+          ),
           patchSaved(
             function (key) {
               return /^cards\?/.test(key);
@@ -488,6 +512,7 @@
           );
         };
         return Promise.resolve(step()).then(function () {
+          if (sent) refreshSoon();
           if (failed.length)
             flash(
               (cs() ? 'Nepodařilo se uložit: ' : 'Could not save: ') + failed.join(', '),
@@ -515,6 +540,43 @@
     pending = items.length;
     paint();
   });
+
+  /** After a change reached the server: refresh the saved overview screens in the background,
+   *  so the copy used offline does not lag behind (the screen in view refreshes itself). */
+  var OVERVIEW = /^(jp:)?(dashboard|portfolio|cards\?|sets|v2\/value|v2\/goals|wish-count)/;
+  var refreshTimer = null;
+  function refreshSoon() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      all('responses').then(function (rows) {
+        var keys = rows
+          .filter(function (r) {
+            return OVERVIEW.test(r.key);
+          })
+          .sort(function (a, b) {
+            return b.used - a.used;
+          })
+          .slice(0, 15)
+          .map(function (r) {
+            return r.key;
+          });
+        var next = function () {
+          var key = keys.shift();
+          if (!key || navigator.onLine === false || pending) return;
+          var jp = key.indexOf('jp:') === 0;
+          upstream('/api/' + (jp ? key.slice(3) : key), { headers: jp ? { 'X-Pokelandia-Jp': '1' } : {}, cache: 'no-store' })
+            .then(function (res) {
+              return res.ok ? save(key, res) : null;
+            })
+            .catch(function () {})
+            .then(function () {
+              setTimeout(next, 200);
+            });
+        };
+        next();
+      });
+    }, 2500);
+  }
 
   /** Keeps the saved copy of recently used screens current (in the background, one at a time). */
   function refreshRecent() {
@@ -555,6 +617,11 @@
 
   /* ---------- Card images ---------- */
   var cardImages = N.base + '/assets/card-fronts/';
+  /** Saved images are keyed by path, so they survive a change of server address. */
+  var imageKey = function (url) {
+    var at = url.indexOf('/assets/card-fronts/');
+    return at < 0 ? url : url.slice(at);
+  };
   var queue = [];
   var running = 0;
   function pump() {
@@ -570,7 +637,7 @@
             return function (blob) {
               if (blob && blob.size) {
                 var now = Date.now();
-                return put('images', { url: url, blob: blob, used: now }).then(function () {
+                return put('images', { url: imageKey(url), blob: blob, used: now }).then(function () {
                   return trim('images', MAX_IMAGES);
                 });
               }
@@ -594,8 +661,8 @@
       var src = img.currentSrc || img.src;
       if (src.indexOf(cardImages) !== 0 || seen[src]) return;
       seen[src] = true;
-      get('images', src).then(function (have) {
-        if (have) put('images', { url: src, blob: have.blob, used: Date.now() });
+      get('images', imageKey(src)).then(function (have) {
+        if (have) put('images', { url: have.url, blob: have.blob, used: Date.now() });
         else if (queue.length < 200) {
           queue.push(src);
           pump();
@@ -606,6 +673,7 @@
   );
   /** For rarityfolio-native.js: a blob URL of the saved image (or of its full-size twin), or null. */
   N.savedImage = function (url) {
+    url = imageKey(url);
     var full = url.replace(/\.thumb\.webp$/, '.webp');
     var thumb = /\.thumb\.webp$/.test(url) ? url : url.replace(/\.webp$/, '.thumb.webp');
     return get('images', url)
