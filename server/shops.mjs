@@ -1,6 +1,7 @@
 // Continental retail shop registry & official XML/JSON feed aggregator (EU / NA / ASIA).
 // Organises shops by continent first, keeping ISO country codes as metadata for future sub-filtering.
 // Zero npm dependencies: supports Heureka/Shoptet XML, Google Shopping XML, and Shopify JSON feeds.
+import { env } from './env.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isIP } from 'node:net';
@@ -20,7 +21,7 @@ let seedMeta = null;
 
 function loadSeedFile() {
   if (seedMeta) return seedMeta;
-  const p = join(process.env.POKELANDIA_DATA || root + 'data', 'retail-shops.json');
+  const p = join(env('DATA') || root + 'data', 'retail-shops.json');
   seedMeta = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : [];
   return seedMeta;
 }
@@ -482,7 +483,7 @@ export async function syncShopFeed(shopId, { fetchImpl = fetch } = {}) {
   try {
     const res = await fetchImpl(shop.feed_url, {
       redirect: 'error',
-      headers: { Accept: 'application/xml, application/json, text/xml, */*', 'User-Agent': 'Pokelandia/1.0 (Pokémon TCG shop sync)' },
+      headers: { Accept: 'application/xml, application/json, text/xml, */*', 'User-Agent': 'Rarityfolio/1.0 (Pokémon TCG shop sync)' },
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);

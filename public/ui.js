@@ -1,4 +1,4 @@
-// Pokelandia UI kit. Every view builds its HTML from these helpers so sizes,
+// Rarityfolio UI kit. Every view builds its HTML from these helpers so sizes,
 // spacing and states stay identical across screens (see design/DESIGN-SYSTEM.md).
 import { summaryPrice } from './price-view.js';
 

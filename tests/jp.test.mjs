@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 const dir = mkdtempSync(join(tmpdir(), 'poke-jp-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 const gz = (name, value) => writeFileSync(join(dir, name), gzipSync(JSON.stringify(value)));
 writeFileSync(join(dir, 'fixing.json'), readFileSync(new URL('../data/fixing.json', import.meta.url)));
 gz('species.json.gz', {

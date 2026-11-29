@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "pokelandia",
+      "name": "rarityfolio",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "start"
@@ -10,173 +10,173 @@
       "port": 4173
     },
     {
-      "name": "pokelandia-dev",
+      "name": "rarityfolio-dev",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/98d6293f-d7b7-476e-93cc-087060fd489e/scratchpad/db/dev.sqlite PORT=4180 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/98d6293f-d7b7-476e-93cc-087060fd489e/scratchpad/db/dev.sqlite PORT=4180 node server/main.mjs"
       ],
       "port": 4180
     },
     {
-      "name": "pokelandia-v2",
+      "name": "rarityfolio-v2",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-8SAuhu/1cf84234-9cae-46ea-a657-7deccab47e95/scratchpad/v2-dev.sqlite PORT=4190 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-8SAuhu/1cf84234-9cae-46ea-a657-7deccab47e95/scratchpad/v2-dev.sqlite PORT=4190 node server/main.mjs"
       ],
       "port": 4190
     },
     {
-      "name": "pokelandia-catalog",
+      "name": "rarityfolio-catalog",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/4feb8706-fa29-4d78-acb4-5a3a43f5f569/scratchpad/work/real.sqlite PORT=4200 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/4feb8706-fa29-4d78-acb4-5a3a43f5f569/scratchpad/work/real.sqlite PORT=4200 node server/main.mjs"
       ],
       "port": 4200
     },
     {
-      "name": "pokelandia-history",
+      "name": "rarityfolio-history",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-WoHLEQ/b32b1753-2eeb-454a-9860-aff6675d5848/scratchpad/history-dev.sqlite PORT=4210 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-WoHLEQ/b32b1753-2eeb-454a-9860-aff6675d5848/scratchpad/history-dev.sqlite PORT=4210 node server/main.mjs"
       ],
       "port": 4210
     },
     {
-      "name": "pokelandia-v1ux",
+      "name": "rarityfolio-v1ux",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/112f4d8e-6597-4b88-b876-9cd00b4ef726/scratchpad/v1ux.sqlite PORT=4220 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/112f4d8e-6597-4b88-b876-9cd00b4ef726/scratchpad/v1ux.sqlite PORT=4220 node server/main.mjs"
       ],
       "port": 4220
     },
     {
-      "name": "pokelandia-scan",
+      "name": "rarityfolio-scan",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "set -a; . \"$HOME/.config/pokelandia/ollama.env\"; set +a; POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/98d6293f-d7b7-476e-93cc-087060fd489e/scratchpad/scan-test.sqlite PORT=4240 node server/main.mjs"
+        "set -a; . \"$HOME/.config/rarityfolio/ollama.env\"; set +a; RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/98d6293f-d7b7-476e-93cc-087060fd489e/scratchpad/scan-test.sqlite PORT=4240 node server/main.mjs"
       ],
       "port": 4240
     },
     {
-      "name": "pokelandia-journal",
+      "name": "rarityfolio-journal",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-J9L03z/9bee401b-2fe0-4422-b278-5d427c7c6eb4/scratchpad/journal-dev.sqlite PORT=4250 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-J9L03z/9bee401b-2fe0-4422-b278-5d427c7c6eb4/scratchpad/journal-dev.sqlite PORT=4250 node server/main.mjs"
       ],
       "port": 4250
     },
     {
-      "name": "pokelandia-one",
+      "name": "rarityfolio-one",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-og0KbM/ba817425-61ad-4939-a5d3-5359990d88c7/scratchpad/one.sqlite PORT=4270 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-og0KbM/ba817425-61ad-4939-a5d3-5359990d88c7/scratchpad/one.sqlite PORT=4270 node server/main.mjs"
       ],
       "port": 4270
     },
     {
-      "name": "pokelandia-profile",
+      "name": "rarityfolio-profile",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/3a692164-ab50-49eb-b2b7-5e5aa513fd4b/scratchpad/profile-dev.sqlite PORT=4280 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/3a692164-ab50-49eb-b2b7-5e5aa513fd4b/scratchpad/profile-dev.sqlite PORT=4280 node server/main.mjs"
       ],
       "port": 4280
     },
     {
-      "name": "pokelandia-cardmarket",
+      "name": "rarityfolio-cardmarket",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-LIdaKj/bcb35dac-226c-4574-8331-48087eca468f/scratchpad/verify-final.sqlite PORT=4260 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-LIdaKj/bcb35dac-226c-4574-8331-48087eca468f/scratchpad/verify-final.sqlite PORT=4260 node server/main.mjs"
       ],
       "port": 4260
     },
     {
-      "name": "pokelandia-import",
+      "name": "rarityfolio-import",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "set -a; . \"$HOME/.config/pokelandia/ollama.env\"; set +a; POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/d6905bfd-6c13-42a8-a7b5-ea919219a7a3/scratchpad/real.sqlite PORT=4310 node server/main.mjs"
+        "set -a; . \"$HOME/.config/rarityfolio/ollama.env\"; set +a; RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/d6905bfd-6c13-42a8-a7b5-ea919219a7a3/scratchpad/real.sqlite PORT=4310 node server/main.mjs"
       ],
       "port": 4310
     },
     {
-      "name": "pokelandia-polish",
+      "name": "rarityfolio-polish",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/a078f125-3374-4e75-890d-d40b474cd640/scratchpad/db/polish.sqlite PORT=4340 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/a078f125-3374-4e75-890d-d40b474cd640/scratchpad/db/polish.sqlite PORT=4340 node server/main.mjs"
       ],
       "port": 4340
     },
     {
-      "name": "pokelandia-grading",
+      "name": "rarityfolio-grading",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "set -a; . \"$HOME/.config/pokelandia/ollama.env\"; set +a; POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/cadc667f-395f-4d01-be9d-67796133afdd/scratchpad/db/grading.sqlite PORT=4330 node server/main.mjs"
+        "set -a; . \"$HOME/.config/rarityfolio/ollama.env\"; set +a; RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/cadc667f-395f-4d01-be9d-67796133afdd/scratchpad/db/grading.sqlite PORT=4330 node server/main.mjs"
       ],
       "port": 4330
     },
     {
-      "name": "pokelandia-gw",
+      "name": "rarityfolio-gw",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_SCAN_SERVICE=http://127.0.0.1:4390 POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/275c8242-ee5e-4fe2-ac36-b98a93995a9a/scratchpad/db/gw.sqlite PORT=4350 node server/main.mjs"
+        "RARITYFOLIO_SCAN_SERVICE=http://127.0.0.1:4390 RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/275c8242-ee5e-4fe2-ac36-b98a93995a9a/scratchpad/db/gw.sqlite PORT=4350 node server/main.mjs"
       ],
       "port": 4350
     },
     {
-      "name": "pokelandia-nav",
+      "name": "rarityfolio-nav",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-d7rDxh/decef7b6-d35c-4dff-96fb-41306cccff2c/scratchpad/db/nav.sqlite PORT=4360 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer--claude-spares-spare-d7rDxh/decef7b6-d35c-4dff-96fb-41306cccff2c/scratchpad/db/nav.sqlite PORT=4360 node server/main.mjs"
       ],
       "port": 4360
     },
     {
-      "name": "pokelandia-jp",
+      "name": "rarityfolio-jp",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/ba18162a-02c3-424e-8480-4e82f9f6abf2/scratchpad/dev.sqlite PORT=4370 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/ba18162a-02c3-424e-8480-4e82f9f6abf2/scratchpad/dev.sqlite PORT=4370 node server/main.mjs"
       ],
       "port": 4370
     },
     {
-      "name": "pokelandia-w2",
+      "name": "rarityfolio-w2",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/3e373b9c-0a0c-4d4f-8d9f-e8565d27b3e0/scratchpad/db/w2.sqlite PORT=4380 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/3e373b9c-0a0c-4d4f-8d9f-e8565d27b3e0/scratchpad/db/w2.sqlite PORT=4380 node server/main.mjs"
       ],
       "port": 4380
     },
     {
-      "name": "pokelandia-audit",
+      "name": "rarityfolio-audit",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/8f4b6ee0-07d3-4c52-9c4f-75e9d54a3804/scratchpad/audit.sqlite POKELANDIA_SCAN_MODEL=off PORT=4196 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/8f4b6ee0-07d3-4c52-9c4f-75e9d54a3804/scratchpad/audit.sqlite RARITYFOLIO_SCAN_MODEL=off PORT=4196 node server/main.mjs"
       ],
       "port": 4196
     },
     {
-      "name": "pokelandia-jpint",
+      "name": "rarityfolio-jpint",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "POKELANDIA_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/33a1338c-a464-4c43-9979-ada1fb516139/scratchpad/db/jpint.sqlite POKELANDIA_SCAN_MODEL=off PORT=4400 node server/main.mjs"
+        "RARITYFOLIO_DB=/private/tmp/claude-501/-Users-coinmandeer-WORK-AI-PROJECTS--FINALS-POKEMON-COLLECTOR/33a1338c-a464-4c43-9979-ada1fb516139/scratchpad/db/jpint.sqlite RARITYFOLIO_SCAN_MODEL=off PORT=4400 node server/main.mjs"
       ],
       "port": 4400
     }

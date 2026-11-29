@@ -327,7 +327,7 @@ function pokemonPanel({ d, q, poke }) {
     ')</p></div>' +
     clear +
     '</div><p class="fineprint">' +
-    t('Podle názvů karet v katalogu Pokelandie, včetně variant ex, V, Dark a dalších.', 'By card names in the Pokelandia catalogue, including ex, V, Dark and other variants.') +
+    t('Podle názvů karet v katalogu Rarityfolia, včetně variant ex, V, Dark a dalších.', 'By card names in the Rarityfolio catalogue, including ex, V, Dark and other variants.') +
     '</p></section>'
   );
 }

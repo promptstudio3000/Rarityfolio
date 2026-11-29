@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const dir = mkdtempSync(join(tmpdir(), 'poke-portfolio-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 const { run, one, albumFor, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { recordHistory, cardHistory, importHistoryFile, refreshLive, pragueDay } = await import('../server/price-history.mjs');

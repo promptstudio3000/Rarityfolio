@@ -1,3 +1,4 @@
+import { env } from './env.mjs';
 import { applyOffers } from './market-data.mjs';
 import { db } from './db.mjs';
 import { join } from 'node:path';
@@ -56,7 +57,7 @@ export function saveMarketObservations(observations) {
   return matched;
 }
 export function seed() {
-  const dataDirectory = process.env.POKELANDIA_DATA || root + 'data';
+  const dataDirectory = env('DATA') || root + 'data';
   const productPath = join(dataDirectory, 'origin-products.json');
   const originProducts = existsSync(productPath) ? readData(productPath) : null;
   // Sealed products from the TCGCSV snapshot; curated records above win for the same product.
@@ -85,7 +86,7 @@ export function seed() {
       'catalog',
       (d) => {
         transaction(() => d.sets.forEach(upsertSet));
-        importRows(d.source || 'Pokelandia catalogue', [
+        importRows(d.source || 'Rarityfolio catalogue', [
           ...d.cards.map((c) => ({ ...c, kind: 'card' })),
           ...d.printings.map(basePrinting),
           ...(d.reviews || []).map((r) => ({ ...r, kind: 'review' })),

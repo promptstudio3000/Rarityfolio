@@ -5,6 +5,7 @@
 //    images of the candidates. Its answer counts only when it is one of the candidates, agrees
 //    with what was read and is confident; otherwise the user picks from the candidates.
 // Card data, printings and prices always come from the catalogue, never from the model.
+import { env } from './env.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fail, str, root } from './db.mjs';
@@ -15,7 +16,7 @@ export { extractJson };
 // kimi-k3: 24/25 on the real-photo set, median 2.5 s, p90 5 s (gemma4:31b 22/25, p90 11.5 s), 22. 11. 2026.
 const readModel = () => process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 const chooseModel = () => process.env.OLLAMA_CHOOSE_MODEL || readModel();
-export const aiEnabled = () => !!process.env.OLLAMA_API_KEY && process.env.POKELANDIA_SCAN_AI !== 'off';
+export const aiEnabled = () => !!process.env.OLLAMA_API_KEY && env('SCAN_AI') !== 'off';
 
 export const READ_SYSTEM =
   'You are a meticulous Pokémon TCG card transcriber. You report only what is printed or visibly present ' +
