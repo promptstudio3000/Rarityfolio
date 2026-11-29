@@ -6,7 +6,8 @@
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity } from '../db.mjs';
+import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, activeGame } from '../db.mjs';
+import { mtgFormat, isMtgRow, matchMtg } from '../mtg-import.mjs';
 import { register } from './routes.mjs';
 import { parseCsv } from './csv.mjs';
 import { cardmarketIndex, tcgplayerIndex, tcgplayerExact, setAliases, cardTraits } from './traits.mjs';
@@ -43,7 +44,7 @@ const SYNONYMS = {
   lang: ['language', 'lang', 'card language', 'jazyk'],
   price: ['average cost paid', 'purchase price', 'price paid', 'price bought', 'buy price', 'cost', 'paid', 'price', 'cena'],
   pennies: ['cost-basis-in-pennies'],
-  currency: ['currency', 'currency code', 'měna', 'mena'],
+  currency: ['currency', 'currency code', 'purchase price currency', 'měna', 'mena'],
   date: ['date purchased', 'date-purchased', 'purchase date', 'date added', 'date', 'added', 'acquired', 'datum', 'date-entered'],
   note: ['notes', 'note', 'comments', 'comment', 'poznámka', 'poznamka'],
   tcgplayer: ['tcgplayer id', 'tcgplayer product id', 'product id', 'productid', 'tcgplayerid'],
@@ -55,6 +56,7 @@ const SYNONYMS = {
   category: ['category', 'product line'],
   watchlist: ['watchlist'],
   region: ['tcg region'],
+  scryfall: ['scryfall id', 'scryfall_id', 'scryfallid'],
 };
 const norm = (s) =>
   String(s ?? '')
@@ -77,7 +79,10 @@ export function mapColumns(header) {
     }
   const has = (n) => h.includes(n);
   let format = 'generic';
-  if (has('product-name') && has('console-name')) format = 'pricecharting';
+  // Magic apps (ManaBox, Moxfield…): server/mtg-import.mjs.
+  const mtg = mtgFormat(h);
+  if (mtg) format = mtg;
+  else if (has('product-name') && has('console-name')) format = 'pricecharting';
   else if (has('tcg region') || has('card number sorting order')) format = 'tcgcollector';
   else if (has('trade quantity') && (has('printing') || has('card name'))) format = 'dragonshield';
   else if (has('portfolio name') || has('average cost paid') || has('variance')) format = 'collectr';
@@ -189,7 +194,8 @@ function sameName(card, name) {
 
 /* ---------- Catalogue index ---------- */
 function catalogue() {
-  const sets = all('SELECT id,code,name FROM sets');
+  // Other games (ids "mtg-…") are matched by their own adapter (server/mtg-import.mjs), never here.
+  const sets = all("SELECT id,code,name FROM sets WHERE id NOT LIKE 'mtg-%'");
   const byKey = new Map();
   const add = (k, id) => {
     if (!k) return;
@@ -211,7 +217,7 @@ function catalogue() {
   ])
     if (sets.some((s) => s.id === id)) add('name:' + alias, id);
   // Japanese cards ("ja-…") are matched against the Japanese catalogue (matchJp), never here.
-  const cards = all("SELECT id,set_id,number,name FROM cards WHERE id NOT LIKE 'ja-%'");
+  const cards = all("SELECT id,set_id,number,name FROM cards WHERE id NOT LIKE 'ja-%' AND id NOT LIKE 'mtg-%'");
   const bySetNumber = new Map(),
     byNameNumber = new Map(),
     bySetName = new Map(),
@@ -230,7 +236,7 @@ function catalogue() {
   }
   const printings = new Map(),
     printingIds = new Set();
-  for (const p of all("SELECT id,card_id,variant,edition FROM printings WHERE lang='en' ORDER BY rowid")) {
+  for (const p of all("SELECT id,card_id,variant,edition FROM printings WHERE lang='en' AND id NOT LIKE 'mtg-%' ORDER BY rowid")) {
     if (!printings.has(p.card_id)) printings.set(p.card_id, []);
     printings.get(p.card_id).push(p);
     printingIds.add(p.id);
@@ -446,6 +452,7 @@ function matchJp(r, want) {
 /** Matches one normalised row to a printing (or to a Japanese card, then `jp` is set). */
 export function matchRow(cat, r) {
   const out = (status, reason, extra = {}) => ({ status, reason, ...extra });
+  if (r.game === 'mtg') return matchMtg(r);
   const want = wanted(r);
   if (r.lang === 'ja') return matchJp(r, want);
   if (r.lang && ASIAN.has(r.lang)) return out('unmatched', 'language');
@@ -572,7 +579,7 @@ export function normalise(cells, columns, format = 'generic') {
   else if (split.number && numberKey(split.number) !== numberKey(number)) tags.push(split.number); // a year: "Ultra Ball - 2013 (…)"
   const category = norm(get('category'));
   if (category) {
-    if (!/pokemon/.test(category)) skip = skip || 'other_game';
+    if (!/pokemon/.test(category) && !isMtgRow(format, category)) skip = skip || 'other_game';
     else if (/japan/.test(category) && (!lang || lang === 'en')) lang = 'ja';
   }
   if (/^(jp|ja|japan|japanese)$/i.test(get('region')) && (!lang || lang === 'en')) lang = 'ja';
@@ -614,6 +621,11 @@ export function normalise(cells, columns, format = 'generic') {
     cert: company ? cert : '',
     grade,
     album: get('album').slice(0, 70),
+    // Magic rows go to server/mtg-import.mjs (Scryfall id, raw finish text, game).
+    scryfall: get('scryfall').slice(0, 40) || undefined,
+    foilRaw: isMtgRow(format, category, activeGame()) ? get('foil').slice(0, 20) : undefined,
+    langRaw: isMtgRow(format, category, activeGame()) ? langRaw.slice(0, 30) : undefined,
+    game: isMtgRow(format, category, activeGame()) ? 'mtg' : undefined,
     skip,
   };
 }

@@ -2,6 +2,7 @@
 // price_history stores a row only when a printing's price changes (the value holds until the next
 // row); meta 'price-history-last' is the newest day covered. The prices table keeps current
 // observations only; old superseded TCGCSV rows are pruned so it does not grow daily.
+import { env } from './env.mjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -9,7 +10,7 @@ import { root, all, one, run, transaction } from './db.mjs';
 import { readData } from './importer.mjs';
 import { priceRow } from './seed.mjs';
 
-const dataDir = () => process.env.POKELANDIA_DATA || root + 'data';
+const dataDir = () => env('DATA') || root + 'data';
 const VARIANTS = { Normal: 'Normal', Holo: 'Holofoil', Reverse: 'Reverse Holofoil' };
 export const pragueDay = (date = new Date()) =>
   new Intl.DateTimeFormat('en-CA', {
@@ -118,7 +119,7 @@ export function cardHistory(cardId) {
   return { currency: 'USD', source: 'https://tcgcsv.com/', last, series: out };
 }
 
-const headers = { 'User-Agent': 'Pokelandia/1.0', Accept: 'application/json,text/plain' };
+const headers = { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json,text/plain' };
 async function get(url, fetchImpl) {
   for (let i = 0; i < 2; i++) {
     try {

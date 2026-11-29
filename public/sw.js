@@ -1,4 +1,4 @@
-// Service worker of the one Pokelandia app (scope /). The former /v2/ edition is merged in:
+// Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
 const cache = 'pokelandia-shell-53';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
@@ -15,6 +15,11 @@ const shell = [
   '/scan-glass.css',
   '/app.js',
   '/ui.js',
+  '/collections.js',
+  '/collections-palettes.js',
+  '/collections.css',
+  '/collections-views.js',
+  '/collections-photos.js',
   '/views.js',
   '/chart.js',
   '/card-origins.js',
@@ -33,6 +38,7 @@ const shell = [
   '/wishlist.js',
   '/price-view.js',
   '/cardmarket-pick.js',
+  '/mtg-detail.js',
   '/offline.js',
   '/history.js',
   '/journal.js',
@@ -66,6 +72,7 @@ const shell = [
   '/v2-jp.js',
   '/v2-products.js',
   '/v2-profile.js',
+  '/v2-safety.js',
   '/assets/fonts/dm-sans.ttf',
   '/assets/offline-catalog.json.gz',
   '/assets/history.json.gz',
@@ -182,7 +189,7 @@ self.addEventListener('push', (e) => {
     d = { body: e.data ? e.data.text() : '' };
   }
   e.waitUntil(
-    self.registration.showNotification(d.title || 'Pokelandia', {
+    self.registration.showNotification(d.title || 'Rarityfolio', {
       body: d.body || '',
       icon: '/assets/icon-192.png',
       tag: d.tag || undefined,

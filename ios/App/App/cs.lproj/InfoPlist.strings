@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Rarityfolio používá fotoaparát ke skenování tvých karet a k jejich focení pro hodnocení stavu.";
+"NSPhotoLibraryUsageDescription" = "Rarityfolio ti umožní vybrat fotky karet z knihovny a naskenovat je nebo přiložit.";
+"NSPhotoLibraryAddUsageDescription" = "Rarityfolio může ukládat fotky karet a exporty do tvé knihovny.";

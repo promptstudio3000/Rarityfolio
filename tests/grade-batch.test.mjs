@@ -1,13 +1,14 @@
 // AI grading G6 + G7 · batches of cards, waiting for the AI limit, calibration pairs
 // (server/v2/grade-batch.mjs, server/v2/grade-ai.mjs).
 import { test, before, after } from 'node:test';
+import './fx-clock.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-grade-batch-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 process.env.OLLAMA_API_KEY = 'test-key';
 const { db, one, run, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');

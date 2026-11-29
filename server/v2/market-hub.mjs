@@ -2,13 +2,14 @@
 // marketplace coverage counts & affiliate-ready links (Cardmarket, TCGplayer, eBay, bazaars),
 // public lots, continental shops, and an external VPS scraper/API ingest endpoint.
 import { timingSafeEqual } from 'node:crypto';
-import { one, all, run, str, fail, transaction } from '../db.mjs';
+import { one, all, run, str, fail, transaction, gameVisible } from '../db.mjs';
 import { profile } from '../auth.mjs';
 import { register } from './routes.mjs';
 import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
 import { ebayEnabled } from '../ebay.mjs';
 import { convert } from './value.mjs';
 import { decorateOutboundUrl, getIngestToken } from '../affiliate.mjs';
+import { hiddenFor } from './safety.mjs';
 
 const VALID_CONDS = new Set(['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO']);
 const VALID_CONTS = new Set(['EU', 'NA', 'ASIA', 'OC']);
@@ -37,7 +38,9 @@ function refCzkMap(printingIds) {
   return map;
 }
 
-function marketHub(q) {
+function marketHub(q, viewer = 0) {
+  // Blocked (either way) and suspended collectors never appear (server/v2/safety.mjs).
+  const hidden = hiddenFor(viewer);
   const term = String(q.q || '').trim().slice(0, 80);
   const cont = String(q.continent || '').toUpperCase();
   const channel = ['all', 'shops', 'p2p'].includes(String(q.channel || 'all')) ? String(q.channel || 'all') : 'all';
@@ -74,7 +77,7 @@ function marketHub(q) {
         );
 
   // 2. Public P2P collector offers (listings kind='offer').
-  const rawP2p =
+  const rawP2p = (
     channel === 'shops'
       ? []
       : all(
@@ -94,7 +97,8 @@ function marketHub(q) {
              ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(u.handle) LIKE ? ESCAPE '\\')" : ''}
            LIMIT 120`,
           ...(hasTerm ? [like, term, term, like] : []),
-        );
+        )
+  ).filter((o) => !hidden.has(o.user_id));
 
   // Market reference prices in CZK for deal calculation & P2P valuation.
   const refMap = refCzkMap([
@@ -192,7 +196,7 @@ function marketHub(q) {
     ? one(
         `SELECT count(DISTINCT pr.card_id) n
          FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
-         WHERE p.currency='EUR' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+         WHERE p.currency='EUR' AND p.amount>0 AND ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
         like,
         term,
       ).n
@@ -202,7 +206,7 @@ function marketHub(q) {
     ? one(
         `SELECT count(DISTINCT pr.card_id) n
          FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
-         WHERE p.currency='USD' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+         WHERE p.currency='USD' AND p.amount>0 AND ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
         like,
         term,
       ).n
@@ -224,7 +228,7 @@ function marketHub(q) {
                 (SELECT p.seller FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='EUR' AND p.seller LIKE 'https://www.cardmarket.com/%' ORDER BY p.observed DESC, p.id DESC LIMIT 1) cm_url,
                 (SELECT p.amount FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='USD' AND p.amount>0 ORDER BY p.observed DESC, p.id DESC LIMIT 1) usd
          FROM illustrated_cards c JOIN sets s ON s.id=c.set_id
-         WHERE lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?)
+         WHERE ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))
          ORDER BY coalesce(eur, usd, 0) DESC, s.released DESC
          LIMIT 8`,
         like,
@@ -302,10 +306,12 @@ function marketHub(q) {
 
   // 4. Public collector sale/trade lots from lot_shares (enriched with card thumbnails).
   const rawLots = all(
-    `SELECT l.slug, l.title, l.mode, l.currency, l.pct, l.asking, l.items, l.views, l.created, u.handle
+    `SELECT l.slug, l.user_id, l.title, l.mode, l.currency, l.pct, l.asking, l.items, l.views, l.created, u.handle
      FROM lot_shares l JOIN users u ON u.id=l.user_id
-     ORDER BY l.created DESC LIMIT 8`,
-  );
+     ORDER BY l.created DESC LIMIT 40`,
+  )
+    .filter((l) => !hidden.has(l.user_id))
+    .slice(0, 8);
   const parsedLots = rawLots.map((l) => {
     let items = [];
     try {
@@ -370,7 +376,7 @@ function marketHub(q) {
 
 /**
  * External VPS scraper / feed ingest API: POST /api/v2/ingest-offers
- * Auth: Admin session OR `Authorization: Bearer <POKELANDIA_INGEST_TOKEN>`.
+ * Auth: Admin session OR `Authorization: Bearer <RARITYFOLIO_INGEST_TOKEN>`.
  */
 export function ingestOffers(req, user, b) {
   const authHeader = String(req?.headers?.authorization || '');
@@ -461,6 +467,6 @@ export function ingestOffers(req, user, b) {
 }
 
 register({
-  'GET market-hub': { auth: 'user', fn: ({ q }) => marketHub(q) },
+  'GET market-hub': { auth: 'user', fn: ({ q, u }) => marketHub(q, u) },
   'POST ingest-offers': { auth: 'none', fn: ({ req, user, b }) => ingestOffers(req, user, b) },
 });

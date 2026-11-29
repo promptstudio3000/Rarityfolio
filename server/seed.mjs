@@ -1,3 +1,4 @@
+import { env } from './env.mjs';
 import { applyOffers } from './market-data.mjs';
 import { db } from './db.mjs';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { readData, importRows, upsertSet, resolveReview } from './importer.mjs';
 import { applyCollectorCatalogue } from './collector-catalog.mjs';
 import { loadMapping, saveCardmarket, storeGuide } from './cardmarket.mjs';
 import { loadJpCatalogue, mergeJpHoldings, JP_LOADER } from './jp-catalogue.mjs';
+import { loadMtgCatalogue, saveMtgPrices, mtgEnabled, MTG_LOADER } from './mtg-catalogue.mjs';
 export function priceRow(p) {
   const target = p.printing_id || p.product_id;
   if (
@@ -56,7 +58,7 @@ export function saveMarketObservations(observations) {
   return matched;
 }
 export function seed() {
-  const dataDirectory = process.env.POKELANDIA_DATA || root + 'data';
+  const dataDirectory = env('DATA') || root + 'data';
   const productPath = join(dataDirectory, 'origin-products.json');
   const originProducts = existsSync(productPath) ? readData(productPath) : null;
   // Sealed products from the TCGCSV snapshot; curated records above win for the same product.
@@ -85,7 +87,7 @@ export function seed() {
       'catalog',
       (d) => {
         transaction(() => d.sets.forEach(upsertSet));
-        importRows(d.source || 'Pokelandia catalogue', [
+        importRows(d.source || 'Rarityfolio catalogue', [
           ...d.cards.map((c) => ({ ...c, kind: 'card' })),
           ...d.printings.map(basePrinting),
           ...(d.reviews || []).map((r) => ({ ...r, kind: 'review' })),
@@ -195,6 +197,13 @@ export function seed() {
     ],
     // Japanese cards in the main catalogue (server/jp-catalogue.mjs), behind the per-device switch.
     ['jp-catalog', loadJpCatalogue],
+    // Magic: The Gathering (server/mtg-catalogue.mjs), only on a server with RARITYFOLIO_GAMES=mtg.
+    ...(mtgEnabled()
+      ? [
+          ['mtg-catalog', loadMtgCatalogue],
+          ['mtg-prices', saveMtgPrices],
+        ]
+      : []),
   ]) {
     const path = join(dataDirectory, name + '.json.gz');
     if (!existsSync(path)) continue;
@@ -217,6 +226,10 @@ export function seed() {
       if (sealedProducts) version += '@' + sealedProducts.version;
     } else if (name === 'jp-catalog') {
       version += '@' + JP_LOADER;
+    } else if (name === 'mtg-catalog') {
+      version += '@' + MTG_LOADER;
+    } else if (name === 'mtg-prices') {
+      version += '@' + versionOf('mtg-catalog');
     } else if (name === 'card-images') {
       version = [version, versionOf('catalog'), versionOf('collector')].join('@');
     }

@@ -1,5 +1,6 @@
 // Shareable multi-card lots (/lot/<slug>): created from the Lot scanner mode (public/lot-scan.js),
 // stored with verified catalogue items in SQLite and optional compressed table photo on disk.
+import { env } from './env.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -150,6 +151,8 @@ export function getLot(slugRaw, viewerId = 0) {
     slug,
   );
   if (!row) fail('lot_not_found', 404);
+  // A suspended seller's lots are offline (server/v2/safety.mjs, migration 22).
+  if (viewerId !== row.user_id && one('SELECT 1 FROM user_suspensions WHERE user_id=?', row.user_id)) fail('lot_not_found', 404);
   if (viewerId !== row.user_id) run('UPDATE lot_shares SET views=views+1 WHERE slug=?', slug);
 
   const rawItems = JSON.parse(row.items || '[]');
@@ -282,14 +285,17 @@ const attr = (s) =>
 function origin(req) {
   const host = String(req?.headers?.host || '');
   if (!/^[a-zA-Z0-9._:-]+$/.test(host)) return '';
-  return (process.env.POKELANDIA_HTTPS === '1' ? 'https://' : 'http://') + host;
+  return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
 }
 
 export function lotPage(pathname, req) {
   let html = readFileSync(root + 'public/index.html', 'utf8');
   const slug = pathname.replace(/^\/lot\//, '').replace(/\/$/, '');
   if (!/^[a-zA-Z0-9_-]{4,24}$/.test(slug)) return { status: 404, html };
-  const row = one('SELECT slug, title, mode, asking, pct, items, photo_path FROM lot_shares WHERE slug=?', slug);
+  const row = one(
+    'SELECT slug, title, mode, asking, pct, items, photo_path FROM lot_shares l WHERE slug=? AND NOT EXISTS(SELECT 1 FROM user_suspensions z WHERE z.user_id=l.user_id)',
+    slug,
+  );
   if (!row) return { status: 404, html };
 
   const items = JSON.parse(row.items || '[]');
@@ -297,7 +303,7 @@ export function lotPage(pathname, req) {
   const total = Math.round(items.reduce((s, x) => s + (x.unit_czk || x.market_czk || 0) * (x.qty || 1), 0));
   const ask = row.asking != null ? Math.round(row.asking) : Math.round((total * row.pct) / 100);
   const nf = new Intl.NumberFormat('cs');
-  const title = `${row.title} · ${ask > 0 ? nf.format(ask) + ' Kč · ' : ''}Pokelandia`;
+  const title = `${row.title} · ${ask > 0 ? nf.format(ask) + ' Kč · ' : ''}Rarityfolio`;
   const names = items.slice(0, 4).map((x) => x.name).join(', ');
   const desc = `${count} ověřených Pokémon karet (tržní hodnota ≈ ${nf.format(total)} Kč)${names ? ' · ' + names : ''}.`;
   const base = origin(req);
@@ -306,7 +312,7 @@ export function lotPage(pathname, req) {
 
   const tags = [
     ['og:type', 'website'],
-    ['og:site_name', 'Pokelandia'],
+    ['og:site_name', 'Rarityfolio'],
     ['og:title', title],
     ['og:description', desc],
     ['og:url', url],

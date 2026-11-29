@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test';
+import './fx-clock.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,7 +7,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 const dir = mkdtempSync(join(tmpdir(), 'poke-profile-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { db, one, run, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { listing } = await import('../server/market.mjs');
@@ -186,16 +187,16 @@ test('guests and unknown handles have no profile', () => {
 
 test('link previews: escaped public facts, nothing from a private profile', () => {
   call('POST collector-settings', misty, { bio: 'Trades "fair" <always>' });
-  const page = collectorPage('/u/misty', { headers: { host: 'pokelandia.test' } });
+  const page = collectorPage('/u/misty', { headers: { host: 'rarityfolio.test' } });
   assert.equal(page.status, 200);
-  assert.match(page.html, /<title>@misty · Pokelandia<\/title>/);
-  assert.match(page.html, /<meta property="og:title" content="@misty · Pokelandia" \/>/);
+  assert.match(page.html, /<title>@misty · Rarityfolio<\/title>/);
+  assert.match(page.html, /<meta property="og:title" content="@misty · Rarityfolio" \/>/);
   assert.match(page.html, /og:description" content="Trades &quot;fair&quot; &lt;always&gt; · 5 karet · 2 edic · nabízí 2 · hledá 2"/);
-  assert.match(page.html, /<meta property="og:url" content="http:\/\/pokelandia\.test\/u\/misty" \/>/);
+  assert.match(page.html, /<meta property="og:url" content="http:\/\/rarityfolio\.test\/u\/misty" \/>/);
   assert.match(page.html, /<script type="module" src="\/app\.js">/, 'the page is the app');
   assert.doesNotMatch(page.html, /<always>/);
   const priv = previewOf('hidden');
-  assert.equal(priv.description, 'Sběratel Pokémon TCG na Pokelandii.');
+  assert.equal(priv.description, 'Sběratel Pokémon TCG na Rarityfoliu.');
   assert.doesNotMatch(collectorPage('/u/hidden', { headers: { host: 'evil host' } }).html, /og:url|Hidden bio/);
   call('POST collector-settings', misty, { bio: '' });
 });
@@ -204,7 +205,7 @@ test('HTTP: /u/<handle> serves the app for members, 404 for others; the API need
   const data = mkdtempSync(join(tmpdir(), 'poke-profile-http-'));
   const child = spawn(process.execPath, ['server/main.mjs'], {
     cwd: new URL('../', import.meta.url).pathname,
-    env: { ...process.env, PORT: '0', POKELANDIA_DB: join(data, 'http.sqlite'), POKELANDIA_DATA: data },
+    env: { ...process.env, PORT: '0', RARITYFOLIO_DB: join(data, 'http.sqlite'), RARITYFOLIO_DATA: data },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   try {
@@ -220,7 +221,7 @@ test('HTTP: /u/<handle> serves the app for members, 404 for others; the API need
     assert.equal(reg.status, 200);
     let res = await fetch(addr + '/u/' + encodeURIComponent('pikachů') + '/');
     assert.equal(res.status, 200);
-    assert.match(await res.text(), /og:title" content="@Pikachů · Pokelandia"/);
+    assert.match(await res.text(), /og:title" content="@Pikachů · Rarityfolio"/);
     res = await fetch(addr + '/u/nobody', { method: 'HEAD' });
     assert.equal(res.status, 404);
     res = await fetch(addr + '/api/v2/collector?handle=' + encodeURIComponent('Pikachů'));

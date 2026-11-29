@@ -31,7 +31,7 @@ export function trustOf(user) {
 
 export function reviewsOf(user, limit = 10) {
   return all(
-    `SELECT r.rating,r.comment,r.created,a.handle author FROM trade_reviews r JOIN users a ON a.id=r.author
+    `SELECT r.rating,r.comment,r.created,a.handle author,r.author author_id,r.trade_id FROM trade_reviews r JOIN users a ON a.id=r.author
      WHERE r.subject=? ORDER BY r.created DESC LIMIT ?`,
     user,
     limit,

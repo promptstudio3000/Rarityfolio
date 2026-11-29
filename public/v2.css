@@ -2005,26 +2005,66 @@ a.v2-goal:hover {
 }
 
 /* Sortable Market Filter Bar & Live NEAR Testnet Escrow Card */
+/* Market search: one field and, on Obchody, a filter icon that opens the filter sheet (#dialog).
+   Active filters show as removable chips below. */
 .v2-mkt-filterbar {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.v2-mkt-filter-top {
+  position: relative;
   display: flex;
   gap: 8px;
   align-items: center;
+  margin-bottom: var(--s-3);
 }
-.v2-mkt-filter-top .searchbox {
+.v2-mkt-filterbar .searchbox {
   flex: 1;
+  min-width: 0;
 }
-.v2-mkt-filter-row {
+.v2-mkt-filter-btn {
+  position: relative;
+  flex: none;
+}
+.v2-mkt-filter-btn .badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+.v2-mkt-sheet-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.v2-mkt-sheet-form .field {
+  display: grid;
+  gap: 4px;
+}
+.v2-mkt-sheet-form .v2-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
+}
+.v2-mkt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: calc(-1 * var(--s-1)) 0 var(--s-3);
+}
+.v2-mkt-chip {
+  gap: 4px;
+  text-decoration: none;
+}
+.page-head:has(.v2-mkt-place) .page-head-row {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.page-head:has(.v2-mkt-place) .page-title {
+  flex-basis: auto;
+}
+.page-head:has(.v2-mkt-place) .page-actions {
+  flex-wrap: nowrap;
+}
+.v2-mkt-place span {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .v2-shop-title {
   color: inherit;

@@ -11,6 +11,7 @@
 // A card without a sure product shows its candidates, the likeliest one and their price range in
 // the detail; a member can confirm the right product (cardmarket_picks, for everyone), and only
 // then does its price count like the others.
+import { env } from './env.mjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, all, one, run, transaction, root, str, fail } from './db.mjs';
@@ -18,7 +19,7 @@ import { readData } from './importer.mjs';
 
 import { GUIDE_URL, productUrl, compactGuide } from './cardmarket-guide.mjs';
 export * from './cardmarket-guide.mjs';
-const dataDir = () => process.env.POKELANDIA_DATA || join(root, 'data');
+const dataDir = () => env('DATA') || join(root, 'data');
 const GUIDE_ROWS = "source LIKE 'https://downloads.s3.cardmarket.com/%'";
 
 let tables = false;
@@ -149,7 +150,7 @@ export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
   const modified = one("SELECT value FROM meta WHERE key='cardmarket-modified'")?.value;
   const res = await fetchImpl(GUIDE_URL, {
     headers: {
-      'User-Agent': 'Pokelandia/1.0',
+      'User-Agent': 'Rarityfolio/1.0',
       Accept: 'application/json',
       ...(modified ? { 'If-Modified-Since': modified } : {}),
     },

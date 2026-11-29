@@ -2,12 +2,13 @@
 // ("148/193", "TG05/TG30"), the set code printed on 2023+ cards ("PAL EN") and the name.
 // The number and set size decide the set; the name only confirms it, so OCR noise in the
 // name never picks another card. A card is "certain" only when exactly one card fits all.
+import { env } from './env.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { all, one, str, root } from './db.mjs';
 import { printedCounts } from './set-printed-counts.mjs';
 
-const dataDir = () => process.env.POKELANDIA_DATA || root + 'data';
+const dataDir = () => env('DATA') || root + 'data';
 export const norm = (v) =>
   String(v ?? '')
     .toLowerCase()
@@ -98,17 +99,18 @@ export function nameScore(name, text) {
 
 let index = null;
 function catalogue() {
-  const stamp = one('SELECT count(*) n,max(rowid) m FROM cards');
+  const stamp = one("SELECT count(*) n,max(rowid) m FROM cards WHERE id NOT LIKE 'mtg-%'");
   if (index && index.stamp === stamp.n + ':' + stamp.m) return index;
   let totals = {};
   const file = join(dataDir(), 'set-totals.json');
   if (existsSync(file)) totals = JSON.parse(readFileSync(file, 'utf8')).totals || {};
   const sets = new Map();
-  for (const s of all('SELECT id,code,name,series,released FROM sets')) {
+  // Magic cards ("mtg-…") have a reader of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
+  for (const s of all("SELECT id,code,name,series,released FROM sets WHERE id NOT LIKE 'mtg-%'")) {
     sets.set(s.id, { ...s, total: totals[s.id] || printedCounts[s.id] || null, prefixes: new Map() });
   }
   const cards = all(
-    'SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c',
+    "SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c WHERE c.id NOT LIKE 'mtg-%'",
   ).map((c) => {
     const set = sets.get(c.set_id);
     const key = numberKey(c.number);

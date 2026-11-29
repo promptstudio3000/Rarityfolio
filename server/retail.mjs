@@ -1,3 +1,4 @@
+import { env } from './env.mjs';
 import { db, all, one, root } from './db.mjs';
 import { applyOffers } from './market-data.mjs';
 import { createOfferFinder } from './discover-offers.mjs';
@@ -11,7 +12,7 @@ const checks = new Map();
 const inFlight = new Map();
 function retailCatalogue() {
   if (!catalogue) {
-    const dir = process.env.POKELANDIA_DATA || root + 'data';
+    const dir = env('DATA') || root + 'data';
     catalogue = readData(join(dir, 'catalog.json.gz'));
     if (existsSync(join(dir, 'collector.json.gz'))) {
       const extra = readData(join(dir, 'collector.json.gz'));

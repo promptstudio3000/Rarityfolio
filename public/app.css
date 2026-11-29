@@ -1,4 +1,4 @@
-/* Pokelandia · application styles. Tokens live in tokens.css. Mobile first:
+/* Rarityfolio · application styles. Tokens live in tokens.css. Mobile first:
    <768 phone (drawer + tab bar) · 768–1099 tablet (icon rail) · ≥1100 desktop (sidebar). */
 
 /* ============ 1 · Base ============ */
@@ -7265,6 +7265,25 @@ button.nav-label:hover {
   border-radius: 3px 3px 0 0;
   background: var(--grad);
 }
+/* ⋯ after the tabs: the section's other screens in a sheet (app.js sectionMore). */
+.section-tabs .section-more {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.section-tabs .section-more:hover {
+  color: var(--text);
+}
+.section-more-list .row.is-active .row-title {
+  color: var(--accent, var(--text));
+}
 @media (min-width: 768px) {
   .section-tabs {
     margin: 0 0 var(--s-5);
@@ -7480,4 +7499,43 @@ button.nav-label:hover {
   body:not(.nav-rail) .nav-item.is-active + .nav-sub {
     display: block;
   }
+}
+
+/* ---------- Market safety: report sheet and moderation queue (public/v2-safety.js) ---------- */
+.safety-reasons .choice span {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+}
+.mod-snap {
+  margin: 0 0 var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-2, var(--surface));
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.mod-tags {
+  flex-wrap: wrap;
+  margin-bottom: var(--s-2);
+}
+.mod-tags .chip {
+  white-space: normal;
+  height: auto;
+}
+.safety-sheet .row {
+  width: 100%;
+  text-align: left;
+}
+.safety-head,
+.page-actions:has(.safety-more) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1, 4px);
 }

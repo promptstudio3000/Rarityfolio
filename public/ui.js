@@ -1,4 +1,4 @@
-// Pokelandia UI kit. Every view builds its HTML from these helpers so sizes,
+// Rarityfolio UI kit. Every view builds its HTML from these helpers so sizes,
 // spacing and states stay identical across screens (see design/DESIGN-SYSTEM.md).
 import { summaryPrice } from './price-view.js';
 
@@ -180,6 +180,7 @@ const icons = {
   upload: 'M12 15V4 M7.5 8.5 12 4l4.5 4.5 M4 19.5h16',
   external: 'M14 4h6v6 M20 4l-8.5 8.5 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  shield: 'M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z M9 12l2 2 4-4',
   eyeoff:
     'M3 3l18 18 M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.9 3.7 M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.2 M9.9 9.9a3 3 0 0 0 4.2 4.2',
   bell: 'M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z M10 21h4',
@@ -230,7 +231,7 @@ export async function api(path, data, opts = {}) {
   let res, json;
   try {
     // Japanese cards switched on in this browser: the server then includes them everywhere.
-    const lang = jpOn() ? { 'X-Pokelandia-Jp': '1' } : {};
+    const lang = { ...(jpOn() ? { 'X-Pokelandia-Jp': '1' } : {}), ...spaceLink.headers };
     res = await fetch('/api/' + path, {
       method: data === undefined ? 'GET' : 'POST',
       ...(data === undefined
@@ -306,6 +307,17 @@ const errors = {
     'Session expired. Reload the app.',
   ],
   request_failed: ['Server neodpověděl.', 'The server did not respond.'],
+  // Own collections (server/collections*.mjs).
+  storage_full: ['Místo na fotky je plné. Smaž některé fotky nebo napiš správci.', 'Photo storage is full. Delete some photos or contact the admin.'],
+  too_many_photos: ['Předmět už má 12 fotek.', 'The item already has 12 photos.'],
+  field_exists: ['Podobné pole už ve sbírce je.', 'A similar field already exists.'],
+  field_type_locked: ['Pole už obsahuje data, typ změnit nejde. Přidej nové pole.', 'The field holds data; its type cannot change. Add a new field.'],
+  options_required: ['Zadej aspoň jednu možnost.', 'Enter at least one option.'],
+  confirm_name: ['Název nesouhlasí, sbírka zůstala.', 'The name does not match; nothing was deleted.'],
+  collection_not_found: ['Sbírka neexistuje.', 'Collection not found.'],
+  item_not_found: ['Předmět neexistuje.', 'Item not found.'],
+  too_many_collections: ['Víc sbírek už založit nejde.', 'No more collections can be created.'],
+  invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
 };
 export const message = (err) =>
   errors[err.message]
@@ -581,7 +593,11 @@ export function route() {
   const [name = 'dashboard', qs = ''] = location.hash.slice(1).split('?');
   return { name: name || 'dashboard', q: Object.fromEntries(new URLSearchParams(qs)) };
 }
+// The active collection (collections.js): links carry ?sp=<key> while it is not Pokémon, and API
+// requests of a card game carry its X-Collector-Game header.
+export const spaceLink = { sp: '', headers: {} };
 export function href(name, q = {}) {
+  if (spaceLink.sp && q.sp === undefined) q = { ...q, sp: spaceLink.sp };
   const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '' && v != null));
   return '#' + name + (params.size ? '?' + params : '');
 }

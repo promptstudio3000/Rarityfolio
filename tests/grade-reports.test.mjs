@@ -1,12 +1,13 @@
 // AI grading G1 · saved centering measurements (server/v2/grade-reports.mjs).
 import { test, before, after } from 'node:test';
+import './fx-clock.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-grade-report-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 copyFileSync(new URL('../data/grading-prices.json', import.meta.url), join(dir, 'grading-prices.json'));
 const { db, one, run } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');

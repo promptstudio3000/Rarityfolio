@@ -50,7 +50,7 @@ export function createOfferFinder(fetchImpl = fetch) {
   const text = async (url) => {
     const r = await fetchImpl(url, {
       redirect: 'error',
-      headers: { 'User-Agent': 'Pokelandia/1.0 (Pokémon card prices)' },
+      headers: { 'User-Agent': 'Rarityfolio/1.0 (Pokémon card prices)' },
       signal: AbortSignal.timeout(12000),
     });
     if (!r.ok) throw Error('Cardpeak HTTP ' + r.status);

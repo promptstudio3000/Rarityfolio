@@ -1,5 +1,5 @@
 {
-  "name": "pokelandia",
+  "name": "rarityfolio",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,14 @@
     "start": "node server/main.mjs",
     "dev": "node --watch server/main.mjs",
     "test": "node --test tests/*.test.mjs",
-    "backup": "node scripts/manage.mjs backup"
+    "backup": "node scripts/manage.mjs backup",
+    "ios:web": "node ios/scripts/build-web.mjs",
+    "ios:sync": "node ios/scripts/build-web.mjs && cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
   }
 }

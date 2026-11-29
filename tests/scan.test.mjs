@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'poke-scan-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 writeFileSync(join(dir, 'set-totals.json'), JSON.stringify({ totals: { 'sc-a': 102, 'sc-b': 130, 'sc-pal': 193, 'sc-mew': 165, 'sc-tg': 30 } }));
 const { importRows, upsertSet } = await import('../server/importer.mjs');
 const { readNumbers, readCodes, identify, nameScore } = await import('../server/scan.mjs');

@@ -1,5 +1,6 @@
 // API of the V2 collector edition, mounted at /api/v2/*. V1 endpoints stay unchanged;
 // V2 keeps calling them for everything it does not extend.
+import { env } from '../env.mjs';
 import { readFileSync } from 'node:fs';
 import { one, fail, root } from '../db.mjs';
 import { profile } from '../auth.mjs';
@@ -26,6 +27,9 @@ import './trade-escrow.mjs';
 import '../near-testnet.mjs';
 import './grade-ai.mjs';
 import './grade-batch.mjs';
+import './safety.mjs';
+import '../collections.mjs';
+import '../collections-media.mjs';
 import { runPush } from './notify.mjs';
 
 let release = null;
@@ -39,7 +43,7 @@ register({
   'GET health': {
     auth: 'none',
     fn: () => ({
-      app: 'Pokelandia',
+      app: 'Rarityfolio',
       edition: 'v2',
       release: release?.id || 'dev',
       schema: Number(one('PRAGMA user_version').user_version),
@@ -48,7 +52,7 @@ register({
 });
 
 // Outgoing notifications run next to V1's wishlist checks (every 5 minutes) in production.
-if (process.env.NODE_ENV === 'production' && process.env.POKELANDIA_V2 !== 'off') {
+if (process.env.NODE_ENV === 'production' && env('V2') !== 'off') {
   setTimeout(() => runPush().catch(console.error), 120000).unref();
   setInterval(() => runPush().catch(console.error), 300000).unref();
 }

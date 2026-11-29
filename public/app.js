@@ -68,6 +68,10 @@ import {
   adminView,
 } from './features.js';
 
+import {
+  activeSpace, can, syncSpace, restoreSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
+} from './collections.js';
+
 const $ = (s, root = document) => root.querySelector(s);
 const desktop = () => matchMedia('(min-width: 1100px)').matches;
 
@@ -79,10 +83,18 @@ let ext = {};
 /* ---------------- Navigation model ---------------- */
 // The sidebar holds a few sections; the related screens of a section are tabs at the top of
 // its pages (sectionTabs). The collector's own things come first, browsing and the market after.
-// A section: { key, icon, name, tabs: [[route, tab label]], badge? }. Its link opens the first tab.
+// A section: { key, icon, name, tabs: [[route, tab label]], more?: [[route, label]], badge? }. Its
+// link opens the first tab. At most four tabs show at the top of a page; the screens in `more`
+// (tools and less used views) open from the ⋯ button after them (sectionMore).
+// A tab or section may name the capability it needs as a third element / `cap` (collections.js):
+// the active collection shows only what it can do. Pokémon can do everything.
 function navSections() {
+  // An own collection (odznaky, pohlednice…) has its own short navigation (collections.js).
+  const own = spaceSections();
+  if (own) return own;
   const u = state.user || {};
-  const tabs = (list) => list.filter(Boolean);
+  const tabs = (list) => list.filter((x) => x && (!x[2] || can(x[2]))).map(([k, text]) => [k, text]);
+  const sec = (s) => (s && (!s.cap || can(s.cap)) && s.tabs.length ? s : null);
   return [
     [
       { key: 'dashboard', icon: 'home', name: t('Přehled', 'Overview'), tabs: [['dashboard']] },
@@ -92,50 +104,58 @@ function navSections() {
         name: t('Sbírka', 'Collection'),
         tabs: tabs([
           // Owned and missing side by side: the first two tabs switch between them.
-          ['collection', t('Vlastním', 'Owned')],
-          ['missing', t('Chybí mi', 'Missing')],
-          ['v2-goals', t('Cíle', 'Goals')],
-          ['v2-value', t('Hodnota', 'Value')],
-          ['v2-copies', t('Kusy', 'Copies')],
-          ['v2-binder', 'Binder'],
-          ['v2-import', t('Import', 'Import')],
-          u.externalProfile ? ['unidentified', t('K přiřazení', 'To assign')] : null,
+          ['collection', t('Vlastním', 'Owned'), 'owned'],
+          ['missing', t('Chybí mi', 'Missing'), 'missing'],
+          ['v2-value', t('Hodnota', 'Value'), 'value'],
+        ]),
+        more: tabs([
+          ['v2-goals', t('Cíle', 'Goals'), 'goals'],
+          ['v2-copies', t('Kusy', 'Copies'), 'copies'],
+          ['v2-binder', 'Binder', 'binder'],
+          ['v2-import', t('Import', 'Import'), 'import'],
+          u.externalProfile ? ['unidentified', t('K přiřazení', 'To assign'), 'owned'] : null,
         ]),
       },
-      { key: 'scanner', icon: 'scan', name: t('Skener', 'Scanner'), tabs: [['scanner']] },
-      { key: 'grades', icon: 'award', name: 'Grading', tabs: [['grades']] },
-      {
+      sec({ key: 'scanner', icon: 'scan', name: t('Skener', 'Scanner'), cap: 'scan', tabs: [['scanner']] }),
+      sec({ key: 'grades', icon: 'award', name: 'Grading', cap: 'grading', tabs: [['grades']] }),
+      sec({
         key: 'market',
         icon: 'trade',
         name: 'Market',
         badge: true,
+        cap: 'market',
+        // Four views of the market (Nabídky, Výměny, Hlídám, Obchody). Products and pull rates
+        // are catalogue screens, the own public profile lives under Profile.
         tabs: tabs([
-          ['trade', t('Nabídky a výměny', 'Offers & trades')],
-          ['wishlist', 'Wishlist'],
-          ['radar', 'Radar'],
-          ['products', t('Produkty', 'Products')],
-          ['v2-packs', t('Balíčky', 'Pull rates')],
-          u.member ? ['collector', t('Můj profil', 'My profile')] : null,
+          ['trade', t('Nabídky', 'Offers'), 'trades'],
+          ['v2-trades', t('Výměny', 'Trades'), 'trades'],
+          ['wishlist', t('Hlídám', 'Watching'), 'wishlist'],
+          ['v2-shops', t('Obchody', 'Shops'), 'market'],
         ]),
-      },
-    ],
+      }),
+    ].filter(Boolean),
     [
-      {
+      sec({
         key: 'sets',
         icon: 'layers',
         name: t('Katalog', 'Catalogue'),
+        cap: 'catalog',
         tabs: tabs([
           ['sets', t('Edice', 'Expansions')],
           ['cards', t('Karty', 'Cards')],
-          ['v2-dex', 'Pokédex'],
-          // Japanese cards appear only once switched on in Profile → Settings (ui.js jpOn).
-          jpOn() ? ['v2-jp', t('Japonské', 'Japanese')] : null,
-          ['history', t('Časová osa', 'Timeline')],
-          ['v2-calendar', t('Kalendář', 'Calendar')],
-          ['v2-artists', t('Ilustrátoři', 'Illustrators')],
-          ['v2-search', t('Jazyky', 'Languages')],
+          ['products', t('Produkty', 'Products'), 'products'],
         ]),
-      },
+        more: tabs([
+          ['v2-packs', t('Balíčky', 'Pull rates'), 'packs'],
+          ['v2-dex', 'Pokédex', 'pokedex'],
+          // Japanese cards appear only once switched on in Profile → Settings (ui.js jpOn).
+          jpOn() ? ['v2-jp', t('Japonské', 'Japanese'), 'jp'] : null,
+          ['history', t('Časová osa', 'Timeline'), 'timeline'],
+          ['v2-calendar', t('Kalendář', 'Calendar'), 'calendar'],
+          ['v2-artists', t('Ilustrátoři', 'Illustrators'), 'artists'],
+          ['v2-search', t('Jazyky', 'Languages'), 'languages'],
+        ]),
+      }),
       u.admin
         ? {
             key: 'admin',
@@ -144,14 +164,26 @@ function navSections() {
             tabs: [
               ['admin', t('Katalog', 'Catalogue')],
               ['v2-requests', t('Návrhy tisků', 'Printing reports')],
+              ['v2-moderation', t('Moderace', 'Moderation')],
             ],
           }
         : null,
     ].filter(Boolean),
   ];
 }
+/** Screens only some collections have (detail screens included): the capability they need. */
+const ROUTE_NEEDS = {
+  'v2-dex': 'pokedex', 'v2-species': 'pokedex', 'v2-jp': 'jp', 'v2-jp-set': 'jp', history: 'timeline',
+  'v2-calendar': 'calendar', 'v2-artists': 'artists', 'v2-artist': 'artists', 'v2-search': 'languages',
+  'v2-packs': 'packs', radar: 'radar', products: 'products', 'v2-goals': 'goals', 'v2-goal': 'goals',
+  grades: 'grading', scanner: 'scan', trade: 'trades', 'v2-trades': 'trades', 'v2-shops': 'market', wishlist: 'wishlist', 'v2-binder': 'binder',
+  'v2-copies': 'copies', 'v2-value': 'value', 'v2-import': 'import', missing: 'missing', collection: 'owned',
+  sets: 'catalog', cards: 'catalog',
+};
+/** All screens of a section: its tabs, then the ones behind ⋯. */
+const screensOf = (s) => [...s.tabs, ...(s.more || [])];
 /** The section a navigation entry (route key) belongs to. */
-const sectionOf = (key) => navSections().flat().find((s) => s.tabs.some(([k]) => k === key));
+const sectionOf = (key) => navSections().flat().find((s) => screensOf(s).some(([k]) => k === key));
 // Owned and Missing are two views of the same collection: the chosen set or series, the search
 // text and the variant/rarity filters stay when switching between them (page, sort and binder
 // belong to one view only).
@@ -166,12 +198,14 @@ function sectionTabs(route_) {
   if (isDetail(route_) || route_.name === 'card') return '';
   const key = activeKey(route_.name, route_.q),
     sec = sectionOf(key);
-  if (!sec || sec.tabs.length < 2) return '';
+  if (!sec || screensOf(sec).length < 2) return '';
+  // A screen from ⋯ is open: it shows as the last tab, highlighted, so the bar says where you are.
+  const extra = sec.more?.find(([k]) => k === key);
   return (
     '<nav class="section-tabs" aria-label="' +
     e(sec.name) +
     '">' +
-    sec.tabs
+    [...sec.tabs, ...(extra ? [extra] : [])]
       .map(([k, text]) =>
         anchor(
           k,
@@ -185,12 +219,35 @@ function sectionTabs(route_) {
         ),
       )
       .join('') +
+    (sec.more?.length
+      ? '<button type="button" class="section-more" data-action="section-more" data-section="' +
+        e(sec.key) +
+        '" aria-haspopup="dialog" aria-label="' +
+        e(t('Další v sekci ', 'More in ') + sec.name) +
+        '">' +
+        icon('dots', 20) +
+        '</button>'
+      : '') +
     '</nav>'
+  );
+}
+/** The ⋯ sheet of a section: the screens that are not tabs. */
+function sectionMore(key) {
+  const sec = navSections().flat().find((s) => s.key === key);
+  if (!sec?.more?.length) return;
+  const cur = activeKey(route().name, route().q);
+  modal(
+    '<nav class="list section-more-list">' +
+      sec.more
+        .map(([k, text]) => anchor(k, {}, '<span class="row-main"><span class="row-title">' + e(text) + '</span></span>' + icon('right', 18), 'row' + (k === cur ? ' is-active' : ''), k === cur ? 'aria-current="page"' : ''))
+        .join('') +
+      '</nav>',
+    { title: sec.name },
   );
 }
 /** Which navigation entry represents the current route. */
 function activeKey(name, q) {
-  const own = ext.activeKey?.(name, q);
+  const own = spaceActiveKey(name) || ext.activeKey?.(name, q);
   if (own) return own;
   if (name === 'cards' && q.set) return 'sets';
   if (name === 'card') return state.lastNav || 'cards';
@@ -220,7 +277,7 @@ const themeName = () =>
 let shellKey = '';
 function ensureShell() {
   const u = state.user;
-  const key = [state.lang, u.id, u.member, u.admin, !!u.externalProfile, u.handle, jpOn()].join('|');
+  const key = [state.lang, u.id, u.member, u.admin, !!u.externalProfile, u.handle, jpOn(), activeSpace().key].join('|');
   if (key === shellKey && $('.app')) return;
   shellKey = key;
   document.body.classList.remove('auth-page');
@@ -246,8 +303,8 @@ function ensureShell() {
             ) +
             // The section's screens right under it (full sidebar and the phone menu): one click to
             // any screen, and a desktop sidebar that is more than a few lonely icons.
-            (s.tabs.length > 1
-              ? '<div class="nav-sub">' + s.tabs.map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
+            (screensOf(s).length > 1
+              ? '<div class="nav-sub">' + screensOf(s).map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
               : ''),
           )
           .join('') +
@@ -259,7 +316,9 @@ function ensureShell() {
   $('#shell').innerHTML =
     '<div class="app"><aside class="sidebar" id="app-navigation" aria-label="' +
     t('Hlavní navigace', 'Main navigation') +
-    '"><div class="sidebar-head"><a class="brand" href="#dashboard" aria-label="Pokelandia"><img src="/assets/mark.svg?jiskra=2" alt=""><b>Poke<span>landia</span></b></a>' +
+    '"><div class="sidebar-head">' +
+    // The logo switches collections (collections.js): mark, collection name and ▾.
+    switcherButton('side') +
     iconAction('rail', 'panel', t('Sbalit panel', 'Collapse sidebar'), 'rail-toggle sm') +
     iconAction('menu', 'x', t('Zavřít menu', 'Close menu'), 'drawer-close sm') +
     '</div><nav class="nav">' +
@@ -281,11 +340,11 @@ function ensureShell() {
       'data-nav="profile" aria-label="' + e((u.member ? u.handle + ' · ' : '') + t('Profil a nastavení', 'Profile & settings')) + '"',
     ) +
     '</div></aside><div class="scrim" data-action="menu"></div><div class="workspace"><header class="topbar">' +
-    '<a class="brand" href="#dashboard" aria-label="Pokelandia"><img src="/assets/mark.svg?jiskra=2" alt=""></a>' +
+    switcherButton('top') +
     '<button type="button" class="search-trigger" data-action="search" aria-haspopup="dialog">' +
     icon('search', 18) +
     '<span>' +
-    t('Hledat kartu, číslo nebo edici', 'Search card, number or set') +
+    (isOwn() ? t('Hledat ve sbírce', 'Search the collection') : t('Hledat kartu, číslo nebo edici', 'Search card, number or set')) +
     '</span><kbd>/</kbd></button><div class="topbar-actions">' +
     action('language', icon('globe', 18) + (state.lang === 'en' ? 'EN' : 'CS'), 'icon-btn lang', 'aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
     iconAction('theme', themeIcon(), themeName(), 'theme') +
@@ -295,8 +354,14 @@ function ensureShell() {
     '">' +
     tab('dashboard', 'home', t('Přehled', 'Home')) +
     tab('collection', 'binder', t('Sbírka', 'Collection')) +
-    anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"') +
-    anchor('trade', {}, icon('trade', 22) + '<span>Market</span>', 'tab', 'data-tab="market"') +
+    (isOwn()
+      ? anchor('c-edit', {}, '<span class="fab">' + icon('plus', 26) + '</span><span>' + t('Přidat', 'Add') + '</span>', 'tab-fab', 'data-tab="scanner"')
+      : anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
+    // Always five places: the fourth is Market where the collection has one, else its wanted list
+    // (F1b), so the bar never changes shape.
+    (can('market')
+      ? anchor('trade', {}, icon('trade', 22) + '<span>Market</span>', 'tab', 'data-tab="market"')
+      : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
     '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
     icon('menu', 22) +
     '<span>' +
@@ -450,13 +515,21 @@ async function render(soft = false) {
     document.body.classList.add('auth-page');
     shellKey = '';
     $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
-    document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Pokelandia';
-    setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
+    document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Rarityfolio';
+    // Focus the first field only with a mouse or trackpad: on a phone the keyboard would open by
+    // itself and cover "Continue without an account".
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
     return;
   }
   if (u.member && (name === 'login' || name === 'register')) {
     history.replaceState(null, '', '#profile');
     return render();
+  }
+  syncSpace(q);
+  // A screen the collection does not have (an old link, Pokédex in Magic…) opens its overview.
+  if ((ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) || misplaced(name)) {
+    history.replaceState(history.state, '', href('dashboard'));
+    return render(soft);
   }
   ensureShell();
   syncShell(name, q);
@@ -495,6 +568,7 @@ async function render(soft = false) {
     sourceInventory: () => sourceInventoryView(q),
     admin: adminView,
     ...(ext.views?.(q) || {}),
+    ...spaceViews(q),
   };
   try {
     const html = await (views[name] || home)();
@@ -539,7 +613,7 @@ async function render(soft = false) {
       state.bump = null;
     }
     main.setAttribute('aria-busy', 'false');
-    document.title = (main.querySelector('h1')?.textContent || 'Pokelandia') + ' · Pokelandia';
+    document.title = (main.querySelector('h1')?.textContent || 'Rarityfolio') + ' · Rarityfolio';
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
@@ -596,6 +670,10 @@ async function boot() {
     state.wishCount = (await api('wish-count')).unread;
     if (!state.user.member && !localStore('poke-guest') && !location.hash)
       history.replaceState(null, '', '#login');
+    else {
+      await loadSpaces();
+      restoreSpace();
+    }
     await render();
   } catch {
     document.body.classList.add('auth-page');
@@ -631,6 +709,12 @@ function remember(q) {
   localStore('poke-recent', JSON.stringify([q, ...recent().filter((x) => x !== q)].slice(0, 6)));
 }
 function openSearch() {
+  // An own collection searches its items on its Items screen.
+  if (isOwn()) {
+    if (route().name !== 'c-items') location.hash = href('c-items');
+    setTimeout(() => document.querySelector('.c-filters [name=q]')?.focus(), route().name === 'c-items' ? 0 : 400);
+    return;
+  }
   const d = $('#search');
   d.setAttribute('aria-label', t('Hledat', 'Search'));
   d.innerHTML =
@@ -1005,6 +1089,8 @@ async function clicked(btn) {
     }
     case 'close':
       return close();
+    case 'section-more':
+      return sectionMore(btn.dataset.section);
     case 'reload':
       return render();
     case 'reconnect':
@@ -1146,7 +1232,7 @@ async function clicked(btn) {
       }
       return;
     case 'export':
-      download('Pokelandia-inventory.json', JSON.stringify(await api('inventory'), null, 2));
+      download('Rarityfolio-inventory.json', JSON.stringify(await api('inventory'), null, 2));
       return toast(t('Inventář stažen', 'Inventory downloaded'));
     case 'logout':
       await api('logout', {});

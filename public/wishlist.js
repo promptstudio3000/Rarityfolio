@@ -63,6 +63,21 @@ function deal(r) {
   );
 }
 
+/**
+ * Market → Hlídám: the wishlist (suggestions, the list, deals) and the price radar as one segment.
+ * tab is the wishlist tab, or 'radar' on the Radar page (features.js radarView).
+ */
+export function watchTabs(tab, d = {}) {
+  return segmented(
+    [
+      ['wishlist', { tab: 'suggest' }, t('Návrhy', 'Suggestions'), tab === 'suggest'],
+      ['wishlist', { tab: 'watch' }, t('Seznam', 'List'), tab === 'watch', d.watching],
+      ['wishlist', { tab: 'alerts' }, t('Výhodné', 'Deals'), tab === 'alerts', d.alerts?.length],
+      ['radar', {}, t('Ceny', 'Prices'), tab === 'radar'],
+    ],
+    t('Hlídám', 'Watching'),
+  );
+}
 export async function wishView(q) {
   let d = await api('wishlist?' + new URLSearchParams(q)),
     tab = q.tab || 'suggest';
@@ -73,20 +88,7 @@ export async function wishView(q) {
     d = await api('wishlist?' + new URLSearchParams(q));
   }
   const head =
-    pageHead({
-      title: 'Wishlist',
-      hint: ['wishlist', t('Hlídáme výhodné nabídky na tisky, které ti chybí.', 'We watch for good deals on printings you are missing.')],
-    }) +
-    '<div style="margin-bottom:16px">' +
-    segmented(
-      [
-        ['wishlist', { tab: 'suggest' }, t('Návrhy', 'Suggestions'), tab === 'suggest'],
-        ['wishlist', { tab: 'watch' }, t('Hlídám', 'Watching'), tab === 'watch', d.watching],
-        ['wishlist', { tab: 'alerts' }, t('Nabídky', 'Deals'), tab === 'alerts', d.alerts.length],
-      ],
-      'Wishlist',
-    ) +
-    '</div>';
+    pageHead({ title: t('Hlídám', 'Watching') }) + '<div style="margin-bottom:16px">' + watchTabs(tab, d) + '</div>';
   if (tab === 'alerts')
     return (
       head +

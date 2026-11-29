@@ -20,7 +20,7 @@ const outDir = root + 'public/assets/set-symbols/';
 const manifestPath = root + 'data/set-symbols.json';
 const refresh = process.argv.includes('--refresh');
 const api = 'https://api.tcgdex.net/v2/en/sets/';
-const headers = { 'User-Agent': 'pokelandia-catalog-builder', Accept: 'application/json' };
+const headers = { 'User-Agent': 'rarityfolio-catalog-builder', Accept: 'application/json' };
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 const catalog = JSON.parse(gunzipSync(readFileSync(root + 'data/catalog.json.gz')));

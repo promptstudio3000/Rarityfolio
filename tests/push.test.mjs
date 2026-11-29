@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { browserKeys, decrypt } from './push-helpers.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'poke-push-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 writeFileSync(
   join(dir, 'calendar.json'),
   JSON.stringify({
@@ -27,7 +27,7 @@ const { runPush, vapid, deviceLabel, transport } = await import('../server/v2/no
 const { deliver } = await import('../server/v2/webpush.mjs');
 
 const src = 'https://example.test/fixture';
-const req = { headers: { host: 'pokelandia.test', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' } };
+const req = { headers: { host: 'rarityfolio.test', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' } };
 const call = (key, u, b = {}) => routes.get(key).fn({ u, b, q: {}, req });
 let u, other, phone;
 // A fake push service: records what would be posted and answers with `status`.
@@ -93,7 +93,7 @@ test('subscribing stores the device, validates the endpoint and keeps one VAPID 
   assert.equal(s.devices.length, 1);
   assert.deepEqual(s.devices[0].topics, ['wish', 'release']);
   assert.equal(s.devices[0].agent, 'iOS · Safari');
-  assert.equal(one('SELECT subject FROM push_subscriptions').subject, 'https://pokelandia.test');
+  assert.equal(one('SELECT subject FROM push_subscriptions').subject, 'https://rarityfolio.test');
   // Same endpoint again updates the row instead of adding one.
   call('POST push-subscribe', u, { endpoint: 'https://web.push.apple.com/phone', keys: phone.sub, topics: ['wish', 'release'], lang: 'cs' });
   assert.equal(all('SELECT * FROM push_subscriptions').length, 1);

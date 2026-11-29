@@ -1061,9 +1061,9 @@ function resultHtml() {
     '<div class="gw-slab"><div class="gw-slab-label"><span class="gw-slab-name"><b>' +
     e(c?.name || t('Tvoje karta', 'Your card')) +
     '</b><small>' +
-    e(c ? [c.set_name || c.set?.name, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') : t('odhad Pokelandie', 'Pokelandia estimate')) +
+    e(c ? [c.set_name || c.set?.name, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') : t('odhad Rarityfolia', 'Rarityfolio estimate')) +
     '</small><small class="gw-slab-brand">' +
-    e(t('Odhad Pokelandie', 'Pokelandia estimate')) +
+    e(t('Odhad Rarityfolia', 'Rarityfolio estimate')) +
     '</small></span><span class="gw-slab-grade"><small>' +
     e(psaWord(likely.grade) || 'PSA') +
     '</small><b data-gw-count="' +
@@ -1161,8 +1161,8 @@ function resultHtml() {
     '</div></details><p class="gw-fine">' +
     e(
       t(
-        'Odhad Pokelandie, ne známka grading firmy. S PSA ani dalšími firmami nejsme spojeni. AI jen hlásí vady, známku počítá Pokelandia podle tabulek firem.',
-        'A Pokelandia estimate, not a grade from a grading company. We are not affiliated with PSA or the others. The AI only reports defects; Pokelandia computes the grade from the companies’ tables.',
+        'Odhad Rarityfolia, ne známka grading firmy. S PSA ani dalšími firmami nejsme spojeni. AI jen hlásí vady, známku počítá Rarityfolio podle tabulek firem.',
+        'A Rarityfolio estimate, not a grade from a grading company. We are not affiliated with PSA or the others. The AI only reports defects; Rarityfolio computes the grade from the companies’ tables.',
       ),
     ) +
     '</p></div>'

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cardOriginsView } from '../public/card-origins.js';
 
-const tmp = mkdtempSync(join(tmpdir(),'pokelandia-card-origins-'));
-process.env.POKELANDIA_DB = join(tmp,'test.sqlite');
+const tmp = mkdtempSync(join(tmpdir(),'rarityfolio-card-origins-'));
+process.env.RARITYFOLIO_DB = join(tmp,'test.sqlite');
 const {run,db} = await import('../server/db.mjs');
 const {cardOrigins} = await import('../server/card-origins.mjs');
 after(()=>{db.close();rmSync(tmp,{recursive:true,force:true});});

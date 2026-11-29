@@ -1,0 +1,30 @@
+[Unit]
+Description=Rarityfolio collection server
+After=network-online.target
+
+[Service]
+User=rarityfolio
+Group=rarityfolio
+StateDirectory=rarityfolio
+StateDirectoryMode=0700
+WorkingDirectory=/opt/ps3000/apps/rarityfolio/current
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=4397
+Environment=RARITYFOLIO_HTTPS=1
+Environment=RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite
+# Scanner service of this install (deploy/scan-service, SCAN_PORT=4399), apart from the old Pokelandia one on 4389.
+Environment=RARITYFOLIO_SCAN_SERVICE=http://127.0.0.1:4399
+# Secrets kept outside releases (root-owned, mode 600), e.g. OLLAMA_API_KEY for the scanner AI.
+EnvironmentFile=-/etc/rarityfolio/secrets.env
+ExecStart=/usr/local/bin/node server/main.mjs
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
