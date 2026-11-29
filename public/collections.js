@@ -55,8 +55,8 @@ registerSpace({
   caps: POKEMON_CAPS,
 });
 // Magic: The Gathering (design §12, server/mtg-catalogue.mjs): catalogue from Scryfall, Cardmarket
-// prices, import from ManaBox/Moxfield. The scanner's text reader is Pokémon's only for now, so no
-// scan yet. The server loads the catalogue with RARITYFOLIO_GAMES=mtg.
+// prices, import from ManaBox/Moxfield, the scanner's text reader (server/mtg-scan.mjs: set code,
+// number and name). The server loads the catalogue with RARITYFOLIO_GAMES=mtg.
 registerSpace({
   key: 'mtg',
   kind: 'tcg',
@@ -67,7 +67,7 @@ registerSpace({
   mark: 'cards',
   noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
   caps: {
-    owned: true, missing: true, value: true, copies: true, binder: true, import: true,
+    owned: true, missing: true, value: true, copies: true, binder: true, import: true, scan: true,
     grading: true,
     market: true, trades: true, wishlist: true,
     catalog: true,

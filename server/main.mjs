@@ -15,6 +15,7 @@ import {
   albumFor,
   quantity,
   changeQuantity,
+  activeGame,
 } from './db.mjs';
 import {
   current,
@@ -34,6 +35,7 @@ import { wishlist, decide, checkWishes } from './wishlist.mjs';
 import { packView, packAction } from './packs.mjs';
 import { unidentified, assignSource, sourceItem } from './identification.mjs';
 import { scanCandidates, identify, scanCard } from './scan.mjs';
+import { identifyMtg, scanMtgCandidates } from './mtg-scan.mjs';
 import { aiScan, aiPrinting, aiEnabled } from './scan-ai.mjs';
 import { scanMatch, scanFrame, matchHealthy } from './scan-match.mjs';
 import { historyPokemon } from './history.mjs';
@@ -249,9 +251,14 @@ async function api(req, res, path, q) {
       cached: !!market.value?.cached && !retail.value,
     };
   }
-  if (post && path === 'scan') return scanCandidates(b.text, { set: b.set, series: b.series });
+  // Magic has a text reader of its own (server/mtg-scan.mjs); the image model and the AI
+  // reading know Pokémon only, so in Magic they report unavailable and the scanner reads text.
+  const magic = activeGame() === 'mtg';
+  if (post && path === 'scan') return (magic ? scanMtgCandidates : scanCandidates)(b.text, { set: b.set, series: b.series });
   // Device OCR result → { certain, candidates, read }; the AI routes are for members only.
-  if (post && path === 'identify') return identify(b.text, {}, { set: b.set || '', series: b.series || '' });
+  if (post && path === 'identify') return (magic ? identifyMtg : identify)(b.text, {}, { set: b.set || '', series: b.series || '' });
+  if (magic && path === 'scan-match') return post ? fail('scan_model_unavailable', 503) : { enabled: false };
+  if (magic && (path === 'scan-ai' || path === 'scan-printing')) return post ? fail('scan_ai_unavailable', 503) : { enabled: false, consent: hasAiConsent(u) };
   // AI recognition needs the member's consent (account/ai-consent); without it the scanner uses OCR only.
   if (!post && path === 'scan-ai') return { enabled: aiEnabled() && !!user.password && hasAiConsent(u), consent: hasAiConsent(u) };
   // The visual model (deploy/scan-service): every signed-in session; guests are rate-limited by IP.
