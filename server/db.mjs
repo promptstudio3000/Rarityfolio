@@ -20,10 +20,34 @@ migrate(db);
 // Japanese cards (ids "ja-…", server/jp-catalogue.mjs) are switched on per device; a request
 // runs inside withLanguages() and lang_hidden(id) tells queries to leave them out. Outside a
 // request (background jobs, direct calls in tests) they count as switched off.
+// Other card games share the catalogue tables with an id prefix ("mtg-…", server/mtg-catalogue.mjs).
+// The request's game (header X-Collector-Game, Pokémon without it) hides every other game's sets,
+// cards and printings through the same lang_hidden(id), so queries that already leave out Japanese
+// cards also stay inside the active game. Outside a request the game is Pokémon.
+export const GAMES = ['pokemon', 'mtg'];
+const PREFIX = { mtg: 'mtg-' };
+/** The game of a set, card or printing id: its prefix, Pokémon without one. */
+export const gameOf = (id) => (typeof id === 'string' && id.startsWith(PREFIX.mtg) ? 'mtg' : 'pokemon');
 const languages = new AsyncLocalStorage();
-export const withLanguages = (jp, fn) => languages.run({ jp: !!jp }, fn);
+export const withLanguages = (jp, fn, game = 'pokemon') =>
+  languages.run({ jp: !!jp, game: GAMES.includes(game) ? game : 'pokemon' }, fn);
 export const jpShown = () => languages.getStore()?.jp === true;
-db.function('lang_hidden', { deterministic: false }, (id) => (typeof id === 'string' && id.startsWith('ja-') && !jpShown() ? 1 : 0));
+export const activeGame = () => languages.getStore()?.game || 'pokemon';
+db.function('lang_hidden', { deterministic: false }, (id) =>
+  typeof id !== 'string' ? 0 : gameOf(id) !== activeGame() ? 1 : id.startsWith('ja-') && !jpShown() ? 1 : 0,
+);
+db.function('game_of', { deterministic: true }, (id) => gameOf(id));
+db.function('active_game', { deterministic: false }, () => activeGame());
+/**
+ * lang_hidden(col)=0 as plain SQL, for the catalogue's hot queries: a JavaScript function called on
+ * every row of a 150k-row scan costs ~25 ms. The unary + keeps SQLite off the id index, which is
+ * slower than a scan when a whole game matches. The SQL text differs per game and switch, so each
+ * variant is its own cached statement.
+ */
+export const catalogVisible = (col) =>
+  activeGame() === 'mtg'
+    ? `+${col} GLOB 'mtg-*'`
+    : `+${col} NOT GLOB 'mtg-*'` + (jpShown() ? '' : ` AND +${col} NOT GLOB 'ja-*'`);
 const statements = new Map();
 const MAX_STATEMENTS = 500;
 function statement(sql) {
