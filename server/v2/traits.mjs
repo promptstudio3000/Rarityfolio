@@ -1,11 +1,12 @@
 // Lazily loaded reference data shared by V2 features: card traits (Pokédex numbers,
 // illustrators, Cardmarket IDs) and TCGplayer product IDs per printing.
+import { env } from '../env.mjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from '../db.mjs';
 import { readData } from '../importer.mjs';
 
-const dataDir = () => process.env.POKELANDIA_DATA || root + 'data';
+const dataDir = () => env('DATA') || root + 'data';
 const cache = new Map();
 function load(name, file, build) {
   const path = join(dataDir(), file);

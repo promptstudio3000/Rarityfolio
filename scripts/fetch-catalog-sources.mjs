@@ -25,7 +25,7 @@ if (!root) throw Error('Usage: node scripts/fetch-catalog-sources.mjs STAGING_DI
 const revision = options.revision || '36e2f1af67b2b37d1bbf3d6eb8211e223caaf352';
 const release = options.cardcorpus || '2026-11-21';
 const only = new Set((options.only || 'tcgdex,api,tcgcsv,cardcorpus').split(','));
-const headers = { 'User-Agent': 'Pokelandia-catalogue-build/1.0' };
+const headers = { 'User-Agent': 'Rarityfolio-catalogue-build/1.0' };
 
 async function get(url, { binary = false, missingOk = false } = {}) {
   for (let i = 0; i < 4; i++) {

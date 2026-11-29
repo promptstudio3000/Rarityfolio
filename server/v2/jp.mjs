@@ -6,6 +6,7 @@
 //   jp_holdings is the frozen copy of the former separate collection (kept for rollbacks).
 // - Search across languages: English catalogue cards by their German, French, Spanish,
 //   Italian or Portuguese names, and Pokémon by their name in any language (Japanese too).
+import { env } from '../env.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { one, all, str, int, fail, root, albumFor, changeQuantity, transaction } from '../db.mjs';
@@ -29,7 +30,7 @@ const fold = (s) =>
 /* ---------- Japanese catalogue ---------- */
 let cache = null;
 export function jpCatalog() {
-  const path = join(process.env.POKELANDIA_DATA || root + 'data', 'jp-catalog.json.gz');
+  const path = join(env('DATA') || root + 'data', 'jp-catalog.json.gz');
   const mtime = existsSync(path) ? statSync(path).mtimeMs : 0;
   if (cache?.path === path && cache.mtime === mtime) return cache;
   const raw = mtime ? readData(path) : { series: [], sets: [], cards: [] };

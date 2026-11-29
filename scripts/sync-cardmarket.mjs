@@ -14,7 +14,7 @@ const mapping = JSON.parse(gunzipSync(readFileSync(dir + 'cardmarket-ids.json.gz
 let guide;
 if (local) guide = JSON.parse(readFileSync(local));
 else {
-  const res = await fetch(GUIDE_URL, { headers: { 'User-Agent': 'Pokelandia/1.0' }, signal: AbortSignal.timeout(120000) });
+  const res = await fetch(GUIDE_URL, { headers: { 'User-Agent': 'Rarityfolio/1.0' }, signal: AbortSignal.timeout(120000) });
   if (!res.ok) throw Error('Cardmarket HTTP ' + res.status);
   guide = await res.json();
 }

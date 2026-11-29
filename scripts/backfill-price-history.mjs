@@ -5,6 +5,7 @@
 //   node scripts/backfill-price-history.mjs [--cache DIR] [--daily 90] [--every 7] [--from 2024-02-08] [--to YYYY-MM-DD]
 //
 // Sampling: every day for the last --daily days, every --every days before that.
+import { env } from '../server/env.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -21,7 +22,7 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const dataDir = fileURLToPath(new URL('../data/', import.meta.url));
-const cache = arg('cache', process.env.POKELANDIA_PRICE_ARCHIVE || join(dataDir, '..', 'runtime', 'tcgcsv-archive'));
+const cache = arg('cache', env('PRICE_ARCHIVE') || join(dataDir, '..', 'runtime', 'tcgcsv-archive'));
 const first = arg('from', '2024-02-08');
 const last = arg('to', new Date(Date.now() - 86400000).toISOString().slice(0, 10));
 const dailyDays = Number(arg('daily', 90)),
@@ -69,7 +70,7 @@ async function download(day) {
   const url = 'https://tcgcsv.com/archive/tcgplayer/prices-' + day + '.ppmd.7z';
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'Pokelandia/1.0' }, signal: AbortSignal.timeout(60000) });
+      const res = await fetch(url, { headers: { 'User-Agent': 'Rarityfolio/1.0' }, signal: AbortSignal.timeout(60000) });
       if (res.status === 404) return null;
       if (res.status === 429) {
         const wait = Number(res.headers.get('retry-after')) || 60;

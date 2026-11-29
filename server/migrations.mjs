@@ -567,7 +567,7 @@ export const migrations = [
   },
   {
     // Non-custodial trade protection & escrow state machine (E1 tracking/proofs/disputes +
-    // NEAR USDC / licensed card-escrow rail metadata; Pokelandia never holds user funds).
+    // NEAR USDC / licensed card-escrow rail metadata; Rarityfolio never holds user funds).
     v: 19,
     name: 'trade-protection-escrow',
     up(db) {
