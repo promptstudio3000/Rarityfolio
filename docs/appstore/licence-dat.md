@@ -1,0 +1,63 @@
+# Licence zdrojů dat a obrázků
+
+Ověřeno čtením stránek zdrojů 29. 11. 2026. U bodů „otevřené“ je třeba přečíst podmínky před vydáním.
+
+## Shrnutí pro v1
+
+Aplikace je zdarma, bez předplatného. Pak jsou Scryfall a Wizards v pořádku. Pokud jednou přibude předplatné
+(In-App Purchase), nesmí zamykat katalog ani ceny Magicu, jen vlastní funkce (grading, upozornění, statistiky).
+
+## Zdroje
+
+### Scryfall – Magic: The Gathering (katalog, obrázky)
+Zdroj: https://scryfall.com/docs/api
+- Zdarma pro „vytváření dalšího Magic softwaru“, v rámci Fan Content Policy od Wizards.
+- **Zákaz paywallu**: data nesmí být za platbou, předplatným ani povinnou registrací. Přístup musí jít
+  anonymně nebo s bezplatným účtem.
+- **Obrázky**: neořezávat ani nezakrývat copyright a jméno ilustrátora, nezkreslovat, neměnit barvy, nepřidávat
+  vodoznak. U výřezu ilustrace (`art_crop`) uvést ilustrátora a copyright jinde na téže obrazovce.
+- Nepoužívat logo ani název Scryfallu tak, aby to vypadalo jako partnerství. Data nepřebalovat a nepřeprodávat.
+  Aplikace musí přinášet vlastní hodnotu.
+- Cache aspoň 24 h, mezi dotazy na API 50–100 ms. CDN obrázků (`*.scryfall.io`) bez limitu.
+
+### Wizards of the Coast – Fan Content Policy
+Zdroj: https://company.wizards.com/en/legal/fancontentpolicy (verze 15. 11. 2017)
+- Fan obsah musí být zdarma: žádná platba, předplatné ani povinná e-mailová registrace pro přístup. Reklama,
+  sponzoring a dary jsou povolené. Fan obsah se nesmí prodávat.
+- Povinný text, např. v O aplikaci a u Magic sekce: *„Rarityfolio is unofficial Fan Content permitted under the
+  Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of
+  the Coast. ©Wizards of the Coast LLC.“*
+- Nepoužívat loga Wizards ani MTG a symboly many jako značku aplikace.
+- Market s fyzickými kartami politika neřeší. Při rozšíření o placené funkce zvážit písemný souhlas.
+
+### YGOPRODeck – Yu-Gi-Oh! (katalog, obrázky)
+Zdroj: https://ygoprodeck.com/api-guide/
+- API zdarma, limit 20 dotazů/s (překročení = blokace na 1 h). Data stáhnout a ukládat lokálně.
+- **Obrázky nesmíme odkazovat přímo**. Každý stáhnout jednou a hostovat sami, jinak blokace IP.
+- Obrázky a texty jsou © Konami / 4K Media. Web k nim nedává žádnou licenci a komerční použití neřeší.
+  **Riziko**: obrázky Konami bez licence. Postupovat jako u Pokémona (neoficiální aplikace, žádné obrázky ve
+  screenshotech obchodu).
+
+### Cardmarket – ceny všech her
+- Stránka Downloads (https://help.cardmarket.com/en/Downloads) nabízí jen loga a bannery. Loga nesmí naznačovat
+  partnerství a bannery se nesmí měnit.
+- **Otevřené**: podmínky pro denní ceníky a seznamy produktů (`downloads.s3.cardmarket.com`). Přečíst General
+  Terms and Conditions a podmínky API, případně se zeptat podpory Cardmarketu.
+
+### Pokémon – TCGdex, TCGCSV/TCGplayer
+- Obrázky a názvy © Pokémon / Nintendo / Creatures / GAME FREAK. Bez licence, stejný model jako u Collectr nebo Dex.
+- Apple u review někdy žádá doklad o právech (pravidlo 5.2.2). Proto: neutrální název a ikona, „neoficiální“
+  v popisu, screenshoty pro obchod bez oficiálních ilustrací, disclaimer v O aplikaci.
+- **Otevřené**: podmínky TCGdex (licence dat) a TCGCSV / TCGplayer API.
+
+### Další (otevřené)
+CardCorpus (skener), Lorcast (Lorcana), optcgapi (One Piece), data Flesh and Blood (GitHub bez licenčního souboru),
+Wikidata (CC0, v pořádku), ČNB a ECB (veřejná data), Wikimedia Commons (licence podle souboru).
+
+## Povinné texty v aplikaci (O aplikaci)
+
+1. „Rarityfolio je neoficiální aplikace a nemá vazbu na The Pokémon Company, Nintendo, Wizards of the Coast,
+   Konami ani další vydavatele. Ochranné známky a obrázky patří jejich vlastníkům.“
+2. Text Fan Content Policy od Wizards (viz výše), jakmile bude Magic v aplikaci.
+3. „Ceny: Cardmarket, TCGplayer. Katalog: TCGdex, Scryfall, YGOPRODeck.“ Jen textem, bez log.
+4. U karet Magic jméno ilustrátora v detailu karty.
