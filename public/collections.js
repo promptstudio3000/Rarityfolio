@@ -75,6 +75,27 @@ registerSpace({
   },
 });
 
+// Yu-Gi-Oh! (design §12, server/ygo-catalogue.mjs): catalogue from YGOPRODeck (one card per print
+// code, one printing per rarity), Cardmarket prices, thumbnails mirrored by scripts/ygo-images.mjs.
+// No import adapter and no scanner yet. The server loads the catalogue with RARITYFOLIO_GAMES=…,ygo.
+registerSpace({
+  key: 'ygo',
+  kind: 'tcg',
+  game: 'ygo',
+  name: ['Yu-Gi-Oh!', 'Yu-Gi-Oh!'],
+  short: ['Yu-Gi-Oh!', 'Yu-Gi-Oh!'],
+  palette: 'indigo',
+  mark: 'cards',
+  noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+  caps: {
+    owned: true, missing: true, value: true, copies: true, binder: true,
+    grading: true,
+    market: true, trades: true, wishlist: true,
+    catalog: true,
+    cardSize: [59, 86],
+  },
+});
+
 /** What a custom collection can do (F1b); scanning and photos arrive with F1c. */
 const CUSTOM_CAPS = { items: true, wanted: true, value: true, albums: true, settings: true };
 

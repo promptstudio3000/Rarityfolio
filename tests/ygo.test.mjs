@@ -1,0 +1,138 @@
+// Yu-Gi-Oh! in the main catalogue (server/ygo-catalogue.mjs, scripts/ygo-catalog.mjs, design kap. 12).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+const dir = mkdtempSync(join(tmpdir(), 'rf-ygo-'));
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
+process.env.RARITYFOLIO_GAMES = 'mtg,ygo';
+const gz = (name, value) => writeFileSync(join(dir, name), gzipSync(JSON.stringify(value)));
+writeFileSync(join(dir, 'fixing.json'), readFileSync(new URL('../data/fixing.json', import.meta.url)));
+
+// The build script, on a tiny fixture of the raw sources.
+const build = await import('../scripts/ygo-catalog.mjs');
+const info = [
+  { id: 89631139, name: 'Blue-Eyes White Dragon', type: 'Normal Monster', card_sets: [
+    { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB-001', set_rarity: 'Ultra Rare', set_rarity_code: '(UR)' },
+    { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB-EN001', set_rarity: 'Ultra Rare', set_rarity_code: '(UR)' },
+  ] },
+  { id: 46986414, name: 'Dark Magician', type: 'Normal Monster', card_sets: [
+    { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB-005', set_rarity: 'Ultra Rare', set_rarity_code: '(UR)' },
+    { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB-EN005', set_rarity: 'Ultra Rare', set_rarity_code: '(UR)' },
+    { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB-EN005', set_rarity: 'Secret Rare', set_rarity_code: '(ScR)' },
+  ] },
+  { id: 6983839, name: 'Tornado Dragon', type: 'XYZ Monster', card_sets: [
+    { set_name: 'Battles of Legend: Relentless Revenge', set_code: 'BLRR-EN084', set_rarity: 'Secret Rare', set_rarity_code: '(ScR)' },
+  ] },
+  { id: 1, name: 'Typo Card', card_sets: [{ set_name: 'Battles of Legend: Relentless Revenge', set_code: 'BLRR-EN084', set_rarity: 'Common' }] },
+];
+const setsRaw = [
+  { set_name: 'Legend of Blue Eyes White Dragon', set_code: 'LOB', tcg_date: '2002-03-08' },
+  { set_name: 'Battles of Legend: Relentless Revenge', set_code: 'BLRR', tcg_date: '2021-07-01' },
+];
+const products = [
+  { idProduct: 11, name: 'Blue-Eyes White Dragon', idExpansion: 1064 },
+  { idProduct: 12, name: 'Dark Magician', idExpansion: 1064 },
+  { idProduct: 13, name: 'Dark Magician', idExpansion: 1064 },
+  { idProduct: 21, name: 'Tornado Dragon', idExpansion: 3000 },
+  { idProduct: 22, name: 'Some Other Card', idExpansion: 3000 },
+  { idProduct: 31, name: 'Tornado Dragon', idExpansion: 4000 },
+];
+const built = build.buildCatalogue(info, setsRaw, products);
+gz('ygo-catalog.json.gz', { version: 'ygo-test-1', sets: built.sets, cards: built.cards });
+gz('ygo-prices.json.gz', { version: 'cm3-test', created: '2026-11-29T01:00:00.000Z', prices: [[11, 'trend', 120], [12, 'trend', 40], [21, 'trend', 3.5]] });
+
+const { db, run, one, all, withLanguages, changeQuantity, gameOf } = await import('../server/db.mjs');
+const { seed } = await import('../server/seed.mjs');
+const { upsertSet, importRows } = await import('../server/importer.mjs');
+const { setList } = await import('../server/catalog.mjs');
+const ygo = await import('../server/ygo-catalogue.mjs');
+const price = (id) => one('SELECT amount FROM prices WHERE printing_id=? ORDER BY observed DESC,id DESC LIMIT 1', id)?.amount ?? null;
+let u;
+before(() => {
+  upsertSet({ id: 'e', code: 'ENG', name: 'English Set', series: 'Test', released: '2026-01-01', source: 'https://example.test' });
+  importRows('fixture', [
+    { kind: 'card', id: 'e-1', set_id: 'e', number: '1', name: 'Pikachu', source: 'https://example.test' },
+    { kind: 'printing', id: 'e-1:N', card_id: 'e-1', variant: 'Normal', source: 'https://example.test' },
+  ]);
+  seed();
+  u = Number(run("INSERT INTO users(handle,password) VALUES('kaiba','x')").lastInsertRowid);
+});
+after(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('the build pairs a Cardmarket product only when the name is unique on both sides', () => {
+  const card = (code) => built.cards.find((c) => c[0] === code);
+  assert.deepEqual(built.sets.map((s) => s[0]), ['BLRR', 'LOB']);
+  assert.deepEqual(card('LOB-EN001')[4], [['Ultra Rare', 'UR', 11]], 'regional codes of one print share the product');
+  assert.deepEqual(card('LOB-001')[4], [['Ultra Rare', 'UR', 11]]);
+  assert.deepEqual(card('LOB-EN005')[4], [['Ultra Rare', 'UR', null, [12, 13]], ['Secret Rare', 'ScR', null, [12, 13]]], 'two rarities, two products: unsure');
+  assert.equal(card('BLRR-EN084')[1], 'Tornado Dragon', 'a second name on one code is a data slip, the first wins');
+  assert.equal(built.stats.nameClash, 1);
+  assert.equal(build.rarityCode('Starfoil Rare', ''), 'SR');
+  assert.equal(build.norm('""A"" Cell Breeding Device'), build.norm('"A" Cell Breeding Device'));
+});
+
+test('seed loads sets, one card per print code and one printing per rarity', () => {
+  assert.equal(one("SELECT game FROM set_games WHERE set_id='ygo-lob'").game, 'ygo');
+  assert.equal(gameOf('ygo-lob-en001:UR:'), 'ygo');
+  const c = one("SELECT * FROM cards WHERE id='ygo-lob-en005'");
+  assert.equal(c.set_id, 'ygo-lob');
+  assert.equal(c.number, 'EN005');
+  assert.equal(c.image, null, 'no thumbnail file, the app shows its placeholder');
+  assert.deepEqual(
+    all("SELECT id,variant FROM printings WHERE card_id='ygo-lob-en005' ORDER BY id").map((r) => r.id + '=' + r.variant),
+    ['ygo-lob-en005:ScR:=Secret Rare', 'ygo-lob-en005:UR:=Ultra Rare'],
+  );
+  assert.equal(one("SELECT name FROM sets WHERE id='ygo-lob'").name, 'Legend of Blue Eyes White Dragon');
+});
+
+test('each game sees only its own catalogue', () => {
+  const ids = (game) => withLanguages(false, () => setList(null).map((s) => s.id).sort(), game);
+  assert.deepEqual(ids('pokemon'), ['e']);
+  assert.deepEqual(ids('ygo'), ['ygo-blrr', 'ygo-lob']);
+  assert.deepEqual(ids('mtg'), []);
+});
+
+test('Cardmarket prices for linked rarities only', () => {
+  assert.equal(price('ygo-lob-en001:UR:'), 120);
+  assert.equal(price('ygo-lob-001:UR:'), 120);
+  assert.equal(price('ygo-lob-en005:UR:'), null, 'unsure product, no price');
+  assert.equal(price('ygo-blrr-en084:ScR:'), null, 'Tornado Dragon is in two expansions: unsure');
+  assert.equal(one("SELECT seller FROM prices WHERE printing_id='ygo-lob-en001:UR:'").seller, ygo.productUrl(11));
+});
+
+test('the print code finds the card, as the scanner reads it', () => {
+  const [hit] = ygo.findByCode('LOB-EN001 ultra');
+  assert.equal(hit.card_id, 'ygo-lob-en001');
+  assert.equal(hit.printings[0].variant, 'Ultra Rare');
+  assert.equal(ygo.findByCode('lob en005')[0].printings.length, 2);
+  assert.deepEqual(ygo.findByCode('XXXX-EN999'), []);
+  assert.deepEqual(ygo.findByCode('nothing here'), []);
+});
+
+test('the card detail block and the daily refresh', async () => {
+  const d = ygo.ygoCard('ygo-lob-en005');
+  assert.equal(d.code, 'LOB-EN005');
+  assert.deepEqual(d.rarities.map((r) => [r.rarity, r.unsure]), [['Ultra Rare', true], ['Secret Rare', true]]);
+  assert.equal(ygo.ygoCard('e-1'), null);
+  const album = Number(run("INSERT INTO albums(user_id,name) VALUES(?,'A')", u).lastInsertRowid);
+  changeQuantity(u, 'ygo-lob-en001:UR:', album, 1);
+  const body = { createdAt: '2026-11-30T02:00:00+0100', priceGuides: [{ idProduct: 11, trend: 130 }, { idProduct: 99, trend: 1 }] };
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: new Map(), json: async () => body });
+  const r = await ygo.refreshYgoPrices({ fetchImpl });
+  assert.equal(r.observed, '2026-11-30T01:00:00.000Z');
+  assert.equal(price('ygo-lob-en001:UR:'), 130);
+  assert.deepEqual(all("SELECT amount FROM prices WHERE printing_id='ygo-lob-en001:UR:' ORDER BY observed").map((x) => x.amount), [120, 130], 'held: history kept');
+  assert.deepEqual(await ygo.refreshYgoPrices({ fetchImpl }), { skipped: 'current' });
+});
+
+test('the Pokémon scanner never answers a Yu-Gi-Oh! card', async () => {
+  const { identify } = await import('../server/scan.mjs');
+  assert.equal(JSON.stringify(identify('Blue-Eyes White Dragon LOB-EN001', {}, {})).includes('ygo-'), false);
+});

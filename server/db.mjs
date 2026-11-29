@@ -20,14 +20,18 @@ migrate(db);
 // Japanese cards (ids "ja-…", server/jp-catalogue.mjs) are switched on per device; a request
 // runs inside withLanguages() and lang_hidden(id) tells queries to leave them out. Outside a
 // request (background jobs, direct calls in tests) they count as switched off.
-// Other card games share the catalogue tables with an id prefix ("mtg-…", server/mtg-catalogue.mjs).
+// Other card games share the catalogue tables with an id prefix ("mtg-…", server/mtg-catalogue.mjs;
+// "ygo-…", server/ygo-catalogue.mjs).
 // The request's game (header X-Collector-Game, Pokémon without it) hides every other game's sets,
 // cards and printings through the same lang_hidden(id), so queries that already leave out Japanese
 // cards also stay inside the active game. Outside a request the game is Pokémon.
-export const GAMES = ['pokemon', 'mtg'];
-const PREFIX = { mtg: 'mtg-' };
+export const GAMES = ['pokemon', 'mtg', 'ygo'];
+const PREFIX = { mtg: 'mtg-', ygo: 'ygo-' };
+const OTHER = Object.entries(PREFIX);
 /** The game of a set, card or printing id: its prefix, Pokémon without one. */
-export const gameOf = (id) => (typeof id === 'string' && id.startsWith(PREFIX.mtg) ? 'mtg' : 'pokemon');
+export const gameOf = (id) => (typeof id === 'string' && OTHER.find(([, p]) => id.startsWith(p))?.[0]) || 'pokemon';
+/** SQL that keeps only Pokémon rows of an id column (no other game's prefix), for Pokémon-only readers. */
+export const pokemonOnly = (col) => OTHER.map(([, p]) => `${col} NOT LIKE '${p}%'`).join(' AND ');
 const languages = new AsyncLocalStorage();
 export const withLanguages = (jp, fn, game = 'pokemon') =>
   languages.run({ jp: !!jp, game: GAMES.includes(game) ? game : 'pokemon' }, fn);
@@ -45,11 +49,12 @@ db.function('active_game', { deterministic: false }, () => activeGame());
  * variant is its own cached statement.
  */
 /** Only the active game's rows of an id column, as plain SQL (Japanese cards are not touched). */
-export const gameVisible = (col) => (activeGame() === 'mtg' ? `+${col} GLOB 'mtg-*'` : `+${col} NOT GLOB 'mtg-*'`);
+const notOther = (col) => OTHER.map(([, p]) => `+${col} NOT GLOB '${p}*'`).join(' AND ');
+export const gameVisible = (col) => (PREFIX[activeGame()] ? `+${col} GLOB '${PREFIX[activeGame()]}*'` : notOther(col));
 export const catalogVisible = (col) =>
-  activeGame() === 'mtg'
-    ? `+${col} GLOB 'mtg-*'`
-    : `+${col} NOT GLOB 'mtg-*'` + (jpShown() ? '' : ` AND +${col} NOT GLOB 'ja-*'`);
+  PREFIX[activeGame()]
+    ? `+${col} GLOB '${PREFIX[activeGame()]}*'`
+    : notOther(col) + (jpShown() ? '' : ` AND +${col} NOT GLOB 'ja-*'`);
 const statements = new Map();
 const MAX_STATEMENTS = 500;
 function statement(sql) {

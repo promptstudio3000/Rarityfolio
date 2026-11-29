@@ -39,6 +39,7 @@ const shell = [
   '/price-view.js',
   '/cardmarket-pick.js',
   '/mtg-detail.js',
+  '/ygo-detail.js',
   '/offline.js',
   '/history.js',
   '/journal.js',
