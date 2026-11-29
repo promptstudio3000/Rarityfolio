@@ -226,13 +226,6 @@ export async function home() {
         t('Jakmile přidáš karty s dostupnou cenou, objeví se tu jejich žebříček.', 'Once you add cards with a known price, they will be ranked here.') +
         '</p>') +
     '</section>';
-  const series = [...new Set(sets.map((s) => s.series))];
-  const seriesBlock =
-    '<section class="panel">' +
-    section(t('Série', 'Series')) +
-    '<div class="chip-row">' +
-    series.map((x) => anchor('sets', { series: x }, e(x), 'pill-link')).join('') +
-    '</div></section>';
   const recentBlock = recent.length
     ? '<section class="section">' +
       section(t('Nejnovější přírůstky', 'Recent additions'), more('collection', {}, t('Celá sbírka', 'All'))) +
@@ -273,6 +266,10 @@ export async function home() {
     '<div class="carousel">' +
     gallery.map((c, i) => cardTile(c, { index: i })).join('') +
     '</div></section>';
+  // An empty collection gets one way in: the welcome panel (import, pile, scan), the newest sets
+  // and the catalogue. Quick actions would repeat the welcome panel, and the missing and most
+  // valuable panels have nothing to say yet. Series live in the catalogue (Edice).
+  if (!recent.length && !n.copies) return hero + recentBlock + '<div class="section">' + progress + '</div>' + highlights;
   return (
     hero +
     quick +
@@ -281,10 +278,9 @@ export async function home() {
     '<div class="split section">' +
     '<div class="stack">' +
     progress +
-    missing +
     '</div><div class="stack">' +
+    missing +
     valuable +
-    seriesBlock +
     '</div></div>' +
     highlights
   );
