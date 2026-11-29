@@ -451,7 +451,9 @@ async function render(soft = false) {
     shellKey = '';
     $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
     document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Rarityfolio';
-    setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
+    // Focus the first field only with a mouse or trackpad: on a phone the keyboard would open by
+    // itself and cover "Continue without an account".
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
     return;
   }
   if (u.member && (name === 'login' || name === 'register')) {
