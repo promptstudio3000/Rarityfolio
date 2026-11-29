@@ -501,7 +501,8 @@ export async function gradingView(q) {
       title: t('Grading', 'Grading'),
       hint: ['grading', t('Ohodnoť stav karty, ověř certifikát PSA a spočítej, jestli se ti grading vyplatí.', 'Grade a card’s condition, look up a PSA certificate and work out whether grading pays off.')],
       // Insurance inventory: binders, copies, notes, certificates with photos and prices (JSON).
-      actions: action('export', icon('download', 18) + '<span>' + t('Export inventáře', 'Export inventory') + '</span>', 'btn btn-secondary', 'title="' + e(t('JSON pro pojištění: alba, kusy, poznámky, certifikáty s fotkami a ceny', 'JSON for insurance: binders, copies, notes, certificates with photos and prices')) + '"'),
+      // On a phone only the icon: the page starts with grading, not with an export.
+      actions: action('export', icon('download', 18) + '<span class="not-phone">' + t('Export inventáře', 'Export inventory') + '</span>', 'btn btn-secondary', 'aria-label="' + e(t('Export inventáře', 'Export inventory')) + '" title="' + e(t('JSON pro pojištění: alba, kusy, poznámky, certifikáty s fotkami a ceny', 'JSON for insurance: binders, copies, notes, certificates with photos and prices')) + '"'),
     }) +
     centering +
     psaPanel(psa, look, q) +
