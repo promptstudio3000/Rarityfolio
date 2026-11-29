@@ -70,7 +70,7 @@ function certResult(r) {
       ' ' +
       verify +
       '</p><p class="fineprint">' +
-      e(t('Certifikát můžeš uložit ručně v detailu karty tlačítkem Certifikát.', 'You can still save the certificate by hand on the card page with the Certificate button.')) +
+      e(t('Certifikát můžeš uložit ručně v detailu karty přes ⋯ → Přidat certifikát.', 'You can still save the certificate by hand on the card page via ⋯ → Add certificate.')) +
       '</p>'
     );
   if (!r.found) return '<p class="v2-alert">' + e(t('PSA certifikát ' + r.cert + ' nenašla.', 'PSA has no certificate ' + r.cert + '.')) + ' ' + verify + '</p>';
@@ -175,7 +175,7 @@ function psaPanel(psa, look, q) {
     e(
       psa.available
         ? t('Dnes ti zbývá ' + psa.quota.left + ' z ' + psa.limits.user + ' ověření. Už ověřené certifikáty se limitu nepočítají.', psa.quota.left + ' of ' + psa.limits.user + ' lookups left today. Certificates looked up before don’t count.')
-        : t('Ověření přímo v aplikaci teď není zapnuté. Číslo ověř na psacard.com a certifikát ulož ručně v detailu karty (tlačítko Certifikát).', 'Lookup inside the app is not switched on. Verify the number on psacard.com and save the certificate by hand on the card page (Certificate button).'),
+        : t('Ověření přímo v aplikaci teď není zapnuté. Číslo ověř na psacard.com a certifikát ulož ručně v detailu karty (⋯ → Přidat certifikát).', 'Lookup inside the app is not switched on. Verify the number on psacard.com and save the certificate by hand on the card page (⋯ → Add certificate).'),
     ) +
     '</p>' +
     certResult(look) +

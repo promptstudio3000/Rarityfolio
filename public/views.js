@@ -982,7 +982,7 @@ export async function detail(q) {
     '</div><div class="chip-row v2-traits" id="card-traits" hidden></div><div class="own-summary' +
     (owned ? ' is-owned' : '') +
     '"><span class="row-icon">' +
-    icon(owned ? 'check' : 'pokeball', 18) +
+    icon(owned ? 'check' : isMtg(c) || isYgo(c) ? 'cards' : 'pokeball', 18) +
     '</span><span class="row-main"><b>' +
     (owned ? f(owned) + ' ' + t('ks ve sbírce', 'in collection') : t('Zatím ji nemáš', 'Not in your collection yet')) +
     '</b>' +
@@ -993,6 +993,9 @@ export async function detail(q) {
     t('tisků', 'printings') +
     (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '') +
     '</span>' +
+    // Watching a price is the everyday action; the rest (Radar, trade, grading, certificate,
+    // price check) is in the ⋯ sheet, so the page has no second row of the same buttons.
+    action('wish-dialog', icon('heart', 20), 'icon-btn outlined', 'aria-label="' + t('Hlídat cenu', 'Watch price') + '" title="' + t('Hlídat cenu', 'Watch price') + '"') +
     action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"') +
     '</div></div><section class="panel">' +
     printingsEditor(c, album) +
@@ -1000,13 +1003,7 @@ export async function detail(q) {
     TABS.map((k) => '<button type="button" role="tab" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
     '</div>' +
     TABS.map((k) => '<div class="tab-panel" role="tabpanel" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +
-    '</section><div class="form-actions">' +
-    action('wish-dialog', label('heart', 'Wishlist', 16), 'btn btn-secondary btn-sm') +
-    action('track-dialog', label('radar', 'Radar', 16), 'btn btn-secondary btn-sm') +
-    action('list-dialog', label('trade', t('Výměna', 'Trade'), 16), 'btn btn-secondary btn-sm') +
-    anchor('centering', { card: c.id }, label('award', t('Ohodnotit (AI)', 'Grade (AI)'), 16), 'btn btn-primary btn-sm') +
-    action('grade-dialog', label('award', t('Certifikát', 'Certificate'), 16), 'btn btn-secondary btn-sm') +
-    '</div></div></div>'
+    '</section></div></div>'
   );
 }
 
