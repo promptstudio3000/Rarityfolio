@@ -38,14 +38,16 @@ export const COIN_PROMPT = `These photos show one physical coin (obverse and, if
 }
 Rules: never guess. If a value is not clearly readable, use null or "" and say so in notes.`;
 
-// At most 60 coin readings per collector in 10 minutes.
+// AI is paid per call (Lubos, 30. 11. 2026: frugal): at most 20 coin readings per collector an hour
+// and 60 a day; a reading takes both photos in one call.
 const recent = new Map();
 function limit(user) {
   const now = Date.now();
-  const list = (recent.get(user) || []).filter((t) => t > now - 600000);
-  if (list.length >= 60) fail('try_later', 429);
+  const list = (recent.get(user) || []).filter((t) => t > now - 864e5);
+  if (list.filter((t) => t > now - 36e5).length >= 20 || list.length >= 60) fail('try_later', 429);
   list.push(now);
   recent.set(user, list);
+  if (recent.size > 5000) for (const [k, v] of recent) if (!v.some((t) => t > now - 864e5)) recent.delete(k);
 }
 
 const MINOR = /hal[eé]ř|halier|cent/i;

@@ -6,8 +6,8 @@
 // Frugal on purpose (Lubos, 30. 11. 2026):
 //   - only on request: the detail shows cached details by itself, an uncached type needs a click;
 //   - a monthly budget below the free quota (RARITYFOLIO_NUMISTA_MONTHLY, default 1 500) and at most
-//     30 new types per collector a day; a cached answer costs nothing;
-//   - cached answers are kept 180 days, then asked again only when someone opens the coin.
+//     10 new types per collector a day; a cached answer costs nothing;
+//   - cached answers are kept for good (10 years).
 // Who may ask (RARITYFOLIO_NUMISTA_ACCESS): 'all' (default for now), 'admin', 'off'. A paid coin
 // layer will plug in here (numistaAllowed) once payments exist.
 //
@@ -21,8 +21,9 @@ import { register } from './v2/routes.mjs';
 import { profile } from './auth.mjs';
 
 const API = 'https://api.numista.com/v3/';
-const KEEP_DAYS = 180;
-const PER_USER_DAY = 30;
+// Kept for good: a type's data hardly changes, and every refresh costs a call of the shared quota.
+const KEEP_DAYS = 3650;
+const PER_USER_DAY = 10;
 const key = () => env('NUMISTA_KEY') || '';
 const monthly = () => Number(env('NUMISTA_MONTHLY') || 1500);
 export const numistaEnabled = () => !!key() && env('NUMISTA_ACCESS') !== 'off';
