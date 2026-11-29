@@ -19,6 +19,7 @@ import { convert } from './value.mjs';
 import { valueNow } from '../portfolio.mjs';
 import { traitIndex, speciesList } from './traits.mjs';
 import { hiddenFor, blockedBy } from './safety.mjs';
+import { cleanText } from '../text-filter.mjs';
 
 export const HANDLE = /^[\p{L}\p{N}_.-]{3,40}$/u;
 /** Sections of a public profile when the owner has not chosen yet. */
@@ -256,7 +257,7 @@ export function ownerSettings(user) {
 export function saveSettings(user, b) {
   const next = settingsOf(user);
   for (const k of SECTIONS) if (k in b) next[k] = !!b[k];
-  if ('bio' in b) next.bio = str(b.bio ?? '', 200, false).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ');
+  if ('bio' in b) next.bio = cleanText(str(b.bio ?? '', 200, false).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' '));
   if ('since' in b) next.since = b.since === '' || b.since == null ? null : int(Number(b.since), 1996, new Date().getFullYear());
   if ('highlights' in b) {
     if (b.highlights === null) run('DELETE FROM profile_highlights WHERE user_id=?', user);

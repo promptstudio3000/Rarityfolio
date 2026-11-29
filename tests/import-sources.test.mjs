@@ -61,6 +61,7 @@ before(() => {
   importRows('fixture', rows);
   installJournal();
   u = Number(run("INSERT INTO users(handle,password) VALUES('misty','x')").lastInsertRowid);
+  run('INSERT INTO ai_consent(user_id) VALUES(?)', u);
   run("INSERT INTO albums(user_id,name) VALUES(?,'Binder 01')", u);
 });
 after(() => {

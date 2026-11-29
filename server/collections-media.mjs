@@ -109,7 +109,7 @@ export function dimensions(buf, mime) {
 }
 
 const ext = (mime) => (mime === 'image/webp' ? 'webp' : 'jpg');
-const pathOf = (hash, mime, thumb = false) => join(mediaRoot(), hash.slice(0, 2), hash + (thumb ? '_t.' : '.') + ext(mime));
+export const pathOf = (hash, mime, thumb = false) => join(mediaRoot(), hash.slice(0, 2), hash + (thumb ? '_t.' : '.') + ext(mime));
 
 function decode(b64, max) {
   const buf = Buffer.from(str(String(b64 || ''), Math.ceil((max * 4) / 3) + 8), 'base64');

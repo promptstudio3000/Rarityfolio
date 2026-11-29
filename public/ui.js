@@ -286,6 +286,13 @@ const errors = {
   ],
   invalid_recovery_code: ['Jméno nebo kód obnovy nesedí.', 'Handle or recovery code is incorrect.'],
   handle_taken: ['Toto jméno už někdo používá.', 'That handle is taken.'],
+  terms_required: ['Pro vytvoření účtu potvrď souhlas s podmínkami použití.', 'Accept the Terms of Use to create an account.'],
+  text_not_allowed: ['Text obsahuje nevhodné slovo. Uprav ho prosím.', 'The text contains an objectionable word. Please change it.'],
+  ai_consent_required: [
+    'AI rozpoznání je vypnuté. Zapneš ho v Profilu → Nastavení → AI rozpoznání fotek.',
+    'AI recognition is off. Turn it on in Profile → Settings → AI photo recognition.',
+  ],
+  confirm_required: ['Potvrď smazání účtu.', 'Confirm the account deletion.'],
   guest_required: ['Nejdřív se odhlas.', 'Sign out first.'],
   member_required: ['Pro výměny si založ účet.', 'Create an account to trade.'],
   graded_copy: ['Certifikovaný kus nelze odebrat.', 'A graded copy cannot be removed.'],

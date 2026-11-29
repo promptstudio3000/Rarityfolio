@@ -216,7 +216,7 @@ test('HTTP: /u/<handle> serves the app for members, 404 for others; the API need
     const reg = await fetch(addr + '/api/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', cookie },
-      body: JSON.stringify({ handle: 'Pikachů', password: 'pika-pika-123' }),
+      body: JSON.stringify({ handle: 'Pikachů', password: 'pika-pika-123', terms: true }),
     });
     assert.equal(reg.status, 200);
     let res = await fetch(addr + '/u/' + encodeURIComponent('pikachů') + '/');

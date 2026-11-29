@@ -48,7 +48,7 @@ test('guest collection carries over; another copy, printing and album survive re
       };
     }
     const a = client(),
-      credentials = { handle: 'Collector', password: 'deset-znaku-789' };
+      credentials = { handle: 'Collector', password: 'deset-znaku-789', terms: true };
     await a('start', {});
     const album = (await a('options')).albums[0].id;
     const add = (key, delta = 1) => a('holding', { printing: 'pika-R', album, delta, key });

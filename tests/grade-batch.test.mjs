@@ -62,6 +62,7 @@ before(() => {
     run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES(?,?,'USD','2026-11-20',?)", p, a, src);
   u = Number(run("INSERT INTO users(handle,password) VALUES('sabrina','x')").lastInsertRowid);
   other = Number(run("INSERT INTO users(handle,password) VALUES('blaine','x')").lastInsertRowid);
+  for (const id of [u, other]) run('INSERT INTO ai_consent(user_id) VALUES(?)', id);
   album = Number(run("INSERT INTO albums(user_id,name) VALUES(?,'A')", u).lastInsertRowid);
   for (const p of ['base1-4:H', 'base1-58:N', 'base2-12:H']) changeQuantity(u, p, album, 1);
 });

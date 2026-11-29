@@ -12,6 +12,7 @@ import { nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { placeOf, parsePlace } from './market-geo.mjs';
 import { initProtection, getProtection, markProtectionReleased, activeModes } from './trade-escrow.mjs';
 import { hiddenFor, assertCanContact, blockedBy } from './safety.mjs';
+import { cleanText } from '../text-filter.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const CONDITIONS = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -106,7 +107,7 @@ export function proposeTrade(u, b) {
       if (w.qty > Math.max(listed, proposed.get(w.printing) || 0)) fail('not_offered', 409);
       if (free(partner.id, w.printing) < w.qty) fail('not_enough', 409);
     }
-    const note = b.note ? str(b.note, 1000, false) || null : null;
+    const note = b.note ? cleanText(str(b.note, 1000, false)) || null : null;
     const id = Number(
       run('INSERT INTO trade2(a_user,b_user,cash_czk,note,parent_id) VALUES(?,?,?,?,?)', u, partner.id, cash, note, parent?.id ?? null).lastInsertRowid,
     );
@@ -212,7 +213,7 @@ export function reviewTrade(u, b) {
     u,
     t.a_user === u ? t.b_user : t.a_user,
     int(Number(b.rating), 1, 5),
-    b.comment ? str(b.comment, 300, false) || null : null,
+    b.comment ? cleanText(str(b.comment, 300, false)) || null : null,
   );
   return tradeDetail(u, t.id);
 }

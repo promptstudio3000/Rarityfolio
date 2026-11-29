@@ -27,7 +27,7 @@ test('registration returns a one-time recovery code that resets the password and
   const gUser = one('SELECT * FROM users WHERE id=?', g.id);
 
   const res2 = fakeRes();
-  const reg = await authenticate(fakeReq(), res2, gUser, { handle: 'MistyTest', password: 'initial-password-123' }, true);
+  const reg = await authenticate(fakeReq(), res2, gUser, { handle: 'MistyTest', password: 'initial-password-123', terms: true }, true);
   assert.equal(reg.member, true);
   assert.equal(reg.hasRecovery, true);
   assert.match(reg.recoveryCode, /^PK-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);

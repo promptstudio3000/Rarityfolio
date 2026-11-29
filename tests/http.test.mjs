@@ -48,7 +48,7 @@ test('registration, concurrent retry, album isolation and another login', async 
     const a = client(),
       b = client(),
       anon = client(),
-      credentials = { handle: 'Sberatel', password: 'deset-znaku-123' };
+      credentials = { handle: 'Sberatel', password: 'deset-znaku-123', terms: true };
     await a('start', {});
     await b('start', {});
     const album = (await a('album', { name: 'Special' })).id;
@@ -58,7 +58,7 @@ test('registration, concurrent retry, album isolation and another login', async 
     await a('register', { ...credentials, password: 'sedm-zn' }, 400);
     await a('register', credentials);
     // Eight characters are enough for a new account (server/auth.mjs MIN_PASSWORD).
-    await b('register', { handle: 'Sberatel2', password: 'osm-znak' });
+    await b('register', { handle: 'Sberatel2', password: 'osm-znak', terms: true });
     await b('holding', { ...add, key: 'separate' }, 404);
     assert.equal((await b('card?id=sample')).note, '');
     assert.equal((await b('inventory')).items.length, 0);

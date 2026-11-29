@@ -25,6 +25,7 @@ import {
   clientAddress,
   rotateRecoveryCode,
   resetPassword,
+  verifySecret,
 } from './auth.mjs';
 import { dashboard, cardDetail, cardList, setList, options, exportInventory } from './catalog.mjs';
 import { listings, listing, propose, settle, products, watch, radar, advisor } from './market.mjs';
@@ -52,6 +53,8 @@ import { createLot, getLot, userLots, deleteLot, sendLotPhoto, lotPage } from '.
 import { ensureShopsSeeded, shopDirectory, configureShopFeed, syncShopFeed, syncAllConfiguredShops } from './shops.mjs';
 import { installJournal, journaled, journalApi } from './journal.mjs';
 import { withLanguages } from './jp-catalogue.mjs';
+import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
+import { legalPage } from './legal.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -162,6 +165,21 @@ async function api(req, res, path, q) {
     logout(req, res);
     return { ok: true };
   }
+  // Delete the account and everything in it (App Store 5.1.1(v)). A member confirms with the
+  // password, a guest (no password) with confirm: true.
+  if (post && path === 'account/delete') {
+    if (!user) fail('login_required', 401);
+    if (user.password) {
+      if (typeof b.password !== 'string' || !(await verifySecret(b.password, user.password))) fail('bad_credentials', 401);
+    } else if (b.confirm !== true) fail('confirm_required');
+    const removed = purgeUser(u);
+    logout(req, res);
+    return { ok: true, removed };
+  }
+  if (path === 'account/ai-consent') {
+    if (!user) fail('login_required', 401);
+    return post ? setAiConsent(user, !!b.granted) : { aiConsent: hasAiConsent(u) };
+  }
   if (!post && path === 'health') return { app: 'Rarityfolio', ok: one('SELECT 1 n').n === 1 };
   if (!post && path === 'sets')
     return setList(u, q.album ? albumFor(u, int(Number(q.album), 1, Number.MAX_SAFE_INTEGER)) : 0, { withHidden: q.ja === '1' });
@@ -233,7 +251,8 @@ async function api(req, res, path, q) {
   if (post && path === 'scan') return scanCandidates(b.text, { set: b.set, series: b.series });
   // Device OCR result → { certain, candidates, read }; the AI routes are for members only.
   if (post && path === 'identify') return identify(b.text, {}, { set: b.set || '', series: b.series || '' });
-  if (!post && path === 'scan-ai') return { enabled: aiEnabled() && !!user.password };
+  // AI recognition needs the member's consent (account/ai-consent); without it the scanner uses OCR only.
+  if (!post && path === 'scan-ai') return { enabled: aiEnabled() && !!user.password && hasAiConsent(u), consent: hasAiConsent(u) };
   // The visual model (deploy/scan-service): every signed-in session; guests are rate-limited by IP.
   const scanActor = user.password ? u : 'ip:' + clientAddress(req);
   if (!post && path === 'scan-match') return { enabled: await matchHealthy() };
@@ -242,10 +261,12 @@ async function api(req, res, path, q) {
   if (post && path === 'scan-frame') return scanFrame(u, b, { rateKey: scanActor });
   if (post && path === 'scan-ai') {
     if (!user.password) fail('member_required', 403);
+    requireAiConsent(u);
     return aiScan(u, b);
   }
   if (post && path === 'scan-printing') {
     if (!user.password) fail('member_required', 403);
+    requireAiConsent(u);
     const card = scanCard(str(b.card || '', 200));
     if (!card) fail('card_not_found', 404);
     return aiPrinting(u, b, card);
@@ -483,6 +504,13 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('method', 405);
+    // Privacy Policy and Terms of Use (data/legal, server/legal.mjs).
+    if (/^\/(privacy|terms)\/?$/.test(uri.pathname)) {
+      const html = legalPage(uri.pathname.replace(/\//g, ''));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : html);
+      return;
+    }
     // Shareable collector profile & public lot pages: app shell with OpenGraph preview tags.
     if (/^\/u\/[^/]+\/?$/.test(uri.pathname)) {
       const page = collectorPage(uri.pathname, req);

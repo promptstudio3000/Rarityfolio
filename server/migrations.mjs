@@ -789,6 +789,25 @@ export const migrations = [
       `);
     },
   },
+  {
+    // App Store readiness (docs/appstore/plan-kodu.md, thread C). ai_consent: the member agreed
+    // that card photos and import screenshots go to the AI provider (server/ollama.mjs); without a
+    // row AI scan, AI printing, AI grading and screenshot import are refused. users.terms_accepted:
+    // the version of the Terms accepted at registration. The '[deleted]' user that replaces a deleted
+    // account in other members' trades is created on the first deletion (server/account.mjs), so
+    // ids of new accounts stay as they were. Every statement is idempotent.
+    v: 23,
+    name: 'appstore-account-privacy',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS ai_consent(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          granted TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+      addUserColumn(db, 'terms_accepted', 'TEXT');
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

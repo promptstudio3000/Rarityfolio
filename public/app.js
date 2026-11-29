@@ -1241,6 +1241,21 @@ async function clicked(btn) {
       shellKey = '';
       history.replaceState(null, '', '#login');
       return boot();
+    case 'account-delete':
+      return formModal(
+        t('Smazat účet', 'Delete account'),
+        'account-delete',
+        '<p class="muted" style="margin:0">' +
+          t(
+            'Smaže se celá sbírka, alba, fotky, wishlist, nabídky, veřejný profil i nastavení. Nedá se to vrátit. Dokončené výměny zůstanou druhé straně bez tvého jména. Před smazáním si můžeš sbírku exportovat v Gradingu a exportu.',
+            'Your whole collection, binders, photos, wishlist, listings, public profile and settings are deleted. This cannot be undone. Finished trades stay for the other member without your name. You can export your collection first under Grading & export.',
+          ) +
+          '</p>' +
+          (state.user?.member
+            ? field(t('Heslo pro potvrzení', 'Password to confirm'), input('password', 'password', 'required maxlength="256" autocomplete="current-password"'))
+            : '<label class="check-row" style="display:flex;gap:10px"><input type="checkbox" name="confirm" required><span>' + t('Ano, smazat sbírku v tomto prohlížeči', 'Yes, delete the collection in this browser') + '</span></label>'),
+        t('Smazat natrvalo', 'Delete permanently'),
+      );
     case 'recover-open':
       return formModal(
         t('Obnovit heslo', 'Reset password'),
@@ -1446,6 +1461,16 @@ async function submitted(form) {
     if (code) showRecoveryCode(code);
     return;
   }
+  if (k === 'account-delete') {
+    await api('account/delete', state.user?.member ? { password: b.password || '' } : { confirm: !!b.confirm });
+    close();
+    localStore('poke-guest', null);
+    state.user = null;
+    shellKey = '';
+    toast(t('Účet byl smazán', 'Your account was deleted'));
+    history.replaceState(null, '', '#login');
+    return boot();
+  }
   if (k === 'reset-password') {
     const res = await api('reset-password', b);
     const code = res.recoveryCode;
@@ -1564,6 +1589,17 @@ document.addEventListener('change', async (ev) => {
     setShownCurrency(el.value);
     shellKey = '';
     return render(true);
+  }
+  if (el.name === 'ai-consent' && el.closest('[data-settings]')) {
+    try {
+      const r = await api('account/ai-consent', { granted: el.checked });
+      if (state.user) state.user.aiConsent = r.aiConsent;
+      toast(r.aiConsent ? t('AI rozpoznání zapnuto', 'AI recognition on') : t('AI rozpoznání vypnuto', 'AI recognition off'));
+    } catch (err) {
+      el.checked = !el.checked;
+      toast(message(err), { tone: 'error' });
+    }
+    return;
   }
   if (el.name === 'visible' && el.closest('[data-settings]')) {
     try {

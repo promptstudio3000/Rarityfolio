@@ -2,6 +2,8 @@ import { env } from './env.mjs';
 import { randomBytes, scrypt as derive, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { one, run, transaction, str, fail, hash } from './db.mjs';
+import { cleanText } from './text-filter.mjs';
+import { TERMS_VERSION } from './account.mjs';
 const scrypt = promisify(derive);
 const expiry = () => Math.floor(Date.now() / 1000) + 30 * 86400;
 const cookie = (token, age) =>
@@ -38,6 +40,7 @@ export const profile = (u) => ({
   lang: u.lang,
   visible: !!u.visible,
   admin: !!u.password && !!one('SELECT 1 FROM admins WHERE user_id=?', u.id),
+  aiConsent: !!u.password && !!one('SELECT 1 FROM ai_consent WHERE user_id=?', u.id),
 });
 export function revoke(req) {
   const t = /\bpoke_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '');
@@ -83,7 +86,7 @@ async function hashSecret(secret) {
   const digest = (await scrypt(secret, salt, 64)).toString('hex');
   return salt + ':' + digest;
 }
-async function verifySecret(secret, stored) {
+export async function verifySecret(secret, stored) {
   const [salt, digest] = (stored || '0:').split(':');
   if (!digest) {
     await scrypt(secret, '0', 64);
@@ -121,6 +124,9 @@ export async function authenticate(req, res, user, b, register) {
     fail('invalid_password');
   if (register) {
     if (!user || user.password) fail('guest_required', 409);
+    // The Terms (with the zero-tolerance content rules, App Store guideline 1.2) are accepted here.
+    if (b.terms !== true && b.terms !== 'on' && b.terms !== '1') fail('terms_required');
+    cleanText(handle);
     const passHash = await hashSecret(pass);
     const recoveryCode = makeRecoveryCode();
     const recoveryHash = await hashSecret(normRecoveryCode(recoveryCode));
@@ -128,10 +134,11 @@ export async function authenticate(req, res, user, b, register) {
       if (one('SELECT id FROM users WHERE handle=?', handle)) fail('handle_taken', 409);
       if (
         !run(
-          'UPDATE users SET handle=?,password=?,recovery_hash=? WHERE id=? AND password IS NULL',
+          'UPDATE users SET handle=?,password=?,recovery_hash=?,terms_accepted=? WHERE id=? AND password IS NULL',
           handle,
           passHash,
           recoveryHash,
+          TERMS_VERSION,
           user.id,
         ).changes
       )

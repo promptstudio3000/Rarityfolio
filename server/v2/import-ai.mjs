@@ -4,6 +4,7 @@
 import { env } from '../env.mjs';
 import { fail, str } from '../db.mjs';
 import { ollamaChat, extractJson } from '../ollama.mjs';
+import { requireAiConsent, hasAiConsent } from '../account.mjs';
 import { register } from './routes.mjs';
 import { aiEnabled, photoOf } from '../scan-ai.mjs';
 import { addImportRows } from './imports.mjs';
@@ -57,6 +58,7 @@ function limit(user) {
 }
 
 export async function importScreenshot(u, b, { fetchImpl = fetch } = {}) {
+  requireAiConsent(u);
   if (!aiEnabled()) fail('ai_unavailable', 503);
   const image = photoOf(b.image);
   limit(u);
@@ -80,6 +82,6 @@ export async function importScreenshot(u, b, { fetchImpl = fetch } = {}) {
 }
 
 register({
-  'GET import-ai': { auth: 'user', fn: ({ user }) => ({ enabled: aiEnabled() && !!user?.password }) },
+  'GET import-ai': { auth: 'user', fn: ({ user }) => ({ enabled: aiEnabled() && !!user?.password && hasAiConsent(user.id), consent: hasAiConsent(user?.id) }) },
   'POST import-screenshot': { auth: 'member', fn: ({ u, b }) => importScreenshot(u, b) },
 });

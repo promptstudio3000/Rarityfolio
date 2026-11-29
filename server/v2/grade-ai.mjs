@@ -10,6 +10,7 @@ import { env } from '../env.mjs';
 import { one, all, run, str, fail, transaction } from '../db.mjs';
 import { clientAddress } from '../auth.mjs';
 import { ollamaJson } from '../ollama.mjs';
+import { requireAiConsent } from '../account.mjs';
 import { register } from './routes.mjs';
 import { estimate, mergeFindings, wearFindings, CORNER_IDS, EDGE_IDS, PENALTY } from '../../public/v2-grade-score.js';
 import { measureLines } from '../../public/v2-grade-standards.js';
@@ -181,6 +182,7 @@ function cleanWear(w) {
 }
 
 function enqueue(user, b, batch = null, ip = null) {
+  requireAiConsent(user?.id);
   if (!gradeAiEnabled()) fail('ai_unavailable', 503);
   const r = one('SELECT * FROM grade_reports WHERE id=? AND user_id=?', Number(b.report) || 0, user.id) || fail('report_not_found', 404);
   const c = r.centering ? JSON.parse(r.centering) : {};

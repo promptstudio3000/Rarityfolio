@@ -67,6 +67,7 @@ before(() => {
   member = Number(run("INSERT INTO users(handle,password) VALUES('erika','x')").lastInsertRowid);
   other = Number(run("INSERT INTO users(handle,password) VALUES('koga','x')").lastInsertRowid);
   guest = Number(run('INSERT INTO users(handle,password) VALUES(NULL,NULL)').lastInsertRowid);
+  for (const id of [member, other, guest]) run('INSERT INTO ai_consent(user_id) VALUES(?)', id);
   report = call('POST grade-report', member, {}, { printing: 'base1-4:H', front: side(3, 3), back: side(3, 3) }).id;
 });
 after(() => {
