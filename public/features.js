@@ -30,6 +30,7 @@ import {
   byShownValue, shownCurrencies, shownCurrency,
 } from './ui.js';
 import { historyLinks } from './history.js';
+import { watchTabs } from './wishlist.js';
 
 /* ================= Scanner ================= */
 // The scanner flow (OCR, catalogue match, AI fallback, photo) lives in scan-flow.js.
@@ -308,7 +309,10 @@ export async function radarView() {
         '</div></section>'
       : '';
   return (
-    pageHead({ title: 'Radar', hint: ['radar', t('Ceny, které hlídáš, nejžádanější karty a novinky na jednom místě.', 'Prices you watch, chase cards and what’s new, in one place.')] }) +
+    pageHead({ title: t('Hlídám', 'Watching') }) +
+    '<div style="margin-bottom:16px">' +
+    watchTabs('radar') +
+    '</div>' +
     '<div class="split"><section class="panel">' +
     section(t('Sledované', 'Watchlist') + ' <span class="muted">' + f(d.watched.length) + '</span>') +
     watched +
