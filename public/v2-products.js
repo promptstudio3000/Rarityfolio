@@ -254,7 +254,7 @@ export async function packsView(q) {
             : '')
         : '<p class="muted">' + t('Pro tuto edici zatím nemáme studii.', 'No study for this set yet.') + '</p>') +
       '</section><section class="panel"><div class="panel-head"><h2>' +
-      t('Komunita Pokelandie', 'Pokelandia community') +
+      t('Komunita Rarityfolia', 'Rarityfolio community') +
       '</h2><small class="muted">' +
       f(c.packs) +
       ' ' +

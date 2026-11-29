@@ -1,4 +1,4 @@
-// Consistency checks of the one Pokelandia app before a release:
+// Consistency checks of the one Rarityfolio app before a release:
 //   node scripts/check-release.mjs [ROOT]
 // - every module and stylesheet in public/ is precached by public/sw.js;
 // - every precached shell file exists and index.html loads only precached files;

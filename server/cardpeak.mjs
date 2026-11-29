@@ -155,7 +155,7 @@ export async function fetchOffer(url, fetchImpl = fetch) {
   if (!listingUrl(url)) throw new Error('Expected a direct HTTPS Cardpeak copy listing');
   const response = await fetchImpl(url, {
     redirect: 'error',
-    headers: { Accept: 'text/html', 'User-Agent': 'Pokelandia/1.0 (Pokémon card prices)' },
+    headers: { Accept: 'text/html', 'User-Agent': 'Rarityfolio/1.0 (Pokémon card prices)' },
     signal: AbortSignal.timeout(12000),
   });
   if (response.status === 404 || response.status === 410)

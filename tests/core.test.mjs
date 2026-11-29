@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const dir = mkdtempSync(join(tmpdir(), 'poke-test-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { db, run, one, all, albumFor, transaction, changeQuantity } =
   await import('../server/db.mjs');
 const { upsertSet, importRows, resolveReview } = await import('../server/importer.mjs');

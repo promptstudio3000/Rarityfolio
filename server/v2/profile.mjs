@@ -9,6 +9,7 @@
 // cards (profile_highlights; until the owner picks, the five most valuable copies) and the
 // collection value, which is hidden until switched on. Notes, copy photos, purchase prices, certificates and
 // guests never appear. The owner always sees the full page with a note when it is private.
+import { env } from '../env.mjs';
 import { readFileSync } from 'node:fs';
 import { one, all, run, str, int, fail, root, quantity } from '../db.mjs';
 import { register } from './routes.mjs';
@@ -283,7 +284,7 @@ const attr = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function origin(req) {
   const host = String(req?.headers?.host || '');
   if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return '';
-  return (process.env.POKELANDIA_HTTPS === '1' ? 'https://' : 'http://') + host;
+  return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
 }
 /** Title, description and image of a member's profile for link previews (public facts only). */
 export function previewOf(handle) {
@@ -291,8 +292,8 @@ export function previewOf(handle) {
   if (!m) return null;
   const cs = m.lang !== 'en';
   const n = (x) => new Intl.NumberFormat(cs ? 'cs' : 'en').format(x);
-  const title = '@' + m.handle + ' · Pokelandia';
-  if (!m.visible) return { title, description: cs ? 'Sběratel Pokémon TCG na Pokelandii.' : 'Pokémon TCG collector on Pokelandia.', image: null };
+  const title = '@' + m.handle + ' · Rarityfolio';
+  if (!m.visible) return { title, description: cs ? 'Sběratel Pokémon TCG na Rarityfoliu.' : 'Pokémon TCG collector on Rarityfolio.', image: null };
   const s = settingsOf(m.id);
   const parts = [];
   if (s.stats) {
@@ -322,7 +323,7 @@ export function collectorPage(pathname, req) {
   const image = abs(p.image || '') || abs('/assets/icon-512.png');
   const tags = [
     ['og:type', 'profile'],
-    ['og:site_name', 'Pokelandia'],
+    ['og:site_name', 'Rarityfolio'],
     ['og:title', p.title],
     ['og:description', p.description],
     ['og:url', abs(profilePath(handle))],

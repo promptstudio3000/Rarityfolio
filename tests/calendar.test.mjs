@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-cal-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { db, run, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { curated, calendarEvents, toIcs, fold, pragueNow, summary } = await import('../server/v2/calendar.mjs');
@@ -101,21 +101,21 @@ test('feed endpoint answers text/calendar without a session', () => {
   routes.get('GET calendar.ics').fn({ res, q: { region: 'jp', lang: 'en' } });
   assert.equal(head.s, 200);
   assert.match(head.h['Content-Type'], /^text\/calendar/);
-  assert.match(body, /X-WR-CALNAME:Pokelandia · collector calendar/);
+  assert.match(body, /X-WR-CALNAME:Rarityfolio · collector calendar/);
   assert.ok(!/SUMMARY:Release: Mega Evolution/.test(body), 'region filter applies');
   assert.equal(routes.get('GET calendar.ics').auth, 'none');
 });
 
 test('a broken calendar file fails loudly', () => {
   const bad = mkdtempSync(join(tmpdir(), 'poke-cal-bad-'));
-  process.env.POKELANDIA_DATA = bad;
+  process.env.RARITYFOLIO_DATA = bad;
   try {
     writeFileSync(join(bad, 'calendar.json'), JSON.stringify({ events: [{ id: 'x-1', date: '2027-13-45', region: 'en', kind: 'set', title: 'X', status: 'official', sources: ['https://a.test'] }] }));
     assert.throws(() => curated(), /calendar\.json x-1: date/);
     writeFileSync(join(bad, 'calendar.json'), JSON.stringify({ events: [{ id: 'x-2', date: '2027-01-01', region: 'en', kind: 'set', title: 'X', status: 'official', sources: [] }] }));
     assert.throws(() => curated(), /sources/);
   } finally {
-    delete process.env.POKELANDIA_DATA;
+    delete process.env.RARITYFOLIO_DATA;
     rmSync(bad, { recursive: true, force: true });
   }
   assert.equal(pragueNow(new Date('2026-11-22T23:30:00Z')).date, '2026-11-23');
