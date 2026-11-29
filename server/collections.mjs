@@ -442,11 +442,11 @@ export function saveItem(u, b) {
     origin: v('origin', (x) => pick(x, ORIGINS), null),
     location: v('location', (x) => opt(x, 120), null),
     note: v('note', (x) => opt(x, 4000), null),
-    ident: v('ident', (x) => pick(x, ['unknown', 'identified', 'verified']), 'unknown'),
+    ident: has('ident') && b.ident ? pick(b.ident, ['unknown', 'identified', 'verified']) : before?.ident ?? 'unknown',
   };
   if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
   // "Určeno" once country and year are filled, unless the collector chose otherwise.
-  if (!has('ident') && row.ident === 'unknown' && row.country && row.year_from != null) row.ident = 'identified';
+  if (!b.ident && row.ident === 'unknown' && row.country && row.year_from != null) row.ident = 'identified';
   const fields = JSON.stringify(templateValues(s, b, before ? JSON.parse(before.fields) : {}));
   const tags = tagsOf(b.tags);
   const cols = Object.keys(row);

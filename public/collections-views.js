@@ -1,0 +1,606 @@
+// Screens of a custom collection (design/SBIRKY-VRSTVY.md §4–5): overview, items, wanted, value,
+// albums, item detail, the item form, the collection settings and "+ New collection".
+// Data: server/collections.mjs (/api/v2/collections, collection/*, items). Loaded on demand.
+//
+// Forms and buttons of these screens carry data-form="c-…" / data-c-action and are handled here
+// (own listeners), so the shared handlers in app.js stay untouched.
+import {
+  t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
+  pager, plural, message,
+} from './ui.js';
+import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
+import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
+import { offerUndo } from './journal.js';
+
+const CURRENCIES = ['CZK', 'EUR', 'USD'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart'];
+const ORIGINS = [
+  ['shop', ['Obchod', 'Shop']],
+  ['auction', ['Aukce', 'Auction']],
+  ['trade', ['Výměna', 'Trade']],
+  ['gift', ['Dar', 'Gift']],
+  ['inheritance', ['Dědictví', 'Inheritance']],
+  ['pack', ['Balíček', 'Pack']],
+  ['other', ['Jiné', 'Other']],
+];
+const IDENT = [
+  ['unknown', ['Neurčeno', 'Unidentified']],
+  ['identified', ['Určeno', 'Identified']],
+  ['verified', ['Ověřeno', 'Verified']],
+];
+const label = (list, key) => {
+  const x = list.find(([k]) => k === key);
+  return x ? t(...x[1]) : '';
+};
+
+const sp = () => activeSpace().id;
+const word = (n) => nounOf(activeSpace(), n);
+/** "128 odznaků" in the collection's own words. */
+const count = (n) => f(n) + ' ' + word(n);
+const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
+const go = (name, q = {}) => {
+  const h = href(name, q);
+  if (location.hash === h) refresh();
+  else location.hash = h;
+};
+const ctx = { refresh: async () => refresh() };
+
+/* ---------------- Shared pieces ---------------- */
+function thumb(it, size = 'tile') {
+  // Photos arrive with F1c; until then the collection's mark stands in.
+  return '<span class="c-thumb c-thumb-' + size + '">' + icon(activeSpace().mark, size === 'tile' ? 34 : 20) + '</span>';
+}
+const years = (it) => (it.year_from == null ? '' : it.year_to != null && it.year_to !== it.year_from ? it.year_from + '–' + it.year_to : String(it.year_from));
+const meta = (it) => [years(it), it.country, it.condition].filter(Boolean).join(' · ');
+const est = (it) => (it.est_amount != null ? money(it.est_amount * (it.qty || 1), it.est_currency, 100) : '');
+
+function tile(it, i) {
+  return (
+    '<article class="tile c-tile" style="--i:' + (i % 24) + '">' +
+    anchor('c-item', { id: it.id }, thumb(it) +
+      '<span class="c-tile-body"><b>' + e(it.title) + '</b><small>' + e(meta(it) || ' ') + '</small>' +
+      '<span class="c-tile-foot">' + (it.qty > 1 ? '<span class="chip">' + f(it.qty) + '×</span>' : '') +
+      (it.ident === 'unknown' ? '<span class="chip c-unknown">' + t('Neurčeno', 'Unidentified') + '</span>' : '') +
+      '<span class="c-est">' + e(est(it)) + '</span></span></span>', 'tile-link') +
+    (it.state === 'wanted'
+      ? '<button type="button" class="btn btn-sm btn-ghost c-got" data-c-action="got" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + t('Mám', 'Got it') + '</span></button>'
+      : '') +
+    '</article>'
+  );
+}
+function row(it) {
+  return anchor(
+    'c-item',
+    { id: it.id },
+    '<span class="row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(it.title) +
+      (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span><span class="row-sub">' + e(meta(it) || '—') +
+      '</span></span><span class="row-end">' + e(est(it)) + '</span>',
+    'row',
+  );
+}
+const addButton = (state_ = 'owned', cls = 'btn btn-primary') =>
+  anchor('c-edit', state_ === 'wanted' ? { state: 'wanted' } : {}, icon('plus', 18) + '<span>' + (state_ === 'wanted' ? t('Přidat hledaný', 'Add wanted') : t('Přidat do sbírky', 'Add to collection')) + '</span>', cls);
+
+/* ---------------- Overview ---------------- */
+export async function homeView() {
+  const o = await api('v2/collection/overview?sp=' + sp());
+  const s = o.space;
+  if (!s.owned && !s.wanted)
+    return (
+      pageHead({ title: s.name, sub: e(t('Připraveno k plnění.', 'Ready to fill.')) }) +
+      '<section class="panel c-first">' + spaceMark(activeSpace(), 64) +
+      '<h2>' + e(t('Sbírka je prázdná', 'The collection is empty')) + '</h2><p class="muted">' +
+      e(t('Stačí název. Rok, země, odhad hodnoty a další údaje doplníš kdykoli později.', 'A name is enough. Year, country, estimate and the rest can follow any time.')) +
+      '</p><div class="form-actions">' + addButton() + anchor('c-settings', {}, icon('settings', 18) + '<span>' + t('Upravit pole sbírky', 'Edit fields') + '</span>', 'btn btn-ghost') +
+      '</div><p class="fineprint">' + e(t('Focení předmětů přijde v další verzi.', 'Taking photos of items comes in the next version.')) + '</p></section>'
+    );
+  const v = o.value;
+  const hero =
+    '<section class="c-hero"><div class="hero-top">' + spaceMark(activeSpace(), 56) +
+    '<div><span class="hero-greet">' + e(t('Moje sbírka', 'My collection')) + '</span><h1>' + e(s.name) + '</h1><p>' +
+    e(count(s.pieces)) + (s.wanted ? ' · ' + e(t('hledám ', 'wanted ') + f(s.wanted)) : '') +
+    '</p></div></div><div class="stats">' +
+    statBox(v.priced ? money(v.amount, v.currency, 100) : '—', t('Odhad hodnoty', 'Estimated value'), ['c-value', {}]) +
+    statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
+    statBox(f(o.unidentified), t('Neurčeno', 'Unidentified'), ['c-items', { ident: 'unknown' }]) +
+    '</div></section>';
+  const quick =
+    '<div class="c-quick">' + addButton() + addButton('wanted', 'btn btn-ghost') +
+    anchor('c-items', {}, icon('grid', 18) + '<span>' + t('Všechny předměty', 'All items') + '</span>', 'btn btn-ghost') + '</div>';
+  const newest = o.newest.length
+    ? '<section class="panel"><div class="panel-head"><h2>' + t('Nejnovější', 'Newest') + '</h2>' +
+      anchor('c-items', {}, t('Vše', 'All'), 'btn btn-sm btn-ghost') + '</div><div class="card-grid c-grid">' + o.newest.map(tile).join('') + '</div></section>'
+    : '';
+  const groups = [
+    o.albums.length ? group(t('Podle alb', 'By album'), o.albums.map((a) => [a.name, a.items, ['c-items', { album: a.id }]])) : '',
+    o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [c.country, c.n, ['c-items', { country: c.country }]])) : '',
+    o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { sort: 'year' }]])) : '',
+  ].join('');
+  return hero + quick + newest + (groups ? '<div class="c-groups">' + groups + '</div>' : '');
+}
+const statBox = (value, caption, link) =>
+  '<a class="stat" href="' + e(href(...link)) + '"><span class="stat-value">' + e(value) + '</span><span class="stat-label">' + e(caption) + '</span></a>';
+const group = (title, rows) =>
+  '<section class="panel"><div class="panel-head"><h2>' + e(title) + '</h2></div><div class="list">' +
+  rows.map(([name, n, link]) => anchor(link[0], link[1], '<span class="row-main"><span class="row-title">' + e(name) + '</span></span><span class="row-end">' + f(n) + '</span>', 'row')).join('') +
+  '</div></section>';
+
+/* ---------------- Items and wanted ---------------- */
+const VIEW_KEY = 'rf-items-view';
+export async function itemsView(q, wanted = false) {
+  const [d, r] = await Promise.all([
+    api('v2/collection?sp=' + sp()),
+    api('v2/items?' + new URLSearchParams({ ...clean(q), sp: sp(), state: wanted ? 'wanted' : 'owned' })),
+  ]);
+  const view = q.view || (localStorage.getItem?.(VIEW_KEY) ?? 'grid');
+  const route_ = wanted ? 'c-wanted' : 'c-items';
+  const filters = filterRow(d, q, route_);
+  const list = r.items.length
+    ? view === 'list'
+      ? '<div class="panel"><div class="list">' + r.items.map(row).join('') + '</div></div>'
+      : '<div class="card-grid c-grid">' + r.items.map(tile).join('') + '</div>'
+    : anyFilter(q)
+      ? empty(t('Nic neodpovídá filtrům', 'Nothing matches the filters'), '', anchor(route_, {}, t('Zrušit filtry', 'Clear filters'), 'btn btn-ghost'), 'search')
+      : wanted
+        ? empty(t('Zatím nic nehledáš', 'Nothing on your wanted list'), t('Hledaný předmět nemusí mít fotku. Až ho seženeš, jedním klepnutím ho přesuneš do sbírky.', 'A wanted item needs no photo. Once you get it, one tap moves it into the collection.'), addButton('wanted'), 'heart')
+        : empty(t('Sbírka je prázdná', 'The collection is empty'), '', addButton(), activeSpace().mark);
+  return (
+    pageHead({
+      title: wanted ? t('Hledám', 'Wanted') : t('Předměty', 'Items'),
+      sub: e(count(r.total)),
+      actions: addButton(wanted ? 'wanted' : 'owned'),
+    }) +
+    filters +
+    list +
+    pager(route_, q, r.page, r.pages)
+  );
+}
+const clean = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v !== '' && v != null && k !== 'sp' && k !== 'view'));
+const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
+
+/** Search, view and sort, then the filters in one row; template filters sit under "More". */
+function filterRow(d, q, route_) {
+  const opts = (rows) => rows.map((x) => (Array.isArray(x) ? x : [x, x]));
+  const extra = d.fields.filter((x) => x.type === 'select' || x.type === 'bool');
+  const sel = (name, rows, placeholder) => select(name, rows, q[name] || '', placeholder, placeholder, 'data-c-filter');
+  return (
+    '<form class="c-filters" data-form="c-filter" data-route="' + route_ + '"><div class="toolbar">' +
+    '<label class="searchbox">' + icon('search', 18) + '<input class="input" type="search" name="q" value="' + e(q.q || '') + '" placeholder="' +
+    e(t('Hledat v názvu, poznámce, štítcích…', 'Search title, note, tags…')) + '"></label>' +
+    '<nav class="segmented" aria-label="' + e(t('Zobrazení', 'View')) + '">' +
+    anchor(route_, { ...q, view: 'grid' }, icon('grid', 18), (q.view || localStorage.getItem?.(VIEW_KEY) || 'grid') === 'grid' ? 'is-active' : '', 'aria-label="' + e(t('Mřížka', 'Grid')) + '" data-c-view="grid"') +
+    anchor(route_, { ...q, view: 'list' }, icon('menu', 18), (q.view || localStorage.getItem?.(VIEW_KEY)) === 'list' ? 'is-active' : '', 'aria-label="' + e(t('Seznam', 'List')) + '" data-c-view="list"') +
+    '</nav></div><div class="c-filter-row">' +
+    sel('sort', [['new', t('Nejnovější', 'Newest')], ['title', t('Název', 'Title')], ['year', t('Rok', 'Year')], ['value', t('Hodnota', 'Value')]], t('Řazení', 'Sort')) +
+    (d.albums.length ? sel('album', [...d.albums.map((a) => [a.id, a.name]), ['none', t('Bez alba', 'No album')]], t('Album', 'Album')) : '') +
+    (d.countries.length ? sel('country', opts(d.countries.map((c) => c.country)), t('Země', 'Country')) : '') +
+    (d.tags.length ? sel('tag', opts(d.tags.map((x) => x.tag)), t('Štítek', 'Tag')) : '') +
+    sel('ident', IDENT.map(([k, l]) => [k, t(...l)]), t('Určení', 'Identification')) +
+    (extra.length
+      ? '<details class="c-more"' + (extra.some((x) => q['f_' + x.key]) ? ' open' : '') + '><summary class="btn btn-sm btn-ghost">' + icon('sliders', 16) + '<span>' + t('Více', 'More') + '</span></summary><div class="c-filter-row">' +
+        extra
+          .map((x) => x.type === 'bool'
+            ? sel('f_' + x.key, [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]], x.label)
+            : sel('f_' + x.key, opts(x.options), x.label))
+          .join('') +
+        '</div></details>'
+      : '') +
+    (anyFilter(q) ? anchor(route_, {}, icon('x', 16) + '<span>' + t('Zrušit', 'Clear') + '</span>', 'btn btn-sm btn-ghost') : '') +
+    '</div></form>'
+  );
+}
+
+/* ---------------- Detail ---------------- */
+export async function itemView(q) {
+  const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), api('v2/collection?sp=' + sp())]);
+  const rows = (pairs) =>
+    pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
+  const groupDl = (title, pairs) => {
+    const body = rows(pairs);
+    return body ? '<section class="c-dl"><h3>' + e(title) + '</h3><dl>' + body + '</dl></section>' : '';
+  };
+  const tpl = d.fields
+    .map((x) => {
+      const v = it.fields[x.key];
+      if (v == null || v === '') return [x.label, ''];
+      return [x.label, e(x.type === 'bool' ? (v ? t('Ano', 'Yes') : t('Ne', 'No')) : x.type === 'date' ? date(v) : String(v) + (x.unit ? ' ' + x.unit : ''))];
+    });
+  const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, t('Předměty', 'Items')];
+  return (
+    pageHead({
+      title: it.title,
+      sub: e([meta(it), it.qty > 1 ? f(it.qty) + ' ' + t('ks', 'pcs') : ''].filter(Boolean).join(' · ')),
+      back,
+      actions:
+        anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + t('Upravit', 'Edit') + '</span>', 'btn btn-primary') +
+        (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
+    }) +
+    '<div class="c-detail"><div class="c-detail-art">' + thumb(it, 'big') + '</div><div class="c-detail-body">' +
+    groupDl(t('Určení', 'Identity'), [
+      [t('Rok', 'Year'), e(years(it))],
+      [t('Země / původ', 'Country / origin'), e(it.country || '')],
+      [t('Určení', 'Identification'), e(label(IDENT, it.ident))],
+    ]) +
+    groupDl(t('Šablona sbírky', 'Collection fields'), tpl) +
+    groupDl(t('Kus', 'Piece'), [
+      [t('Počet', 'Quantity'), f(it.qty)],
+      [t('Stav', 'Condition'), e(it.condition || '')],
+      [t('Štítky', 'Tags'), it.tags.map((x) => anchor('c-items', { tag: x }, e(x), 'chip')).join(' ')],
+    ]) +
+    groupDl(t('Hodnota', 'Value'), [
+      [t('Nominál', 'Face value'), it.face_value != null ? e(f(it.face_value) + (it.face_unit ? ' ' + it.face_unit : '')) : ''],
+      [t('Odhad za kus', 'Estimate per piece'), it.est_amount != null ? e(money(it.est_amount, it.est_currency)) + (it.est_source ? ' <small class="muted">' + e(it.est_source) + '</small>' : '') + (it.est_date ? ' <small class="muted">' + e(date(it.est_date)) + '</small>' : '') : ''],
+    ]) +
+    groupDl(t('Pořízení', 'Acquired'), [
+      [t('Datum', 'Date'), it.acquired ? e(date(it.acquired)) : ''],
+      [t('Cena', 'Price'), it.paid_amount != null ? e(money(it.paid_amount, it.paid_currency)) : ''],
+      [t('Odkud', 'From'), e(label(ORIGINS, it.origin))],
+    ]) +
+    groupDl(t('Umístění', 'Location'), [
+      [t('Album', 'Album'), it.album ? anchor('c-items', { album: it.album_id }, e(it.album)) : ''],
+      [t('Kde', 'Where'), e(it.location || '')],
+    ]) +
+    (it.note ? '<section class="c-dl"><h3>' + t('Poznámka', 'Note') + '</h3><p class="c-note">' + e(it.note) + '</p></section>' : '') +
+    '<div class="form-actions c-detail-actions">' +
+    (it.qty > 1 ? '<button type="button" class="btn btn-ghost" data-c-action="split" data-id="' + it.id + '">' + icon('layers', 18) + '<span>' + t('Rozdělit', 'Split') + '</span></button>' : '') +
+    anchor('c-edit', { copy: it.id }, icon('plus', 18) + '<span>' + t('Duplikovat', 'Duplicate') + '</span>', 'btn btn-ghost') +
+    '<button type="button" class="btn btn-ghost c-danger" data-c-action="remove" data-id="' + it.id + '">' + icon('trash', 18) + '<span>' + t('Smazat', 'Delete') + '</span></button>' +
+    '</div></div></div>'
+  );
+}
+
+/* ---------------- Item form ---------------- */
+export async function editView(q) {
+  const d = await api('v2/collection?sp=' + sp());
+  const src = q.id || q.copy ? await api('v2/item?id=' + encodeURIComponent(q.id || q.copy)) : null;
+  const it = src || { state: q.state === 'wanted' ? 'wanted' : 'owned', qty: 1, fields: {}, tags: [] };
+  const val = (k) => (it[k] == null ? '' : e(String(it[k])));
+  const inp = (name, type = 'text', extra = '') => input(name, type, 'value="' + val(name) + '" ' + extra);
+  const curSel = (name) => select(name, CURRENCIES.map((c) => [c, c]), it[name] || 'CZK', '', t('Měna', 'Currency'));
+  const tplField = (x) => {
+    const v = it.fields?.[x.key];
+    const name = 'f_' + x.key;
+    if (x.type === 'bool') return '<input type="hidden" name="' + name + '" value="">' + toggle(name, x.label, !!v);
+    if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
+    const type = x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text';
+    return field(x.label + (x.unit ? ' (' + x.unit + ')' : ''), input(name, type, 'value="' + e(v ?? '') + '"' + (type === 'number' ? ' step="any" inputmode="decimal"' : '')));
+  };
+  const box = (title, inner, open = false) => '<details class="c-group"' + (open ? ' open' : '') + '><summary>' + e(title) + icon('down', 16) + '</summary><div class="c-group-body">' + inner + '</div></details>';
+  const filled = (...keys) => keys.some((k) => it[k] != null && it[k] !== '');
+  const editing = !!q.id;
+  return (
+    pageHead({
+      title: editing ? t('Upravit', 'Edit') + ' · ' + it.title : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
+      back: editing ? ['c-item', { id: it.id }, it.title] : ['c-items', {}, t('Předměty', 'Items')],
+    }) +
+    '<form class="panel form-grid c-form" data-form="c-item" novalidate>' +
+    (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
+    '<input type="hidden" name="state" value="' + e(it.state) + '">' +
+    '<div class="c-form-quick">' +
+    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
+    field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
+    '</div>' +
+    (d.fields.length ? box(t('Pole sbírky', 'Collection fields'), d.fields.map(tplField).join(''), true) : '') +
+    box(t('Určení', 'Identity'),
+      '<div class="c-pair">' + field(t('Rok od', 'Year from'), inp('year_from', 'number', 'inputmode="numeric"')) + field(t('Rok do', 'Year to'), inp('year_to', 'number', 'inputmode="numeric"')) + '</div>' +
+      field(t('Země / původ', 'Country / origin'), inp('country', 'text', 'maxlength="60" list="c-countries"')) +
+      '<datalist id="c-countries">' + d.countries.map((c) => '<option value="' + e(c.country) + '">').join('') + '</datalist>' +
+      // Empty = automatic: identified once country and year are filled (server/collections.mjs).
+      field(t('Určení', 'Identification'), select('ident', IDENT.map(([k, l]) => [k, t(...l)]), editing ? it.ident : '', t('Automaticky', 'Automatic'), t('Určení', 'Identification'))),
+      filled('year_from', 'country')) +
+    box(t('Kus', 'Piece'),
+      field(t('Stav', 'Condition'), inp('condition', 'text', 'maxlength="40"')) +
+      field(t('Štítky', 'Tags'), input('tags', 'text', 'value="' + e(it.tags.join(', ')) + '" placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"'))) +
+    box(t('Hodnota', 'Value'),
+      '<div class="c-pair">' + field(t('Nominál', 'Face value'), inp('face_value', 'number', 'step="any" inputmode="decimal"')) + field(t('Jednotka', 'Unit'), inp('face_unit', 'text', 'maxlength="12" placeholder="Kč"')) + '</div>' +
+      '<div class="c-pair">' + field(t('Odhad hodnoty za kus', 'Estimate per piece'), inp('est_amount', 'number', 'step="any" min="0" inputmode="decimal"')) + field(t('Měna', 'Currency'), curSel('est_currency')) + '</div>' +
+      '<div class="c-pair">' + field(t('Zdroj odhadu', 'Estimate source'), inp('est_source', 'text', 'maxlength="120"')) + field(t('Datum odhadu', 'Estimate date'), inp('est_date', 'date')) + '</div>',
+      filled('est_amount', 'face_value')) +
+    box(t('Pořízení (soukromé)', 'Acquisition (private)'),
+      '<div class="c-pair">' + field(t('Cena', 'Price'), inp('paid_amount', 'number', 'step="any" min="0" inputmode="decimal"')) + field(t('Měna', 'Currency'), curSel('paid_currency')) + '</div>' +
+      '<div class="c-pair">' + field(t('Datum', 'Date'), inp('acquired', 'date')) + field(t('Odkud', 'From'), select('origin', ORIGINS.map(([k, l]) => [k, t(...l)]), it.origin || '', '—', t('Odkud', 'From'))) + '</div>',
+      filled('paid_amount', 'acquired')) +
+    box(t('Umístění', 'Location'),
+      (d.albums.length ? field(t('Album', 'Album'), select('album', d.albums.map((a) => [a.id, a.name]), it.album_id || '', t('Bez alba', 'No album'), t('Album', 'Album'))) : '<input type="hidden" name="album" value="">') +
+      field(t('Kde', 'Where'), inp('location', 'text', 'maxlength="120" placeholder="' + e(t('str. 4, řada 2 · krabice B', 'page 4, row 2 · box B')) + '"')),
+      filled('album_id', 'location')) +
+    box(t('Poznámka', 'Note'), '<textarea class="input c-textarea" name="note" rows="4" maxlength="4000">' + val('note') + '</textarea>', filled('note')) +
+    '<p class="form-error" role="alert"></p><div class="form-actions">' +
+    '<button class="btn btn-primary" type="submit" name="next" value="detail">' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + '</span></button>' +
+    (editing ? '' : '<button class="btn btn-ghost" type="submit" name="next" value="again">' + icon('plus', 18) + '<span>' + t('Uložit a přidat další', 'Save and add another') + '</span></button>') +
+    '</div></form>'
+  );
+}
+
+/* ---------------- Value ---------------- */
+export async function valueView(q) {
+  const cur = CURRENCIES.includes(q.currency) ? q.currency : 'CZK';
+  const v = await api('v2/collection/value?sp=' + sp() + '&currency=' + cur);
+  const missing = v.items - v.priced;
+  return (
+    pageHead({
+      title: t('Hodnota', 'Value'),
+      sub: e(t('Součet odhadů za kus × počet kusů.', 'Sum of estimates per piece × pieces.')),
+      actions: '<nav class="segmented">' + CURRENCIES.map((c) => anchor('c-value', { currency: c }, c, c === cur ? 'is-active' : '')).join('') + '</nav>',
+    }) +
+    '<div class="stats c-stats">' +
+    statBox(money(v.amount, cur, 100), t('Odhad hodnoty', 'Estimated value'), ['c-items', { sort: 'value' }]) +
+    statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
+    statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Pořizovací cena', 'Paid'), ['c-items', {}]) +
+    '</div>' +
+    (missing
+      ? '<p class="notice">' + e(t(missing + ' ' + plural(missing, ['předmět nemá', 'předměty nemají', 'předmětů nemá'], ['item has', 'items have']) + ' odhad. Do součtu se nepočítají jako nula, jen chybí.', missing + ' ' + plural(missing, ['', ''], ['item has', 'items have']) + ' no estimate; they are left out, not counted as zero.')) + ' ' + anchor('c-items', { unpriced: '1' }, t('Doplnit', 'Add estimates')) + '</p>'
+      : '') +
+    (v.unconverted ? '<p class="notice">' + e(t('Kurz ČNB není čerstvý, část odhadů nejde převést.', 'No fresh ČNB rate; some estimates cannot be converted.')) + '</p>' : '') +
+    (v.top.length
+      ? '<section class="panel"><div class="panel-head"><h2>' + t('Nejcennější', 'Most valuable') + '</h2></div><div class="list">' +
+        v.top.map((x) => anchor('c-item', { id: x.id }, '<span class="row-main"><span class="row-title">' + e(x.title) + (x.qty > 1 ? ' <small class="muted">' + f(x.qty) + '×</small>' : '') + '</span></span><span class="row-end">' + e(money(x.amount, cur, 100)) + '</span>', 'row')).join('') +
+        '</div></section>'
+      : empty(t('Zatím nic oceněného', 'Nothing priced yet'), t('Odhad hodnoty zadáš ve formuláři předmětu.', 'Add an estimate in the item form.'), '', 'downtrend'))
+  );
+}
+
+/* ---------------- Albums ---------------- */
+export async function albumsView() {
+  const d = await api('v2/collection?sp=' + sp());
+  return (
+    pageHead({ title: t('Alba', 'Albums'), sub: e(t('Album je místo uvnitř sbírky: zásobník, krabice, šanon.', 'An album is a place inside the collection: a binder, a box, a folder.')) }) +
+    '<form class="panel c-inline-form" data-form="c-album"><input class="input" name="name" maxlength="60" required placeholder="' + e(t('Nové album', 'New album')) + '"><button class="btn btn-primary" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat', 'Add') + '</span></button></form>' +
+    (d.albums.length
+      ? '<section class="panel"><div class="list">' +
+        d.albums.map((a) =>
+          '<div class="row c-album-row">' + anchor('c-items', { album: a.id }, '<span class="row-main"><span class="row-title">' + e(a.name) + '</span><span class="row-sub">' + e(count(a.items)) + '</span></span>', 'c-album-link') +
+          '<span class="row-end"><button type="button" class="icon-btn sm" data-c-action="album-rename" data-id="' + a.id + '" data-name="' + e(a.name) + '" aria-label="' + e(t('Přejmenovat', 'Rename')) + '">' + icon('edit', 16) + '</button>' +
+          '<button type="button" class="icon-btn sm" data-c-action="album-remove" data-id="' + a.id + '" aria-label="' + e(t('Smazat album', 'Delete album')) + '">' + icon('trash', 16) + '</button></span></div>').join('') +
+        '</div></section>'
+      : empty(t('Žádná alba', 'No albums'), t('Předměty můžeš mít i bez alba.', 'Items can live without an album too.'), '', 'folder'))
+  );
+}
+
+/* ---------------- Collection settings ---------------- */
+export async function settingsView() {
+  const d = await api('v2/collection?sp=' + sp());
+  const s = d.space;
+  const noun = s.noun?.cs || ['', '', ''];
+  const types = [['text', t('Text', 'Text')], ['number', t('Číslo', 'Number')], ['date', t('Datum', 'Date')], ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')]];
+  return (
+    pageHead({ title: t('Nastavení sbírky', 'Collection settings'), sub: e(s.name) }) +
+    '<form class="panel form-grid" data-form="c-space"><input type="hidden" name="id" value="' + s.id + '">' +
+    field(t('Název', 'Name'), input('name', 'text', 'value="' + e(s.name) + '" maxlength="40" required')) +
+    palettePicker(s.palette) + markPicker(s.mark, s.palette) +
+    '<fieldset class="c-noun"><legend>' + t('Jak se jmenuje jeden předmět (1 · 2 · 5)', 'What one item is called (1 · 2 · 5)') + '</legend><div class="c-pair c-triple">' +
+    input('noun1', 'text', 'value="' + e(noun[0]) + '" placeholder="předmět" maxlength="30"') + input('noun2', 'text', 'value="' + e(noun[1]) + '" placeholder="předměty" maxlength="30"') + input('noun5', 'text', 'value="' + e(noun[2]) + '" placeholder="předmětů" maxlength="30"') +
+    '</div></fieldset><p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + '</span></button></div></form>' +
+    '<section class="panel"><div class="panel-head"><h2>' + t('Pole šablony', 'Template fields') + '</h2></div><p class="fineprint">' +
+    e(t('Společná pole (název, rok, země, stav, hodnota, pořízení, umístění, poznámka) má každá sbírka. Tady přidáš vlastní. Typ pole s daty už změnit nejde, popisek ano.', 'Every collection has the common fields (title, year, country, condition, value, acquisition, location, note). Add your own here. A field holding data keeps its type; its label can change.')) +
+    '</p><div class="list">' +
+    d.fields.map((x) =>
+      '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.join(', ') : '')) + '</span></span>' +
+      '<span class="row-end"><button type="button" class="icon-btn sm" data-c-action="field-edit" data-key="' + e(x.key) + '" aria-label="' + e(t('Upravit pole', 'Edit field')) + '">' + icon('edit', 16) + '</button>' +
+      '<button type="button" class="icon-btn sm" data-c-action="field-retire" data-key="' + e(x.key) + '" aria-label="' + e(t('Skrýt pole', 'Hide field')) + '">' + icon('eyeoff', 16) + '</button></span></div>').join('') +
+    d.retired.map((x) => '<div class="row is-muted"><span class="row-main"><span class="row-title">' + e(x.label) + '</span><span class="row-sub">' + t('skryté, data zůstávají', 'hidden, data kept') + '</span></span><span class="row-end"><button type="button" class="btn btn-sm btn-ghost" data-c-action="field-restore" data-key="' + e(x.key) + '">' + t('Vrátit', 'Restore') + '</button></span></div>').join('') +
+    '</div><form class="form-grid c-field-form" data-form="c-field">' +
+    '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
+    '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
+    '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
+    '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
+    '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
+    '<button type="button" class="btn btn-ghost" data-c-action="space-hide">' + icon('eyeoff', 18) + '<span>' + t('Skrýt sbírku', 'Hide collection') + '</span></button>' +
+    '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
+    '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání odstraní sbírku i předměty; před ním si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it with its items; download the export first.')) + '</p></section>'
+  );
+}
+function palettePicker(value) {
+  return (
+    '<fieldset class="c-swatches"><legend>' + t('Barva', 'Colour') + '</legend>' +
+    CUSTOM_PALETTES.map((k) => {
+      const p = PALETTES[k];
+      return '<label class="c-swatch" style="--sw:linear-gradient(135deg,' + p.grad[0] + ',' + p.grad[2] + ')"><input type="radio" name="palette" value="' + k + '"' + (k === value ? ' checked' : '') + '><span></span><small>' + e(t(...p.name)) + '</small></label>';
+    }).join('') +
+    '</fieldset>'
+  );
+}
+function markPicker(value, palette) {
+  return (
+    '<fieldset class="c-marks"><legend>' + t('Značka', 'Mark') + '</legend>' +
+    MARKS.map((m) => '<label class="c-mark-pick"><input type="radio" name="mark" value="' + m + '"' + (m === value ? ' checked' : '') + '><span class="space-mark" data-palette="' + e(palette) + '" style="--mark:40px">' + icon(m, 22) + '</span></label>').join('') +
+    '</fieldset>'
+  );
+}
+
+/* ---------------- New collection ---------------- */
+export async function newView(q) {
+  const r = await api('v2/collections');
+  const presets = r.presets;
+  const p = presets.find((x) => x.key === q.preset);
+  if (!p)
+    return (
+      pageHead({ title: t('Nová sbírka', 'New collection'), sub: e(t('Vyber, co sbíráš. Všechno půjde později změnit.', 'Pick what you collect. Everything can be changed later.')) }) +
+      '<div class="c-kinds">' +
+      kindTile(null, 'award', t('Mince', 'Coins'), t('Šablona, stupnice stavu a focení obou stran. Připravujeme.', 'Template, grading scale, both sides. Coming soon.'), 'gold') +
+      kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
+      '</div><h2 class="c-subhead">' + t('Vlastní sbírka', 'Your own collection') + '</h2><div class="c-kinds">' +
+      presets.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
+      '</div>'
+    );
+  return (
+    pageHead({ title: t('Nová sbírka', 'New collection') + ' · ' + t(...p.name), back: ['c-new', {}, t('Zpět na výběr', 'Back to the choice')] }) +
+    '<form class="panel form-grid" data-form="c-new"><input type="hidden" name="preset" value="' + e(p.key) + '">' +
+    field(t('Název', 'Name'), input('name', 'text', 'value="' + e(t(...p.name)) + '" maxlength="40" required autofocus')) +
+    palettePicker(p.palette) + markPicker(p.mark, p.palette) +
+    '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Založit sbírku', 'Create collection') + '</span></button></div></form>'
+  );
+}
+function kindTile(preset, mark, title, sub, palette) {
+  const inner = '<span class="space-mark" data-palette="' + e(palette) + '" style="--mark:44px">' + icon(mark, 24) + '</span><span class="c-kind-text"><b>' + e(title) + '</b><small>' + e(sub) + '</small></span>';
+  return preset ? anchor('c-new', { preset }, inner, 'c-kind') : '<span class="c-kind is-soon" aria-disabled="true">' + inner + '</span>';
+}
+
+/* ---------------- Forms and actions ---------------- */
+async function save(form) {
+  const k = form.dataset.form;
+  const b = Object.fromEntries(new FormData(form));
+  if (k === 'c-filter') {
+    const q = Object.fromEntries(Object.entries(b).filter(([, v]) => v));
+    return go(form.dataset.route, q);
+  }
+  if (k === 'c-item') {
+    const next = form.querySelector('button[name=next]:focus')?.value || form._next || 'detail';
+    delete b.next;
+    if (!b.id) b.space = sp();
+    // Empty number fields mean "not filled"; the server keeps types strict.
+    const it = await api('v2/items', b);
+    offerUndo(b.id ? t('Uloženo', 'Saved') : t('Přidáno: ', 'Added: ') + it.title, ctx);
+    if (next === 'again') {
+      form.reset();
+      form.querySelector('[name=title]')?.focus();
+      return;
+    }
+    return go('c-item', { id: it.id });
+  }
+  if (k === 'c-album') {
+    await api('v2/collection/album', { space: sp(), name: b.name });
+    offerUndo(t('Album přidáno', 'Album added'), ctx);
+    return refresh();
+  }
+  if (k === 'c-field') {
+    await api('v2/collection/field', { space: sp(), ...b });
+    offerUndo(t('Pole přidáno', 'Field added'), ctx);
+    return refresh();
+  }
+  if (k === 'c-field-edit') {
+    await api('v2/collection/field', { space: sp(), ...b });
+    document.querySelector('#dialog')?.close();
+    return refresh();
+  }
+  if (k === 'c-space') {
+    const noun = b.noun1 ? JSON.stringify({ cs: [b.noun1, b.noun2 || b.noun1, b.noun5 || b.noun2 || b.noun1], en: null }) : '';
+    await api('v2/collections', { id: b.id, name: b.name, palette: b.palette, mark: b.mark, noun });
+    await loadSpaces();
+    offerUndo(t('Sbírka uložena', 'Collection saved'), ctx);
+    return refresh();
+  }
+  if (k === 'c-new') {
+    const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom' });
+    await loadSpaces();
+    toast(t('Sbírka založena', 'Collection created'));
+    location.hash = '#dashboard?sp=' + s.id;
+  }
+}
+document.addEventListener(
+  'submit',
+  async (ev) => {
+    const form = ev.target;
+    if (!form.dataset?.form?.startsWith('c-')) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if (ev.submitter?.name === 'next') form._next = ev.submitter.value;
+    const out = form.querySelector('.form-error');
+    if (out) out.textContent = '';
+    const btn = ev.submitter;
+    if (btn) btn.disabled = true;
+    try {
+      await save(form);
+    } catch (err) {
+      if (out) out.textContent = message(err);
+      else toast(message(err), { tone: 'error' });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+  true,
+);
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el.matches?.('[data-c-filter]')) {
+    ev.stopImmediatePropagation();
+    return el.form.requestSubmit();
+  }
+  if (el.name === 'palette' && el.closest('[data-form=c-new],[data-form=c-space]'))
+    for (const m of el.form.querySelectorAll('.c-marks .space-mark')) m.dataset.palette = el.value;
+});
+document.addEventListener('click', async (ev) => {
+  const view = ev.target.closest('[data-c-view]');
+  if (view) {
+    try {
+      localStorage.setItem(VIEW_KEY, view.dataset.cView);
+    } catch {
+      /* private mode: the choice lasts for this link only */
+    }
+    return;
+  }
+  const b = ev.target.closest('[data-c-action]');
+  if (!b) return;
+  ev.preventDefault();
+  if (b.disabled) return;
+  b.disabled = true;
+  try {
+    await act(b.dataset.cAction, b);
+  } catch (err) {
+    toast(message(err), { tone: 'error' });
+  } finally {
+    b.disabled = false;
+  }
+});
+async function act(a, b) {
+  const id = b.dataset.id;
+  if (a === 'got') {
+    await api('v2/items', { id, state: 'owned' });
+    offerUndo(t('Přesunuto do sbírky', 'Moved into the collection'), ctx);
+    return refresh();
+  }
+  if (a === 'remove') {
+    const r = await api('v2/items/remove', { id });
+    offerUndo(t('Smazáno', 'Deleted'), ctx);
+    return go('c-items', {}, r);
+  }
+  if (a === 'split') {
+    const r = await api('v2/items/split', { id, qty: 1 });
+    offerUndo(t('Jeden kus oddělen do samostatného záznamu', 'One piece split into its own record'), ctx);
+    return go('c-item', { id: r.item.id });
+  }
+  if (a === 'album-rename') {
+    const name = prompt(t('Nový název alba', 'New album name'), b.dataset.name);
+    if (!name || name === b.dataset.name) return;
+    await api('v2/collection/album', { space: sp(), id, name });
+    offerUndo(t('Album přejmenováno', 'Album renamed'), ctx);
+    return refresh();
+  }
+  if (a === 'album-remove') {
+    if (!confirm(t('Smazat album? Předměty zůstanou, jen bez alba.', 'Delete the album? Its items stay, without an album.'))) return;
+    await api('v2/collection/album-remove', { space: sp(), id });
+    offerUndo(t('Album smazáno', 'Album deleted'), ctx);
+    return refresh();
+  }
+  if (a === 'field-retire' || a === 'field-restore') {
+    await api('v2/collection/field-retire', { space: sp(), key: b.dataset.key, restore: a === 'field-restore' });
+    offerUndo(a === 'field-retire' ? t('Pole skryto, data zůstávají', 'Field hidden, data kept') : t('Pole vráceno', 'Field restored'), ctx);
+    return refresh();
+  }
+  if (a === 'field-edit') {
+    const d = await api('v2/collection?sp=' + sp());
+    const x = d.fields.find((y) => y.key === b.dataset.key);
+    const label_ = prompt(t('Popisek pole', 'Field label'), x.label);
+    if (!label_ || label_ === x.label) return;
+    await api('v2/collection/field', { space: sp(), key: x.key, label: label_, type: x.type, unit: x.unit || '', options: x.options || '' });
+    offerUndo(t('Pole přejmenováno', 'Field renamed'), ctx);
+    return refresh();
+  }
+  if (a === 'space-hide') {
+    await api('v2/collections/remove', { id: sp(), mode: 'hide' });
+    await loadSpaces();
+    offerUndo(t('Sbírka skryta. Data zůstala.', 'Collection hidden. The data stays.'), { refresh: async () => (await loadSpaces(), refresh()) });
+    location.hash = '#dashboard';
+    return;
+  }
+  if (a === 'space-delete') {
+    const typed = prompt(t('Smazání je trvalé. Pro potvrzení napiš název sbírky:', 'Deleting is permanent. Type the collection name to confirm:') + ' ' + b.dataset.name);
+    if (typed == null) return;
+    await api('v2/collections/remove', { id: sp(), confirm: typed });
+    await loadSpaces();
+    offerUndo(t('Sbírka smazána', 'Collection deleted'), { refresh: async () => (await loadSpaces(), refresh()) });
+    location.hash = '#dashboard';
+  }
+}
+
+export const wantedView = (q) => itemsView(q, true);

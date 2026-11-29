@@ -497,6 +497,10 @@ function describeAll(u, actions) {
         items.push({ t: 'jp', card: jpInfo(r.card_id), variant: r.variant, before: before?.qty || 0, after: after?.qty || 0 });
       else if (tbl === 'goals')
         items.push(!before ? { t: 'goal', op: 'add', name: after.name } : !after ? { t: 'goal', op: 'remove', name: before.name } : { t: 'goal', op: 'edit', name: after.name });
+      else if (tbl === 'spaces')
+        items.push({ t: 'space', op: !before ? 'add' : !after ? 'remove' : 'edit', name: (after || before).name });
+      else if (tbl === 'items')
+        items.push({ t: 'item', op: !before ? 'add' : !after || (after.removed && !before.removed) ? 'remove' : 'edit', name: (after || before).title });
       else if (tbl === 'wish_items') items.push({ t: 'wish', op: !before ? 'add' : !after ? 'remove' : 'edit', card: print(r.printing_id) });
       else if (tbl === 'listings')
         items.push({ t: 'listing', kind: r.kind, card: print(r.printing_id), before: before?.qty || 0, after: after?.qty || 0 });
