@@ -34,6 +34,7 @@ const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { seed } = await import('../server/seed.mjs');
 await import('../server/scan.mjs');
 await import('../server/mtg-scan.mjs');
+await import('../server/ygo-scan.mjs');
 const { scanReader, keepGame } = await import('../server/scan-games.mjs');
 const src = 'https://example.test/scan-games';
 upsertSet({ id: 'pk', code: 'PK', name: 'Pokémon Test', series: 'Test', released: '2022-01-01', source: src });
@@ -63,7 +64,7 @@ test('each game reads with its own reader and finds only its own cards', () => {
 });
 
 test('a game without a reader, or a header asking for another game, gets no reader', () => {
-  assert.equal(withLanguages(false, () => scanReader(), 'ygo'), null, 'Yu-Gi-Oh! has no reader yet: not Pokémon’s');
+  assert.equal(scanReader('ygo')?.image, false, 'Yu-Gi-Oh! reads with its own reader (server/ygo-scan.mjs)');
   assert.equal(scanReader('pokemon', 'coins'), null, 'an unknown game falls back to no reader, not to Pokémon');
   assert.equal(scanReader('pokemon', 'pokemon').image, true);
   assert.equal(scanReader('mtg').image, false, 'the image model knows Pokémon only');
@@ -112,6 +113,7 @@ test('the scan routes follow the X-Collector-Game header', async () => {
     assert.ok(mtg.candidates.every((c) => c.id.startsWith('mtg-')));
     const pk = (await call('identify', text)).body;
     assert.ok(pk.candidates.length && pk.candidates.every((c) => !c.id.startsWith('mtg-')), 'Pokémon by default, Pokémon only');
+    // Yu-Gi-Oh! has its own reader and no cards here; coins have no card reader at all.
     for (const game of ['ygo', 'coins']) {
       const r = await call('identify', text, game);
       assert.equal(r.status, 200);

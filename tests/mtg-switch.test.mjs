@@ -21,11 +21,11 @@ test('Magic is ready in the switcher, with catalogue, import, Market and the sca
   assert.deepEqual(m.caps.cardSize, [63, 88]);
 });
 
-test('Yu-Gi-Oh! is in the switcher with its own game header and card size, no import or scanner yet', () => {
+test('Yu-Gi-Oh! is in the switcher with its own game header, card size and the scanner, no import yet', () => {
   const y = c.getSpace('ygo');
   assert.equal(y.game, 'ygo');
   assert.equal(y.ready, true);
-  for (const cap of ['catalog', 'owned', 'missing', 'value', 'market', 'wishlist', 'trades']) assert.equal(y.caps[cap], true, cap);
-  for (const cap of ['scan', 'import', 'pokedex', 'jp']) assert.ok(!y.caps[cap], cap);
+  for (const cap of ['catalog', 'owned', 'missing', 'value', 'market', 'wishlist', 'trades', 'scan']) assert.equal(y.caps[cap], true, cap);
+  for (const cap of ['import', 'pokedex', 'jp']) assert.ok(!y.caps[cap], cap);
   assert.deepEqual(y.caps.cardSize, [59, 86]);
 });

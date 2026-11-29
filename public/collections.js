@@ -77,7 +77,8 @@ registerSpace({
 
 // Yu-Gi-Oh! (design §12, server/ygo-catalogue.mjs): catalogue from YGOPRODeck (one card per print
 // code, one printing per rarity), Cardmarket prices, thumbnails mirrored by scripts/ygo-images.mjs.
-// No import adapter and no scanner yet. The server loads the catalogue with RARITYFOLIO_GAMES=…,ygo.
+// The scanner reads the print code (server/ygo-scan.mjs); no import adapter yet. The server loads
+// the catalogue with RARITYFOLIO_GAMES=…,ygo.
 registerSpace({
   key: 'ygo',
   kind: 'tcg',
@@ -88,7 +89,7 @@ registerSpace({
   mark: 'cards',
   noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
   caps: {
-    owned: true, missing: true, value: true, copies: true, binder: true,
+    owned: true, missing: true, value: true, copies: true, binder: true, scan: true,
     grading: true,
     market: true, trades: true, wishlist: true,
     catalog: true,
