@@ -2,15 +2,18 @@
 // number strip and the name strip with exact matching in the catalogue, and the Ollama AI, which has
 // the last word when they disagree. Nothing opens on its own when two of them name different cards. The photo stays in memory so it
 // can be saved with the copy. Nothing is added without the user confirming it.
-import { state, t, e, icon, api, anchor, photo, empty, href } from './ui.js';
+import { state, t, e, icon, api, anchor, photo, empty, href, spaceLink } from './ui.js';
 import { decodeImageFile } from './scan-detect.js';
 
 let scanRevision = 0;
 let scanAbort = null; // ends the requests of the scan in progress when it is superseded or cancelled
 const opt = (timeout) => ({ timeout, signal: scanAbort?.signal });
 let lastPhoto = null; // { b64, url, card, printing, read, pool, likely, choices }
-let aiState = { at: 0, ok: false }; // cached 30 s so going offline briefly never permanently disables AI
-let matchState = { at: 0, ok: false }; // cached 15 s after GET scan-match
+let aiState = { at: 0, ok: false, game: '' }; // cached 30 s so going offline briefly never permanently disables AI
+let matchState = { at: 0, ok: false, game: '' }; // cached 15 s after GET scan-match
+// Each collection has its own reader on the server (server/scan-games.mjs): what one game's
+// scanner can do is never reused in another, so the caches belong to the game they were asked in.
+const scanGame = () => spaceLink.headers?.['X-Collector-Game'] || 'pokemon';
 export const scanPhoto = (cardId) => (lastPhoto && (!cardId || lastPhoto.card === cardId) ? lastPhoto : null);
 export function forgetScanPhoto() {
   if (lastPhoto?.url) URL.revokeObjectURL(lastPhoto.url);
@@ -19,11 +22,12 @@ export function forgetScanPhoto() {
 
 async function matchAvailable() {
   if (!navigator.onLine) return false;
-  if (Date.now() - matchState.at > 15000) {
+  const game = scanGame();
+  if (Date.now() - matchState.at > 15000 || matchState.game !== game) {
     const ok = await api('scan-match')
       .then((r) => !!r.enabled)
       .catch(() => false);
-    matchState = { at: Date.now(), ok };
+    matchState = { at: Date.now(), ok, game };
   }
   return matchState.ok;
 }
@@ -32,11 +36,12 @@ const unique = (rows) => [...new Map(rows.filter(Boolean).map((c) => [c.id, c]))
 
 async function aiAvailable() {
   if (!state.user?.member || !navigator.onLine) return false;
-  if (Date.now() - aiState.at > 30000) {
+  const game = scanGame();
+  if (Date.now() - aiState.at > 30000 || aiState.game !== game) {
     const ok = await api('scan-ai')
       .then((r) => !!r.enabled)
       .catch(() => false);
-    aiState = { at: Date.now(), ok };
+    aiState = { at: Date.now(), ok, game };
   }
   return aiState.ok;
 }

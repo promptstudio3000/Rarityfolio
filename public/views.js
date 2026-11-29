@@ -499,9 +499,9 @@ export async function catalogue(name, q) {
         ' ' +
         plural(mine.length, ['edice', 'edice', 'edic'], ['set', 'sets']),
       actions:
-        anchor('changes', {}, label('undo', t('Historie změn', 'History')), 'btn btn-ghost btn-sm', 'aria-label="' + t('Historie změn', 'Change history') + '" title="' + t('Historie změn · vrátit úpravu', 'Change history · undo an edit') + '"') +
+        // Change history is under ⋯ of the section; on a phone the scan button of the tab bar adds.
         action('albums', label('binder', t('Alba', 'Binders')), 'btn btn-secondary btn-sm', 'aria-label="' + t('Alba', 'Binders') + '"') +
-        anchor('scanner', {}, label('scan', t('Přidat', 'Add')), 'btn btn-primary btn-sm', 'aria-label="' + t('Přidat kartu', 'Add a card') + '"'),
+        anchor('scanner', {}, label('scan', t('Přidat', 'Add')), 'btn btn-primary btn-sm not-phone', 'aria-label="' + t('Přidat kartu', 'Add a card') + '"'),
     }).replace('class="page-head"', 'class="page-head is-compact"');
   } else if (name === 'missing') {
     head = pageHead({
