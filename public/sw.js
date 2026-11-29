@@ -40,6 +40,7 @@ const shell = [
   '/cardmarket-pick.js',
   '/mtg-detail.js',
   '/ygo-detail.js',
+  '/op-detail.js',
   '/offline.js',
   '/history.js',
   '/journal.js',

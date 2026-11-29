@@ -194,7 +194,7 @@ function sameName(card, name) {
 
 /* ---------- Catalogue index ---------- */
 function catalogue() {
-  // Other games (ids "mtg-…", "ygo-…") are matched by their own adapter (server/mtg-import.mjs), never here.
+  // Other games (ids "mtg-…", "ygo-…", "op-…") are matched by their own adapter (server/mtg-import.mjs), never here.
   const sets = all(`SELECT id,code,name FROM sets WHERE ${pokemonOnly('id')}`);
   const byKey = new Map();
   const add = (k, id) => {

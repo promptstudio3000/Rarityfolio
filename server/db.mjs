@@ -21,12 +21,12 @@ migrate(db);
 // runs inside withLanguages() and lang_hidden(id) tells queries to leave them out. Outside a
 // request (background jobs, direct calls in tests) they count as switched off.
 // Other card games share the catalogue tables with an id prefix ("mtg-…", server/mtg-catalogue.mjs;
-// "ygo-…", server/ygo-catalogue.mjs).
+// "ygo-…", server/ygo-catalogue.mjs; "op-…", server/op-catalogue.mjs).
 // The request's game (header X-Collector-Game, Pokémon without it) hides every other game's sets,
 // cards and printings through the same lang_hidden(id), so queries that already leave out Japanese
 // cards also stay inside the active game. Outside a request the game is Pokémon.
-export const GAMES = ['pokemon', 'mtg', 'ygo'];
-const PREFIX = { mtg: 'mtg-', ygo: 'ygo-' };
+export const GAMES = ['pokemon', 'mtg', 'ygo', 'op'];
+const PREFIX = { mtg: 'mtg-', ygo: 'ygo-', op: 'op-' };
 const OTHER = Object.entries(PREFIX);
 /** The game of a set, card or printing id: its prefix, Pokémon without one. */
 export const gameOf = (id) => (typeof id === 'string' && OTHER.find(([, p]) => id.startsWith(p))?.[0]) || 'pokemon';
