@@ -1,0 +1,16 @@
+{
+  "base": "CZK",
+  "date": "2026-11-20",
+  "order": 223,
+  "source": "https://api.cnb.cz/cnbapi/exrates/daily?date=2026-11-20&lang=EN",
+  "rates": {
+    "EUR": {
+      "amount": 1,
+      "rate": 24.47
+    },
+    "USD": {
+      "amount": 1,
+      "rate": 22.262
+    }
+  }
+}

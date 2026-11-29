@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Run on the PromptStudio host with the archive, SHA-256, and a unique release ID.
+set -euo pipefail
+archive=$1; digest=$2; release=$3
+verifier=${4:-}; collection=${5:-}; collector=${6:-}; provider_id=${7:-}; confirmed=${8:-}
+[[ "$release" =~ ^[A-Za-z0-9_-]+$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+base=/opt/ps3000/apps/pokelandia
+unit=/etc/systemd/system/pokelandia.service
+site=/opt/ps3000/config/caddy/pokelandia.caddy
+exec 9>/var/lock/pokelandia-release.lock
+flock -n 9
+mkdir -p "$base/releases" "$base/backups"
+candidate="$base/releases/$release"
+[[ ! -e "$candidate" ]]
+mkdir "$candidate"
+tar --no-same-owner -xzf "$archive" -C "$candidate"
+# Artwork can travel in a separate archive. Both parts are verified before switching releases.
+if [[ -n "${POKELANDIA_FRONTS_ARCHIVE:-}" ]]; then
+  [[ "${POKELANDIA_FRONTS_SHA256:-}" =~ ^[a-f0-9]{64}$ ]]
+  printf '%s  %s\n' "$POKELANDIA_FRONTS_SHA256" "$POKELANDIA_FRONTS_ARCHIVE" | sha256sum -c -
+  [[ ! -e "$candidate/public/assets/card-fronts" ]]
+  tar --no-same-owner -xf "$POKELANDIA_FRONTS_ARCHIVE" -C "$candidate"
+elif [[ ! -e "$candidate/public/assets/card-fronts" && -d "$base/current/public/assets/card-fronts" ]]; then
+  # Releases built by scripts/build-release.mjs leave the artwork out; hard links reuse the
+  # verified files of the running release without copying ~1 GB.
+  cp -al "$(readlink -f "$base/current")/public/assets/card-fronts" "$candidate/public/assets/card-fronts"
+fi
+if [[ -e "$candidate/data/card-images.json.gz" ]]; then
+  /usr/local/bin/node "$candidate/scripts/check-card-images.mjs" "$candidate"
+fi
+[[ -f "$candidate/server/main.mjs" && -f "$candidate/data/catalog.json.gz" ]]
+previous=$(readlink "$base/current" || true)
+if [[ -n "${POKELANDIA_EXPECTED:-}" && "$previous" != "$POKELANDIA_EXPECTED" ]]; then
+  echo 'Current release changed since preflight' >&2
+  exit 1
+fi
+if [[ -z "$previous" ]]; then
+  [[ ! -e "$unit" && ! -e "$site" && ! -e "$base/current" ]]
+  if [[ -f /var/lib/pokelandia/pokelandia.sqlite ]]; then
+    [[ "$(stat -c %U /var/lib/pokelandia/pokelandia.sqlite)" == pokelandia ]]
+    /usr/local/bin/node --input-type=module - /var/lib/pokelandia/pokelandia.sqlite <<'JS'
+import {DatabaseSync} from 'node:sqlite';
+const db=new DatabaseSync(process.argv[2],{readOnly:true});
+if(db.prepare("SELECT count(*) n FROM meta WHERE key IN ('catalog','products')").get().n!==2) process.exit(1);
+db.close();
+JS
+  fi
+  if ss -Hlt 'sport = :4387' | rg -q .; then echo 'Port already in use' >&2; exit 1; fi
+fi
+backup="$base/backups/$release"
+install -d -m 0700 "$backup"
+[[ ! -f "$unit" ]] || cp -a "$unit" "$backup/unit"
+[[ ! -f "$site" ]] || cp -a "$site" "$backup/site"
+if [[ -f /var/lib/pokelandia/pokelandia.sqlite ]]; then
+  POKELANDIA_DB=/var/lib/pokelandia/pokelandia.sqlite /usr/local/bin/node "${previous:-$candidate}/scripts/manage.mjs" backup "$backup/pre-release.sqlite"
+fi
+tmp="$base/.next-$release"
+rollback(){
+  trap - ERR
+  set +e
+  if [[ -n "$previous" ]];then ln -s "$previous" "$tmp-rollback"; mv -Tf "$tmp-rollback" "$base/current"; else systemctl stop pokelandia; systemctl disable pokelandia; unlink "$base/current"; fi
+  if [[ -f "$backup/unit" ]];then cp -a "$backup/unit" "$unit";else [[ ! -f "$unit" ]] || unlink "$unit";fi
+  if [[ -f "$backup/site" ]];then cp -a "$backup/site" "$site";else [[ ! -f "$site" ]] || unlink "$site";fi
+  systemctl daemon-reload
+  [[ -z "$previous" ]] || systemctl restart pokelandia
+  caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && systemctl reload caddy
+  exit 1
+}
+if ! getent passwd pokelandia >/dev/null;then
+  useradd --system --user-group --home-dir /var/lib/pokelandia --no-create-home --shell /usr/sbin/nologin pokelandia
+fi
+trap rollback ERR
+ln -s "$candidate" "$tmp"
+mv -Tf "$tmp" "$base/current"
+install -m 0644 "$candidate/deploy/pokelandia.service" "$unit"
+install -m 0644 "$candidate/deploy/pokelandia.caddy" "$site"
+caddy validate --config /etc/caddy/Caddyfile > "$backup/caddy-validation.log" 2>&1
+systemctl daemon-reload
+systemctl enable pokelandia
+systemctl restart pokelandia
+ready=0
+for i in $(seq 1 50); do
+  if curl --max-time 3 -fsS http://127.0.0.1:4387/api/health 2>/dev/null | rg -q '"app":"Pokelandia".*"ok":true';then ready=1;break;fi
+  sleep 1
+done
+[[ "$ready" == 1 ]]
+if [[ -n "$verifier" ]];then
+  runuser -u pokelandia -- env POKELANDIA_DB=/var/lib/pokelandia/pokelandia.sqlite /usr/local/bin/node "$candidate/scripts/provision-profile.mjs" "$collector" "$provider_id" < "$verifier"
+fi
+if [[ -n "$collection" ]];then
+  runuser -u pokelandia -- env POKELANDIA_DB=/var/lib/pokelandia/pokelandia.sqlite /usr/local/bin/node "$candidate/scripts/import-profile.mjs" "$collector" - < "$collection"
+fi
+if [[ -n "$collector" ]];then
+  runuser -u pokelandia -- env POKELANDIA_DB=/var/lib/pokelandia/pokelandia.sqlite /usr/local/bin/node "$candidate/scripts/reconcile-collector.mjs" "$collector" "$provider_id" "$confirmed"
+fi
+systemctl reload caddy
+printf '%s\n' "$release" > "$backup/activated"
+echo "Active Pokelandia release $release"

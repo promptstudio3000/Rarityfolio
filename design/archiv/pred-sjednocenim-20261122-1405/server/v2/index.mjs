@@ -1,0 +1,52 @@
+// API of the V2 collector edition, mounted at /api/v2/*. V1 endpoints stay unchanged;
+// V2 keeps calling them for everything it does not extend.
+import { readFileSync } from 'node:fs';
+import { one, fail, root } from '../db.mjs';
+import { profile } from '../auth.mjs';
+import { routes, register } from './routes.mjs';
+import './copies.mjs';
+import './goals.mjs';
+import './imports.mjs';
+import './value.mjs';
+import './dex.mjs';
+import './calendar.mjs';
+import './grading.mjs';
+import './trades.mjs';
+import './jp.mjs';
+import './packstats.mjs';
+import './products.mjs';
+import { runPush } from './notify.mjs';
+
+let release = null;
+try {
+  release = JSON.parse(readFileSync(root + 'RELEASE.json', 'utf8'));
+} catch {
+  /* development checkout without a release manifest */
+}
+
+register({
+  'GET health': {
+    auth: 'none',
+    fn: () => ({
+      app: 'Pokelandia',
+      edition: 'v2',
+      release: release?.id || 'dev',
+      schema: Number(one('PRAGMA user_version').user_version),
+    }),
+  },
+});
+
+// Outgoing notifications run next to V1's wishlist checks (every 5 minutes) in production.
+if (process.env.NODE_ENV === 'production' && process.env.POKELANDIA_V2 !== 'off') {
+  setTimeout(() => runPush().catch(console.error), 120000).unref();
+  setInterval(() => runPush().catch(console.error), 300000).unref();
+}
+
+export async function v2(req, res, path, q, b, user) {
+  const route = routes.get(req.method + ' ' + path);
+  if (!route) fail('not_found', 404);
+  if (route.auth !== 'none' && !user) fail('login_required', 401);
+  if (route.auth === 'member' && !user.password) fail('member_required', 403);
+  if (route.auth === 'admin' && !profile(user).admin) fail('forbidden', 403);
+  return route.fn({ req, res, q, b, user, u: user?.id || 0 });
+}

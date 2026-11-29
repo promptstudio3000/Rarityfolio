@@ -1,0 +1,47 @@
+{
+  "id": "/v2/",
+  "name": "Pokelandia V2 • sběratelská edice",
+  "short_name": "Pokelandia V2",
+  "lang": "cs",
+  "start_url": "/v2/",
+  "scope": "/v2/",
+  "display": "standalone",
+  "background_color": "#0c0a16",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png?jiskra=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png?jiskra=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "description": "Sběratelská edice Pokelandie: kusy se stavem a cenou, cíle sbírky, hodnota v čase a plán binderu.",
+  "categories": ["entertainment", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Moje sbírka",
+      "short_name": "Sbírka",
+      "url": "/v2/#collection",
+      "icons": [{ "src": "/assets/icon-192.png?jiskra=2", "sizes": "192x192" }]
+    },
+    {
+      "name": "Chybějící",
+      "short_name": "Chybí",
+      "url": "/v2/#missing",
+      "icons": [{ "src": "/assets/icon-192.png?jiskra=2", "sizes": "192x192" }]
+    },
+    {
+      "name": "Novinky ve V2",
+      "short_name": "V2",
+      "url": "/v2/#v2",
+      "icons": [{ "src": "/assets/icon-192.png?jiskra=2", "sizes": "192x192" }]
+    }
+  ]
+}

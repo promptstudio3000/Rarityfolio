@@ -1,0 +1,785 @@
+/* AI grading G1 · centering tool (public/v2-grade-centering.js). Tokens from tokens.css. */
+.gc {
+  display: grid;
+  gap: var(--s-4);
+}
+.gc-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.gc-card-art {
+  flex: none;
+  width: 48px;
+  aspect-ratio: 63 / 88;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.gc-card-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gc-card-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gc-card-main small {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.gc-panel {
+  display: grid;
+  gap: var(--s-4);
+}
+.gc-tabs b {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.gc-empty {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+}
+.gc-tips {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.gc-pick,
+.gc-tools,
+.gc-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.gc-pick label {
+  cursor: pointer;
+}
+.gc-busy {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 160px;
+  justify-content: center;
+  color: var(--text-2);
+}
+.gc-busy .spinner {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: gc-spin 0.8s linear infinite;
+}
+@keyframes gc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Stage: the card image with the SVG lines on top. */
+.gc-stage {
+  position: relative;
+  /* The width follows from the height limit, so the aspect ratio (set inline) never squeezes the
+     image under the lines. --gc-ratio = width / height of what is shown. */
+  width: min(100%, 460px, calc(72vh * var(--gc-ratio, 0.725)));
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: #101014;
+  outline: none;
+}
+.gc-stage:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.gc-img,
+.gc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gc-svg {
+  touch-action: none;
+  cursor: crosshair;
+}
+.gc-line {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.gc-line.is-outer {
+  stroke: #22d3ee;
+}
+.gc-line.is-inner {
+  stroke: #e879f9;
+}
+.gc-line.is-guess {
+  stroke-dasharray: 6 4;
+}
+.gc-line.is-sel {
+  stroke-width: 2.5px;
+}
+.gc-handle {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: #fff;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.gc-handle.is-outer {
+  stroke: #22d3ee;
+}
+.gc-handle.is-inner {
+  stroke: #e879f9;
+}
+.gc-handle.is-sel {
+  fill: #fff;
+}
+.gc-quad {
+  fill: rgba(232, 121, 249, 0.12);
+  stroke: #e879f9;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.gc-label {
+  fill: #fff;
+  font-size: 2.1px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.7);
+  stroke-width: 0.5px;
+  pointer-events: none;
+}
+.gc-loupe {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: var(--e-3);
+  pointer-events: none;
+}
+.gc-hint {
+  margin: 0;
+  text-align: center;
+}
+.gc-tools {
+  justify-content: center;
+}
+.gc-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+}
+.gc-nudge small {
+  color: var(--text-3);
+}
+
+/* Numbers under the card. */
+.gc-numbers,
+.gc-splits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.gc-splits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gc-numbers > div,
+.gc-splits > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.gc-numbers small,
+.gc-splits small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.gc-numbers b {
+  font-variant-numeric: tabular-nums;
+}
+.gc-splits b {
+  font-size: var(--fs-xl);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 420px) {
+  .gc-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Grades by company. */
+.gc-grade .row-end {
+  gap: var(--s-2);
+}
+.gc-grade-value {
+  min-width: 7.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gc-grade.is-own .row-title {
+  color: var(--accent-text);
+}
+.gc-thumb {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 66 / 91;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.gc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gc-reports .panel-head {
+  justify-content: space-between;
+}
+
+/* ---------- G2: guided capture (public/v2-grade-capture.js) ---------- */
+.gc-wizard-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.gc-wizard-row small {
+  flex: 1 1 220px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+html.gc-cam-open,
+html.gc-cam-open body {
+  overflow: hidden;
+}
+.gc-cam {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  color: #fff;
+}
+.gc-cam-video,
+.gc-cam-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gc-cam-guide {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 3;
+  stroke-dasharray: 14 10;
+  vector-effect: non-scaling-stroke;
+}
+.gc-cam-quad {
+  fill: rgba(251, 191, 36, 0.12);
+  stroke: #fbbf24;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.gc-cam-quad.is-ok {
+  fill: rgba(52, 211, 153, 0.14);
+  stroke: #34d399;
+}
+.gc-cam-top,
+.gc-cam-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+}
+.gc-cam-top {
+  top: 0;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  padding-top: max(var(--s-3), env(safe-area-inset-top));
+  background: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+}
+.gc-cam-bottom {
+  bottom: 0;
+  justify-items: center;
+  padding-bottom: max(var(--s-4), env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75) 35%);
+}
+.gc-cam-close {
+  color: #fff;
+}
+.gc-cam-steps,
+.gc-cam-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gc-cam-steps span,
+.gc-cam-checks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.14);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.gc-cam-steps .is-now {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.gc-cam-steps .is-done,
+.gc-cam-checks .is-ok {
+  background: rgba(52, 211, 153, 0.28);
+}
+.gc-cam-checks {
+  justify-content: center;
+}
+.gc-cam-checks span:not(.is-ok) {
+  background: rgba(251, 191, 36, 0.3);
+}
+.gc-cam-hint {
+  max-width: 34em;
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  text-shadow: 0 1px 2px #000;
+}
+.gc-cam-actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: min(100%, 360px);
+}
+.gc-cam-actions .gc-cam-zoom {
+  justify-self: start;
+  color: #fff;
+}
+.gc-cam-actions .gc-cam-zoom.is-on {
+  background: rgba(255, 255, 255, 0.25);
+}
+.gc-cam-actions .gc-cam-skip {
+  justify-self: end;
+  grid-column: 3;
+  color: #fff;
+}
+.gc-cam-shutter {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+}
+.gc-cam-shutter span {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--dur-1) var(--ease);
+}
+.gc-cam-shutter:active span {
+  transform: scale(0.9);
+}
+.gc-cam-fallback {
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+}
+.gc-cam-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-3);
+  background: rgba(0, 0, 0, 0.55);
+}
+.gc-cam-busy[hidden] {
+  display: none;
+}
+.gc-cam-busy .spinner,
+.gc-tilt-img .spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: gc-spin 0.8s linear infinite;
+}
+.gc-cam.is-flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* ---------- G2: issues, retakes, angled shots ---------- */
+.gc-issues li.is-retake {
+  color: var(--danger);
+  font-weight: var(--fw-semibold);
+}
+.gc-retake {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--danger-soft);
+}
+.gc-retake b {
+  flex: 1 1 200px;
+  font-size: var(--fs-sm);
+}
+.gc-issue {
+  fill: rgba(239, 68, 68, 0.12);
+  stroke: #fbbf24;
+  stroke-width: 2px;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.gc-issue.is-retake {
+  stroke: #ef4444;
+}
+.gc-tilt-lead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.gc-tilts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s-3);
+}
+.gc-tilt {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+.gc-tilt-img {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 66 / 91;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: #101014;
+  color: var(--text-3);
+}
+.gc-tilt-img canvas,
+.gc-tilt-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gc-tilt figcaption {
+  display: grid;
+  gap: 4px;
+}
+.gc-tilt figcaption small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.gc-tilt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* ---------- G3: AI grading result ---------- */
+.gc-ai {
+  display: grid;
+  gap: var(--s-3);
+}
+.gc-ai-busy {
+  min-height: 90px;
+}
+.gc-score {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-4);
+  align-items: center;
+}
+.gc-score-big {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border-radius: 24px;
+  background: var(--grad);
+  color: var(--on-accent);
+  text-align: center;
+}
+.gc-score-big small {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+.gc-score-big b {
+  font-size: 44px;
+  line-height: 1;
+}
+.gc-subs {
+  display: grid;
+  gap: 6px;
+}
+.gc-subs > div {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 2.5em;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+}
+.gc-subs b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gc-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.gc-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grad);
+}
+.gc-odds .row-end {
+  gap: var(--s-3);
+}
+.gc-odds-10 {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.gc-h3 {
+  margin: var(--s-2) 0 0;
+  font-size: var(--fs-md);
+}
+.gc-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--fs-sm);
+}
+.gc-pin circle {
+  fill: #ef4444;
+  stroke: #fff;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.gc-pin text {
+  fill: #fff;
+  font-size: 2.2px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+@media (max-width: 420px) {
+  .gc-score {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .gc-subs {
+    width: 100%;
+  }
+}
+
+/* ---------- G4: template check ---------- */
+.gc-line.is-alt {
+  stroke: #fff;
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 3;
+  opacity: 0.9;
+}
+.gc-template {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.gc-template .i {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- G5–G7: potential, plan, batches, calibration ---------- */
+.gc-potential {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px var(--s-3);
+  align-items: center;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.gc-potential small {
+  grid-column: 1;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.gc-potential .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.gc-potential.is-top {
+  background: var(--success-soft);
+}
+.gc-potential.is-skip {
+  background: var(--danger-soft);
+}
+.gc-report-list .gc-pick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--s-2);
+  accent-color: var(--accent);
+}
+.gc-plan {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.gc-plan-table {
+  display: grid;
+  gap: 2px;
+  overflow-x: auto;
+}
+.gc-plan-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 2fr) repeat(4, minmax(80px, 1fr));
+  gap: var(--s-2);
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.gc-plan-row.is-head {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.gc-plan-row > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.gc-plan-row small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.gc-plan-pot.is-top {
+  color: var(--success);
+}
+.gc-plan-pot.is-skip {
+  color: var(--danger);
+}
+.gc-plan-row .input {
+  height: 32px;
+}
+.gc-calibration {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.gc-calibration small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.gb-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.gb-filter .field {
+  flex: 1 1 180px;
+}
+.gb-list {
+  max-height: 60vh;
+  overflow: auto;
+}
+.gb-cand input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--s-2);
+  accent-color: var(--accent);
+}
+.gb-progress {
+  display: block;
+  margin-bottom: var(--s-3);
+}
+@media (max-width: 560px) {
+  .gc-plan-row {
+    grid-template-columns: minmax(120px, 2fr) repeat(4, minmax(64px, 1fr));
+  }
+}
+
+/* ---------- UX review 22. 11. (cleanup session findings) ---------- */
+.gc-more {
+  margin-top: var(--s-2);
+}
+.gc-more > summary {
+  cursor: pointer;
+  padding: var(--s-2) 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+@media (max-width: 560px) {
+  /* Card page, "My copies": icon-only links keep the heading on one line. */
+  .v2-copies .panel-head {
+    flex-wrap: nowrap;
+  }
+  .v2-copies .v2-head-actions .btn > span {
+    display: none;
+  }
+  .v2-copies .v2-head-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .v2-copies .panel-head h2 {
+    min-width: 0;
+    white-space: nowrap;
+  }
+  /* Grading calculator: one column on phones. */
+  .v2-calc-form .v2-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

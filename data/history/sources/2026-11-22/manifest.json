@@ -1,0 +1,41 @@
+{
+  "day": "2026-11-22",
+  "files": [
+    {
+      "file": "tcgdex-graphql-en.json.gz",
+      "url": "https://api.tcgdex.net/v2/graphql#{ sets { id name releaseDate tcgOnline serie { id name } cardCount { total official } } }",
+      "method": "POST",
+      "fetched": "2026-11-22T02:00:38.575Z",
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 36918,
+      "sha256": "0304f7d280b15c98d0863d7f19102cc62809038a9727a301d51cd3d914888b33"
+    },
+    {
+      "file": "tcgdex-graphql-ja.json.gz",
+      "url": "https://api.tcgdex.net/v2/graphql#{ sets@locale(lang: \"ja\") { id name releaseDate tcgOnline serie { id name } cardCount { total official } } }",
+      "method": "POST",
+      "fetched": "2026-11-22T02:00:39.332Z",
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 37357,
+      "sha256": "7d70a0327b44f638688659555863ab9dcd8b185daefb10ecf431d5cce7bfec81"
+    },
+    {
+      "file": "tcgdex-series-en.json.gz",
+      "url": "https://api.tcgdex.net/v2/en/series",
+      "method": "GET",
+      "fetched": "2026-11-22T02:00:40.298Z",
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 1643,
+      "sha256": "807f942cec3e04859f44aa7f617d8f9e7a0451eaf7010e6aa67529167e566401"
+    },
+    {
+      "file": "tcgdex-sets-en.json.gz",
+      "url": "https://api.tcgdex.net/v2/en/sets/{id}",
+      "method": "GET",
+      "fetched": "2026-11-22T02:04:17.491Z",
+      "content_type": "application/json",
+      "bytes": 76383,
+      "sha256": "140b6d3415fbd0918820394e8ea5496842f11dd49d4f202b620ee2b03064d319"
+    }
+  ]
+}

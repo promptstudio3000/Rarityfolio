@@ -1,0 +1,8 @@
+poliwrath-base1-13               native w=  1041 auto   read=13/102/31 printed=['13/102']
+nidoking-base1-11                native w=   474 auto   read=11/102/39 printed=['11/102']
+mewtwo-base1-10                  native w=   565 auto   read=10/102/15 printed=['10/102']
+vaporeon-base2-12                native w=  1082 auto   read=12/64/13 printed=['12/64']
+darkdragonite-base5-5            native w=   727 auto   read=5/82/6 printed=['5/82']
+charizardex-ex6-105              native w=   803 auto   read=105/110/7 printed=['105/112']
+fearow-ex6-24                    native w=   772 auto   read=24/122/25 printed=['24/112']
+lucario-dp1-6                    native w=   664 choose read=6/110/7 printed=['6/130']

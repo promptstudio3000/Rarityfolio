@@ -1,0 +1,5 @@
+id,product-name,console-name,price-in-pennies,include-string,condition-string,sku,notes,cost-basis-in-pennies,quantity,date-entered,date-purchased,grading-company,grading-cert-id,folder
+101,Pineco [Reverse Holo] #1,Pokemon Paldean Fates,25,,Ungraded,,,10,1,2026-02-01,2026-01-15,,,Binder A
+102,Charizard [1st Edition] #4,Pokemon Base Set,1200000,,PSA 9,,,500000,1,2026-02-01,2025-12-24,PSA,87654321,Slabs
+103,Super Mario Odyssey,Nintendo Switch,3000,,Complete,,,2500,1,2026-02-01,,,,Games
+104,Mew ex #151,Pokemon Japanese Pokemon Card 151,9000,,Ungraded,,,8000,1,2026-02-01,,,,

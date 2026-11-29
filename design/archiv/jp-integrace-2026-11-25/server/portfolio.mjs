@@ -1,0 +1,273 @@
+// Collection value: one reference price per owned printing (TCGplayer Market in USD, otherwise a
+// converted Cardmarket EUR reference), daily snapshots of the real value and a history of the
+// current holdings priced day by day from price_history.
+import { readFileSync } from 'node:fs';
+import { all, one, run } from './db.mjs';
+import { convertFx, refreshFx } from './cnb-fx.mjs';
+import { pragueDay, lastHistoryDay } from './price-history.mjs';
+
+let fx = null;
+try {
+  fx = JSON.parse(readFileSync(new URL('../data/fixing.json', import.meta.url)));
+} catch {
+  fx = null;
+}
+export async function refreshPortfolioFx() {
+  fx = await refreshFx(fx);
+  return fx;
+}
+/** The current ČNB fixing as CZK per one USD and EUR, for converted prices in lists; null when stale. */
+export function fxRates() {
+  const usd = convertFx(1, 'USD', 'CZK', fx),
+    eur = convertFx(1, 'EUR', 'CZK', fx);
+  if (!usd || !eur) return null;
+  // CZK per one unit of every currency of the fixing (the display currency is the visitor's choice).
+  const rates = { USD: usd.rate, EUR: eur.rate };
+  for (const code of Object.keys(fx.rates || {})) {
+    const c = rates[code] ? null : convertFx(1, code, 'CZK', fx);
+    if (c) rates[code] = c.rate;
+  }
+  return { date: usd.date, rates };
+}
+/** A display currency the current fixing can convert to; anything else falls back to CZK. */
+export function displayCurrency(code) {
+  const c = String(code || '').toUpperCase();
+  return c === 'CZK' || c === 'USD' || fxRates()?.rates?.[c] ? c : 'CZK';
+}
+
+/** Converts a USD amount for display; falls back to USD when no fresh ČNB fixing is available. */
+function display(usd, currency) {
+  if (currency === 'USD') return { amount: usd, currency: 'USD', rate: 1, fx: null };
+  const c = convertFx(usd, 'USD', currency, fx);
+  return c
+    ? { amount: c.amount, currency, rate: c.rate, fx: { date: c.date, source: c.source } }
+    : { amount: usd, currency: 'USD', rate: 1, fx: null };
+}
+
+export function valueNow(user) {
+  const rows = all(
+    `WITH held AS (SELECT printing_id,sum(qty) qty FROM holdings WHERE user_id=? GROUP BY printing_id),
+     ranked AS (SELECT p.printing_id,p.amount,p.currency,p.observed,
+       row_number() OVER (PARTITION BY p.printing_id ORDER BY p.currency='USD' DESC,p.observed DESC,p.id DESC) r
+       FROM prices p JOIN held h ON h.printing_id=p.printing_id WHERE p.currency IN ('USD','EUR'))
+     SELECT h.printing_id,h.qty,r.amount,r.currency,r.observed FROM held h LEFT JOIN ranked r ON r.printing_id=h.printing_id AND r.r=1`,
+    user,
+  );
+  let usd = 0,
+    priced = 0,
+    copies = 0,
+    latest = '';
+  for (const r of rows) {
+    copies += r.qty;
+    if (r.amount == null) continue;
+    const amount = r.currency === 'USD' ? r.amount : convertFx(r.amount, r.currency, 'USD', fx)?.amount;
+    if (amount == null) continue;
+    usd += r.qty * amount;
+    priced += r.qty;
+    if (r.observed > latest) latest = r.observed;
+  }
+  return { usd: Math.round(usd * 100) / 100, priced, copies, observed: latest || null };
+}
+
+export function snapshot(user, value = valueNow(user)) {
+  if (!value.copies) return value;
+  run(
+    'INSERT INTO portfolio_snapshots VALUES(?,?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET usd=excluded.usd,priced=excluded.priced,copies=excluded.copies',
+    user,
+    pragueDay(),
+    value.usd,
+    value.priced,
+    value.copies,
+  );
+  return value;
+}
+
+/** Snapshot every account that owns something (members) — used by the daily job. */
+export function snapshotAll() {
+  let n = 0;
+  for (const { user_id } of all(
+    'SELECT DISTINCT h.user_id FROM holdings h JOIN users u ON u.id=h.user_id WHERE u.password IS NOT NULL',
+  )) {
+    snapshot(user_id);
+    n++;
+  }
+  return n;
+}
+
+function change(series, days) {
+  if (series.length < 2) return null;
+  const last = series.at(-1);
+  const cutoff = new Date(Date.parse(last.day + 'T00:00:00Z') - days * 86400000).toISOString().slice(0, 10);
+  const base = [...series].reverse().find((p) => p.day <= cutoff) || (days >= 3650 ? series[0] : null);
+  if (!base || !base.usd) return null;
+  return { from: base.day, usd: last.usd - base.usd, pct: (last.usd - base.usd) / base.usd };
+}
+
+/**
+ * Summary for the dashboard: value now (stored as today's snapshot) and its 30-day change.
+ * Never waits for the history series: until it is ready the change is omitted and the
+ * series is built in the background.
+ */
+export function portfolioSummary(user, currency) {
+  const now = snapshot(user);
+  const ready = readySeries(user);
+  if (!ready) ensureSeries(user).catch(console.error);
+  const d30 = ready && change(ready, 30);
+  const shown = display(now.usd, currency);
+  return {
+    ...now,
+    value: shown,
+    change30: d30 && { ...d30, amount: d30.usd * shown.rate, currency: shown.currency },
+  };
+}
+
+/*
+ * Current holdings priced day by day. price_history holds change points, so a printing's price
+ * on a day is its latest point on or before it. The series is built once per user and history
+ * day, in batches that yield to other requests, and is then patched incrementally when the
+ * collection changes (only the changed printings are re-read).
+ */
+const states = new Map(),
+  building = new Map();
+const heldQty = (user) =>
+  new Map(all('SELECT printing_id,sum(qty) qty FROM holdings WHERE user_id=? GROUP BY printing_id', user).map((h) => [h.printing_id, h.qty]));
+const pointsFor = (ids) =>
+  ids.length
+    ? all(
+        'SELECT printing_id,day,amount FROM price_history WHERE printing_id IN (SELECT value FROM json_each(?)) ORDER BY printing_id,day',
+        JSON.stringify(ids),
+      )
+    : [];
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Adds qty × price(day) of one printing to every day of the state (price carried forward). */
+function apply(state, points, qty) {
+  let at = -1;
+  for (let i = 0; i < state.days.length; i++) {
+    while (at + 1 < points.length && points[at + 1].day <= state.days[i]) at++;
+    if (at < 0) continue;
+    state.usd[i] += qty * points[at].amount;
+    state.priced[i] += qty;
+  }
+}
+/** Every calendar day from the oldest history point to the newest covered day. */
+function calendar(last) {
+  const first = one('SELECT min(day) day FROM price_history')?.day;
+  if (!first || !last) return [];
+  const days = [];
+  for (let t = Date.parse(first + 'T00:00:00Z'); t <= Date.parse(last + 'T00:00:00Z'); t += 86400000)
+    days.push(new Date(t).toISOString().slice(0, 10));
+  return days;
+}
+/** Builds in batches of printings; each batch is applied and dropped, so memory stays flat. */
+async function build(user) {
+  const last = lastHistoryDay();
+  const qty = heldQty(user);
+  const ids = [...qty.keys()];
+  const days = calendar(last);
+  const state = { last, qty, days, usd: new Float64Array(days.length), priced: new Int32Array(days.length) };
+  for (let i = 0; i < ids.length; i += 300) {
+    const rows = pointsFor(ids.slice(i, i + 300));
+    for (let start = 0, j = 1; j <= rows.length; j++)
+      if (j === rows.length || rows[j].printing_id !== rows[start].printing_id) {
+        apply(state, rows.slice(start, j), qty.get(rows[start].printing_id));
+        start = j;
+      }
+    await tick();
+  }
+  states.set(user, state);
+  if (states.size > 200) states.delete(states.keys().next().value);
+  return state;
+}
+/** Brings a ready state up to date with the collection; null when a (re)build is needed. */
+function patch(user) {
+  const state = states.get(user);
+  if (!state || state.last !== lastHistoryDay()) return null;
+  const now = heldQty(user);
+  const changed = [];
+  for (const [id, q] of now) if (state.qty.get(id) !== q) changed.push([id, q - (state.qty.get(id) || 0)]);
+  for (const [id, q] of state.qty) if (!now.has(id)) changed.push([id, -q]);
+  if (changed.length > 400) return null;
+  for (const [id, delta] of changed) apply(state, pointsFor([id]), delta);
+  state.qty = now;
+  return state;
+}
+/** Days before any owned printing had a price are left out. */
+const toSeries = (state) => {
+  const from = state.priced.findIndex((n) => n > 0);
+  if (from < 0) return [];
+  return Array.from(state.days.slice(from), (day, k) => ({
+    day,
+    usd: Math.round(state.usd[from + k] * 100) / 100,
+    priced: state.priced[from + k],
+  }));
+};
+function readySeries(user) {
+  const state = patch(user);
+  return state && toSeries(state);
+}
+/** Ready series, building it (once, shared by concurrent callers) when needed. */
+async function ensureSeries(user) {
+  const ready = readySeries(user);
+  if (ready) return ready;
+  if (!building.has(user))
+    building.set(
+      user,
+      build(user).finally(() => building.delete(user)),
+    );
+  await building.get(user);
+  return readySeries(user) || toSeries(states.get(user));
+}
+/** Rebuilds the series of every member after start-up, a history import or the daily refresh. */
+export async function warmSeries() {
+  states.clear();
+  for (const { user_id } of all(
+    'SELECT DISTINCT h.user_id FROM holdings h JOIN users u ON u.id=h.user_id WHERE u.password IS NOT NULL',
+  ))
+    await ensureSeries(user_id);
+}
+async function historySeries(user, days) {
+  const since = pragueDay(new Date(Date.now() - days * 86400000));
+  const current = (await ensureSeries(user)).filter((p) => p.day >= since);
+  const actual = all(
+    'SELECT day,usd,priced,copies FROM portfolio_snapshots WHERE user_id=? AND day>=? ORDER BY day',
+    user,
+    since,
+  );
+  return { current, actual };
+}
+
+export async function portfolioHistory(user, currency, days = 3650) {
+  const now = snapshot(user);
+  const { current, actual } = await historySeries(user, Math.min(3650, Math.max(7, days)));
+  const shown = display(now.usd, currency);
+  const created = one('SELECT created FROM users WHERE id=?', user)?.created?.slice(0, 10) || null;
+  const top = all(
+    `WITH held AS (SELECT printing_id,sum(qty) qty FROM holdings WHERE user_id=? GROUP BY printing_id),
+     ranked AS (SELECT p.printing_id,p.amount,p.currency,p.observed,
+       row_number() OVER (PARTITION BY p.printing_id ORDER BY p.currency='USD' DESC,p.observed DESC,p.id DESC) r
+       FROM prices p JOIN held h ON h.printing_id=p.printing_id WHERE p.currency IN ('USD','EUR'))
+     SELECT c.id,c.name,c.image,s.code,pr.variant,h.qty,r.amount,r.currency,r.observed
+     FROM held h JOIN ranked r ON r.printing_id=h.printing_id AND r.r=1 JOIN printings pr ON pr.id=h.printing_id
+     JOIN illustrated_cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
+     ORDER BY (r.currency='USD') DESC,r.amount*h.qty DESC LIMIT 12`,
+    user,
+  );
+  return {
+    ...now,
+    currency: shown.currency,
+    rate: shown.rate,
+    fx: shown.fx,
+    value: shown.amount,
+    created,
+    current,
+    actual,
+    changes: {
+      d7: change(current, 7),
+      d30: change(current, 30),
+      d365: change(current, 365),
+    },
+    top,
+    source: 'https://tcgcsv.com/',
+  };
+}

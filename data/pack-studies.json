@@ -1,0 +1,42 @@
+[
+  {
+    "set_id": "me02",
+    "rarity": "Mega Hyper Rare",
+    "numbers": [
+      "130"
+    ],
+    "observations": 9,
+    "packs_sampled": 10054,
+    "published": "2026-11-13",
+    "source": "https://www.poke-life.com/sets/phantasmal-flames/"
+  },
+  {
+    "set_id": "me02",
+    "rarity": "Special illustration rare",
+    "numbers": [
+      "125",
+      "126",
+      "127",
+      "128",
+      "129"
+    ],
+    "observations": 128,
+    "packs_sampled": 10190,
+    "published": "2026-11-13",
+    "source": "https://www.poke-life.com/sets/phantasmal-flames/"
+  },
+  {
+    "set_id": "sv08.5",
+    "card_id": "sv08.5-161",
+    "name": "Umbreon ex",
+    "rarity": "Special illustration rare",
+    "per_pack_probability": 0.0007,
+    "kind": "published-rounded-estimate",
+    "sample_size_exclusive_lower_bound": 1200,
+    "source": "https://www.tcgplayer.com/content/article/Pok%C3%A9mon-TCG-Prismatic-Evolutions-Pull-Rates/d94889ea-f76a-4a13-b74d-5b0b071220a7/",
+    "published": "2025-01-27",
+    "numbers": [
+      "161"
+    ]
+  }
+]

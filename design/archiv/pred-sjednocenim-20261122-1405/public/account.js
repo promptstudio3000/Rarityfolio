@@ -1,0 +1,79 @@
+// Full-screen sign-in / registration with a shared animated switch.
+import { t, e, icon, action, state, art } from './ui.js';
+
+function passwordField(register) {
+  return (
+    '<label class="field"><span class="field-label">' +
+    t('Heslo', 'Password') +
+    '</span><span class="input-wrap">' +
+    icon('lock', 18) +
+    '<input class="input" type="password" name="password" required minlength="' +
+    (register ? 10 : 1) +
+    '" maxlength="256" autocomplete="' +
+    (register ? 'new-password' : 'current-password') +
+    '" placeholder="' +
+    (register ? t('Alespoň 10 znaků', 'At least 10 characters') : '••••••••••') +
+    '">' +
+    action('toggle-password', icon('eye', 18), 'icon-btn sm reveal', 'aria-label="' + t('Zobrazit heslo', 'Show password') + '" aria-pressed="false"') +
+    '</span></label>'
+  );
+}
+
+export function authView(register) {
+  const cards = (state.featured?.cards || []).slice(0, 3);
+  const mode = register ? 'register' : 'login';
+  return (
+    '<div class="auth"><section class="auth-art night on-dark" aria-hidden="true"><a class="brand" href="#login" tabindex="-1"><img src="/assets/mark.svg?jiskra=2" alt=""><b>Poke<span>landia</span></b></a><p class="auth-tagline">' +
+    t('Každá karta. Každý tisk. <em>Celá tvoje sbírka.</em>', 'Every card. Every printing. <em>Your whole collection.</em>') +
+    '</p><div class="auth-cards">' +
+    cards.map((c) => '<img src="' + e(art(c)) + '" alt="">').join('') +
+    '</div></section><section class="auth-panel"><div><h1>' +
+    (register ? t('Založ si sbírku', 'Start your collection') : t('Vítej zpátky', 'Welcome back')) +
+    '</h1><p style="margin-top:6px;color:var(--text-2)">' +
+    (register
+      ? t('Uložíme ji k účtu a otevřeš ji na každém zařízení.', 'It is saved to your account and opens on every device.')
+      : t('Přihlas se ke své sbírce.', 'Sign in to your collection.')) +
+    '</p></div><nav class="auth-switch" data-mode="' +
+    mode +
+    '" aria-label="' +
+    t('Přístup k účtu', 'Account access') +
+    '"><a href="#login"' +
+    (register ? '' : ' aria-current="page"') +
+    '>' +
+    t('Přihlášení', 'Sign in') +
+    '</a><a href="#register"' +
+    (register ? ' aria-current="page"' : '') +
+    '>' +
+    t('Registrace', 'Register') +
+    '</a></nav><form class="auth-form" data-form="' +
+    mode +
+    '"><label class="field"><span class="field-label">' +
+    t('Jméno sběratele', 'Collector handle') +
+    '</span><span class="input-wrap">' +
+    icon('user', 18) +
+    '<input class="input" name="handle" required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="' +
+    t('např. AshK', 'e.g. AshK') +
+    '"></span></label>' +
+    passwordField(register) +
+    (register
+      ? '<ul class="auth-perks"><li>' +
+        icon('check', 16) +
+        t('Karty, které už máš jako host, zůstanou', 'Cards you added as a guest are kept') +
+        '</li><li>' +
+        icon('check', 16) +
+        t('Sbírka je soukromá, výměny zapneš sám', 'Private by default, trading is opt-in') +
+        '</li></ul>'
+      : '') +
+    '<p class="form-error" role="alert"></p><button class="btn btn-primary btn-lg btn-block">' +
+    (register ? t('Vytvořit účet', 'Create account') : t('Přihlásit se', 'Sign in')) +
+    '</button></form><div class="auth-divider">' +
+    t('nebo', 'or') +
+    '</div>' +
+    action('guest', label2(t('Pokračovat bez účtu', 'Continue without an account')), 'btn btn-ghost btn-block') +
+    '<div style="display:flex;justify-content:center;gap:8px">' +
+    action('set-lang', 'Čeština', 'btn btn-sm ' + (state.lang === 'cs' ? 'btn-soft' : 'btn-ghost'), 'data-value="cs"') +
+    action('set-lang', 'English', 'btn btn-sm ' + (state.lang === 'en' ? 'btn-soft' : 'btn-ghost'), 'data-value="en"') +
+    '</div></section></div>'
+  );
+}
+const label2 = (text) => '<span>' + text + '</span>' + icon('right', 18);

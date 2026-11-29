@@ -1,0 +1,5335 @@
+{
+ "day": "2026-11-22",
+ "sources": {
+  "tcgdex": "https://api.tcgdex.net/v2/en/sets/",
+  "ptcg": "https://github.com/PokemonTCG/pokemon-tcg-data/blob/master/sets/en.json",
+  "bulbapedia": "https://bulbapedia.bulbagarden.net/wiki/List_of_Pok%C3%A9mon_Trading_Card_Game_expansions",
+  "press": "https://press.pokemon.com/en/Items/Schedule/Pokemon-Trading-Card-Game"
+ },
+ "rows": [
+  {
+   "id": "miscp",
+   "name": "Miscellaneous Promos",
+   "serie": "misc",
+   "code": "",
+   "dates": {
+    "tcgdex": "1996-01-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "1996-01-01",
+   "status": "single",
+   "votes": {
+    "1996-01-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "base1",
+   "name": "Base Set",
+   "serie": "base",
+   "code": "BS",
+   "dates": {
+    "tcgdex": "1999-01-09",
+    "ptcg": "1999-01-09",
+    "bulbapedia": "1999-01-09",
+    "press": null
+   },
+   "date": "1999-01-09",
+   "status": "agree",
+   "votes": {
+    "1999-01-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base1",
+    "bulbapedia": "Base Set",
+    "press": null
+   }
+  },
+  {
+   "id": "base2",
+   "name": "Jungle",
+   "serie": "base",
+   "code": "JU",
+   "dates": {
+    "tcgdex": "1999-06-16",
+    "ptcg": "1999-06-16",
+    "bulbapedia": "1999-06-16",
+    "press": null
+   },
+   "date": "1999-06-16",
+   "status": "agree",
+   "votes": {
+    "1999-06-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base2",
+    "bulbapedia": "Jungle",
+    "press": null
+   }
+  },
+  {
+   "id": "basep",
+   "name": "Wizards Black Star Promos",
+   "serie": "base",
+   "code": "PR",
+   "dates": {
+    "tcgdex": "1999-07-01",
+    "ptcg": "1999-07-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "1999-07-01",
+   "status": "agree",
+   "votes": {
+    "1999-07-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "basep",
+    "bulbapedia": "Wizards Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "wp",
+   "name": "W Promotional",
+   "serie": "base",
+   "code": "",
+   "dates": {
+    "tcgdex": "1999-09-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "1999-09-01",
+   "status": "single",
+   "votes": {
+    "1999-09-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "base3",
+   "name": "Fossil",
+   "serie": "base",
+   "code": "FO",
+   "dates": {
+    "tcgdex": "1999-10-10",
+    "ptcg": "1999-10-10",
+    "bulbapedia": "1999-10-10",
+    "press": null
+   },
+   "date": "1999-10-10",
+   "status": "agree",
+   "votes": {
+    "1999-10-10": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base3",
+    "bulbapedia": "Fossil",
+    "press": null
+   }
+  },
+  {
+   "id": "jumbo",
+   "name": "Jumbo cards",
+   "serie": "misc",
+   "code": "",
+   "dates": {
+    "tcgdex": "2000-02-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2000-02-01",
+   "status": "single",
+   "votes": {
+    "2000-02-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "base4",
+   "name": "Base Set 2",
+   "serie": "base",
+   "code": "B2",
+   "dates": {
+    "tcgdex": "2000-02-24",
+    "ptcg": "2000-02-24",
+    "bulbapedia": "2000-02-24",
+    "press": null
+   },
+   "date": "2000-02-24",
+   "status": "agree",
+   "votes": {
+    "2000-02-24": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base4",
+    "bulbapedia": "Base Set 2",
+    "press": null
+   }
+  },
+  {
+   "id": "base5",
+   "name": "Team Rocket",
+   "serie": "base",
+   "code": "RO",
+   "dates": {
+    "tcgdex": "2000-04-24",
+    "ptcg": "2000-04-24",
+    "bulbapedia": "2000-04-24",
+    "press": null
+   },
+   "date": "2000-04-24",
+   "status": "agree",
+   "votes": {
+    "2000-04-24": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base5",
+    "bulbapedia": "Team Rocket",
+    "press": null
+   }
+  },
+  {
+   "id": "gym1",
+   "name": "Gym Heroes",
+   "serie": "gym",
+   "code": "G1",
+   "dates": {
+    "tcgdex": "2000-08-14",
+    "ptcg": "2000-08-14",
+    "bulbapedia": "2000-08-14",
+    "press": null
+   },
+   "date": "2000-08-14",
+   "status": "agree",
+   "votes": {
+    "2000-08-14": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "gym1",
+    "bulbapedia": "Gym Heroes",
+    "press": null
+   }
+  },
+  {
+   "id": "gym2",
+   "name": "Gym Challenge",
+   "serie": "gym",
+   "code": "G2",
+   "dates": {
+    "tcgdex": "2000-10-16",
+    "ptcg": "2000-10-16",
+    "bulbapedia": "2000-10-16",
+    "press": null
+   },
+   "date": "2000-10-16",
+   "status": "agree",
+   "votes": {
+    "2000-10-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "gym2",
+    "bulbapedia": "Gym Challenge",
+    "press": null
+   }
+  },
+  {
+   "id": "neo1",
+   "name": "Neo Genesis",
+   "serie": "neo",
+   "code": "N1",
+   "dates": {
+    "tcgdex": "2000-12-16",
+    "ptcg": "2000-12-16",
+    "bulbapedia": "2000-12-16",
+    "press": null
+   },
+   "date": "2000-12-16",
+   "status": "agree",
+   "votes": {
+    "2000-12-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "neo1",
+    "bulbapedia": "Neo Genesis",
+    "press": null
+   }
+  },
+  {
+   "id": "neo2",
+   "name": "Neo Discovery",
+   "serie": "neo",
+   "code": "N2",
+   "dates": {
+    "tcgdex": "2001-06-01",
+    "ptcg": "2001-06-01",
+    "bulbapedia": "2001-06-01",
+    "press": null
+   },
+   "date": "2001-06-01",
+   "status": "agree",
+   "votes": {
+    "2001-06-01": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "neo2",
+    "bulbapedia": "Neo Discovery",
+    "press": null
+   }
+  },
+  {
+   "id": "si1",
+   "name": "Southern Islands",
+   "serie": "neo",
+   "code": "SI",
+   "dates": {
+    "tcgdex": "2001-07-31",
+    "ptcg": "2001-07-31",
+    "bulbapedia": "2001-07-31",
+    "press": null
+   },
+   "date": "2001-07-31",
+   "status": "agree",
+   "votes": {
+    "2001-07-31": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "si1",
+    "bulbapedia": "Southern Islands Collection",
+    "press": null
+   }
+  },
+  {
+   "id": "neo3",
+   "name": "Neo Revelation",
+   "serie": "neo",
+   "code": "N3",
+   "dates": {
+    "tcgdex": "2001-09-21",
+    "ptcg": "2001-09-21",
+    "bulbapedia": "2001-09-21",
+    "press": null
+   },
+   "date": "2001-09-21",
+   "status": "agree",
+   "votes": {
+    "2001-09-21": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "neo3",
+    "bulbapedia": "Neo Revelation",
+    "press": null
+   }
+  },
+  {
+   "id": "neo4",
+   "name": "Neo Destiny",
+   "serie": "neo",
+   "code": "N4",
+   "dates": {
+    "tcgdex": "2002-02-28",
+    "ptcg": "2002-02-28",
+    "bulbapedia": "2002-02-28",
+    "press": null
+   },
+   "date": "2002-02-28",
+   "status": "agree",
+   "votes": {
+    "2002-02-28": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "neo4",
+    "bulbapedia": "Neo Destiny",
+    "press": null
+   }
+  },
+  {
+   "id": "lc",
+   "name": "Legendary Collection",
+   "serie": "lc",
+   "code": "LC",
+   "dates": {
+    "tcgdex": "2002-05-24",
+    "ptcg": "2002-05-24",
+    "bulbapedia": "2002-05-24",
+    "press": null
+   },
+   "date": "2002-05-24",
+   "status": "agree",
+   "votes": {
+    "2002-05-24": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "base6",
+    "bulbapedia": "Legendary Collection",
+    "press": null
+   }
+  },
+  {
+   "id": "sp",
+   "name": "Sample",
+   "serie": "ecard",
+   "code": "",
+   "dates": {
+    "tcgdex": "2002-08-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2002-08-01",
+   "status": "single",
+   "votes": {
+    "2002-08-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "ecard1",
+   "name": "Expedition Base Set",
+   "serie": "ecard",
+   "code": "EX",
+   "dates": {
+    "tcgdex": "2002-09-15",
+    "ptcg": "2002-09-15",
+    "bulbapedia": "2002-09-15",
+    "press": null
+   },
+   "date": "2002-09-15",
+   "status": "agree",
+   "votes": {
+    "2002-09-15": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ecard1",
+    "bulbapedia": "Expedition",
+    "press": null
+   }
+  },
+  {
+   "id": "bog",
+   "name": "Best of game",
+   "serie": "ecard",
+   "code": "",
+   "dates": {
+    "tcgdex": "2002-12-01",
+    "ptcg": "2002-12-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2002-12-01",
+   "status": "agree",
+   "votes": {
+    "2002-12-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "bp",
+    "bulbapedia": "Best of Game",
+    "press": null
+   }
+  },
+  {
+   "id": "ecard2",
+   "name": "Aquapolis",
+   "serie": "ecard",
+   "code": "AQ",
+   "dates": {
+    "tcgdex": "2003-01-15",
+    "ptcg": "2003-01-15",
+    "bulbapedia": "2003-01-15",
+    "press": null
+   },
+   "date": "2003-01-15",
+   "status": "agree",
+   "votes": {
+    "2003-01-15": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ecard2",
+    "bulbapedia": "Aquapolis",
+    "press": null
+   }
+  },
+  {
+   "id": "ecard3",
+   "name": "Skyridge",
+   "serie": "ecard",
+   "code": "SK",
+   "dates": {
+    "tcgdex": "2003-05-12",
+    "ptcg": "2003-05-12",
+    "bulbapedia": "2003-05-12",
+    "press": null
+   },
+   "date": "2003-05-12",
+   "status": "agree",
+   "votes": {
+    "2003-05-12": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ecard3",
+    "bulbapedia": "Skyridge",
+    "press": null
+   }
+  },
+  {
+   "id": "ex1",
+   "name": "Ruby & Sapphire",
+   "serie": "ex",
+   "code": "RS",
+   "dates": {
+    "tcgdex": "2003-07-01",
+    "ptcg": "2003-07-01",
+    "bulbapedia": "2003-07-18",
+    "press": null
+   },
+   "date": "2003-07-18",
+   "status": "resolved",
+   "votes": {
+    "2003-07-18": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex1",
+    "bulbapedia": "EX Ruby & Sapphire",
+    "press": null
+   }
+  },
+  {
+   "id": "ex2",
+   "name": "Sandstorm",
+   "serie": "ex",
+   "code": "SS",
+   "dates": {
+    "tcgdex": "2003-09-18",
+    "ptcg": "2003-09-18",
+    "bulbapedia": "2003-09-18",
+    "press": null
+   },
+   "date": "2003-09-18",
+   "status": "agree",
+   "votes": {
+    "2003-09-18": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex2",
+    "bulbapedia": "EX Sandstorm",
+    "press": null
+   }
+  },
+  {
+   "id": "np",
+   "name": "Nintendo Black Star Promos",
+   "serie": "pop",
+   "code": "PR-NP",
+   "dates": {
+    "tcgdex": "2003-10-01",
+    "ptcg": "2003-10-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2003-10-01",
+   "status": "agree",
+   "votes": {
+    "2003-10-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "np",
+    "bulbapedia": "Nintendo Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "ex3",
+   "name": "Dragon",
+   "serie": "ex",
+   "code": "DR",
+   "dates": {
+    "tcgdex": "2003-11-24",
+    "ptcg": "2003-11-24",
+    "bulbapedia": "2003-11-24",
+    "press": null
+   },
+   "date": "2003-11-24",
+   "status": "agree",
+   "votes": {
+    "2003-11-24": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex3",
+    "bulbapedia": "EX Dragon",
+    "press": null
+   }
+  },
+  {
+   "id": "ex4",
+   "name": "Team Magma vs Team Aqua",
+   "serie": "ex",
+   "code": "MA",
+   "dates": {
+    "tcgdex": "2004-03-01",
+    "ptcg": "2004-03-01",
+    "bulbapedia": "2004-03-15",
+    "press": null
+   },
+   "date": "2004-03-15",
+   "status": "resolved",
+   "votes": {
+    "2004-03-15": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex4",
+    "bulbapedia": "EX Team Magma vs Team Aqua",
+    "press": null
+   }
+  },
+  {
+   "id": "ex5",
+   "name": "Hidden Legends",
+   "serie": "ex",
+   "code": "HL",
+   "dates": {
+    "tcgdex": "2004-06-01",
+    "ptcg": "2004-06-01",
+    "bulbapedia": "2004-06-14",
+    "press": null
+   },
+   "date": "2004-06-14",
+   "status": "resolved",
+   "votes": {
+    "2004-06-14": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex5",
+    "bulbapedia": "EX Hidden Legends",
+    "press": null
+   }
+  },
+  {
+   "id": "ex5.5",
+   "name": "Poké Card Creator Pack",
+   "serie": "ex",
+   "code": "",
+   "dates": {
+    "tcgdex": "2004-07-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2004-07-01",
+   "status": "single",
+   "votes": {
+    "2004-07-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "Poké Card Creator Pack",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-ex-latio",
+   "name": "EX trainer Kit (Latios)",
+   "serie": "tk",
+   "code": "TK1O",
+   "dates": {
+    "tcgdex": "2004-07-01",
+    "ptcg": "2004-06-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2004-07-01": [
+     "tcgdex"
+    ],
+    "2004-06-01": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "tk1b",
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-ex-latia",
+   "name": "EX trainer Kit (Latias)",
+   "serie": "tk",
+   "code": "TK1A",
+   "dates": {
+    "tcgdex": "2004-07-01",
+    "ptcg": "2004-06-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2004-07-01": [
+     "tcgdex"
+    ],
+    "2004-06-01": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "tk1a",
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "ex6",
+   "name": "FireRed & LeafGreen",
+   "serie": "ex",
+   "code": "RG",
+   "dates": {
+    "tcgdex": "2004-09-01",
+    "ptcg": "2004-09-01",
+    "bulbapedia": "2004-08-30",
+    "press": null
+   },
+   "date": "2004-08-30",
+   "status": "resolved",
+   "votes": {
+    "2004-08-30": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex6",
+    "bulbapedia": "EX FireRed & LeafGreen",
+    "press": null
+   }
+  },
+  {
+   "id": "pop1",
+   "name": "POP Series 1",
+   "serie": "pop",
+   "code": "P1",
+   "dates": {
+    "tcgdex": "2004-09-01",
+    "ptcg": "2004-09-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2004-09-01",
+   "status": "agree",
+   "votes": {
+    "2004-09-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop1",
+    "bulbapedia": "POP Series 1",
+    "press": null
+   }
+  },
+  {
+   "id": "ex7",
+   "name": "Team Rocket Returns",
+   "serie": "ex",
+   "code": "TR",
+   "dates": {
+    "tcgdex": "2004-11-01",
+    "ptcg": "2004-11-01",
+    "bulbapedia": "2004-11-08",
+    "press": null
+   },
+   "date": "2004-11-08",
+   "status": "resolved",
+   "votes": {
+    "2004-11-08": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex7",
+    "bulbapedia": "EX Team Rocket Returns",
+    "press": null
+   }
+  },
+  {
+   "id": "ex8",
+   "name": "Deoxys",
+   "serie": "ex",
+   "code": "DX",
+   "dates": {
+    "tcgdex": "2005-02-01",
+    "ptcg": "2005-02-01",
+    "bulbapedia": "2005-02-14",
+    "press": null
+   },
+   "date": "2005-02-14",
+   "status": "resolved",
+   "votes": {
+    "2005-02-14": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex8",
+    "bulbapedia": "EX Deoxys",
+    "press": null
+   }
+  },
+  {
+   "id": "ex9",
+   "name": "Emerald",
+   "serie": "ex",
+   "code": "EM",
+   "dates": {
+    "tcgdex": "2005-05-09",
+    "ptcg": "2005-05-01",
+    "bulbapedia": "2005-05-09",
+    "press": null
+   },
+   "date": "2005-05-09",
+   "status": "agree",
+   "votes": {
+    "2005-05-09": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex9",
+    "bulbapedia": "EX Emerald",
+    "press": null
+   }
+  },
+  {
+   "id": "pop2",
+   "name": "POP Series 2",
+   "serie": "pop",
+   "code": "P2",
+   "dates": {
+    "tcgdex": "2005-08-01",
+    "ptcg": "2005-08-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2005-08-01",
+   "status": "agree",
+   "votes": {
+    "2005-08-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop2",
+    "bulbapedia": "POP Series 2",
+    "press": null
+   }
+  },
+  {
+   "id": "exu",
+   "name": "Unseen Forces Unown Collection",
+   "serie": "ex",
+   "code": "",
+   "dates": {
+    "tcgdex": "2005-08-22",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2005-08-22",
+   "status": "single",
+   "votes": {
+    "2005-08-22": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "ex10",
+   "name": "Unseen Forces",
+   "serie": "ex",
+   "code": "UF",
+   "dates": {
+    "tcgdex": "2005-08-22",
+    "ptcg": "2005-08-01",
+    "bulbapedia": "2005-08-22",
+    "press": null
+   },
+   "date": "2005-08-22",
+   "status": "agree",
+   "votes": {
+    "2005-08-22": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex10",
+    "bulbapedia": "EX Unseen Forces",
+    "press": null
+   }
+  },
+  {
+   "id": "ex11",
+   "name": "Delta Species",
+   "serie": "ex",
+   "code": "DS",
+   "dates": {
+    "tcgdex": "2005-10-31",
+    "ptcg": "2005-10-31",
+    "bulbapedia": "2005-10-31",
+    "press": null
+   },
+   "date": "2005-10-31",
+   "status": "agree",
+   "votes": {
+    "2005-10-31": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex11",
+    "bulbapedia": "EX Delta Species",
+    "press": null
+   }
+  },
+  {
+   "id": "ex12",
+   "name": "Legend Maker",
+   "serie": "ex",
+   "code": "LM",
+   "dates": {
+    "tcgdex": "2006-02-13",
+    "ptcg": "2006-02-01",
+    "bulbapedia": "2006-02-13",
+    "press": null
+   },
+   "date": "2006-02-13",
+   "status": "agree",
+   "votes": {
+    "2006-02-13": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex12",
+    "bulbapedia": "EX Legend Maker",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-ex-p",
+   "name": "EX trainer Kit 2 (Plusle)",
+   "serie": "tk",
+   "code": "TK2P",
+   "dates": {
+    "tcgdex": "2006-03-01",
+    "ptcg": "2006-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2006-03-01",
+   "status": "agree",
+   "votes": {
+    "2006-03-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "tk2a",
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-ex-m",
+   "name": "EX trainer Kit 2 (Minun)",
+   "serie": "tk",
+   "code": "TK2M",
+   "dates": {
+    "tcgdex": "2006-03-01",
+    "ptcg": "2006-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2006-03-01",
+   "status": "agree",
+   "votes": {
+    "2006-03-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "tk2b",
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "pop3",
+   "name": "POP Series 3",
+   "serie": "pop",
+   "code": "P3",
+   "dates": {
+    "tcgdex": "2006-04-01",
+    "ptcg": "2006-04-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2006-04-01",
+   "status": "agree",
+   "votes": {
+    "2006-04-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop3",
+    "bulbapedia": "POP Series 3",
+    "press": null
+   }
+  },
+  {
+   "id": "ex13",
+   "name": "Holon Phantoms",
+   "serie": "ex",
+   "code": "HP",
+   "dates": {
+    "tcgdex": "2006-05-03",
+    "ptcg": "2006-05-01",
+    "bulbapedia": "2006-05-03",
+    "press": null
+   },
+   "date": "2006-05-03",
+   "status": "agree",
+   "votes": {
+    "2006-05-03": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex13",
+    "bulbapedia": "EX Holon Phantoms",
+    "press": null
+   }
+  },
+  {
+   "id": "pop4",
+   "name": "POP Series 4",
+   "serie": "pop",
+   "code": "P4",
+   "dates": {
+    "tcgdex": "2006-08-01",
+    "ptcg": "2006-08-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2006-08-01",
+   "status": "agree",
+   "votes": {
+    "2006-08-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop4",
+    "bulbapedia": "POP Series 4",
+    "press": null
+   }
+  },
+  {
+   "id": "ex14",
+   "name": "Crystal Guardians",
+   "serie": "ex",
+   "code": "CG",
+   "dates": {
+    "tcgdex": "2006-08-30",
+    "ptcg": "2006-08-01",
+    "bulbapedia": "2006-08-30",
+    "press": null
+   },
+   "date": "2006-08-30",
+   "status": "agree",
+   "votes": {
+    "2006-08-30": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex14",
+    "bulbapedia": "EX Crystal Guardians",
+    "press": null
+   }
+  },
+  {
+   "id": "ex15",
+   "name": "Dragon Frontiers",
+   "serie": "ex",
+   "code": "DF",
+   "dates": {
+    "tcgdex": "2006-11-08",
+    "ptcg": "2006-11-01",
+    "bulbapedia": "2006-11-08",
+    "press": null
+   },
+   "date": "2006-11-08",
+   "status": "agree",
+   "votes": {
+    "2006-11-08": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex15",
+    "bulbapedia": "EX Dragon Frontiers",
+    "press": null
+   }
+  },
+  {
+   "id": "ex16",
+   "name": "Power Keepers",
+   "serie": "ex",
+   "code": "PK",
+   "dates": {
+    "tcgdex": "2007-02-17",
+    "ptcg": "2007-02-02",
+    "bulbapedia": "2007-02-14",
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2007-02-17": [
+     "tcgdex"
+    ],
+    "2007-02-02": [
+     "ptcg"
+    ],
+    "2007-02-14": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ex16",
+    "bulbapedia": "EX Power Keepers",
+    "press": null
+   }
+  },
+  {
+   "id": "pop5",
+   "name": "POP Series 5",
+   "serie": "pop",
+   "code": "P5",
+   "dates": {
+    "tcgdex": "2007-03-01",
+    "ptcg": "2007-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2007-03-01",
+   "status": "agree",
+   "votes": {
+    "2007-03-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop5",
+    "bulbapedia": "POP Series 5",
+    "press": null
+   }
+  },
+  {
+   "id": "dp1",
+   "name": "Diamond & Pearl",
+   "serie": "dp",
+   "code": "DP",
+   "dates": {
+    "tcgdex": "2007-05-01",
+    "ptcg": "2007-05-01",
+    "bulbapedia": "2007-05-23",
+    "press": null
+   },
+   "date": "2007-05-23",
+   "status": "resolved",
+   "votes": {
+    "2007-05-23": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp1",
+    "bulbapedia": "Diamond & Pearl",
+    "press": null
+   }
+  },
+  {
+   "id": "dpp",
+   "name": "DP Black Star Promos",
+   "serie": "dp",
+   "code": "PR-DPP",
+   "dates": {
+    "tcgdex": "2007-05-01",
+    "ptcg": "2007-05-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2007-05-01",
+   "status": "agree",
+   "votes": {
+    "2007-05-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "dpp",
+    "bulbapedia": "DP Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "dp2",
+   "name": "Mysterious Treasures",
+   "serie": "dp",
+   "code": "MT",
+   "dates": {
+    "tcgdex": "2007-08-01",
+    "ptcg": "2007-08-01",
+    "bulbapedia": "2007-08-22",
+    "press": null
+   },
+   "date": "2007-08-22",
+   "status": "resolved",
+   "votes": {
+    "2007-08-22": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp2",
+    "bulbapedia": "Diamond & Pearl—Mysterious Treasures",
+    "press": null
+   }
+  },
+  {
+   "id": "pop6",
+   "name": "POP Series 6",
+   "serie": "pop",
+   "code": "P6",
+   "dates": {
+    "tcgdex": "2007-09-01",
+    "ptcg": "2007-09-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2007-09-01",
+   "status": "agree",
+   "votes": {
+    "2007-09-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop6",
+    "bulbapedia": "POP Series 6",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-dp-l",
+   "name": "DP trainer Kit (Lucario)",
+   "serie": "tk",
+   "code": "TK3L",
+   "dates": {
+    "tcgdex": "2007-09-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2007-09-01",
+   "status": "single",
+   "votes": {
+    "2007-09-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-dp-m",
+   "name": "DP trainer Kit (Manaphy)",
+   "serie": "tk",
+   "code": "TK3M",
+   "dates": {
+    "tcgdex": "2007-09-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2007-09-01",
+   "status": "single",
+   "votes": {
+    "2007-09-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "dp3",
+   "name": "Secret Wonders",
+   "serie": "dp",
+   "code": "SW",
+   "dates": {
+    "tcgdex": "2007-11-01",
+    "ptcg": "2007-11-01",
+    "bulbapedia": "2007-11-07",
+    "press": null
+   },
+   "date": "2007-11-07",
+   "status": "resolved",
+   "votes": {
+    "2007-11-07": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp3",
+    "bulbapedia": "Diamond & Pearl—Secret Wonders",
+    "press": null
+   }
+  },
+  {
+   "id": "dp4",
+   "name": "Great Encounters",
+   "serie": "dp",
+   "code": "GE",
+   "dates": {
+    "tcgdex": "2008-02-01",
+    "ptcg": "2008-02-01",
+    "bulbapedia": "2008-02-13",
+    "press": null
+   },
+   "date": "2008-02-13",
+   "status": "resolved",
+   "votes": {
+    "2008-02-13": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp4",
+    "bulbapedia": "Diamond & Pearl—Great Encounters",
+    "press": null
+   }
+  },
+  {
+   "id": "pop7",
+   "name": "POP Series 7",
+   "serie": "pop",
+   "code": "P7",
+   "dates": {
+    "tcgdex": "2008-03-01",
+    "ptcg": "2008-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2008-03-01",
+   "status": "agree",
+   "votes": {
+    "2008-03-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop7",
+    "bulbapedia": "POP Series 7",
+    "press": null
+   }
+  },
+  {
+   "id": "dp5",
+   "name": "Majestic Dawn",
+   "serie": "dp",
+   "code": "MD",
+   "dates": {
+    "tcgdex": "2008-05-01",
+    "ptcg": "2008-05-01",
+    "bulbapedia": "2008-05-21",
+    "press": null
+   },
+   "date": "2008-05-21",
+   "status": "resolved",
+   "votes": {
+    "2008-05-21": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp5",
+    "bulbapedia": "Diamond & Pearl—Majestic Dawn",
+    "press": null
+   }
+  },
+  {
+   "id": "dp6",
+   "name": "Legends Awakened",
+   "serie": "dp",
+   "code": "LA",
+   "dates": {
+    "tcgdex": "2008-08-01",
+    "ptcg": "2008-08-01",
+    "bulbapedia": "2008-08-20",
+    "press": null
+   },
+   "date": "2008-08-20",
+   "status": "resolved",
+   "votes": {
+    "2008-08-20": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp6",
+    "bulbapedia": "Diamond & Pearl—Legends Awakened",
+    "press": null
+   }
+  },
+  {
+   "id": "pop8",
+   "name": "POP Series 8",
+   "serie": "pop",
+   "code": "P8",
+   "dates": {
+    "tcgdex": "2008-09-01",
+    "ptcg": "2008-09-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2008-09-01",
+   "status": "agree",
+   "votes": {
+    "2008-09-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop8",
+    "bulbapedia": "POP Series 8",
+    "press": null
+   }
+  },
+  {
+   "id": "dp7",
+   "name": "Stormfront",
+   "serie": "dp",
+   "code": "SF",
+   "dates": {
+    "tcgdex": "2008-11-01",
+    "ptcg": "2008-11-01",
+    "bulbapedia": "2008-11-05",
+    "press": null
+   },
+   "date": "2008-11-05",
+   "status": "resolved",
+   "votes": {
+    "2008-11-05": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dp7",
+    "bulbapedia": "Diamond & Pearl—Stormfront",
+    "press": null
+   }
+  },
+  {
+   "id": "pl1",
+   "name": "Platinum",
+   "serie": "pl",
+   "code": "PL",
+   "dates": {
+    "tcgdex": "2009-02-11",
+    "ptcg": "2009-02-11",
+    "bulbapedia": "2009-02-11",
+    "press": null
+   },
+   "date": "2009-02-11",
+   "status": "agree",
+   "votes": {
+    "2009-02-11": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "pl1",
+    "bulbapedia": "Platinum",
+    "press": null
+   }
+  },
+  {
+   "id": "pop9",
+   "name": "POP Series 9",
+   "serie": "pop",
+   "code": "P9",
+   "dates": {
+    "tcgdex": "2009-03-01",
+    "ptcg": "2009-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2009-03-01",
+   "status": "agree",
+   "votes": {
+    "2009-03-01": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "pop9",
+    "bulbapedia": "POP Series 9",
+    "press": null
+   }
+  },
+  {
+   "id": "pl2",
+   "name": "Rising Rivals",
+   "serie": "pl",
+   "code": "RR",
+   "dates": {
+    "tcgdex": "2009-05-16",
+    "ptcg": "2009-05-16",
+    "bulbapedia": "2009-05-16",
+    "press": null
+   },
+   "date": "2009-05-16",
+   "status": "agree",
+   "votes": {
+    "2009-05-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "pl2",
+    "bulbapedia": "Platinum—Rising Rivals",
+    "press": null
+   }
+  },
+  {
+   "id": "pl3",
+   "name": "Supreme Victors",
+   "serie": "pl",
+   "code": "SV",
+   "dates": {
+    "tcgdex": "2009-08-19",
+    "ptcg": "2009-08-19",
+    "bulbapedia": "2009-08-19",
+    "press": null
+   },
+   "date": "2009-08-19",
+   "status": "agree",
+   "votes": {
+    "2009-08-19": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "pl3",
+    "bulbapedia": "Platinum—Supreme Victors",
+    "press": null
+   }
+  },
+  {
+   "id": "pl4",
+   "name": "Arceus",
+   "serie": "pl",
+   "code": "AR",
+   "dates": {
+    "tcgdex": "2009-11-04",
+    "ptcg": "2009-11-04",
+    "bulbapedia": "2009-11-04",
+    "press": null
+   },
+   "date": "2009-11-04",
+   "status": "agree",
+   "votes": {
+    "2009-11-04": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "pl4",
+    "bulbapedia": "Platinum—Arceus",
+    "press": null
+   }
+  },
+  {
+   "id": "ru1",
+   "name": "Pokémon Rumble",
+   "serie": "pl",
+   "code": "RM",
+   "dates": {
+    "tcgdex": "2009-12-02",
+    "ptcg": "2009-12-02",
+    "bulbapedia": "2009-12-02",
+    "press": null
+   },
+   "date": "2009-12-02",
+   "status": "agree",
+   "votes": {
+    "2009-12-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "ru1",
+    "bulbapedia": "Pokémon Rumble",
+    "press": null
+   }
+  },
+  {
+   "id": "hgss1",
+   "name": "HeartGold SoulSilver",
+   "serie": "hgss",
+   "code": "HS",
+   "dates": {
+    "tcgdex": "2010-02-10",
+    "ptcg": "2010-02-10",
+    "bulbapedia": "2010-02-10",
+    "press": null
+   },
+   "date": "2010-02-10",
+   "status": "agree",
+   "votes": {
+    "2010-02-10": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "hgss1",
+    "bulbapedia": "HeartGold & SoulSilver",
+    "press": null
+   }
+  },
+  {
+   "id": "hgssp",
+   "name": "HGSS Black Star Promos",
+   "serie": "hgss",
+   "code": "PR-HS",
+   "dates": {
+    "tcgdex": "2010-02-11",
+    "ptcg": "2010-02-10",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2010-02-11": [
+     "tcgdex"
+    ],
+    "2010-02-10": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "hsp",
+    "bulbapedia": "HGSS Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-hs-r",
+   "name": "HS trainer Kit (Raichu)",
+   "serie": "tk",
+   "code": "TK4R",
+   "dates": {
+    "tcgdex": "2010-05-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2010-05-01",
+   "status": "single",
+   "votes": {
+    "2010-05-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-hs-g",
+   "name": "HS trainer Kit (Gyarados)",
+   "serie": "tk",
+   "code": "TK4G",
+   "dates": {
+    "tcgdex": "2010-05-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2010-05-01",
+   "status": "single",
+   "votes": {
+    "2010-05-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "hgss2",
+   "name": "Unleashed",
+   "serie": "hgss",
+   "code": "UL",
+   "dates": {
+    "tcgdex": "2010-05-12",
+    "ptcg": "2010-05-12",
+    "bulbapedia": "2010-05-12",
+    "press": null
+   },
+   "date": "2010-05-12",
+   "status": "agree",
+   "votes": {
+    "2010-05-12": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "hgss2",
+    "bulbapedia": "HS—Unleashed",
+    "press": null
+   }
+  },
+  {
+   "id": "hgss3",
+   "name": "Undaunted",
+   "serie": "hgss",
+   "code": "UND",
+   "dates": {
+    "tcgdex": "2010-08-18",
+    "ptcg": "2010-08-18",
+    "bulbapedia": "2010-08-18",
+    "press": null
+   },
+   "date": "2010-08-18",
+   "status": "agree",
+   "votes": {
+    "2010-08-18": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "hgss3",
+    "bulbapedia": "HS—Undaunted",
+    "press": null
+   }
+  },
+  {
+   "id": "hgss4",
+   "name": "Triumphant",
+   "serie": "hgss",
+   "code": "TRI",
+   "dates": {
+    "tcgdex": "2010-11-03",
+    "ptcg": "2010-11-03",
+    "bulbapedia": "2010-11-03",
+    "press": null
+   },
+   "date": "2010-11-03",
+   "status": "agree",
+   "votes": {
+    "2010-11-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "hgss4",
+    "bulbapedia": "HS—Triumphant",
+    "press": null
+   }
+  },
+  {
+   "id": "col1",
+   "name": "Call of Legends",
+   "serie": "col",
+   "code": "COL",
+   "dates": {
+    "tcgdex": "2011-02-09",
+    "ptcg": "2011-02-09",
+    "bulbapedia": "2011-02-09",
+    "press": null
+   },
+   "date": "2011-02-09",
+   "status": "agree",
+   "votes": {
+    "2011-02-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "col1",
+    "bulbapedia": "Pokémon TCG: Call of Legends",
+    "press": null
+   }
+  },
+  {
+   "id": "bw1",
+   "name": "Black & White",
+   "serie": "bw",
+   "code": "BLW",
+   "dates": {
+    "tcgdex": "2011-04-25",
+    "ptcg": "2011-04-25",
+    "bulbapedia": "2011-04-25",
+    "press": null
+   },
+   "date": "2011-04-25",
+   "status": "agree",
+   "votes": {
+    "2011-04-25": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw1",
+    "bulbapedia": "Black & White",
+    "press": null
+   }
+  },
+  {
+   "id": "bwp",
+   "name": "BW Black Star Promos",
+   "serie": "bw",
+   "code": "BWP",
+   "dates": {
+    "tcgdex": "2011-04-26",
+    "ptcg": "2011-03-01",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2011-04-26": [
+     "tcgdex"
+    ],
+    "2011-03-01": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "bwp",
+    "bulbapedia": "BW Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "2011bw",
+   "name": "McDonald's Collection 2011",
+   "serie": "mc",
+   "code": "MCD11",
+   "dates": {
+    "tcgdex": "2011-06-17",
+    "ptcg": "2011-06-17",
+    "bulbapedia": "2011-06-17",
+    "press": null
+   },
+   "date": "2011-06-17",
+   "status": "agree",
+   "votes": {
+    "2011-06-17": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd11",
+    "bulbapedia": "McDonald's Collection 2011",
+    "press": null
+   }
+  },
+  {
+   "id": "bw2",
+   "name": "Emerging Powers",
+   "serie": "bw",
+   "code": "EP",
+   "dates": {
+    "tcgdex": "2011-08-31",
+    "ptcg": "2011-08-31",
+    "bulbapedia": "2011-08-31",
+    "press": null
+   },
+   "date": "2011-08-31",
+   "status": "agree",
+   "votes": {
+    "2011-08-31": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw2",
+    "bulbapedia": "Black & White—Emerging Powers",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-bw-z",
+   "name": "BW trainer Kit (Zoroark)",
+   "serie": "tk",
+   "code": "TK5Z",
+   "dates": {
+    "tcgdex": "2011-09-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2011-09-01",
+   "status": "single",
+   "votes": {
+    "2011-09-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-bw-e",
+   "name": "BW trainer Kit (Excadrill)",
+   "serie": "tk",
+   "code": "TK5E",
+   "dates": {
+    "tcgdex": "2011-09-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2011-09-01",
+   "status": "single",
+   "votes": {
+    "2011-09-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "bw3",
+   "name": "Noble Victories",
+   "serie": "bw",
+   "code": "NVI",
+   "dates": {
+    "tcgdex": "2011-11-16",
+    "ptcg": "2011-11-16",
+    "bulbapedia": "2011-11-16",
+    "press": null
+   },
+   "date": "2011-11-16",
+   "status": "agree",
+   "votes": {
+    "2011-11-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw3",
+    "bulbapedia": "Black & White—Noble Victories",
+    "press": null
+   }
+  },
+  {
+   "id": "bw4",
+   "name": "Next Destinies",
+   "serie": "bw",
+   "code": "NXD",
+   "dates": {
+    "tcgdex": "2012-02-08",
+    "ptcg": "2012-02-08",
+    "bulbapedia": "2012-02-08",
+    "press": null
+   },
+   "date": "2012-02-08",
+   "status": "agree",
+   "votes": {
+    "2012-02-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw4",
+    "bulbapedia": "Black & White—Next Destinies",
+    "press": null
+   }
+  },
+  {
+   "id": "bw5",
+   "name": "Dark Explorers",
+   "serie": "bw",
+   "code": "DEX",
+   "dates": {
+    "tcgdex": "2012-05-09",
+    "ptcg": "2012-05-09",
+    "bulbapedia": "2012-05-09",
+    "press": null
+   },
+   "date": "2012-05-09",
+   "status": "agree",
+   "votes": {
+    "2012-05-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw5",
+    "bulbapedia": "Black & White—Dark Explorers",
+    "press": null
+   }
+  },
+  {
+   "id": "2012bw",
+   "name": "McDonald's Collection 2012",
+   "serie": "mc",
+   "code": "MCD12",
+   "dates": {
+    "tcgdex": "2012-06-15",
+    "ptcg": "2012-06-15",
+    "bulbapedia": "2012-06-15",
+    "press": null
+   },
+   "date": "2012-06-15",
+   "status": "agree",
+   "votes": {
+    "2012-06-15": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd12",
+    "bulbapedia": "McDonald's Collection 2012",
+    "press": null
+   }
+  },
+  {
+   "id": "bw6",
+   "name": "Dragons Exalted",
+   "serie": "bw",
+   "code": "DRX",
+   "dates": {
+    "tcgdex": "2012-08-15",
+    "ptcg": "2012-08-15",
+    "bulbapedia": "2012-08-15",
+    "press": null
+   },
+   "date": "2012-08-15",
+   "status": "agree",
+   "votes": {
+    "2012-08-15": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw6",
+    "bulbapedia": "Black & White—Dragons Exalted",
+    "press": null
+   }
+  },
+  {
+   "id": "dv1",
+   "name": "Dragon Vault",
+   "serie": "bw",
+   "code": "DRV",
+   "dates": {
+    "tcgdex": "2012-10-05",
+    "ptcg": "2012-10-05",
+    "bulbapedia": "2012-10-05",
+    "press": null
+   },
+   "date": "2012-10-05",
+   "status": "agree",
+   "votes": {
+    "2012-10-05": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dv1",
+    "bulbapedia": "Dragon Vault",
+    "press": null
+   }
+  },
+  {
+   "id": "bw7",
+   "name": "Boundaries Crossed",
+   "serie": "bw",
+   "code": "BCR",
+   "dates": {
+    "tcgdex": "2012-11-07",
+    "ptcg": "2012-11-07",
+    "bulbapedia": "2012-11-07",
+    "press": null
+   },
+   "date": "2012-11-07",
+   "status": "agree",
+   "votes": {
+    "2012-11-07": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw7",
+    "bulbapedia": "Black & White—Boundaries Crossed",
+    "press": null
+   }
+  },
+  {
+   "id": "bw8",
+   "name": "Plasma Storm",
+   "serie": "bw",
+   "code": "PLS",
+   "dates": {
+    "tcgdex": "2013-02-06",
+    "ptcg": "2013-02-06",
+    "bulbapedia": "2013-02-06",
+    "press": null
+   },
+   "date": "2013-02-06",
+   "status": "agree",
+   "votes": {
+    "2013-02-06": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw8",
+    "bulbapedia": "Black & White—Plasma Storm",
+    "press": null
+   }
+  },
+  {
+   "id": "bw9",
+   "name": "Plasma Freeze",
+   "serie": "bw",
+   "code": "PLF",
+   "dates": {
+    "tcgdex": "2013-05-08",
+    "ptcg": "2013-05-08",
+    "bulbapedia": "2013-05-08",
+    "press": null
+   },
+   "date": "2013-05-08",
+   "status": "agree",
+   "votes": {
+    "2013-05-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw9",
+    "bulbapedia": "Black & White—Plasma Freeze",
+    "press": null
+   }
+  },
+  {
+   "id": "bw10",
+   "name": "Plasma Blast",
+   "serie": "bw",
+   "code": "PLB",
+   "dates": {
+    "tcgdex": "2013-08-14",
+    "ptcg": "2013-08-14",
+    "bulbapedia": "2013-08-14",
+    "press": null
+   },
+   "date": "2013-08-14",
+   "status": "agree",
+   "votes": {
+    "2013-08-14": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw10",
+    "bulbapedia": "Black & White—Plasma Blast",
+    "press": null
+   }
+  },
+  {
+   "id": "xyp",
+   "name": "XY Black Star Promos",
+   "serie": "xy",
+   "code": "XYP",
+   "dates": {
+    "tcgdex": "2013-10-12",
+    "ptcg": "2013-10-12",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2013-10-12",
+   "status": "agree",
+   "votes": {
+    "2013-10-12": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "xyp",
+    "bulbapedia": "XY Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "rc",
+   "name": "Radiant Collection",
+   "serie": "bw",
+   "code": "",
+   "dates": {
+    "tcgdex": "2013-11-06",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2013-11-06",
+   "status": "single",
+   "votes": {
+    "2013-11-06": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "bw11",
+   "name": "Legendary Treasures",
+   "serie": "bw",
+   "code": "LTR",
+   "dates": {
+    "tcgdex": "2013-11-06",
+    "ptcg": "2013-11-06",
+    "bulbapedia": "2013-11-06",
+    "press": null
+   },
+   "date": "2013-11-06",
+   "status": "agree",
+   "votes": {
+    "2013-11-06": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "bw11",
+    "bulbapedia": "Black & White—Legendary Treasures",
+    "press": null
+   }
+  },
+  {
+   "id": "xy0",
+   "name": "Kalos Starter Set",
+   "serie": "xy",
+   "code": "KSS",
+   "dates": {
+    "tcgdex": "2013-11-08",
+    "ptcg": "2013-11-08",
+    "bulbapedia": "2013-11-08",
+    "press": null
+   },
+   "date": "2013-11-08",
+   "status": "agree",
+   "votes": {
+    "2013-11-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy0",
+    "bulbapedia": "XY—Kalos Starter Set",
+    "press": null
+   }
+  },
+  {
+   "id": "xy1",
+   "name": "XY",
+   "serie": "xy",
+   "code": "XY",
+   "dates": {
+    "tcgdex": "2014-02-05",
+    "ptcg": "2014-02-05",
+    "bulbapedia": "2014-02-05",
+    "press": null
+   },
+   "date": "2014-02-05",
+   "status": "agree",
+   "votes": {
+    "2014-02-05": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy1",
+    "bulbapedia": "XY",
+    "press": null
+   }
+  },
+  {
+   "id": "xya",
+   "name": "Yellow A Alternate",
+   "serie": "xy",
+   "code": "",
+   "dates": {
+    "tcgdex": "2014-02-05",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2014-02-05",
+   "status": "single",
+   "votes": {
+    "2014-02-05": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-sy",
+   "name": "XY trainer Kit (Sylveon)",
+   "serie": "tk",
+   "code": "TK6S",
+   "dates": {
+    "tcgdex": "2014-03-12",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2014-03-12",
+   "status": "single",
+   "votes": {
+    "2014-03-12": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-n",
+   "name": "XY trainer Kit (Noivern)",
+   "serie": "tk",
+   "code": "TK6N",
+   "dates": {
+    "tcgdex": "2014-03-12",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2014-03-12",
+   "status": "single",
+   "votes": {
+    "2014-03-12": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "xy2",
+   "name": "Flashfire",
+   "serie": "xy",
+   "code": "FLF",
+   "dates": {
+    "tcgdex": "2014-05-07",
+    "ptcg": "2014-05-07",
+    "bulbapedia": "2014-05-07",
+    "press": null
+   },
+   "date": "2014-05-07",
+   "status": "agree",
+   "votes": {
+    "2014-05-07": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy2",
+    "bulbapedia": "XY—Flashfire",
+    "press": null
+   }
+  },
+  {
+   "id": "2014xy",
+   "name": "McDonald's Collection 2014",
+   "serie": "mc",
+   "code": "MCD14",
+   "dates": {
+    "tcgdex": "2014-05-23",
+    "ptcg": "2014-05-23",
+    "bulbapedia": "2014-05-23",
+    "press": null
+   },
+   "date": "2014-05-23",
+   "status": "agree",
+   "votes": {
+    "2014-05-23": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd14",
+    "bulbapedia": "McDonald's Collection 2014",
+    "press": null
+   }
+  },
+  {
+   "id": "xy3",
+   "name": "Furious Fists",
+   "serie": "xy",
+   "code": "FFI",
+   "dates": {
+    "tcgdex": "2014-08-13",
+    "ptcg": "2014-08-13",
+    "bulbapedia": "2014-08-13",
+    "press": null
+   },
+   "date": "2014-08-13",
+   "status": "agree",
+   "votes": {
+    "2014-08-13": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy3",
+    "bulbapedia": "XY—Furious Fists",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-b",
+   "name": "XY trainer Kit (Bisharp)",
+   "serie": "tk",
+   "code": "TK7A",
+   "dates": {
+    "tcgdex": "2014-11-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2014-11-01",
+   "status": "single",
+   "votes": {
+    "2014-11-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-w",
+   "name": "XY trainer Kit (Wigglytuff)",
+   "serie": "tk",
+   "code": "TK7B",
+   "dates": {
+    "tcgdex": "2014-11-01",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2014-11-01",
+   "status": "single",
+   "votes": {
+    "2014-11-01": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "xy4",
+   "name": "Phantom Forces",
+   "serie": "xy",
+   "code": "PHF",
+   "dates": {
+    "tcgdex": "2014-11-05",
+    "ptcg": "2014-11-05",
+    "bulbapedia": "2014-11-05",
+    "press": null
+   },
+   "date": "2014-11-05",
+   "status": "agree",
+   "votes": {
+    "2014-11-05": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy4",
+    "bulbapedia": "XY—Phantom Forces",
+    "press": null
+   }
+  },
+  {
+   "id": "xy5",
+   "name": "Primal Clash",
+   "serie": "xy",
+   "code": "PRC",
+   "dates": {
+    "tcgdex": "2015-02-04",
+    "ptcg": "2015-02-04",
+    "bulbapedia": "2015-02-04",
+    "press": null
+   },
+   "date": "2015-02-04",
+   "status": "agree",
+   "votes": {
+    "2015-02-04": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy5",
+    "bulbapedia": "XY—Primal Clash",
+    "press": null
+   }
+  },
+  {
+   "id": "dc1",
+   "name": "Double Crisis",
+   "serie": "xy",
+   "code": "DCR",
+   "dates": {
+    "tcgdex": "2015-03-25",
+    "ptcg": "2015-03-25",
+    "bulbapedia": "2015-03-25",
+    "press": null
+   },
+   "date": "2015-03-25",
+   "status": "agree",
+   "votes": {
+    "2015-03-25": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "dc1",
+    "bulbapedia": "Double Crisis",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-latio",
+   "name": "XY trainer Kit (Latios)",
+   "serie": "tk",
+   "code": "TK8O",
+   "dates": {
+    "tcgdex": "2015-04-29",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2015-04-29",
+   "status": "single",
+   "votes": {
+    "2015-04-29": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-latia",
+   "name": "XY trainer Kit (Latias)",
+   "serie": "tk",
+   "code": "TK8A",
+   "dates": {
+    "tcgdex": "2015-04-29",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2015-04-29",
+   "status": "single",
+   "votes": {
+    "2015-04-29": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "xy6",
+   "name": "Roaring Skies",
+   "serie": "xy",
+   "code": "ROS",
+   "dates": {
+    "tcgdex": "2015-05-06",
+    "ptcg": "2015-05-06",
+    "bulbapedia": "2015-05-06",
+    "press": null
+   },
+   "date": "2015-05-06",
+   "status": "agree",
+   "votes": {
+    "2015-05-06": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy6",
+    "bulbapedia": "XY—Roaring Skies",
+    "press": null
+   }
+  },
+  {
+   "id": "xy7",
+   "name": "Ancient Origins",
+   "serie": "xy",
+   "code": "AOR",
+   "dates": {
+    "tcgdex": "2015-08-12",
+    "ptcg": "2015-08-12",
+    "bulbapedia": "2015-08-12",
+    "press": null
+   },
+   "date": "2015-08-12",
+   "status": "agree",
+   "votes": {
+    "2015-08-12": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy7",
+    "bulbapedia": "XY—Ancient Origins",
+    "press": null
+   }
+  },
+  {
+   "id": "xy8",
+   "name": "BREAKthrough",
+   "serie": "xy",
+   "code": "BKT",
+   "dates": {
+    "tcgdex": "2015-11-04",
+    "ptcg": "2015-11-04",
+    "bulbapedia": "2015-11-04",
+    "press": null
+   },
+   "date": "2015-11-04",
+   "status": "agree",
+   "votes": {
+    "2015-11-04": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy8",
+    "bulbapedia": "XY—BREAKthrough",
+    "press": null
+   }
+  },
+  {
+   "id": "2015xy",
+   "name": "McDonald's Collection 2015",
+   "serie": "mc",
+   "code": "MCD15",
+   "dates": {
+    "tcgdex": "2015-11-27",
+    "ptcg": "2015-11-27",
+    "bulbapedia": "2015-10-14",
+    "press": null
+   },
+   "date": "2015-11-27",
+   "status": "majority",
+   "votes": {
+    "2015-11-27": [
+     "tcgdex",
+     "ptcg"
+    ],
+    "2015-10-14": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd15",
+    "bulbapedia": "McDonald's Collection 2015",
+    "press": null
+   }
+  },
+  {
+   "id": "xy9",
+   "name": "BREAKpoint",
+   "serie": "xy",
+   "code": "BKP",
+   "dates": {
+    "tcgdex": "2016-02-03",
+    "ptcg": "2016-02-03",
+    "bulbapedia": "2016-02-03",
+    "press": null
+   },
+   "date": "2016-02-03",
+   "status": "agree",
+   "votes": {
+    "2016-02-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy9",
+    "bulbapedia": "XY—BREAKpoint",
+    "press": null
+   }
+  },
+  {
+   "id": "g1",
+   "name": "Generations",
+   "serie": "xy",
+   "code": "GEN",
+   "dates": {
+    "tcgdex": "2016-02-22",
+    "ptcg": "2016-02-22",
+    "bulbapedia": "2016-02-22",
+    "press": null
+   },
+   "date": "2016-02-22",
+   "status": "agree",
+   "votes": {
+    "2016-02-22": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "g1",
+    "bulbapedia": "Generations",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-su",
+   "name": "XY trainer Kit (Suicune)",
+   "serie": "tk",
+   "code": "TK9S",
+   "dates": {
+    "tcgdex": "2016-04-27",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2016-04-27",
+   "status": "single",
+   "votes": {
+    "2016-04-27": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-xy-p",
+   "name": "XY trainer Kit (Pikachu Libre)",
+   "serie": "tk",
+   "code": "TK9P",
+   "dates": {
+    "tcgdex": "2016-04-27",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2016-04-27",
+   "status": "single",
+   "votes": {
+    "2016-04-27": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "xy10",
+   "name": "Fates Collide",
+   "serie": "xy",
+   "code": "FCO",
+   "dates": {
+    "tcgdex": "2016-05-02",
+    "ptcg": "2016-05-02",
+    "bulbapedia": "2016-05-02",
+    "press": null
+   },
+   "date": "2016-05-02",
+   "status": "agree",
+   "votes": {
+    "2016-05-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy10",
+    "bulbapedia": "XY—Fates Collide",
+    "press": null
+   }
+  },
+  {
+   "id": "xy11",
+   "name": "Steam Siege",
+   "serie": "xy",
+   "code": "STS",
+   "dates": {
+    "tcgdex": "2016-08-03",
+    "ptcg": "2016-08-03",
+    "bulbapedia": "2016-08-03",
+    "press": null
+   },
+   "date": "2016-08-03",
+   "status": "agree",
+   "votes": {
+    "2016-08-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy11",
+    "bulbapedia": "XY—Steam Siege",
+    "press": null
+   }
+  },
+  {
+   "id": "2016xy",
+   "name": "McDonald's Collection 2016",
+   "serie": "mc",
+   "code": "MCD16",
+   "dates": {
+    "tcgdex": "2016-08-20",
+    "ptcg": "2016-08-19",
+    "bulbapedia": "2016-08-19",
+    "press": null
+   },
+   "date": "2016-08-19",
+   "status": "majority",
+   "votes": {
+    "2016-08-19": [
+     "ptcg",
+     "bulbapedia"
+    ],
+    "2016-08-20": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd16",
+    "bulbapedia": "McDonald's Collection 2016",
+    "press": null
+   }
+  },
+  {
+   "id": "xy12",
+   "name": "Evolutions",
+   "serie": "xy",
+   "code": "EVO",
+   "dates": {
+    "tcgdex": "2016-11-02",
+    "ptcg": "2016-11-02",
+    "bulbapedia": "2016-11-02",
+    "press": null
+   },
+   "date": "2016-11-02",
+   "status": "agree",
+   "votes": {
+    "2016-11-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "xy12",
+    "bulbapedia": "XY—Evolutions",
+    "press": null
+   }
+  },
+  {
+   "id": "sm1",
+   "name": "Sun & Moon",
+   "serie": "sm",
+   "code": "SUM",
+   "dates": {
+    "tcgdex": "2017-02-03",
+    "ptcg": "2017-02-03",
+    "bulbapedia": "2017-02-03",
+    "press": "2017-02-03"
+   },
+   "date": "2017-02-03",
+   "status": "agree",
+   "votes": {
+    "2017-02-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm1",
+    "bulbapedia": "Sun & Moon",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-Moon"
+   }
+  },
+  {
+   "id": "smp",
+   "name": "SM Black Star Promos",
+   "serie": "sm",
+   "code": "SMP",
+   "dates": {
+    "tcgdex": "2017-02-03",
+    "ptcg": "2017-02-03",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2017-02-03",
+   "status": "agree",
+   "votes": {
+    "2017-02-03": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "smp",
+    "bulbapedia": "SM Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "tk-sm-l",
+   "name": "SM trainer Kit (Lycanroc)",
+   "serie": "tk",
+   "code": "TK10L",
+   "dates": {
+    "tcgdex": "2017-04-21",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2017-04-21",
+   "status": "single",
+   "votes": {
+    "2017-04-21": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "tk-sm-r",
+   "name": "SM trainer Kit (Alolan Raichu)",
+   "serie": "tk",
+   "code": "TK10A",
+   "dates": {
+    "tcgdex": "2017-04-21",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2017-04-21",
+   "status": "single",
+   "votes": {
+    "2017-04-21": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "sm2",
+   "name": "Guardians Rising",
+   "serie": "sm",
+   "code": "GRI",
+   "dates": {
+    "tcgdex": "2017-05-05",
+    "ptcg": "2017-05-05",
+    "bulbapedia": "2017-05-05",
+    "press": "2017-05-05"
+   },
+   "date": "2017-05-05",
+   "status": "agree",
+   "votes": {
+    "2017-05-05": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm2",
+    "bulbapedia": "Sun & Moon—Guardians Rising",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonGuardians-Rising"
+   }
+  },
+  {
+   "id": "2017sm",
+   "name": "McDonald's Collection 2017",
+   "serie": "mc",
+   "code": "MCD17",
+   "dates": {
+    "tcgdex": "2017-08-03",
+    "ptcg": "2017-11-07",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2017-08-03": [
+     "tcgdex"
+    ],
+    "2017-11-07": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd17",
+    "bulbapedia": "McDonald's Collection 2017",
+    "press": null
+   }
+  },
+  {
+   "id": "sm3",
+   "name": "Burning Shadows",
+   "serie": "sm",
+   "code": "BUS",
+   "dates": {
+    "tcgdex": "2017-08-04",
+    "ptcg": "2017-08-05",
+    "bulbapedia": "2017-08-04",
+    "press": "2017-08-04"
+   },
+   "date": "2017-08-04",
+   "status": "majority",
+   "votes": {
+    "2017-08-04": [
+     "tcgdex",
+     "bulbapedia",
+     "press"
+    ],
+    "2017-08-05": [
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm3",
+    "bulbapedia": "Sun & Moon—Burning Shadows",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonBurning-Shadows"
+   }
+  },
+  {
+   "id": "sm3.5",
+   "name": "Shining Legends",
+   "serie": "sm",
+   "code": "SLG",
+   "dates": {
+    "tcgdex": "2017-10-06",
+    "ptcg": "2017-10-06",
+    "bulbapedia": "2017-10-06",
+    "press": "2017-10-06"
+   },
+   "date": "2017-10-06",
+   "status": "agree",
+   "votes": {
+    "2017-10-06": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm35",
+    "bulbapedia": "Shining Legends",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Shining-Legends"
+   }
+  },
+  {
+   "id": "sm4",
+   "name": "Crimson Invasion",
+   "serie": "sm",
+   "code": "CIN",
+   "dates": {
+    "tcgdex": "2017-11-03",
+    "ptcg": "2017-11-03",
+    "bulbapedia": "2017-11-03",
+    "press": "2017-11-03"
+   },
+   "date": "2017-11-03",
+   "status": "agree",
+   "votes": {
+    "2017-11-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm4",
+    "bulbapedia": "Sun & Moon—Crimson Invasion",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-Moon---Crimson-Invasion"
+   }
+  },
+  {
+   "id": "sm5",
+   "name": "Ultra Prism",
+   "serie": "sm",
+   "code": "UPR",
+   "dates": {
+    "tcgdex": "2018-02-02",
+    "ptcg": "2018-02-02",
+    "bulbapedia": "2018-02-02",
+    "press": "2018-02-02"
+   },
+   "date": "2018-02-02",
+   "status": "agree",
+   "votes": {
+    "2018-02-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm5",
+    "bulbapedia": "Sun & Moon—Ultra Prism",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonUltra-Prism"
+   }
+  },
+  {
+   "id": "sm6",
+   "name": "Forbidden Light",
+   "serie": "sm",
+   "code": "FLI",
+   "dates": {
+    "tcgdex": "2018-05-04",
+    "ptcg": "2018-05-04",
+    "bulbapedia": "2018-05-04",
+    "press": "2018-05-04"
+   },
+   "date": "2018-05-04",
+   "status": "agree",
+   "votes": {
+    "2018-05-04": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm6",
+    "bulbapedia": "Sun & Moon—Forbidden Light",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonForbidden-Light"
+   }
+  },
+  {
+   "id": "sm7",
+   "name": "Celestial Storm",
+   "serie": "sm",
+   "code": "CES",
+   "dates": {
+    "tcgdex": "2018-08-03",
+    "ptcg": "2018-08-03",
+    "bulbapedia": "2018-08-03",
+    "press": "2018-08-03"
+   },
+   "date": "2018-08-03",
+   "status": "agree",
+   "votes": {
+    "2018-08-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm7",
+    "bulbapedia": "Sun & Moon—Celestial Storm",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonCelestial-Storm"
+   }
+  },
+  {
+   "id": "sm7.5",
+   "name": "Dragon Majesty",
+   "serie": "sm",
+   "code": "DRM",
+   "dates": {
+    "tcgdex": "2018-09-07",
+    "ptcg": "2018-09-07",
+    "bulbapedia": "2018-09-07",
+    "press": "2018-09-07"
+   },
+   "date": "2018-09-07",
+   "status": "agree",
+   "votes": {
+    "2018-09-07": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm75",
+    "bulbapedia": "Dragon Majesty",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Dragon-Majesty"
+   }
+  },
+  {
+   "id": "2018sm",
+   "name": "McDonald's Collection 2018",
+   "serie": "mc",
+   "code": "MCD18",
+   "dates": {
+    "tcgdex": "2018-10-19",
+    "ptcg": "2018-10-16",
+    "bulbapedia": "2018-10-16",
+    "press": null
+   },
+   "date": "2018-10-16",
+   "status": "majority",
+   "votes": {
+    "2018-10-16": [
+     "ptcg",
+     "bulbapedia"
+    ],
+    "2018-10-19": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd18",
+    "bulbapedia": "McDonald's Collection 2018",
+    "press": null
+   }
+  },
+  {
+   "id": "sm8",
+   "name": "Lost Thunder",
+   "serie": "sm",
+   "code": "LOT",
+   "dates": {
+    "tcgdex": "2018-11-02",
+    "ptcg": "2018-11-02",
+    "bulbapedia": "2018-11-02",
+    "press": "2018-11-02"
+   },
+   "date": "2018-11-02",
+   "status": "agree",
+   "votes": {
+    "2018-11-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm8",
+    "bulbapedia": "Sun & Moon—Lost Thunder",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun"
+   }
+  },
+  {
+   "id": "sm9",
+   "name": "Team Up",
+   "serie": "sm",
+   "code": "TEU",
+   "dates": {
+    "tcgdex": "2019-01-31",
+    "ptcg": "2019-02-01",
+    "bulbapedia": "2019-02-01",
+    "press": "2019-02-01"
+   },
+   "date": "2019-01-31",
+   "status": "resolved",
+   "votes": {
+    "2019-01-31": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm9",
+    "bulbapedia": "Sun & Moon—Team Up",
+    "press": "https://press.pokemon.com/en/products/Sun-MoonTeam-Up"
+   }
+  },
+  {
+   "id": "det1",
+   "name": "Detective Pikachu",
+   "serie": "sm",
+   "code": "DET",
+   "dates": {
+    "tcgdex": "2019-03-29",
+    "ptcg": "2019-04-05",
+    "bulbapedia": "2019-03-29",
+    "press": "2019-04-05"
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2019-03-29": [
+     "tcgdex",
+     "bulbapedia"
+    ],
+    "2019-04-05": [
+     "ptcg",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "det1",
+    "bulbapedia": "Detective Pikachu",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonDetective-Pikachu"
+   }
+  },
+  {
+   "id": "sm10",
+   "name": "Unbroken Bonds",
+   "serie": "sm",
+   "code": "UNB",
+   "dates": {
+    "tcgdex": "2019-05-03",
+    "ptcg": "2019-05-03",
+    "bulbapedia": "2019-05-03",
+    "press": "2019-05-03"
+   },
+   "date": "2019-05-03",
+   "status": "agree",
+   "votes": {
+    "2019-05-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm10",
+    "bulbapedia": "Sun & Moon—Unbroken Bonds",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonUnbroken-Bonds"
+   }
+  },
+  {
+   "id": "sm11",
+   "name": "Unified Minds",
+   "serie": "sm",
+   "code": "UNM",
+   "dates": {
+    "tcgdex": "2019-08-02",
+    "ptcg": "2019-08-02",
+    "bulbapedia": "2019-08-02",
+    "press": "2019-08-02"
+   },
+   "date": "2019-08-02",
+   "status": "agree",
+   "votes": {
+    "2019-08-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm11",
+    "bulbapedia": "Sun & Moon—Unified Minds",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sun-MoonUnified-Minds"
+   }
+  },
+  {
+   "id": "sm115",
+   "name": "Hidden Fates",
+   "serie": "sm",
+   "code": "HIF",
+   "dates": {
+    "tcgdex": "2019-08-23",
+    "ptcg": "2019-08-23",
+    "bulbapedia": "2019-08-23",
+    "press": "2019-08-23"
+   },
+   "date": "2019-08-23",
+   "status": "agree",
+   "votes": {
+    "2019-08-23": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm115",
+    "bulbapedia": "Hidden Fates",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Hidden-Fates"
+   }
+  },
+  {
+   "id": "sma",
+   "name": "Hidden Fates Shiny Vault",
+   "serie": "sm",
+   "code": "",
+   "dates": {
+    "tcgdex": "2019-08-23",
+    "ptcg": "2019-08-23",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2019-08-23",
+   "status": "agree",
+   "votes": {
+    "2019-08-23": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "sma",
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "2019sm",
+   "name": "McDonald's Collection 2019",
+   "serie": "mc",
+   "code": "MCD19",
+   "dates": {
+    "tcgdex": "2019-10-15",
+    "ptcg": "2019-10-15",
+    "bulbapedia": "2019-10-15",
+    "press": null
+   },
+   "date": "2019-10-15",
+   "status": "agree",
+   "votes": {
+    "2019-10-15": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd19",
+    "bulbapedia": "McDonald's Collection 2019",
+    "press": null
+   }
+  },
+  {
+   "id": "sm12",
+   "name": "Cosmic Eclipse",
+   "serie": "sm",
+   "code": "CEC",
+   "dates": {
+    "tcgdex": "2019-11-01",
+    "ptcg": "2019-11-01",
+    "bulbapedia": "2019-11-01",
+    "press": "2019-11-01"
+   },
+   "date": "2019-11-01",
+   "status": "agree",
+   "votes": {
+    "2019-11-01": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sm12",
+    "bulbapedia": "Sun & Moon—Cosmic Eclipse",
+    "press": "https://press.pokemon.com/en/products/okemon-TCG-Sun-MoonCosmic-Eclipse"
+   }
+  },
+  {
+   "id": "swshp",
+   "name": "SWSH Black Star Promos",
+   "serie": "swsh",
+   "code": "",
+   "dates": {
+    "tcgdex": "2019-11-15",
+    "ptcg": "2019-11-15",
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2019-11-15",
+   "status": "agree",
+   "votes": {
+    "2019-11-15": [
+     "tcgdex",
+     "ptcg"
+    ]
+   },
+   "matched": {
+    "ptcg": "swshp",
+    "bulbapedia": "SWSH Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh1",
+   "name": "Sword & Shield",
+   "serie": "swsh",
+   "code": "SSH",
+   "dates": {
+    "tcgdex": "2020-02-07",
+    "ptcg": "2020-02-07",
+    "bulbapedia": "2020-02-07",
+    "press": "2020-02-07"
+   },
+   "date": "2020-02-07",
+   "status": "agree",
+   "votes": {
+    "2020-02-07": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh1",
+    "bulbapedia": "Sword & Shield",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-Shield"
+   }
+  },
+  {
+   "id": "swsh2",
+   "name": "Rebel Clash",
+   "serie": "swsh",
+   "code": "RCL",
+   "dates": {
+    "tcgdex": "2020-05-01",
+    "ptcg": "2020-05-01",
+    "bulbapedia": "2020-05-01",
+    "press": "2020-05-01"
+   },
+   "date": "2020-05-01",
+   "status": "agree",
+   "votes": {
+    "2020-05-01": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh2",
+    "bulbapedia": "Sword & Shield—Rebel Clash",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldRebel-Clash"
+   }
+  },
+  {
+   "id": "swsh3",
+   "name": "Darkness Ablaze",
+   "serie": "swsh",
+   "code": "DAA",
+   "dates": {
+    "tcgdex": "2020-08-14",
+    "ptcg": "2020-08-14",
+    "bulbapedia": "2020-08-14",
+    "press": "2020-08-14"
+   },
+   "date": "2020-08-14",
+   "status": "agree",
+   "votes": {
+    "2020-08-14": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh3",
+    "bulbapedia": "Sword & Shield—Darkness Ablaze",
+    "press": "https://press.pokemon.com/en/products/Sword-ShieldDarkness-Ablaze"
+   }
+  },
+  {
+   "id": "fut2020",
+   "name": "Pokémon Futsal 2020",
+   "serie": "swsh",
+   "code": "FUT20",
+   "dates": {
+    "tcgdex": "2020-09-11",
+    "ptcg": "2020-09-11",
+    "bulbapedia": "2020-09-11",
+    "press": null
+   },
+   "date": "2020-09-11",
+   "status": "agree",
+   "votes": {
+    "2020-09-11": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "fut20",
+    "bulbapedia": "Pokémon Futsal",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh3.5",
+   "name": "Champion's Path",
+   "serie": "swsh",
+   "code": "CPA",
+   "dates": {
+    "tcgdex": "2020-09-25",
+    "ptcg": "2020-09-25",
+    "bulbapedia": "2020-09-25",
+    "press": "2020-09-25"
+   },
+   "date": "2020-09-25",
+   "status": "agree",
+   "votes": {
+    "2020-09-25": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh35",
+    "bulbapedia": "Champion's Path",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldChampions-Path"
+   }
+  },
+  {
+   "id": "swsh4",
+   "name": "Vivid Voltage",
+   "serie": "swsh",
+   "code": "VIV",
+   "dates": {
+    "tcgdex": "2020-11-13",
+    "ptcg": "2020-11-13",
+    "bulbapedia": "2020-11-13",
+    "press": "2020-11-13"
+   },
+   "date": "2020-11-13",
+   "status": "agree",
+   "votes": {
+    "2020-11-13": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh4",
+    "bulbapedia": "Sword & Shield—Vivid Voltage",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldVivid-Voltage"
+   }
+  },
+  {
+   "id": "2021swsh",
+   "name": "McDonald's Collection 2021",
+   "serie": "mc",
+   "code": "MCD21",
+   "dates": {
+    "tcgdex": "2021-02-09",
+    "ptcg": "2021-02-09",
+    "bulbapedia": "2021-02-09",
+    "press": null
+   },
+   "date": "2021-02-09",
+   "status": "agree",
+   "votes": {
+    "2021-02-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd21",
+    "bulbapedia": "McDonald's Collection 2021",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh4.5sv",
+   "name": "Shining Fates Shiny Vault",
+   "serie": "swsh",
+   "code": "SHF:SV",
+   "dates": {
+    "tcgdex": "2021-02-19",
+    "ptcg": "2021-02-19",
+    "bulbapedia": "2021-02-19",
+    "press": null
+   },
+   "date": "2021-02-19",
+   "status": "agree",
+   "votes": {
+    "2021-02-19": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh45sv",
+    "bulbapedia": "Shining Fates",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh4.5",
+   "name": "Shining Fates",
+   "serie": "swsh",
+   "code": "SHF",
+   "dates": {
+    "tcgdex": "2021-02-19",
+    "ptcg": "2021-02-19",
+    "bulbapedia": "2021-02-19",
+    "press": "2021-02-19"
+   },
+   "date": "2021-02-19",
+   "status": "agree",
+   "votes": {
+    "2021-02-19": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh45",
+    "bulbapedia": "Shining Fates",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Shining-Fates"
+   }
+  },
+  {
+   "id": "swsh5",
+   "name": "Battle Styles",
+   "serie": "swsh",
+   "code": "BST",
+   "dates": {
+    "tcgdex": "2021-03-19",
+    "ptcg": "2021-03-19",
+    "bulbapedia": "2021-03-19",
+    "press": "2021-03-19"
+   },
+   "date": "2021-03-19",
+   "status": "agree",
+   "votes": {
+    "2021-03-19": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh5",
+    "bulbapedia": "Sword & Shield—Battle Styles",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldBattle-Styles"
+   }
+  },
+  {
+   "id": "swsh6",
+   "name": "Chilling Reign",
+   "serie": "swsh",
+   "code": "CRE",
+   "dates": {
+    "tcgdex": "2021-06-18",
+    "ptcg": "2021-06-18",
+    "bulbapedia": "2021-06-18",
+    "press": "2021-06-18"
+   },
+   "date": "2021-06-18",
+   "status": "agree",
+   "votes": {
+    "2021-06-18": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh6",
+    "bulbapedia": "Sword & Shield—Chilling Reign",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldChilling-Reign"
+   }
+  },
+  {
+   "id": "swsh7",
+   "name": "Evolving Skies",
+   "serie": "swsh",
+   "code": "EVS",
+   "dates": {
+    "tcgdex": "2021-08-27",
+    "ptcg": "2021-08-27",
+    "bulbapedia": "2021-08-27",
+    "press": "2021-08-27"
+   },
+   "date": "2021-08-27",
+   "status": "agree",
+   "votes": {
+    "2021-08-27": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh7",
+    "bulbapedia": "Sword & Shield—Evolving Skies",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldEvolving-Skies"
+   }
+  },
+  {
+   "id": "cel25cc",
+   "name": "Celebrations Classic Collection",
+   "serie": "swsh",
+   "code": "CEL:CC",
+   "dates": {
+    "tcgdex": "2021-10-08",
+    "ptcg": "2021-10-08",
+    "bulbapedia": "2021-10-08",
+    "press": null
+   },
+   "date": "2021-10-08",
+   "status": "agree",
+   "votes": {
+    "2021-10-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "cel25c",
+    "bulbapedia": "Celebrations",
+    "press": null
+   }
+  },
+  {
+   "id": "cel25",
+   "name": "Celebrations",
+   "serie": "swsh",
+   "code": "CEL",
+   "dates": {
+    "tcgdex": "2021-10-08",
+    "ptcg": "2021-10-08",
+    "bulbapedia": "2021-10-08",
+    "press": "2021-10-08"
+   },
+   "date": "2021-10-08",
+   "status": "agree",
+   "votes": {
+    "2021-10-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "cel25",
+    "bulbapedia": "Celebrations",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-25th-Anniversary"
+   }
+  },
+  {
+   "id": "swsh8",
+   "name": "Fusion Strike",
+   "serie": "swsh",
+   "code": "FST",
+   "dates": {
+    "tcgdex": "2021-11-12",
+    "ptcg": "2021-11-12",
+    "bulbapedia": "2021-11-12",
+    "press": "2021-11-12"
+   },
+   "date": "2021-11-12",
+   "status": "agree",
+   "votes": {
+    "2021-11-12": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh8",
+    "bulbapedia": "Sword & Shield—Fusion Strike",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldFusion-Strike"
+   }
+  },
+  {
+   "id": "swsh9",
+   "name": "Brilliant Stars",
+   "serie": "swsh",
+   "code": "BRS",
+   "dates": {
+    "tcgdex": "2022-02-25",
+    "ptcg": "2022-02-25",
+    "bulbapedia": "2022-02-25",
+    "press": "2022-02-25"
+   },
+   "date": "2022-02-25",
+   "status": "agree",
+   "votes": {
+    "2022-02-25": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh9",
+    "bulbapedia": "Sword & Shield—Brilliant Stars",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldBrilliant-Stars"
+   }
+  },
+  {
+   "id": "swsh9tg",
+   "name": "Brilliant Stars Trainer Gallery",
+   "serie": "swsh",
+   "code": "BRS:TG",
+   "dates": {
+    "tcgdex": "2022-02-25",
+    "ptcg": "2022-02-25",
+    "bulbapedia": "2022-02-25",
+    "press": null
+   },
+   "date": "2022-02-25",
+   "status": "agree",
+   "votes": {
+    "2022-02-25": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh9tg",
+    "bulbapedia": "Sword & Shield—Brilliant Stars",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh10",
+   "name": "Astral Radiance",
+   "serie": "swsh",
+   "code": "ASR",
+   "dates": {
+    "tcgdex": "2022-05-27",
+    "ptcg": "2022-05-27",
+    "bulbapedia": "2022-05-27",
+    "press": "2022-05-27"
+   },
+   "date": "2022-05-27",
+   "status": "agree",
+   "votes": {
+    "2022-05-27": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh10",
+    "bulbapedia": "Sword & Shield—Astral Radiance",
+    "press": "https://press.pokemon.com/en/products/Pokemon-Trading-Card-Game-Sword-ShieldAstral-Radiance"
+   }
+  },
+  {
+   "id": "swsh10tg",
+   "name": "Astral Radiance Trainer Gallery",
+   "serie": "swsh",
+   "code": "ASR:TG",
+   "dates": {
+    "tcgdex": "2022-05-27",
+    "ptcg": "2022-05-27",
+    "bulbapedia": "2022-05-27",
+    "press": null
+   },
+   "date": "2022-05-27",
+   "status": "agree",
+   "votes": {
+    "2022-05-27": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh10tg",
+    "bulbapedia": "Sword & Shield—Astral Radiance",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh10.5",
+   "name": "Pokémon GO",
+   "serie": "swsh",
+   "code": "PGO",
+   "dates": {
+    "tcgdex": "2022-07-01",
+    "ptcg": "2022-07-01",
+    "bulbapedia": "2022-07-01",
+    "press": "2022-07-01"
+   },
+   "date": "2022-07-01",
+   "status": "agree",
+   "votes": {
+    "2022-07-01": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "pgo",
+    "bulbapedia": "Pokémon TCG: Pokémon GO",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Pokemon-GO"
+   }
+  },
+  {
+   "id": "2022swsh",
+   "name": "McDonald's Collection 2022",
+   "serie": "mc",
+   "code": "MCD22",
+   "dates": {
+    "tcgdex": "2022-08-03",
+    "ptcg": "2022-08-03",
+    "bulbapedia": "2022-08-03",
+    "press": null
+   },
+   "date": "2022-08-03",
+   "status": "agree",
+   "votes": {
+    "2022-08-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "mcd22",
+    "bulbapedia": "McDonald's Collection 2022",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh11",
+   "name": "Lost Origin",
+   "serie": "swsh",
+   "code": "LOR",
+   "dates": {
+    "tcgdex": "2022-09-09",
+    "ptcg": "2022-09-09",
+    "bulbapedia": "2022-09-09",
+    "press": "2022-09-09"
+   },
+   "date": "2022-09-09",
+   "status": "agree",
+   "votes": {
+    "2022-09-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh11",
+    "bulbapedia": "Sword & Shield—Lost Origin",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-ShieldLost-Origin"
+   }
+  },
+  {
+   "id": "swsh11tg",
+   "name": "Lost Origin Trainer Gallery",
+   "serie": "swsh",
+   "code": "LOR:TG",
+   "dates": {
+    "tcgdex": "2022-09-09",
+    "ptcg": "2022-09-09",
+    "bulbapedia": "2022-09-09",
+    "press": null
+   },
+   "date": "2022-09-09",
+   "status": "agree",
+   "votes": {
+    "2022-09-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh11tg",
+    "bulbapedia": "Sword & Shield—Lost Origin",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh12",
+   "name": "Silver Tempest",
+   "serie": "swsh",
+   "code": "SIT",
+   "dates": {
+    "tcgdex": "2022-11-11",
+    "ptcg": "2022-11-11",
+    "bulbapedia": "2022-11-11",
+    "press": "2022-11-11"
+   },
+   "date": "2022-11-11",
+   "status": "agree",
+   "votes": {
+    "2022-11-11": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh12",
+    "bulbapedia": "Sword & Shield—Silver Tempest",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Sword-Shield-Silver-Tempest"
+   }
+  },
+  {
+   "id": "swsh12tg",
+   "name": "Silver Tempest Trainer Gallery",
+   "serie": "swsh",
+   "code": "SIT:TG",
+   "dates": {
+    "tcgdex": "2022-11-11",
+    "ptcg": "2022-11-11",
+    "bulbapedia": "2022-11-11",
+    "press": null
+   },
+   "date": "2022-11-11",
+   "status": "agree",
+   "votes": {
+    "2022-11-11": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh12tg",
+    "bulbapedia": "Sword & Shield—Silver Tempest",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh12.5gg",
+   "name": "Crown Zenith Galarian Gallery",
+   "serie": "swsh",
+   "code": "CRZ:GG",
+   "dates": {
+    "tcgdex": "2023-01-20",
+    "ptcg": "2023-01-20",
+    "bulbapedia": "2023-01-20",
+    "press": null
+   },
+   "date": "2023-01-20",
+   "status": "agree",
+   "votes": {
+    "2023-01-20": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh12pt5gg",
+    "bulbapedia": "Crown Zenith",
+    "press": null
+   }
+  },
+  {
+   "id": "swsh12.5",
+   "name": "Crown Zenith",
+   "serie": "swsh",
+   "code": "CRZ",
+   "dates": {
+    "tcgdex": "2023-01-20",
+    "ptcg": "2023-01-20",
+    "bulbapedia": "2023-01-20",
+    "press": "2023-01-20"
+   },
+   "date": "2023-01-20",
+   "status": "agree",
+   "votes": {
+    "2023-01-20": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "swsh12pt5",
+    "bulbapedia": "Crown Zenith",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Crown-Zenith"
+   }
+  },
+  {
+   "id": "sve",
+   "name": "Scarlet & Violet Energy",
+   "serie": "sv",
+   "code": "SVE",
+   "dates": {
+    "tcgdex": "2023-03-31",
+    "ptcg": "2023-03-31",
+    "bulbapedia": "2023-03-31",
+    "press": null
+   },
+   "date": "2023-03-31",
+   "status": "agree",
+   "votes": {
+    "2023-03-31": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "sve",
+    "bulbapedia": "SVE Basic Energies",
+    "press": null
+   }
+  },
+  {
+   "id": "sv01",
+   "name": "Scarlet & Violet",
+   "serie": "sv",
+   "code": "SVI",
+   "dates": {
+    "tcgdex": "2023-03-31",
+    "ptcg": "2023-03-31",
+    "bulbapedia": "2023-03-31",
+    "press": "2023-03-31"
+   },
+   "date": "2023-03-31",
+   "status": "agree",
+   "votes": {
+    "2023-03-31": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv1",
+    "bulbapedia": "Scarlet & Violet",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-Violet"
+   }
+  },
+  {
+   "id": "svp",
+   "name": "SVP Black Star Promos",
+   "serie": "sv",
+   "code": "SVP",
+   "dates": {
+    "tcgdex": "2023-03-31",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2023-03-31",
+   "status": "single",
+   "votes": {
+    "2023-03-31": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "SVP Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "sv02",
+   "name": "Paldea Evolved",
+   "serie": "sv",
+   "code": "PAL",
+   "dates": {
+    "tcgdex": "2023-06-09",
+    "ptcg": "2023-06-09",
+    "bulbapedia": "2023-06-09",
+    "press": "2023-06-09"
+   },
+   "date": "2023-06-09",
+   "status": "agree",
+   "votes": {
+    "2023-06-09": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv2",
+    "bulbapedia": "Scarlet & Violet—Paldea Evolved",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletPaldea-Evolved"
+   }
+  },
+  {
+   "id": "2023sv",
+   "name": "McDonald's Collection 2023",
+   "serie": "mc",
+   "code": "MCD23",
+   "dates": {
+    "tcgdex": "2023-08-01",
+    "ptcg": null,
+    "bulbapedia": "2023-07-27",
+    "press": null
+   },
+   "date": "2023-07-27",
+   "status": "resolved",
+   "votes": {
+    "2023-07-27": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "McDonald's Collection 2023",
+    "press": null
+   }
+  },
+  {
+   "id": "sv03",
+   "name": "Obsidian Flames",
+   "serie": "sv",
+   "code": "OBF",
+   "dates": {
+    "tcgdex": "2023-08-11",
+    "ptcg": "2023-08-11",
+    "bulbapedia": "2023-08-11",
+    "press": "2023-08-11"
+   },
+   "date": "2023-08-11",
+   "status": "agree",
+   "votes": {
+    "2023-08-11": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv3",
+    "bulbapedia": "Scarlet & Violet—Obsidian Flames",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletObsidian-Flames"
+   }
+  },
+  {
+   "id": "sv03.5",
+   "name": "151",
+   "serie": "sv",
+   "code": "MEW",
+   "dates": {
+    "tcgdex": "2023-09-22",
+    "ptcg": "2023-09-22",
+    "bulbapedia": "2023-09-22",
+    "press": "2023-09-22"
+   },
+   "date": "2023-09-22",
+   "status": "agree",
+   "votes": {
+    "2023-09-22": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv3pt5",
+    "bulbapedia": "Scarlet & Violet—151",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-Violet151"
+   }
+  },
+  {
+   "id": "mfb",
+   "name": "My First Battle",
+   "serie": "sv",
+   "code": "MFB",
+   "dates": {
+    "tcgdex": "2023-09-29",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2023-09-29",
+   "status": "single",
+   "votes": {
+    "2023-09-29": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   }
+  },
+  {
+   "id": "sv04",
+   "name": "Paradox Rift",
+   "serie": "sv",
+   "code": "PAR",
+   "dates": {
+    "tcgdex": "2023-11-03",
+    "ptcg": "2023-11-03",
+    "bulbapedia": "2023-11-03",
+    "press": "2023-11-03"
+   },
+   "date": "2023-11-03",
+   "status": "agree",
+   "votes": {
+    "2023-11-03": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv4",
+    "bulbapedia": "Scarlet & Violet—Paradox Rift",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletParadox-Rift-36510"
+   }
+  },
+  {
+   "id": "sv04.5",
+   "name": "Paldean Fates",
+   "serie": "sv",
+   "code": "PAF",
+   "dates": {
+    "tcgdex": "2024-01-26",
+    "ptcg": "2024-01-26",
+    "bulbapedia": "2024-01-26",
+    "press": "2024-01-26"
+   },
+   "date": "2024-01-26",
+   "status": "agree",
+   "votes": {
+    "2024-01-26": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv4pt5",
+    "bulbapedia": "Scarlet & Violet—Paldean Fates",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletPaldean-Fates"
+   }
+  },
+  {
+   "id": "sv05",
+   "name": "Temporal Forces",
+   "serie": "sv",
+   "code": "TEF",
+   "dates": {
+    "tcgdex": "2024-03-22",
+    "ptcg": "2024-03-22",
+    "bulbapedia": "2024-03-22",
+    "press": "2024-03-22"
+   },
+   "date": "2024-03-22",
+   "status": "agree",
+   "votes": {
+    "2024-03-22": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv5",
+    "bulbapedia": "Scarlet & Violet—Temporal Forces",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletTemporal-Forces"
+   }
+  },
+  {
+   "id": "sv06",
+   "name": "Twilight Masquerade",
+   "serie": "sv",
+   "code": "TWM",
+   "dates": {
+    "tcgdex": "2024-05-24",
+    "ptcg": "2024-05-24",
+    "bulbapedia": "2024-05-24",
+    "press": "2024-05-24"
+   },
+   "date": "2024-05-24",
+   "status": "agree",
+   "votes": {
+    "2024-05-24": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv6",
+    "bulbapedia": "Scarlet & Violet—Twilight Masquerade",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletTwilight-Masquerade"
+   }
+  },
+  {
+   "id": "sv06.5",
+   "name": "Shrouded Fable",
+   "serie": "sv",
+   "code": "SFA",
+   "dates": {
+    "tcgdex": "2024-08-02",
+    "ptcg": "2024-08-02",
+    "bulbapedia": "2024-08-02",
+    "press": "2024-08-02"
+   },
+   "date": "2024-08-02",
+   "status": "agree",
+   "votes": {
+    "2024-08-02": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv6pt5",
+    "bulbapedia": "Scarlet & Violet—Shrouded Fable",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletShrouded-Fable"
+   }
+  },
+  {
+   "id": "sv07",
+   "name": "Stellar Crown",
+   "serie": "sv",
+   "code": "SCR",
+   "dates": {
+    "tcgdex": "2024-09-13",
+    "ptcg": "2024-09-13",
+    "bulbapedia": "2024-09-13",
+    "press": "2024-09-13"
+   },
+   "date": "2024-09-13",
+   "status": "agree",
+   "votes": {
+    "2024-09-13": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv7",
+    "bulbapedia": "Scarlet & Violet—Stellar Crown",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletStellar-Crown"
+   }
+  },
+  {
+   "id": "sv08",
+   "name": "Surging Sparks",
+   "serie": "sv",
+   "code": "SSP",
+   "dates": {
+    "tcgdex": "2024-11-08",
+    "ptcg": "2024-11-08",
+    "bulbapedia": "2024-11-08",
+    "press": "2024-11-08"
+   },
+   "date": "2024-11-08",
+   "status": "agree",
+   "votes": {
+    "2024-11-08": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv8",
+    "bulbapedia": "Scarlet & Violet—Surging Sparks",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletSurging-Sparks"
+   }
+  },
+  {
+   "id": "2024sv",
+   "name": "McDonald's Collection 2024",
+   "serie": "mc",
+   "code": "MCD24",
+   "dates": {
+    "tcgdex": "2024-12-04",
+    "ptcg": null,
+    "bulbapedia": "2024-12-04",
+    "press": null
+   },
+   "date": "2024-12-04",
+   "status": "agree",
+   "votes": {
+    "2024-12-04": [
+     "tcgdex",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "McDonald's Collection 2024",
+    "press": null
+   }
+  },
+  {
+   "id": "sv08.5",
+   "name": "Prismatic Evolutions",
+   "serie": "sv",
+   "code": "PRE",
+   "dates": {
+    "tcgdex": "2025-01-17",
+    "ptcg": "2025-01-17",
+    "bulbapedia": "2025-01-17",
+    "press": "2025-01-17"
+   },
+   "date": "2025-01-17",
+   "status": "agree",
+   "votes": {
+    "2025-01-17": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv8pt5",
+    "bulbapedia": "Scarlet & Violet—Prismatic Evolutions",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletPrismatic-Evolutions"
+   }
+  },
+  {
+   "id": "sv09",
+   "name": "Journey Together",
+   "serie": "sv",
+   "code": "JTG",
+   "dates": {
+    "tcgdex": "2025-03-28",
+    "ptcg": "2025-03-28",
+    "bulbapedia": "2025-03-28",
+    "press": "2025-03-28"
+   },
+   "date": "2025-03-28",
+   "status": "agree",
+   "votes": {
+    "2025-03-28": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv9",
+    "bulbapedia": "Scarlet & Violet—Journey Together",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-Violet-Journey-Together"
+   }
+  },
+  {
+   "id": "sv10",
+   "name": "Destined Rivals",
+   "serie": "sv",
+   "code": "DRI",
+   "dates": {
+    "tcgdex": "2025-05-30",
+    "ptcg": "2025-05-30",
+    "bulbapedia": "2025-05-30",
+    "press": "2025-05-30"
+   },
+   "date": "2025-05-30",
+   "status": "agree",
+   "votes": {
+    "2025-05-30": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "sv10",
+    "bulbapedia": "Scarlet & Violet—Destined Rivals",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Scarlet-VioletDestined-Rivals"
+   }
+  },
+  {
+   "id": "sv10.5w",
+   "name": "White Flare",
+   "serie": "sv",
+   "code": "WHT",
+   "dates": {
+    "tcgdex": "2025-07-17",
+    "ptcg": "2025-07-18",
+    "bulbapedia": "2025-07-18",
+    "press": null
+   },
+   "date": "2025-07-18",
+   "status": "majority",
+   "votes": {
+    "2025-07-18": [
+     "ptcg",
+     "bulbapedia"
+    ],
+    "2025-07-17": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": "rsv10pt5",
+    "bulbapedia": "Scarlet & Violet—White Flare",
+    "press": null
+   }
+  },
+  {
+   "id": "sv10.5b",
+   "name": "Black Bolt",
+   "serie": "sv",
+   "code": "BLK",
+   "dates": {
+    "tcgdex": "2025-07-17",
+    "ptcg": "2025-07-18",
+    "bulbapedia": "2025-07-18",
+    "press": null
+   },
+   "date": "2025-07-18",
+   "status": "majority",
+   "votes": {
+    "2025-07-18": [
+     "ptcg",
+     "bulbapedia"
+    ],
+    "2025-07-17": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": "zsv10pt5",
+    "bulbapedia": "Scarlet & Violet—Black Bolt",
+    "press": null
+   }
+  },
+  {
+   "id": "mee",
+   "name": "Mega Evolution Energy",
+   "serie": "me",
+   "code": "MEE",
+   "dates": {
+    "tcgdex": "2025-09-25",
+    "ptcg": null,
+    "bulbapedia": "2025-09-26",
+    "press": null
+   },
+   "date": null,
+   "status": "conflict",
+   "votes": {
+    "2025-09-25": [
+     "tcgdex"
+    ],
+    "2025-09-26": [
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "MEE Basic Energies",
+    "press": null
+   }
+  },
+  {
+   "id": "mep",
+   "name": "MEP Black Star Promos",
+   "serie": "me",
+   "code": "MEP",
+   "dates": {
+    "tcgdex": "2025-09-26",
+    "ptcg": null,
+    "bulbapedia": null,
+    "press": null
+   },
+   "date": "2025-09-26",
+   "status": "single",
+   "votes": {
+    "2025-09-26": [
+     "tcgdex"
+    ]
+   },
+   "matched": {
+    "ptcg": null,
+    "bulbapedia": "MEP Black Star Promos",
+    "press": null
+   }
+  },
+  {
+   "id": "me01",
+   "name": "Mega Evolution",
+   "serie": "me",
+   "code": "MEG",
+   "dates": {
+    "tcgdex": "2025-09-26",
+    "ptcg": "2025-09-26",
+    "bulbapedia": "2025-09-26",
+    "press": "2025-09-26"
+   },
+   "date": "2025-09-26",
+   "status": "agree",
+   "votes": {
+    "2025-09-26": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me1",
+    "bulbapedia": "Mega Evolution",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-Evolution-49281"
+   }
+  },
+  {
+   "id": "me02",
+   "name": "Phantasmal Flames",
+   "serie": "me",
+   "code": "PFL",
+   "dates": {
+    "tcgdex": "2025-11-14",
+    "ptcg": "2025-11-14",
+    "bulbapedia": "2025-11-14",
+    "press": "2025-11-14"
+   },
+   "date": "2025-11-14",
+   "status": "agree",
+   "votes": {
+    "2025-11-14": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me2",
+    "bulbapedia": "Mega Evolution—Phantasmal Flames",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-EvolutionPhantasmal-Flames"
+   }
+  },
+  {
+   "id": "me02.5",
+   "name": "Ascended Heroes",
+   "serie": "me",
+   "code": "ASC",
+   "dates": {
+    "tcgdex": "2026-01-30",
+    "ptcg": "2026-01-30",
+    "bulbapedia": "2026-01-30",
+    "press": "2026-01-30"
+   },
+   "date": "2026-01-30",
+   "status": "agree",
+   "votes": {
+    "2026-01-30": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me2pt5",
+    "bulbapedia": "Mega Evolution—Ascended Heroes",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-EvolutionAscended-Heroes"
+   }
+  },
+  {
+   "id": "me03",
+   "name": "Perfect Order",
+   "serie": "me",
+   "code": "POR",
+   "dates": {
+    "tcgdex": "2026-03-27",
+    "ptcg": "2026-03-27",
+    "bulbapedia": "2026-03-27",
+    "press": "2026-03-27"
+   },
+   "date": "2026-03-27",
+   "status": "agree",
+   "votes": {
+    "2026-03-27": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me3",
+    "bulbapedia": "Mega Evolution—Perfect Order",
+    "press": "https://press.pokemon.com/en/products/Pokkemon-TCG-Mega-EvolutionPerfect-Order"
+   }
+  },
+  {
+   "id": "me04",
+   "name": "Chaos Rising",
+   "serie": "me",
+   "code": "CRI",
+   "dates": {
+    "tcgdex": "2026-05-22",
+    "ptcg": "2026-05-22",
+    "bulbapedia": "2026-05-22",
+    "press": "2026-05-22"
+   },
+   "date": "2026-05-22",
+   "status": "agree",
+   "votes": {
+    "2026-05-22": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me4",
+    "bulbapedia": "Mega Evolution—Chaos Rising",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-EvolutionChaos-Rising"
+   }
+  },
+  {
+   "id": "me05",
+   "name": "Pitch Black",
+   "serie": "me",
+   "code": "PBL",
+   "dates": {
+    "tcgdex": "2026-07-17",
+    "ptcg": "2026-07-17",
+    "bulbapedia": "2026-07-17",
+    "press": "2026-07-17"
+   },
+   "date": "2026-07-17",
+   "status": "agree",
+   "votes": {
+    "2026-07-17": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me5",
+    "bulbapedia": "Mega Evolution—Pitch Black",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-EvolutionPitch-Black"
+   }
+  },
+  {
+   "id": "30th",
+   "name": "30th Celebration",
+   "serie": "me",
+   "code": "30C",
+   "dates": {
+    "tcgdex": "2026-09-16",
+    "ptcg": "2026-09-16",
+    "bulbapedia": "2026-09-16",
+    "press": "2026-09-16"
+   },
+   "date": "2026-09-16",
+   "status": "agree",
+   "votes": {
+    "2026-09-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me55",
+    "bulbapedia": "30th Celebration",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-30th-Celebration"
+   }
+  },
+  {
+   "id": "30th-c",
+   "name": "30th Classic Collection",
+   "serie": "me",
+   "code": "30C",
+   "dates": {
+    "tcgdex": "2026-09-16",
+    "ptcg": "2026-09-16",
+    "bulbapedia": "2026-09-16",
+    "press": null
+   },
+   "date": "2026-09-16",
+   "status": "agree",
+   "votes": {
+    "2026-09-16": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia"
+    ]
+   },
+   "matched": {
+    "ptcg": "me55",
+    "bulbapedia": "30th Celebration",
+    "press": null
+   }
+  },
+  {
+   "id": "me06",
+   "name": "Delta Reign",
+   "serie": "me",
+   "code": "DLR",
+   "dates": {
+    "tcgdex": "2026-11-06",
+    "ptcg": "2026-11-06",
+    "bulbapedia": "2026-11-06",
+    "press": "2026-11-06"
+   },
+   "date": "2026-11-06",
+   "status": "agree",
+   "votes": {
+    "2026-11-06": [
+     "tcgdex",
+     "ptcg",
+     "bulbapedia",
+     "press"
+    ]
+   },
+   "matched": {
+    "ptcg": "me6",
+    "bulbapedia": "Mega Evolution—Delta Reign",
+    "press": "https://press.pokemon.com/en/products/Pokemon-TCG-Mega-EvolutionDelta-Reign"
+   }
+  }
+ ]
+}

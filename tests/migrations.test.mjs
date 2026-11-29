@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { migrate, migrations, addUserColumn } from '../server/migrations.mjs';
+
+const schema = readFileSync(new URL('../server/schema.sql', import.meta.url), 'utf8');
+function fresh() {
+  const db = new DatabaseSync(join(mkdtempSync(join(tmpdir(), 'poke-mig-')), 'm.sqlite'));
+  db.exec(schema);
+  return db;
+}
+const dump = (db) =>
+  JSON.stringify(db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all());
+const version = (db) => db.prepare('PRAGMA user_version').get().user_version;
+
+test('migrations apply once and are idempotent on a V1 database', () => {
+  const db = fresh();
+  // Data written by V1 before the upgrade stays valid.
+  db.exec("INSERT INTO users(handle,password) VALUES('ash','x')");
+  const latest = migrations.at(-1).v;
+  assert.equal(migrate(db), latest);
+  const first = dump(db);
+  assert.equal(migrate(db), latest);
+  assert.equal(dump(db), first);
+  assert.equal(version(db), latest);
+  for (const m of migrations)
+    assert.equal(JSON.parse(db.prepare('SELECT value FROM meta WHERE key=?').get('migration:' + m.v).value).name, m.name);
+  // V1's positional insert into holdings keeps working on the migrated schema.
+  db.exec("INSERT INTO albums(user_id,name) VALUES(1,'Binder 01')");
+  db.exec("INSERT INTO sets VALUES('s','S','Set','Series',NULL,NULL,'x')");
+  db.exec("INSERT INTO cards(id,set_id,number,name,source) VALUES('s-1','s','1','Card','x')");
+  db.exec("INSERT INTO variants VALUES('Normal')");
+  db.exec("INSERT INTO printings(id,card_id,variant,source) VALUES('s-1:Normal:','s-1','Normal','x')");
+  db.exec("INSERT INTO holdings VALUES(1,'s-1:Normal:',1,2,CURRENT_TIMESTAMP)");
+  assert.equal(db.prepare('SELECT qty FROM holdings').get().qty, 2);
+});
+
+test('a database from a newer release is left alone (code rollback)', () => {
+  const db = fresh();
+  db.exec('PRAGMA user_version=999');
+  assert.equal(migrate(db), 999);
+});
+
+test('a failing step rolls back and keeps the previous version', () => {
+  const db = fresh();
+  const list = [
+    { v: 1, name: 'one', up: (d) => d.exec('CREATE TABLE IF NOT EXISTS t1(x)') },
+    {
+      v: 2,
+      name: 'two',
+      up: (d) => {
+        d.exec('CREATE TABLE IF NOT EXISTS t2(x)');
+        throw new Error('boom');
+      },
+    },
+  ];
+  assert.throws(() => migrate(db, list), /boom/);
+  assert.equal(version(db), 1);
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='t2'").get().n, 0);
+});
+
+test('user columns are added only when missing', () => {
+  const db = fresh();
+  addUserColumn(db, 'ui_note', "TEXT DEFAULT ''");
+  addUserColumn(db, 'ui_note', "TEXT DEFAULT ''");
+  assert.ok(db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'ui_note'));
+  assert.throws(() => addUserColumn(db, 'bad;name', 'TEXT'));
+});

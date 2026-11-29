@@ -1,0 +1,801 @@
+import { historyLinks } from './history.js';
+import { cardOriginsView } from './card-origins.js';
+import { chartBlock } from './chart.js';
+import { catalogueControls, pickGroups } from './catalogue-controls.js';
+import { printPrices } from './price-view.js';
+import {
+  state,
+  t,
+  e,
+  f,
+  pct,
+  icon,
+  api,
+  anchor,
+  action,
+  label,
+  select,
+  empty,
+  art,
+  photo,
+  cardTile,
+  grid,
+  pageHead,
+  section,
+  more,
+  segmented,
+  ring,
+  bar,
+  price,
+  source,
+  money,
+  date,
+  rarityChip,
+  tier,
+  pager,
+  setLogo,
+  setSymbol,
+  cardsWord,
+  plural,
+} from './ui.js';
+
+/* ================= Dashboard ================= */
+/** Change badge: ▲/▼ with percentage; text carries the meaning, colour only reinforces it. */
+export function delta(ch, caption) {
+  if (!ch) return '';
+  const pctText = new Intl.NumberFormat(state.lang, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'always' }).format(ch.pct);
+  const dir = Math.abs(ch.pct) < 0.0005 ? 'flat' : ch.pct > 0 ? 'up' : 'down';
+  return (
+    '<span class="delta ' + dir + '">' + (dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•') + ' ' + pctText + (caption ? ' · ' + caption : '') + '</span>'
+  );
+}
+async function withQuotes(cards) {
+  if (!cards.length) return cards;
+  const quotes = await api(
+    'card-quotes?ids=' + encodeURIComponent([...new Set(cards.map((c) => c.id))].slice(0, 24).join(',')),
+  );
+  for (const c of cards) c.quotes = quotes[c.id] || [];
+  return cards;
+}
+function progressItem(s, i = 0) {
+  return anchor(
+    'cards',
+    { set: s.id },
+    '<span class="set-logo">' +
+      setLogo(s) +
+      '</span><span class="row-main"><span class="row-title">' +
+      setSymbol(s, 16) +
+      e(s.name) +
+      '</span>' +
+      bar(s.owned, s.total, s.name) +
+      '</span><span class="num">' +
+      f(s.owned) +
+      '/' +
+      f(s.total) +
+      '</span>',
+    'progress-item',
+    'style="--i:' + i + '"',
+  );
+}
+export async function home() {
+  const cur = state.lang === 'en' ? 'USD' : 'CZK';
+  const [d, sets] = await Promise.all([api('dashboard?currency=' + cur), api('sets')]);
+  const n = d.totals,
+    u = state.user,
+    feat = state.featured || { cards: [] };
+  const gallery = (feat.gallery || feat.cards || []).slice(0, 8);
+  const recent = d.recent.slice(0, 8);
+  await withQuotes([...recent, ...gallery]);
+  const fan = (feat.cards || [])
+    .slice(0, 3)
+    .map((c) => '<img src="' + e(art(c)) + '" alt="" loading="lazy">')
+    .join('');
+  const pf = d.portfolio;
+  const valueRow =
+    pf && pf.copies
+      ? anchor(
+          'portfolio',
+          {},
+          '<span class="row-main"><small>' +
+            t('Hodnota sbírky', 'Collection value') +
+            '</small><b>' +
+            (pf.priced ? e(money(pf.value.amount, pf.value.currency, 1000)) : '—') +
+            '</b></span>' +
+            delta(pf.change30, t('30 dní', '30 days')) +
+            icon('right', 20),
+          'hero-value',
+        )
+      : '';
+  const hero =
+    '<section class="hero night on-dark"><div class="stack"><div class="hero-top">' +
+    anchor(
+      'sets',
+      { owned: 1 },
+      ring(n.owned, n.total, 92, t('Kompletace katalogu', 'Catalogue completion')) +
+        '<span>' +
+        t('katalogu', 'of catalogue') +
+        '</span>',
+      'hero-ring',
+      'title="' +
+        e(t('Vlastníš aspoň jeden tisk u ', 'You own at least one printing of ') + f(n.owned) + t(' z ', ' of ') + f(n.total) + t(' karet katalogu', ' catalogue cards')) +
+        '"',
+    ) +
+    '<div><span class="hero-greet">' +
+    (u.member ? t('Ahoj, ', 'Hi, ') + e(u.handle) : t('Vítej, sběrateli', 'Welcome, collector')) +
+    '</span><h1>' +
+    t('Moje sbírka', 'My collection') +
+    '</h1><p>' +
+    f(n.owned) +
+    ' / ' +
+    f(n.total) +
+    ' ' +
+    t('karet katalogu', 'catalogue cards') +
+    '</p></div></div>' +
+    valueRow +
+    '<div class="hero-stats">' +
+    anchor('collection', {}, '<b>' + f(n.copies) + '</b><span>' + t('Kusů', 'Copies') + '</span>', 'glass-stat') +
+    anchor('collection', {}, '<b>' + f(n.owned) + '</b><span>' + t('Různých karet', 'Unique cards') + '</span>', 'glass-stat') +
+    anchor('missing', { mode: 'missingPrints' }, '<b>' + f(n.owned_prints) + '</b><span>' + t('Tisků', 'Printings') + '</span>', 'glass-stat') +
+    '</div></div><div class="hero-fan" aria-hidden="true">' +
+    fan +
+    '</div></section>';
+  const quick =
+    '<nav class="quick" aria-label="' +
+    t('Rychlé akce', 'Quick actions') +
+    '">' +
+    anchor('scanner', {}, '<span class="q-icon">' + icon('scan', 22) + '</span><span>' + t('Skenovat', 'Scan') + '</span>') +
+    '<a href="#cards" data-action="search"><span class="q-icon">' + icon('search', 22) + '</span><span>' + t('Hledat', 'Search') + '</span></a>' +
+    anchor('sets', {}, '<span class="q-icon">' + icon('layers', 22) + '</span><span>' + t('Edice', 'Sets') + '</span>') +
+    anchor('missing', {}, '<span class="q-icon">' + icon('missing', 22) + '</span><span>' + t('Chybí mi', 'Missing') + '</span>') +
+    '</nav>';
+  const started = sets
+    .filter((s) => s.owned > 0)
+    .sort((a, b) => b.owned / b.total - a.owned / a.total || b.owned - a.owned)
+    .slice(0, 5);
+  const progress =
+    '<section class="panel">' +
+    section(
+      started.length ? t('Rozpracované edice', 'Sets in progress') : t('Nejnovější edice', 'Latest expansions'),
+      more('sets', started.length ? { owned: 1 } : {}, t('Vše', 'All')),
+    ) +
+    '<div class="progress-list">' +
+    (started.length ? started : sets.slice(0, 5)).map(progressItem).join('') +
+    '</div></section>';
+  const missing =
+    '<section class="panel">' +
+    section(t('Co mi chybí', 'Still to collect'), more('missing', {}, t('Otevřít', 'Open'))) +
+    '<div class="miss-cards">' +
+    anchor('missing', { mode: 'missing' }, '<span>' + t('Chybějící karty', 'Missing cards') + '</span><b>' + f(n.total - n.owned) + '</b><span>' + t('z', 'of') + ' ' + f(n.total) + '</span>', 'miss-card') +
+    anchor('missing', { mode: 'missingPrints' }, '<span>' + t('Chybějící tisky', 'Missing printings') + '</span><b>' + f(n.printings - n.owned_prints) + '</b><span>' + t('z', 'of') + ' ' + f(n.printings) + '</span>', 'miss-card') +
+    '</div></section>';
+  const valuable =
+    '<section class="panel">' +
+    section(t('Nejcennější karty', 'Most valuable'), more('portfolio', {}, t('Hodnota', 'Value'))) +
+    (d.top.length
+      ? '<div class="list">' +
+        d.top
+          .slice(0, 5)
+          .map((x, i) =>
+            anchor(
+              'card',
+              { id: x.id },
+              '<span class="rank' + (i ? '' : ' gold') + '">' + (i + 1) + '</span><span class="row-thumb">' + photo(x) + '</span><span class="row-main"><span class="row-title">' + e(x.name) + '</span><span class="row-sub">' + e(x.code + ' · ' + x.variant) + (x.qty > 1 ? ' · ' + f(x.qty) + '×' : '') + '</span></span>' + price(x),
+              'row',
+            ),
+          )
+          .join('') +
+        '</div>'
+      : '<p class="fineprint">' +
+        t('Jakmile přidáte karty s dostupnou cenou, objeví se tu jejich žebříček.', 'Once you add cards with a known price, they will be ranked here.') +
+        '</p>') +
+    '</section>';
+  const series = [...new Set(sets.map((s) => s.series))];
+  const seriesBlock =
+    '<section class="panel">' +
+    section(t('Série', 'Series')) +
+    '<div class="chip-row">' +
+    series.map((x) => anchor('sets', { series: x }, e(x), 'pill-link')).join('') +
+    '</div></section>';
+  const recentBlock = recent.length
+    ? '<section class="section">' +
+      section(t('Nejnovější přírůstky', 'Recent additions'), more('collection', {}, t('Celá sbírka', 'All'))) +
+      '<div class="carousel">' +
+      recent.map((c, i) => cardTile(c, { index: i })).join('') +
+      '</div></section>'
+    : '<section class="section"><div class="panel">' +
+      empty(
+        t('Přidej svou první kartu', 'Add your first card'),
+        t('Naskenuj ji telefonem nebo ji najdi v katalogu a vyber konkrétní tisk.', 'Scan it with your phone or find it in the catalogue and pick the exact printing.'),
+        '<div class="form-actions" style="justify-content:center">' +
+          anchor('scanner', {}, label('scan', t('Skenovat', 'Scan')), 'btn btn-primary') +
+          anchor('sets', {}, label('layers', t('Procházet edice', 'Browse sets')), 'btn btn-secondary') +
+          '</div>',
+        'sparkles',
+      ) +
+      '</div></section>';
+  const highlights =
+    '<section class="section">' +
+    section(t('Výběr z katalogu', 'Catalogue highlights'), more('cards', {}, t('Katalog', 'Catalogue'))) +
+    '<div class="carousel">' +
+    gallery.map((c, i) => cardTile(c, { index: i })).join('') +
+    '</div></section>';
+  return (
+    hero +
+    quick +
+    recentBlock +
+    '<div class="split section">' +
+    '<div class="stack">' +
+    progress +
+    missing +
+    '</div><div class="stack">' +
+    valuable +
+    seriesBlock +
+    '</div></div>' +
+    highlights
+  );
+}
+
+/* ================= Expansions ================= */
+function setTile(s, i) {
+  return anchor(
+    'cards',
+    { set: s.id },
+    '<span class="set-logo">' +
+      setLogo(s) +
+      '</span><span class="set-info"><b>' +
+      setSymbol(s, 18) +
+      e(s.name) +
+      '</b><span>' +
+      e(s.code) +
+      ' · ' +
+      e((s.released || '').slice(0, 4) || '—') +
+      ' · ' +
+      f(s.total) +
+      ' ' +
+      cardsWord(s.total) +
+      (s.coverage_complete === 0 ? ' · ' + t('částečný seznam', 'partial list') : '') +
+      '</span>' +
+      bar(s.owned, s.total, t('Nasbíráno', 'Collected')) +
+      '</span>' +
+      ring(s.owned, s.total, 50, s.name),
+    'set-tile',
+    'style="--i:' + Math.min(i, 16) + '" data-set-name="' + e((s.name + ' ' + s.code).toLowerCase()) + '"',
+  );
+}
+export async function editions(q) {
+  const sets = await api('sets' + (q.album ? '?album=' + encodeURIComponent(q.album) : ''));
+  const series = [...new Set(sets.map((s) => s.series))];
+  const inScope = sets.filter((s) => !q.series || q.series === s.series);
+  const list = inScope.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned));
+  const groups = q.series ? [[q.series, list]] : series.map((x) => [x, list.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  const pills =
+    '<div class="chip-scroll">' +
+    anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
+    series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
+    '</div>';
+  const dist = (state.opts.distributions || []).filter(() => !q.series && !q.owned && !q.missing);
+  const have = inScope.filter((s) => s.owned > 0).length;
+  let index = 0;
+  return (
+    pageHead({
+      title: q.owned ? t('Moje edice', 'My expansions') : t('Edice', 'Expansions'),
+      sub: '<span id="set-count">' + f(list.length) + '</span> ' + plural(list.length, ['edice', 'edice', 'edic'], ['expansion', 'expansions']) + ' · ' + f(sets.reduce((n, s) => n + s.owned, 0)) + ' ' + plural(sets.reduce((n, s) => n + s.owned, 0), ['nasbíraná karta', 'nasbírané karty', 'nasbíraných karet'], ['card collected', 'cards collected']),
+    }) +
+    '<div class="view-switch">' +
+    segmented(
+      [
+        ['sets', { series: q.series }, t('Vše', 'All'), !q.owned && !q.missing, inScope.length],
+        ['sets', { series: q.series, owned: 1 }, t('V kolekci', 'In collection'), !!q.owned, have],
+        ['sets', { series: q.series, missing: 1 }, t('Chybí v kolekci', 'Missing'), !!q.missing, inScope.length - have],
+      ],
+      t('Edice podle sbírky', 'Sets by collection'),
+    ) +
+    '</div><div class="toolbar"><label class="searchbox">' +
+    icon('search', 18) +
+    '<input class="input" id="set-filter" type="search" autocomplete="off" placeholder="' +
+    t('Najít edici nebo kód', 'Find a set or code') +
+    '" aria-label="' +
+    t('Najít edici', 'Find an expansion') +
+    '"></label>' +
+    '</div><div style="margin:12px 0 4px">' +
+    pills +
+    '</div>' +
+    (list.length
+      ? groups
+          .map(
+            ([name, items]) =>
+              '<section class="section" style="margin-top:20px">' +
+              section(e(name) + ' <span class="muted">' + f(items.length) + '</span>') +
+              '<div class="set-grid">' +
+              items.map((s) => setTile(s, index++)).join('') +
+              '</div></section>',
+          )
+          .join('')
+      : empty(
+          t('Zatím tu nic není', 'Nothing here yet'),
+          t('Přidejte kartu a edice se objeví mezi vašimi.', 'Add a card and its set will appear here.'),
+          anchor('sets', {}, t('Všechny edice', 'All expansions'), 'btn btn-secondary'),
+        )) +
+    (dist.length
+      ? '<section class="section">' +
+        section(t('Speciální distribuce', 'Special distributions')) +
+        '<div class="panel flush list">' +
+        dist
+          .map((d) =>
+            anchor(
+              'cards',
+              { variant: d.variant },
+              '<span class="row-icon">' + icon('sparkles', 18) + '</span><span class="row-main"><span class="row-title">' + e(d.variant) + '</span><span class="row-sub">' + f(d.cards) + ' ' + t('karet', 'cards') + ' · ' + f(d.printings) + ' ' + t('tisků', 'printings') + '</span></span>' + icon('right', 18),
+              'row',
+            ),
+          )
+          .join('') +
+        '</div></section>'
+      : '')
+  );
+}
+
+/* ================= Catalogue · collection · missing ================= */
+function setHero(s) {
+  const remaining = s.printing_total - s.owned_printings;
+  return (
+    '<section class="set-hero night on-dark"><div class="stack"><div class="set-hero-top"><span class="set-hero-logo">' +
+    setLogo(s) +
+    '</span><div style="min-width:0"><span class="eyebrow" style="color:#d8c4ff">' +
+    e(s.series) +
+    '</span><h1>' +
+    e(s.name) +
+    '</h1></div>' +
+    ring(s.owned, s.total, 64, t('Dokončeno', 'Complete')).replace('class="ring"', 'class="ring ring-mobile"') +
+    '</div><div class="chip-row"><span class="chip">' +
+    e(s.code) +
+    '</span>' +
+    anchor('history', { focus: s.id }, icon('clock', 14) + e(date(s.released)), 'chip', 'title="' + e(t('Edice v historii', 'This set in history')) + '"') +
+    '<span class="chip">' +
+    f(s.total) +
+    ' ' +
+    cardsWord(s.total) +
+    '</span>' +
+    (s.coverage_complete === 0 ? '<span class="chip">' + t('Částečný seznam', 'Partial checklist') + '</span>' : '') +
+    '</div></div><div class="set-hero-stats">' +
+    ring(s.owned, s.total, 76, t('Dokončeno', 'Complete')) +
+    anchor('cards', { set: s.id, mode: 'owned' }, '<b>' + f(s.owned) + '</b><span>' + t('Mám', 'Owned') + '</span>', 'glass-stat') +
+    anchor('missing', { set: s.id, mode: 'missing' }, '<b>' + f(s.total - s.owned) + '</b><span>' + t('Chybí karet', 'Cards missing') + '</span>', 'glass-stat') +
+    anchor('missing', { set: s.id, mode: 'missingPrints' }, '<b>' + f(remaining) + '</b><span>' + t('Zbývá tisků', 'Prints left') + '</span>', 'glass-stat') +
+    '</div></section>'
+  );
+}
+export async function catalogue(name, q) {
+  const mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
+  const params = { ...q, mode };
+  const scoped = name === 'collection' && mode === 'owned' && q.album;
+  const [list, setData] = await Promise.all([
+    api('cards?' + new URLSearchParams(params)),
+    api('sets' + (scoped ? '?album=' + encodeURIComponent(q.album) : '')),
+  ]);
+  // The set picker reuses these counts while this page is open.
+  state.setStats = setData;
+  const s = setData.find((x) => x.id === q.set);
+  const albumName = state.opts.albums.find((a) => String(a.id) === q.album)?.name;
+  let head = '',
+    tabs = '';
+  if (name === 'collection') {
+    // Low header: what the collection holds. Catalogue views (missing cards, binders, variants)
+    // live in the filter sheet; series and sets in the set picker.
+    const mine = setData.filter((x) => x.owned > 0);
+    const copies = mine.reduce((n, x) => n + x.copies, 0),
+      unique = mine.reduce((n, x) => n + x.owned, 0);
+    head = pageHead({
+      title: albumName || t('Moje sbírka', 'My collection'),
+      sub:
+        (albumName ? t('Album', 'Binder') + ' · ' : '') +
+        f(copies) +
+        ' ' +
+        plural(copies, ['kus', 'kusy', 'kusů'], ['copy', 'copies']) +
+        ' · ' +
+        f(unique) +
+        ' ' +
+        cardsWord(unique) +
+        ' · ' +
+        f(mine.length) +
+        ' ' +
+        plural(mine.length, ['edice', 'edice', 'edic'], ['set', 'sets']),
+      actions:
+        anchor('changes', {}, label('undo', t('Historie změn', 'History')), 'btn btn-ghost btn-sm', 'aria-label="' + t('Historie změn', 'Change history') + '" title="' + t('Historie změn · vrátit úpravu', 'Change history · undo an edit') + '"') +
+        action('albums', label('binder', t('Alba', 'Binders')), 'btn btn-secondary btn-sm', 'aria-label="' + t('Alba', 'Binders') + '"') +
+        anchor('scanner', {}, label('scan', t('Přidat', 'Add')), 'btn btn-primary btn-sm', 'aria-label="' + t('Přidat kartu', 'Add a card') + '"'),
+    }).replace('class="page-head"', 'class="page-head is-compact"');
+  } else if (name === 'missing') {
+    head = pageHead({
+      title: s ? s.name : t('Chybějící', 'Missing'),
+      sub: s
+        ? t('Chybí', 'Missing') + ' ' + f(s.total - s.owned) + ' ' + cardsWord(s.total - s.owned) + ' · ' + t('do kompletu zbývá', 'to complete') + ' ' + f(s.printing_total - s.owned_printings) + ' ' + plural(s.printing_total - s.owned_printings, ['tisk', 'tisky', 'tisků'], ['printing', 'printings'])
+        : '',
+      back: s ? ['cards', { set: s.id }, s.name] : null,
+    });
+    tabs = segmented(
+      [
+        ['missing', { ...q, mode: 'missing', page: undefined }, t('Karty', 'Cards'), mode === 'missing'],
+        ['missing', { ...q, mode: 'missingPrints', page: undefined }, t('Tisky', 'Printings'), mode === 'missingPrints'],
+        ['missing', { ...q, mode: 'partial', page: undefined }, t('Rozpracované', 'Partial'), mode === 'partial'],
+        ['missing', { ...q, mode: 'complete', page: undefined }, t('Kompletní', 'Complete'), mode === 'complete'],
+      ],
+      t('Chybějící', 'Missing'),
+    );
+  } else if (s) {
+    head = anchor('sets', { series: s.series }, icon('left', 18) + '<span>' + t('Edice', 'Expansions') + '</span>', 'back-link') + setHero(s);
+    tabs = segmented(
+      [
+        ['cards', { ...q, mode: undefined, page: undefined }, t('Vše', 'All'), !mode, s.total],
+        ['cards', { ...q, mode: 'owned', page: undefined }, t('V kolekci', 'In collection'), mode === 'owned', s.owned],
+        ['cards', { ...q, mode: 'missing', page: undefined }, t('Chybí v kolekci', 'Missing'), mode === 'missing', s.total - s.owned],
+      ],
+      t('Karty edice', 'Set cards'),
+    );
+  } else {
+    head = pageHead({ title: q.variant ? q.variant : t('Karty', 'Cards'), sub: t('Celý katalog anglických karet', 'The full English card catalogue') });
+    tabs = segmented(
+      [
+        ['cards', { ...q, mode: undefined, page: undefined }, t('Vše', 'All'), !mode],
+        ['cards', { ...q, mode: 'owned', page: undefined }, t('V kolekci', 'In collection'), mode === 'owned'],
+        ['cards', { ...q, mode: 'missing', page: undefined }, t('Chybí v kolekci', 'Missing'), mode === 'missing'],
+      ],
+      t('Karty katalogu', 'Catalogue cards'),
+    );
+  }
+  // Release-ordered lists read as sets: a heading wherever the set changes (and the series,
+  // when the list is grouped by series).
+  const bySet = !s && ['', 'newest', 'oldest'].includes(q.sort || '');
+  const bySeries = bySet && !q.sort && mode === 'owned';
+  const stat = new Map(setData.map((x) => [x.id, x]));
+  const groupLink = (id) => (name === 'cards' ? ['cards', { set: id }] : [name, { ...q, set: id, series: undefined, page: undefined }]);
+  const tiles = [];
+  let lastSet = null,
+    lastSeries = null;
+  list.rows.forEach((c, i) => {
+    if (bySet && c.set_id !== lastSet) {
+      const x = stat.get(c.set_id) || { id: c.set_id, name: c.set_name, code: c.code };
+      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(x.series) + '</span>' : '';
+      tiles.push(
+        '<h2 class="grid-group' +
+          (series ? ' has-series' : '') +
+          '">' +
+          series +
+          anchor(
+            ...groupLink(c.set_id),
+            setSymbol(x, 22) +
+              '<span class="grid-group-name">' +
+              e(x.name) +
+              '</span><span class="grid-group-meta">' +
+              e([x.code, (x.released || '').slice(0, 4)].filter(Boolean).join(' · ')) +
+              '</span>' +
+              (x.total ? '<span class="num">' + f(x.owned) + '/' + f(x.total) + '</span>' : ''),
+            'grid-group-head',
+          ) +
+          '</h2>',
+      );
+      lastSet = c.set_id;
+      lastSeries = x.series;
+    }
+    tiles.push(
+      cardTile(c, {
+        index: i,
+        quick: true,
+        pull: mode === 'owned',
+        dim: !!s && !mode,
+        album: name === 'collection' ? q.album : undefined,
+        missing: mode === 'missingPrints' ? c.missing : null,
+      }),
+    );
+  });
+  // Sets without a single owned card wait below the collection, collapsed.
+  const plain = !q.q && !q.set && !q.series && !q.album && !q.variant && !q.rarity;
+  const rest = name === 'collection' && mode === 'owned' && plain ? setData.filter((x) => !x.owned) : [];
+  const restBlock = rest.length
+    ? '<details class="rest-sets disclosure"><summary>' +
+      icon('layers', 18) +
+      '<span>' +
+      t('Edice bez karet ve sbírce', 'Sets with no cards in your collection') +
+      ' <span class="muted">' +
+      f(rest.length) +
+      '</span></span>' +
+      icon('down', 18) +
+      '</summary><div>' +
+      pickGroups('cards', {}, rest) +
+      '</div></details>'
+    : '';
+  const pages = Math.max(1, Math.ceil(list.total / list.limit));
+  const noResults =
+    name === 'collection' && mode === 'owned' && !q.q && !q.set && !q.rarity && !q.variant
+      ? empty(
+          t('Sbírka je zatím prázdná', 'Your collection is empty'),
+          t('Naskenujte kartu nebo ji vyhledejte a přidejte konkrétní tisk.', 'Scan a card or search for it and add the exact printing.'),
+          '<div class="form-actions" style="justify-content:center">' + anchor('scanner', {}, label('scan', t('Skenovat', 'Scan')), 'btn btn-primary') + anchor('sets', {}, label('layers', t('Katalog', 'Catalogue')), 'btn btn-secondary') + '</div>',
+          'binder',
+        )
+      : name === 'missing' && ['missing', 'missingPrints'].includes(mode) && !q.q && !q.rarity
+        ? empty(t('Nic nechybí!', 'Nothing missing!'), t('V tomto výběru máte všechno. Gratulujeme.', 'You own everything in this selection. Congratulations.'), '', 'star')
+        : empty(t('Žádné karty', 'No cards'), t('Zkuste upravit hledání nebo filtry.', 'Try adjusting the search or filters.'), '', 'search');
+  return (
+    head +
+    (tabs ? '<div class="view-switch">' + tabs + '</div>' : '') +
+    catalogueControls(name, q, mode, list.total) +
+    (list.rows.length ? grid(tiles) : noResults) +
+    pager(name, q, list.page, pages) +
+    restBlock
+  );
+}
+
+/* ================= Card detail ================= */
+export function updateOriginFilter(printingId) {
+  const results = document.querySelector('#origin-results');
+  if (results && state.card) results.innerHTML = cardOriginsView(state.card.origins, state.lang, printingId || null);
+}
+/** Printings of a card with steppers for the chosen binder. Shared by detail page and quick-add sheet. */
+export function printingsEditor(c, album) {
+  const albums = state.opts.albums;
+  const rows = c.printings.map((p) => {
+    const n = c.holdings.find((h) => h.printing_id === p.id && h.album_id === album)?.qty || 0;
+    const name = [p.variant, p.edition].filter(Boolean).join(' · ');
+    const attrs = 'data-id="' + e(p.id) + '" data-album="' + album + '" data-label="' + e(name) + '"';
+    return (
+      '<div class="print-row' +
+      (p.qty ? ' is-owned' : '') +
+      '"><div class="print-main"><span class="print-name">' +
+      e(p.variant) +
+      (p.edition ? '<span class="mini-chip">' + e(p.edition) + '</span>' : '') +
+      '</span><span class="print-meta"><span>' +
+      (p.qty
+        ? t('Vlastníš', 'Owned') + ' ' + f(p.qty) + '×' + (albums.length > 1 && p.qty !== n ? ' · ' + t('v albu', 'in binder') + ' ' + f(n) : '')
+        : t('Nemáš', 'Not owned')) +
+      '</span>' +
+      source(p.source, t('Doklad tisku', 'Print evidence')) +
+      (n > 1
+        ? action('remove-printing', t('Odebrat vše', 'Remove all'), 'source', 'data-id="' + e(p.id) + '" data-album="' + album + '" data-qty="' + n + '"')
+        : '') +
+      '</span></div>' +
+      // One tap for a pulled copy: adds it with origin "pack" (V2 copies), undo in the toast.
+      action('pull', icon('pack', 18), 'icon-btn sm pull-btn', attrs + ' aria-label="' + e(t('Vylosoval jsem: ', 'I pulled: ') + name) + '" title="' + e(t('Vylosoval jsem', 'I pulled this')) + '"') +
+      '<div class="stepper">' +
+      action('quantity', icon('minus', 18), '', attrs + ' data-delta="-1" aria-label="' + e(t('Odebrat kus: ', 'Remove copy: ') + name) + '"' + (n ? '' : ' disabled')) +
+      '<output data-out="' + e(p.id) + '" aria-live="polite">' + f(n) + '</output>' +
+      action('quantity', icon('plus', 18), 'plus', attrs + ' data-delta="1" aria-label="' + e(t('Přidat kus: ', 'Add copy: ') + name) + '"') +
+      '</div></div>'
+    );
+  });
+  return (
+    '<div><div class="panel-head"><h2>' +
+    t('Tisky', 'Printings') +
+    ' <span class="muted">' +
+    f(c.printings.length) +
+    '</span></h2>' +
+    (albums.length
+      ? '<label class="album-pick">' + icon('binder', 16) + select('album-pick', albums.map((a) => [a.id, a.name]), album, '', t('Album', 'Binder'), '').replace('class="select"', 'class="select sm"') + '</label>'
+      : '') +
+    '</div>' +
+    (c.pending || [])
+      .map(
+        (p) =>
+          '<div class="pending-row">' +
+          icon('info', 18) +
+          '<span class="row-main">' +
+          e(p.album) +
+          ' · ' +
+          f(p.qty) +
+          '× ' +
+          t('čeká na určení tisku', 'awaiting printing') +
+          '</span>' +
+          anchor('unidentified', { source_card: p.source_card, source_variant: p.source_variant, source_lang: p.source_lang, target: c.id }, t('Určit', 'Assign'), 'btn btn-sm btn-secondary') +
+          '</div>',
+      )
+      .join('') +
+    (rows.length
+      ? rows.join('')
+      : empty(t('Tisky čekají na ověření', 'Printings awaiting review'), t('Dokud tisk nemá doklad, nelze ho přidat.', 'A printing can only be added once it is documented.'), '', 'lock')) +
+    '</div>'
+  );
+}
+function marketDetail(c) {
+  const groups = printPrices(c.quotes || [], { lang: state.lang }).filter((p) => p.offers.length || p.references.length);
+  if (!groups.length)
+    return '<p class="fineprint">' + t('Pro tuto kartu zatím nemáme cenu.', 'No price for this card yet.') + '</p>';
+  return groups
+    .map(
+      (p) =>
+        '<p class="quote-print">' +
+        e(p.printLabel) +
+        '</p>' +
+        [...p.offers, ...p.references]
+          .map(
+            (q) =>
+              '<div class="quote"><div class="row-main"><span class="row-title">' +
+              e(q.amountText) +
+              '</span><span class="row-sub">' +
+              e([q.provider, q.label, q.conditionLabel].filter(Boolean).join(' · ')) +
+              ' · ' +
+              e(q.dateText) +
+              (q.stale ? ' · <span class="stale" style="color:var(--warning)">' + t('starší údaj', 'older') + '</span>' : '') +
+              '</span></div>' +
+              (q.productUrl || q.source
+                ? '<a class="btn btn-sm btn-secondary" target="_blank" rel="noreferrer" href="' + e(q.productUrl || q.source) + '">' + (q.kind === 'ask' ? t('Koupit', 'Buy') : t('Trh', 'Market')) + icon('external', 14) + '</a>'
+                : '') +
+              '</div>',
+          )
+          .join(''),
+    )
+    .join('');
+}
+const TABS = ['prices', 'origin', 'note'];
+function historyBlock(c, hist) {
+  const prints = c.printings.filter((p) => hist.series?.[p.id]?.length);
+  if (!prints.length)
+    return '<p class="fineprint" style="margin-bottom:12px">' + t('Historie ceny tohoto tisku zatím není k dispozici.', 'No price history for this printing yet.') + '</p>';
+  const chosen = prints.find((p) => p.id === state.histPrint) || prints.find((p) => p.qty > 0) || prints[0];
+  const name = (p) => [p.variant, p.edition].filter(Boolean).join(' · ');
+  return (
+    (prints.length > 1
+      ? '<div class="chip-row" style="margin-bottom:10px">' +
+        prints
+          .map((p) => action('price-print', e(name(p)), 'pill-link' + (p.id === chosen.id ? ' is-active' : ''), 'data-id="' + e(p.id) + '" aria-pressed="' + (p.id === chosen.id) + '"'))
+          .join('') +
+        '</div>'
+      : '') +
+    chartBlock({
+      id: 'card',
+      currency: 'USD',
+      label: t('Vývoj ceny: ', 'Price history: ') + c.name + ' ' + name(chosen),
+      series: [{ key: chosen.id, label: name(chosen), cls: 's1', points: hist.series[chosen.id] }],
+      range: 0,
+    }) +
+    '<p class="fineprint" style="margin:4px 0 12px">' + t('Tržní cena TCGplayer (USD), denní data TCGCSV.', 'TCGplayer market price (USD), daily TCGCSV data.') + '</p>'
+  );
+}
+export async function detail(q) {
+  const [c, hist, links] = await Promise.all([
+    api('card?id=' + encodeURIComponent(q.id)),
+    api('card-history?id=' + encodeURIComponent(q.id)).catch(() => ({ series: {} })),
+    historyLinks(),
+  ]);
+  state.card = c;
+  state.cardHistory = hist;
+  const album = Number(q.album) || state.albumId();
+  const owned = c.printings.reduce((n, p) => n + p.qty, 0);
+  const ownedPrints = c.printings.filter((p) => p.qty > 0).length;
+  const set = state.opts.sets.find((s) => s.id === c.set_id) || { id: c.set_id, name: c.set_name, code: c.code };
+  const tab = TABS.includes(state.detailTab) ? state.detailTab : 'prices';
+  const img = art(c);
+  const originPicker =
+    c.printings.length > 1 && (c.origins?.entries || []).some((x) => x.printing_ids?.length)
+      ? '<label class="album-pick" style="margin-bottom:8px">' +
+        icon('sliders', 16) +
+        select('origin-printing', c.printings.map((p) => [p.id, [p.variant, p.edition].filter(Boolean).join(' · ')]), '', t('Všechny tisky', 'All printings'), t('Tisk', 'Printing')).replace('class="select"', 'class="select sm"') +
+        '</label>'
+      : '';
+  const panels = {
+    prices:
+      '<div class="panel-head"><h2>' + t('Ceny', 'Prices') + '</h2>' + action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost') + '</div>' + historyBlock(c, hist) + marketDetail(c),
+    origin:
+      '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>',
+    note:
+      '<form data-form="note" class="form-grid"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
+  };
+  const tabLabels = { prices: t('Ceny', 'Prices'), origin: t('Původ', 'Origin'), note: t('Poznámka', 'Note') + (c.note ? ' •' : '') };
+  return (
+    anchor(state.lastNav === 'collection' ? 'collection' : 'cards', state.lastNav === 'collection' ? {} : { set: c.set_id }, icon('left', 18) + '<span>' + e(state.lastNav === 'collection' ? t('Sbírka', 'Collection') : c.set_name) + '</span>', 'back-link') +
+    '<div class="detail"><div class="detail-art"><div class="card3d" data-tier="' +
+    tier(c.rarity) +
+    '"><div class="card3d-inner">' +
+    photo(c, true) +
+    '<span class="card3d-holo"></span><span class="card3d-glare"></span></div></div>' +
+    (img ? '<a class="zoom-link" href="' + e(img) + '" target="_blank" rel="noopener noreferrer">' + icon('image', 14) + t('Otevřít obrázek', 'Open image') + '</a>' : '') +
+    '</div><div class="stack"><div class="detail-head">' +
+    anchor('cards', { set: c.set_id }, '<span class="set-logo">' + setLogo(set) + '</span><span>' + setSymbol(c.set_id, 16) + e(c.set_name) + '</span>', 'set-link') +
+    '<h1>' +
+    e(c.name) +
+    '</h1><div class="chip-row"><span class="chip">#' +
+    e(c.number) +
+    ' · ' +
+    e(c.code) +
+    '</span>' +
+    (links.rarity[c.rarity]
+      ? anchor('history', { rarity: c.rarity }, rarityChip(c.rarity).replace(/^<span class="chip chip-rarity"([^>]*)>/, '').replace(/<\/span>$/, '') + icon('clock', 12), 'chip chip-rarity', 'data-tier="' + tier(c.rarity) + '" title="' + e(t('Rarita v historii', 'Rarity in history')) + '"')
+      : rarityChip(c.rarity)) +
+    (c.type ? '<span class="chip">' + e(c.type) + '</span>' : '') +
+    '<span class="chip">EN</span></div><div class="own-summary' +
+    (owned ? ' is-owned' : '') +
+    '"><span class="row-icon">' +
+    icon(owned ? 'check' : 'pokeball', 18) +
+    '</span><span class="row-main"><b>' +
+    (owned ? f(owned) + ' ' + t('ks ve sbírce', 'in collection') : t('Zatím ji nemáš', 'Not in your collection yet')) +
+    '</b>' +
+    f(ownedPrints) +
+    ' / ' +
+    f(c.printings.length) +
+    ' ' +
+    t('tisků', 'printings') +
+    (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '') +
+    '</span>' +
+    action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"') +
+    '</div></div><section class="panel">' +
+    printingsEditor(c, album) +
+    '</section><section class="panel"><div class="segmented full" role="tablist">' +
+    TABS.map((k) => '<button type="button" role="tab" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
+    '</div>' +
+    TABS.map((k) => '<div class="tab-panel" role="tabpanel" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +
+    '</section><div class="form-actions">' +
+    action('wish-dialog', label('heart', 'Wishlist', 16), 'btn btn-secondary btn-sm') +
+    action('track-dialog', label('radar', 'Radar', 16), 'btn btn-secondary btn-sm') +
+    action('list-dialog', label('trade', t('Výměna', 'Trade'), 16), 'btn btn-secondary btn-sm') +
+    action('grade-dialog', label('award', t('Certifikát', 'Certificate'), 16), 'btn btn-secondary btn-sm') +
+    '</div></div></div>'
+  );
+}
+
+/* ================= Collection value ================= */
+export async function portfolioView() {
+  const cur = state.lang === 'en' ? 'USD' : 'CZK';
+  const p = await api('portfolio?currency=' + cur);
+  const conv = (rows) => rows.map((r) => [r.day, Math.round(r.usd * p.rate * 100) / 100]);
+  const chg = (c, caption) => (c ? delta({ pct: c.pct }, caption) : '');
+  const series = [
+    { key: 'current', label: t('Dnešní sbírka v cenách daného dne', 'Today’s collection at past prices'), cls: 's1', points: conv(p.current) },
+    { key: 'actual', label: t('Skutečná hodnota (denní snímek)', 'Actual value (daily snapshot)'), cls: 's2', points: conv(p.actual) },
+  ];
+  const fxNote = p.fx
+    ? t('Přepočet kurzem ČNB ze dne ', 'Converted at the ČNB rate of ') + date(p.fx.date) + '. '
+    : p.currency !== cur
+      ? t('Aktuální kurz ČNB není k dispozici, hodnota je v USD. ', 'No current ČNB rate, so values are in USD. ')
+      : '';
+  return (
+    pageHead({ title: t('Hodnota sbírky', 'Collection value'), back: ['dashboard', {}, t('Přehled', 'Overview')] }) +
+    '<section class="panel value-hero"><div class="big">' +
+    (p.priced ? e(money(p.value, p.currency, 1000)) : '—') +
+    '</div><div class="chip-row">' +
+    chg(p.changes.d7, t('7 dní', '7 days')) +
+    chg(p.changes.d30, t('30 dní', '30 days')) +
+    chg(p.changes.d365, t('rok', '1 year')) +
+    '<span class="chip">' +
+    t('Oceněno', 'Priced') +
+    ' ' +
+    f(p.priced) +
+    ' / ' +
+    f(p.copies) +
+    ' ' +
+    t('kusů', 'copies') +
+    '</span></div>' +
+    chartBlock({
+      id: 'portfolio',
+      currency: p.currency,
+      label: t('Vývoj hodnoty sbírky', 'Collection value over time'),
+      series,
+      marker: p.created ? { day: p.created, label: t('Založení účtu', 'Account created') } : null,
+      range: 0,
+    }) +
+    '<p class="fineprint">' +
+    t(
+      'Plná křivka ukazuje kusy, které vlastníte dnes, oceněné tržní cenou TCGplayer z každého dne. Čárkovaná křivka je skutečná hodnota sbírky uložená každý den od založení účtu. ',
+      'The solid line shows the copies you own today, priced at each day’s TCGplayer market price. The dashed line is the actual value recorded every day since the account was created. ',
+    ) +
+    fxNote +
+    t('Karty bez ceny se nezapočítávají.', 'Cards without a price are not counted.') +
+    ' ' +
+    source(p.source, 'TCGCSV') +
+    '</p></section><section class="panel">' +
+    section(t('Nejcennější kusy', 'Most valuable copies')) +
+    (p.top.length
+      ? '<div class="list">' +
+        p.top
+          .map((x, i) =>
+            anchor(
+              'card',
+              { id: x.id },
+              '<span class="rank' + (i ? '' : ' gold') + '">' + (i + 1) + '</span><span class="row-thumb">' + photo(x) + '</span><span class="row-main"><span class="row-title">' + e(x.name) + '</span><span class="row-sub">' + e(x.code + ' · ' + x.variant) + ' · ' + f(x.qty) + '× ' + e(money(x.amount, x.currency)) + '</span></span><b class="num">' + e(money(x.amount * x.qty, x.currency)) + '</b>',
+              'row',
+            ),
+          )
+          .join('') +
+        '</div>'
+      : '<p class="fineprint">' + t('Zatím žádná oceněná karta.', 'No priced cards yet.') + '</p>') +
+    '</section>'
+  );
+}

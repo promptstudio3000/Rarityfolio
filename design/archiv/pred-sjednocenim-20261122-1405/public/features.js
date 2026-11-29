@@ -1,0 +1,457 @@
+import {
+  state,
+  t,
+  e,
+  f,
+  icon,
+  api,
+  anchor,
+  action,
+  label,
+  select,
+  field,
+  input,
+  toggle,
+  pageHead,
+  section,
+  segmented,
+  empty,
+  price,
+  source,
+  photo,
+  money,
+  date,
+  bar,
+  pager,
+  localStore,
+} from './ui.js';
+import { historyLinks } from './history.js';
+
+/* ================= Scanner ================= */
+// The scanner flow (OCR, catalogue match, AI fallback, photo) lives in scan-flow.js.
+export { runScan, showMatches } from './scan-flow.js';
+
+/* ================= Products ================= */
+function sparkline(prices) {
+  const cur = prices[0]?.currency;
+  const pts = prices.filter((p) => p.currency === cur).slice(0, 30).reverse();
+  if (pts.length < 2) return '';
+  const vals = pts.map((p) => p.amount),
+    min = Math.min(...vals),
+    max = Math.max(...vals),
+    span = max - min || 1;
+  const d = pts
+    .map((p, i) => (i ? 'L' : 'M') + ((i / (pts.length - 1)) * 300).toFixed(1) + ' ' + (54 - ((p.amount - min) / span) * 48).toFixed(1))
+    .join(' ');
+  const up = vals.at(-1) >= vals[0];
+  return (
+    '<svg viewBox="0 0 300 60" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:8px 0 4px" role="img" aria-label="' +
+    t('Vývoj ceny', 'Price trend') +
+    '"><path d="' +
+    d +
+    ' L300 60 L0 60 Z" fill="url(#g-accent)" opacity="0.12"/><path d="' +
+    d +
+    '" fill="none" stroke="' +
+    (up ? 'var(--success)' : 'var(--danger)') +
+    '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
+  );
+}
+async function compareProducts(list, q) {
+  // Products with a known pack pool; the other sealed records have nothing to compare yet.
+  const choices = list.filter((p) => p.details?.comparable || [q.first, q.second].includes(p.id)).map((p) => [p.id, p.name]);
+  if (choices.length < 2) return '';
+  const form =
+    '<form data-form="compare" class="form-grid">' +
+    '<div class="split" style="gap:12px">' +
+    field(t('První balení', 'First product'), select('first', choices, q.first || choices[0][0])) +
+    field(t('Druhé balení', 'Second product'), select('second', choices, q.second || choices[1][0])) +
+    '</div><div><button class="btn btn-secondary">' +
+    label('trade', t('Porovnat', 'Compare'), 16) +
+    '</button></div></form>';
+  let result = '';
+  if (q.first && q.second) {
+    const chosen = [...new Set([q.first, q.second])].map((id) => list.find((p) => p.id === id)).filter(Boolean);
+    const columns = await Promise.all(
+      chosen.map(async (p) => {
+        const data = await api('advisor?id=' + encodeURIComponent(p.id));
+        const target = data.targets[0];
+        return (
+          '<article class="panel"><span class="eyebrow">' + e(p.kind) + '</span><h3>' + anchor('products', { id: p.id }, e(p.name)) + '</h3><div style="margin:8px 0">' + price(p.prices[0]) + '</div>' +
+          data.coverage.map((c) => '<p class="fineprint">' + e(c.name) + ' · ' + t('chybí', 'missing') + ' ' + f(c.total - c.owned) + '/' + f(c.total) + '</p>' + bar(c.owned, c.total)).join('') +
+          data.guaranteed.map((c) => '<p class="fineprint" style="margin-top:8px">★ ' + e(c.name) + (c.owned !== null ? ' · ' + t('mám', 'owned') + ' ' + c.owned : '') + '</p>').join('') +
+          (target ? '<p class="fineprint" style="margin-top:8px">' + e(target.name) + ' #' + e(target.number) + ' · <b>' + new Intl.NumberFormat(state.lang, { style: 'percent', maximumFractionDigits: 2 }).format(target.chance) + '</b></p>' : '') +
+          '</article>'
+        );
+      }),
+    );
+    result = '<div class="split" style="margin-top:16px">' + columns.join('') + '</div>';
+  }
+  return '<details class="panel disclosure" style="padding:4px 20px"' + (q.first ? ' open' : '') + '><summary>' + icon('trade', 18) + t('Porovnat dvě balení', 'Compare two products') + icon('down', 18) + '</summary><div>' + form + result + '</div></details>';
+}
+export async function productView(q) {
+  const list = await api('products' + (q.id ? '?id=' + encodeURIComponent(q.id) : '')),
+    p = list.find((x) => x.id === q.id);
+  if (!p) {
+    const kinds = [...new Set(list.map((x) => x.kind))];
+    const matching = list.filter((x) => !q.kind || x.kind === q.kind);
+    const size = 48,
+      pages = Math.max(1, Math.ceil(matching.length / size)),
+      page = Math.min(pages, Math.max(1, Number(q.page) || 1));
+    const shown = matching.slice((page - 1) * size, page * size);
+    const documented = list.filter((x) => x.details?.contents_status !== 'unknown').length;
+    return (
+      pageHead({ title: t('Produkty', 'Sealed products'), sub: f(list.length) + ' ' + t('balení · obsah doložen u', 'products · contents documented for') + ' ' + f(documented) }) +
+      (await compareProducts(list, q)) +
+      '<div class="chip-scroll" style="margin:16px calc(var(--gutter) * -1)">' +
+      anchor('products', {}, t('Vše', 'All'), 'pill-link' + (q.kind ? '' : ' is-active')) +
+      kinds.map((k) => anchor('products', { kind: k }, e(k), 'pill-link' + (q.kind === k ? ' is-active' : ''))).join('') +
+      '</div><div class="product-grid">' +
+      shown
+        .map((x, i) =>
+          anchor(
+            'products',
+            { id: x.id },
+            '<div class="product-art">' + photo(x) + '</div><div class="product-body"><small>' + e(x.kind) + '</small><b>' + e(x.name) + '</b>' + (x.prices[0] ? price(x.prices[0]) : '<span class="fineprint">' + e(date(x.released)) + '</span>') + '</div>',
+            'product',
+            'style="--i:' + Math.min(i, 16) + '"',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      pager('products', { kind: q.kind }, page, pages)
+    );
+  }
+  const [advisor, links] = await Promise.all([api('advisor?id=' + encodeURIComponent(p.id)), historyLinks()]);
+  const details = p.details;
+  const target = advisor.targets.find((x) => x.card_id === q.target) || advisor.targets[0];
+  const pctf = (v) => new Intl.NumberFormat(state.lang, { style: 'percent', maximumFractionDigits: 2 }).format(v);
+  const latest = p.prices[0];
+  const targetBlock = target
+    ? '<form data-form="advisor" class="form-grid">' +
+      '<div class="toolbar">' +
+      select('target', advisor.targets.map((x) => [x.card_id, x.name + ' · #' + x.number]), target.card_id, '', t('Hledaná karta', 'Target card')) +
+      '<button class="btn btn-secondary">' + t('Spočítat', 'Calculate') + '</button></div></form>' +
+      '<div class="insight-big"><b class="text-gradient">' + pctf(target.chance) + '</b><span class="muted">' + t('šance na aspoň 1 kus', 'chance of at least one') + '</span></div>' +
+      '<p class="fineprint">' +
+      t('Vlastníte', 'You own') + ' ' + f(target.owned) + '× · ' +
+      t('model pro', 'model for') + ' ' + f(target.packs) + ' ' + t('boosterů', 'packs') +
+      (target.expected_contribution ? ' · ' + t('příspěvek k očekávané hodnotě', 'contribution to expected value') + ' ' + e(money(target.expected_contribution.amount, target.expected_contribution.currency)) : '') +
+      '</p><p class="fineprint">' +
+      (target.study.per_pack_probability != null
+        ? t('Nezávislé boostery. Zveřejněná zaokrouhlená šance na booster', 'Independent packs. Published rounded per-pack odds') + ' ' + (100 * target.study.per_pack_probability).toLocaleString(state.lang) + ' %, ' + t('vzorek přes', 'sample over') + ' ' + f(target.study.sample_size_exclusive_lower_bound)
+        : t('Nezávislé boostery a stejná šance karet v jedné raritě. Vzorek rarity', 'Independent packs and equal odds within a rarity. Rarity sample') + ' ' + target.study.observations + ' / ' + f(target.study.packs_sampled)) +
+      ' · ' + e(target.study.published) + ' ' + source(target.study.source, t('Studie', 'Study')) +
+      '</p>'
+    : '';
+  return (
+    anchor('products', {}, icon('left', 18) + '<span>' + t('Produkty', 'Products') + '</span>', 'back-link') +
+    '<div class="product-hero"><div class="product-art">' +
+    photo(p, true) +
+    '</div><div class="stack"><div><span class="eyebrow">' +
+    (links.product[p.kind]
+      ? anchor('history', { product: p.kind }, e(p.kind) + ' · ' + t('v historii', 'in history'), 'eyebrow-link')
+      : e(p.kind)) +
+    '</span><h1>' +
+    e(p.name) +
+    '</h1><p class="muted" style="margin-top:6px">' +
+    t('Vydáno', 'Released') +
+    ' ' +
+    e(date(p.released)) +
+    '</p></div>' +
+    (latest
+      ? '<div class="panel"><div class="panel-head" style="margin:0"><span class="insight-big"><b>' + e(money(latest.amount, latest.currency)) + '</b></span>' + action('watch', label('radar', t('Sledovat', 'Watch'), 16), 'btn btn-sm btn-soft', 'data-kind="product" data-id="' + e(p.id) + '"') + '</div>' + sparkline(p.prices) + '<p class="fineprint">' + t('Poslední cena', 'Latest price') + ' · ' + e(date(latest.observed)) + ' ' + source(latest.source) + '</p></div>'
+      : '<div class="notice">' + icon('info', 18) + '<span>' + t('Cena zatím není dostupná.', 'No price available yet.') + '</span>' + action('watch', t('Sledovat', 'Watch'), 'btn btn-sm btn-secondary', 'data-kind="product" data-id="' + e(p.id) + '"') + '</div>') +
+    '<section class="panel">' +
+    section(t('Obsah balení', 'Contents')) +
+    (details.contents?.length
+      ? '<ul class="contents-list">' + details.contents.map((x) => '<li>' + e(typeof x === 'string' ? x : x.name) + '</li>').join('') + '</ul>'
+      : '<div class="notice">' + icon('info', 18) + '<span>' + t('Obsah balení zatím není doložen.', 'Contents are not documented yet.') + '</span></div>') +
+    '<p style="margin-top:12px">' +
+    (details.contents?.length
+      ? source(details.contents_source || p.source, t('Doklad obsahu', 'Contents source'))
+      : source(p.source, t('Záznam produktu', 'Product record'))) +
+    '</p></section></div></div><section class="panel section insight"><div><span class="eyebrow">Pack Advisor</span><h2>' +
+    t('Vyplatí se mi to?', 'Is it worth it for me?') +
+    '</h2></div>' +
+    advisor.guaranteed
+      .map((a) => '<div class="notice">' + icon('star', 18) + '<span><b>' + e(a.name) + '</b>' + (a.description ? ' · ' + e(a.description) : '') + ' · ' + t('garantovaně', 'guaranteed') + (a.owned !== null ? ' · ' + t('mám', 'owned') + ' ' + a.owned + '×' : '') + '</span></div>')
+      .join('') +
+    advisor.coverage
+      .map((a) => '<div><div class="panel-head" style="margin-bottom:6px"><span class="row-title">' + e(a.name) + '</span><span class="muted">' + t('chybí', 'missing') + ' ' + f(a.total - a.owned) + ' / ' + f(a.total) + '</span></div>' + bar(a.owned, a.total) + '</div>')
+      .join('') +
+    targetBlock +
+    (advisor.estimates
+      ? '<div class="split" style="gap:12px">' +
+        '<div class="miss-card"><span>' + t('Aspoň 1 chybějící tisk', 'At least 1 missing printing') + '</span><b>' + (advisor.estimates.at_least_one_missing * 100).toFixed(1) + ' %</b></div>' +
+        '<div class="miss-card"><span>' + t('Riziko duplicity na tah', 'Duplicate risk per draw') + '</span><b>' + (advisor.estimates.owned_on_one_draw * 100).toFixed(1) + ' %</b></div>' +
+        '</div><p class="fineprint">' + t('Očekávaná hodnota', 'Expected value') + ' ' + (advisor.estimates.expected == null ? '—' : e(money(advisor.estimates.expected, advisor.estimates.currency))) + ' · ' + t('Předpoklad nezávislých tahů podle doloženého rozdělení. Konkrétní výsledek otevření nelze slíbit.', 'Assumes independent draws from the documented distribution. No specific pull can be promised.') + ' ' + source(advisor.estimates.source) + '</p>'
+      : '<p class="fineprint">' + t('Pro celkovou očekávanou hodnotu a riziko duplicit chybí úplné rozdělení tisků.', 'A complete printing distribution is needed for total expected value and duplicate risk.') + '</p>') +
+    '</section>'
+  );
+}
+
+/* ================= Radar ================= */
+export async function radarView() {
+  const d = await api('radar');
+  const watched = d.watched.length
+    ? '<div class="list">' +
+      d.watched
+        .map((w) => {
+          const delta = w.old_price != null && w.latest ? w.latest.amount - w.old_price : 0;
+          return (
+            '<div class="row"><span class="row-icon">' + icon(w.kind === 'product' ? 'box' : 'cards', 18) + '</span><span class="row-main">' +
+            anchor(w.kind === 'product' ? 'products' : 'card', { id: w.card_id || w.target }, e(w.name), 'row-title') +
+            '<span class="row-sub">' + e(w.variant || t('Produkt', 'Product')) + '</span></span><span class="row-end">' +
+            (delta ? '<span class="chip ' + (delta > 0 ? 'ok' : 'warn') + '">' + icon(delta > 0 ? 'up' : 'downtrend', 14) + e(money(Math.abs(delta), w.latest.currency)) + '</span>' : '') +
+            price(w.latest) +
+            action('unwatch', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Přestat sledovat', 'Stop watching') + '" data-kind="' + e(w.kind) + '" data-id="' + e(w.target) + '"') +
+            '</span></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    : empty(t('Zatím nic nesledujete', 'Nothing watched yet'), t('Sledování zapnete v detailu karty nebo produktu.', 'Start watching from a card or product page.'), anchor('products', {}, t('Procházet produkty', 'Browse products'), 'btn btn-secondary'), 'radar');
+  const chase = d.chase.length
+    ? '<div class="list">' +
+      d.chase
+        .slice(0, 10)
+        .map((c, i) => anchor('card', { id: c.id }, '<span class="rank' + (i ? '' : ' gold') + '">' + (i + 1) + '</span><span class="row-thumb">' + photo(c) + '</span><span class="row-main"><span class="row-title">' + e(c.name) + '</span><span class="row-sub">' + e(c.variant) + '</span></span>' + price(c), 'row'))
+        .join('') +
+      '</div>'
+    : '<p class="fineprint">' + t('Čeká na doložené ceny.', 'Awaiting sourced prices.') + '</p>';
+  const linkRows = (rows, name) =>
+    '<div class="list">' +
+    rows
+      .slice(0, 6)
+      .map((x) => anchor(name, name === 'cards' ? { set: x.id } : { id: x.id }, '<span class="row-main"><span class="row-title">' + e(x.name) + '</span><span class="row-sub">' + e(date(x.released)) + '</span></span>' + icon('right', 18), 'row'))
+      .join('') +
+    '</div>';
+  return (
+    pageHead({ title: 'Radar', sub: t('Ceny, které hlídáte, chase karty a novinky.', 'Prices you watch, chase cards and what’s new.') }) +
+    '<div class="split"><section class="panel">' +
+    section(t('Sledované', 'Watchlist') + ' <span class="muted">' + f(d.watched.length) + '</span>') +
+    watched +
+    '</section><section class="panel">' +
+    section(t('Chase karty podle ceny', 'Chase cards by price')) +
+    chase +
+    '</section></div><div class="split section"><section class="panel">' +
+    section(t('Nové edice', 'New expansions')) +
+    linkRows(d.news, 'cards') +
+    '</section><section class="panel">' +
+    section(t('Nové produkty', 'New products')) +
+    linkRows(d.releases, 'products') +
+    '</section></div>'
+  );
+}
+
+/* ================= Trades ================= */
+export { input };
+export async function tradeView() {
+  const d = await api('trade');
+  state.trades = d;
+  const tab = new URLSearchParams(location.hash.split('?')[1]).get('tab') || 'mine';
+  const mine = d.rows.filter((l) => l.user_id === state.user.id);
+  const listingRow = (l, own) =>
+    '<div class="row"><span class="row-thumb">' + photo(l) + '</span><span class="row-main">' +
+    anchor('card', { id: l.card_id }, e(l.name), 'row-title') +
+    '<span class="row-sub">' + e(l.code + ' · ' + l.variant) + ' · ' + (l.kind === 'offer' ? t('nabízí', 'offers') : t('hledá', 'wants')) + ' ' + f(l.qty) + '×</span></span><span class="row-end">' +
+    price(l.price) +
+    (own
+      ? action('del-listing', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odebrat', 'Remove') + '" data-kind="' + l.kind + '" data-id="' + e(l.printing_id) + '"')
+      : l.kind === 'offer' && state.user.member
+        ? action('proposal', t('Navrhnout', 'Propose'), 'btn btn-sm btn-soft', 'data-user="' + l.user_id + '" data-id="' + e(l.printing_id) + '"')
+        : '') +
+    '</span></div>';
+  const states = { pending: t('Čeká', 'Pending'), accept: t('Přijato', 'Accepted'), decline: t('Odmítnuto', 'Declined'), cancel: t('Zrušeno', 'Cancelled') };
+  const tradeCard = (x) =>
+    '<div class="trade-card"><div class="panel-head" style="margin:0"><b>' + e(x.sender_name) + ' → ' + e(x.recipient_name) + '</b><span class="chip ' + (x.state === 'accept' ? 'ok' : x.state === 'pending' ? 'accent' : '') + '">' + e(states[x.state]) + '</span></div>' +
+    '<div class="trade-swap"><div><b>' + f(x.give_qty) + '× ' + e(x.give_name) + '</b><span class="muted">' + e(x.give_variant) + '</span>' + price(x.give_price && { ...x.give_price, amount: x.give_qty * x.give_price.amount }) + '</div>' + icon('trade', 20) +
+    '<div><b>' + f(x.want_qty) + '× ' + e(x.want_name) + '</b><span class="muted">' + e(x.want_variant) + '</span>' + price(x.want_price && { ...x.want_price, amount: x.want_qty * x.want_price.amount }) + '</div></div>' +
+    (x.state === 'pending'
+      ? '<div class="trade-actions">' +
+        (x.recipient === state.user.id
+          ? action('settle', label('check', t('Přijmout a převést', 'Accept & transfer'), 16), 'btn btn-sm btn-primary', 'data-id="' + x.id + '" data-kind="accept"') + action('settle', t('Odmítnout', 'Decline'), 'btn btn-sm btn-secondary', 'data-id="' + x.id + '" data-kind="decline"')
+          : action('settle', t('Zrušit návrh', 'Cancel proposal'), 'btn btn-sm btn-secondary', 'data-id="' + x.id + '" data-kind="cancel"')) +
+        '</div>'
+      : '') +
+    '</div>';
+  const body = {
+    mine: mine.length
+      ? '<div class="list">' + mine.map((l) => listingRow(l, true)).join('') + '</div>'
+      : empty(t('Zatím nic nenabízíte', 'No listings yet'), t('Kartu nabídnete nebo poptáte v jejím detailu přes tlačítko Výměna.', 'Offer or request a card from its page using the Trade button.'), anchor('collection', {}, t('Otevřít sbírku', 'Open collection'), 'btn btn-secondary'), 'trade'),
+    people:
+      '<label class="searchbox" style="margin-bottom:12px">' + icon('search', 18) + '<input class="input" id="people-search" type="search" placeholder="' + t('Hledat sběratele', 'Find a collector') + '"></label>' +
+      (d.people.length
+        ? d.people
+            .map((p) => {
+              const rows = d.rows.filter((l) => l.user_id === p.id);
+              return '<article data-person="' + e(p.handle.toLowerCase()) + '" style="margin-top:12px"><div class="row" style="border:0"><span class="avatar">' + e(p.handle.slice(0, 2)) + '</span><span class="row-main"><span class="row-title">' + e(p.handle) + '</span><span class="row-sub">' + f(rows.length) + ' ' + t('položek', 'listings') + '</span></span></div><div class="list">' + rows.map((l) => listingRow(l, false)).join('') + '</div></article>';
+            })
+            .join('')
+        : '<p class="fineprint">' + t('Zatím tu nejsou další veřejné profily.', 'No other public profiles yet.') + '</p>'),
+    proposals: d.trades.length ? d.trades.map(tradeCard).join('') : empty(t('Žádné návrhy', 'No proposals'), t('Návrh pošlete u nabídky jiného sběratele.', 'Send a proposal from another collector’s listing.'), '', 'trade'),
+  };
+  return (
+    pageHead({ title: t('Výměny', 'Trades') }) +
+    (!state.user.member
+      ? '<div class="notice" style="margin-bottom:16px">' + icon('lock', 18) + '<span>' + t('Pro výměny si založte účet.', 'Create an account to trade.') + '</span>' + anchor('register', {}, t('Registrace', 'Register'), 'btn btn-sm btn-primary') + '</div>'
+      : !state.user.visible
+        ? '<div class="notice" style="margin-bottom:16px">' + icon('eyeoff', 18) + '<span>' + t('Váš profil je soukromý – ostatní vaše nabídky nevidí.', 'Your profile is private – others cannot see your listings.') + '</span>' + anchor('profile', {}, t('Zveřejnit', 'Make public'), 'btn btn-sm btn-secondary') + '</div>'
+        : '') +
+    '<div style="margin-bottom:16px">' +
+    segmented(
+      [
+        ['trade', { tab: 'mine' }, t('Moje', 'Mine'), tab === 'mine', mine.length],
+        ['trade', { tab: 'people' }, t('Sběratelé', 'Collectors'), tab === 'people', d.people.length],
+        ['trade', { tab: 'proposals' }, t('Návrhy', 'Proposals'), tab === 'proposals', d.trades.filter((x) => x.state === 'pending').length],
+      ],
+      t('Výměny', 'Trades'),
+    ) +
+    '</div><section class="panel">' +
+    (body[tab] || body.mine) +
+    '</section>'
+  );
+}
+
+/* ================= Grading & inventory ================= */
+export async function gradeView() {
+  const rows = await api('grades');
+  return (
+    pageHead({
+      title: t('Grading a export', 'Grading & export'),
+      actions: action('export', label('download', t('Export inventáře', 'Export inventory')), 'btn btn-primary'),
+    }) +
+    '<div class="split"><section class="panel">' +
+    section(t('Certifikované kusy', 'Graded copies') + ' <span class="muted">' + f(rows.length) + '</span>') +
+    (rows.length
+      ? '<div class="list">' +
+        rows
+          .map(
+            (g) =>
+              '<div class="row">' +
+              (g.has_photo
+                ? '<a href="/api/grade-photo?id=' + g.id + '" target="_blank"><img class="cert-thumb" src="/api/grade-photo?id=' + g.id + '" alt="' + t('Certifikát', 'Certificate') + '"></a>'
+                : '<span class="row-icon">' + icon('award', 18) + '</span>') +
+              '<span class="row-main">' + anchor('card', { id: g.card_id }, e(g.name), 'row-title') + '<span class="row-sub">' + e(g.variant + ' · ' + g.certificate) + '</span></span><span class="row-end"><span class="chip accent">' + e(g.company + ' ' + g.grade) + '</span>' +
+              action('ungrade', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odpojit', 'Detach') + '" data-id="' + g.id + '"') +
+              '</span></div>',
+          )
+          .join('') +
+        '</div>'
+      : empty(t('Žádný certifikát', 'No certificates'), t('Certifikát (PSA, CGC…) přidáte v detailu vlastněné karty.', 'Add a certificate (PSA, CGC…) from an owned card’s page.'), '', 'award')) +
+    '</section><section class="panel">' +
+    section(t('Export pro pojištění', 'Export for insurance')) +
+    '<p class="fineprint" style="font-size:var(--fs-sm)">' +
+    t(
+      'JSON obsahuje alba, kusy, poznámky, certifikáty s fotografiemi, poslední cenová pozorování a hodnotu oceněné části sbírky podle měn.',
+      'The JSON includes binders, copies, notes, certificates with photos, the latest price observations and the value of priced copies by currency.',
+    ) +
+    '</p><div style="margin-top:16px">' +
+    action('export', label('download', t('Stáhnout JSON', 'Download JSON')), 'btn btn-secondary') +
+    '</div></section></div>'
+  );
+}
+
+/* ================= Profile & settings ================= */
+export function profileView() {
+  const u = state.user;
+  const theme = localStore('poke-theme') || 'system';
+  const seg = (act, value, current, text) =>
+    '<button type="button" data-action="' + act + '" data-value="' + value + '" class="' + (value === current ? 'is-active' : '') + '" aria-pressed="' + (value === current) + '">' + text + '</button>';
+  const link = (name, ic, title, sub) =>
+    anchor(name, {}, '<span class="row-icon">' + icon(ic, 18) + '</span><span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + icon('right', 18), 'row');
+  return (
+    '<section class="profile-hero night on-dark">' +
+    (u.member ? '<span class="avatar">' + e(u.handle.slice(0, 2)) + '</span>' : '<span class="avatar guest">' + icon('user', 26) + '</span>') +
+    '<div><h1>' +
+    e(u.member ? u.handle : t('Host', 'Guest')) +
+    '</h1><p>' +
+    (u.member ? (u.visible ? t('Veřejný profil pro výměny', 'Public trading profile') : t('Soukromá sbírka', 'Private collection')) : t('Sbírka je zatím jen v tomto prohlížeči', 'Your collection lives in this browser for now')) +
+    '</p></div></section>' +
+    (!u.member
+      ? '<section class="panel" style="margin-bottom:16px"><div class="row" style="border:0;padding-top:0"><span class="row-icon">' + icon('sparkles', 20) + '</span><span class="row-main"><span class="row-title">' + t('Ulož si sbírku k účtu', 'Save your collection to an account') + '</span><span class="row-sub" style="white-space:normal">' + t('Otevřeš ji na telefonu, tabletu i počítači. Nic se neztratí.', 'Open it on phone, tablet and computer. Nothing gets lost.') + '</span></span></div><div class="form-actions">' + anchor('register', {}, t('Vytvořit účet', 'Create account'), 'btn btn-primary') + anchor('login', {}, t('Přihlásit se', 'Sign in'), 'btn btn-secondary') + '</div></section>'
+      : '') +
+    '<section class="panel settings-list" data-settings>' +
+    section(t('Nastavení', 'Settings')) +
+    '<div class="row"><span class="row-main"><span class="row-title">' + t('Jazyk', 'Language') + '</span></span><div class="segmented">' + seg('set-lang', 'cs', state.lang, 'Čeština') + seg('set-lang', 'en', state.lang, 'English') + '</div></div>' +
+    '<div class="row"><span class="row-main"><span class="row-title">' + t('Motiv', 'Theme') + '</span></span><div class="segmented">' + seg('set-theme', 'system', theme, icon('auto', 16)) + seg('set-theme', 'light', theme, icon('sun', 16)) + seg('set-theme', 'dark', theme, icon('moon', 16)) + '</div></div>' +
+    (u.member ? '<div class="row">' + toggle('visible', t('Veřejný profil pro výměny', 'Public trading profile'), u.visible, t('Ostatní uvidí vaše nabídky a hledané karty.', 'Others can see your offers and wants.')).replace('class="switch-row"', 'class="switch-row" style="flex:1"') + '</div>' : '') +
+    '</section><section class="panel section list" style="margin-top:16px">' +
+    link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
+    link('trade', 'trade', t('Výměny', 'Trades'), t('Nabídky, sběratelé a návrhy', 'Listings, collectors and proposals')) +
+    (u.externalProfile ? link('sourceInventory', 'upload', t('Převod sbírky', 'Collection import'), e(u.externalProfile.provider)) + link('unidentified', 'sparkles', t('K přiřazení', 'To assign'), t('Kusy čekající na určení tisku', 'Copies awaiting a printing')) : '') +
+    (u.admin ? link('admin', 'settings', t('Správa katalogu', 'Catalogue admin'), t('Importy a ruční kontrola', 'Imports and manual review')) : '') +
+    '</section>' +
+    (u.member ? '<div style="margin-top:16px">' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger btn-block') + '</div>' : '')
+  );
+}
+
+/* ================= Collection import overview ================= */
+export async function sourceInventoryView(q) {
+  const p = await api('source-inventory?' + new URLSearchParams(q));
+  const labels = {
+    matched: t('Ve sbírce', 'In collection'),
+    set: t('Edice mimo katalog', 'Set outside catalogue'),
+    card: t('Karta k ověření', 'Card to verify'),
+    variant: t('Tisk k ověření', 'Printing to verify'),
+    language: t('Jiný jazyk', 'Other language'),
+  };
+  const selected = q.status || '';
+  return (
+    pageHead({
+      title: t('Převod sbírky', 'Collection import'),
+      sub: f(p.cards) + ' ' + t('různých karet ve zdrojovém profilu', 'distinct cards in the source profile'),
+      back: ['profile', {}, t('Profil', 'Profile')],
+      actions: p.summary.some((s) => s.reason !== 'matched') ? anchor('unidentified', {}, label('sparkles', t('Přiřadit kusy', 'Assign copies')), 'btn btn-primary btn-sm') : '',
+    }) +
+    '<div class="chip-scroll" style="margin-bottom:16px">' +
+    anchor('sourceInventory', {}, t('Vše', 'All'), 'pill-link' + (selected ? '' : ' is-active')) +
+    p.summary.map((s) => anchor('sourceInventory', { status: s.reason }, e(labels[s.reason]) + ' · ' + f(s.copies), 'pill-link' + (selected === s.reason ? ' is-active' : ''))).join('') +
+    '</div><section class="panel flush list">' +
+    p.rows
+      .map(
+        (r) =>
+          '<div class="row"><span class="row-main">' +
+          (r.card_id ? anchor('card', { id: r.card_id }, e(r.name), 'row-title') : '<span class="row-title">' + e(r.name) + '</span>') +
+          '<span class="row-sub">' + e([r.set_name, r.number, r.label].filter(Boolean).join(' · ')) + '</span></span><span class="row-end"><span class="chip' + (r.reason === 'matched' ? ' ok' : ' warn') + '">' + f(r.qty) + '× · ' + e(labels[r.reason]) + '</span>' + source(r.url, '') + '</span></div>',
+      )
+      .join('') +
+    '</section>' +
+    pager('sourceInventory', { status: selected }, p.page, Math.max(1, Math.ceil(p.total / 50)))
+  );
+}
+
+/* ================= Catalogue administration ================= */
+export async function adminView() {
+  const page = Math.max(1, Number(new URLSearchParams(location.hash.split('?')[1]).get('page')) || 1);
+  const [jobs, rows] = await Promise.all([api('admin/imports'), api('admin/reviews?offset=' + (page - 1) * 50)]);
+  return (
+    pageHead({ title: t('Správa katalogu', 'Catalogue admin'), sub: t('Opakovatelný import a ruční kontrola sporných tisků.', 'Repeatable import and manual review of disputed printings.') }) +
+    '<div class="split"><form class="panel form-grid" data-form="import">' +
+    section(t('Importovat dávku', 'Import a batch')) +
+    field(t('Označení zdroje', 'Source identifier'), input('source', 'text', 'required placeholder="' + t('např. tcgdex-2026-11', 'e.g. tcgdex-2026-11') + '"'), t('Při opakování použijte stejné označení.', 'Reuse the same identifier when repeating.')) +
+    field('JSON', input('file', 'file', 'accept=".json" required')) +
+    '<p class="form-error" role="alert"></p><div><button class="btn btn-primary">' +
+    label('upload', t('Zpracovat', 'Process')) +
+    '</button></div></form><section class="panel">' +
+    section(t('Importní běhy', 'Import runs') + ' <span class="muted">' + f(jobs.length) + '</span>') +
+    jobs
+      .map((x) => '<details class="disclosure"><summary><span class="chip">#' + x.id + '</span>' + e(x.source) + ' <span class="muted">' + e(date(x.created)) + '</span>' + icon('down', 18) + '</summary><div><pre>' + e(JSON.stringify(x.report, null, 2)) + '</pre></div></details>')
+      .join('') +
+    '</section></div><section class="panel section">' +
+    section(t('Ruční kontrola', 'Manual review') + ' <span class="muted">' + f(rows.length) + (rows.length === 50 ? '+' : '') + '</span>') +
+    (rows.length
+      ? rows
+          .map(
+            (x) =>
+              '<details class="disclosure"><summary>' + e(x.source_key) + ' <span class="chip warn">' + e(x.reason) + '</span>' + icon('down', 18) + '</summary><div class="form-grid"><pre>' + e(x.raw) + '</pre><form data-form="resolve" class="toolbar"><input name="id" type="hidden" value="' + e(x.id) + '"><input class="input" name="target" required placeholder="' + t('Ověřené cílové ID', 'Verified target ID') + '" aria-label="' + t('Ověřené cílové ID', 'Verified target ID') + '"><button class="btn btn-primary">' + t('Potvrdit', 'Confirm') + '</button></form></div></details>',
+          )
+          .join('')
+      : empty(t('Nic ke kontrole', 'Nothing to review'), '', '', 'check')) +
+    '<nav class="pager">' +
+    (page > 1 ? anchor('admin', { page: page - 1 }, icon('left', 18), 'icon-btn', 'aria-label="' + t('Předchozí', 'Previous') + '"') : '') +
+    '<span class="pager-label">' + f(page) + '</span>' +
+    (rows.length === 50 ? anchor('admin', { page: page + 1 }, icon('right', 18), 'icon-btn', 'aria-label="' + t('Další', 'Next') + '"') : '') +
+    '</nav></section>'
+  );
+}

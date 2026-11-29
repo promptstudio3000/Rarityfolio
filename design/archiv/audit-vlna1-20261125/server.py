@@ -1,0 +1,137 @@
+"""Pokelandia scan service: the CardCorpus Scanner (ONNX, CPU) behind a small HTTP API on 127.0.0.1.
+
+POST /match       body = JPEG/PNG/WebP bytes; header X-Crop: 1 when the image is already a straightened card.
+POST /detect      body = a camera frame of a table: every card in it, {"w", "h", "cards": [{"score", "quad"}]} (px).
+POST /identify    body = a full-resolution frame, header X-Quads = JSON list of quads (4 corners, 0-1 of the frame),
+                  X-Number: 0 for the quick pass (picture only). {"results": [decision per quad]} in the same order.
+POST /embed-crops body = JSON {"crops": [base64 JPEG/WebP ...]} of already-straightened small portrait crops (live fast path).
+                  Runs one batched DINOv3 pass (0 deg first, 180 deg only when needed).
+POST /read-number body = straightened card JPEG/WebP; X-Candidates = JSON [[id, sim], ...], X-Flipped: 0|1.
+                  Runs ONLY the CRNN number reader without re-running DINOv3.
+GET  /health      {"ok": true, "cards": <index size>}
+
+Models and the catalogue index live outside the releases (SCAN_MODELS); the catalogue data the decision
+uses (data/catalog.json.gz, data/set-totals.json) comes from the running release (POKELANDIA_ROOT).
+The matcher is DINOv3-based: see LICENSES in the models folder ("Built with DINOv3").
+"""
+import base64, io, json, os, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import numpy as np
+from PIL import Image, ImageOps
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cc_onnx import OnnxScanner, portrait_rolls, straighten  # noqa: E402
+
+MODELS = os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/pokelandia-scan/models")
+ROOT = os.environ.get("POKELANDIA_ROOT", "/opt/ps3000/apps/pokelandia/current")
+PORT = int(os.environ.get("SCAN_PORT", "4389"))
+THREADS = int(os.environ.get("SCAN_THREADS", "3"))
+MAX_BYTES = 4_000_000
+
+scanner = OnnxScanner(f"{MODELS}/onnx", MODELS, f"{MODELS}/catalog-cc.npz", ROOT, threads=THREADS)
+busy = threading.Lock()  # one scan at a time: the CPU is shared with the web server
+spot = threading.Lock()  # detection has its own lane, so the live view keeps tracking while cards are identified
+MAX_QUADS = 12
+
+
+def plain(x):
+    if isinstance(x, dict):
+        return {str(k): plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [plain(v) for v in x]
+    if isinstance(x, np.generic):
+        return x.item()
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    return x
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, body):
+        data = json.dumps(plain(body)).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/health":
+            return self.reply(200, {"ok": True, "cards": len(scanner.ids)})
+        self.reply(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number"):
+            return self.reply(404, {"error": "not_found"})
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= MAX_BYTES:
+            return self.reply(413, {"error": "too_large"})
+        raw = self.rfile.read(size)
+        if self.path == "/embed-crops":
+            try:
+                payload = json.loads(raw)
+                items = payload.get("crops") if isinstance(payload, dict) else None
+                assert isinstance(items, list) and 0 < len(items) <= MAX_QUADS
+                crops = [ImageOps.exif_transpose(Image.open(io.BytesIO(base64.b64decode(b)))).convert("RGB") for b in items]
+            except Exception:
+                return self.reply(400, {"error": "invalid_image"})
+            started = time.perf_counter()
+            with busy:
+                waited = time.perf_counter() - started
+                out = {"results": scanner.embed_crops(crops)}
+            out["ms"] = round((time.perf_counter() - started) * 1000)
+            out["queued_ms"] = round(waited * 1000)
+            return self.reply(200, out)
+        try:
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        except Exception:
+            return self.reply(400, {"error": "invalid_image"})
+        quads = None
+        cands = None
+        if self.path == "/identify":
+            try:
+                quads = json.loads(self.headers.get("X-Quads") or "[]")
+                assert isinstance(quads, list) and 0 < len(quads) <= MAX_QUADS
+                quads = [np.array(q, np.float64).reshape(4, 2) for q in quads]
+                assert all(np.isfinite(q).all() and (q >= -0.2).all() and (q <= 1.2).all() for q in quads)
+            except Exception:
+                return self.reply(400, {"error": "invalid_quads"})
+        elif self.path == "/read-number":
+            try:
+                cands = json.loads(self.headers.get("X-Candidates") or "[]")
+                assert isinstance(cands, list) and 0 < len(cands) <= 12
+                cands = [(str(c[0]), float(c[1])) for c in cands]
+            except Exception:
+                return self.reply(400, {"error": "invalid_candidates"})
+        started = time.perf_counter()
+        with spot if self.path == "/detect" else busy:
+            waited = time.perf_counter() - started
+            if self.path == "/match":
+                out = scanner.scan(img, crop=self.headers.get("X-Crop") == "1")
+            elif self.path == "/detect":
+                w, h = img.size
+                out = {"w": w, "h": h, "cards": [{"score": round(s, 3), "quad": np.round(q, 1).tolist()} for s, q in scanner.cards(img)]}
+            elif self.path == "/read-number":
+                out = scanner.read_number_for(img, cands, flipped=self.headers.get("X-Flipped") == "1", fast=True)
+            else:
+                w, h = img.size
+                number = self.headers.get("X-Number") != "0"
+                px_quads = [(q * [w, h]).astype(np.float32) for q in quads]
+                if not number:
+                    # Batched quick pass: straighten upright-most portrait quad of each card, embed in one batch.
+                    crops = [straighten(img, portrait_rolls(q)[0]) for q in px_quads]
+                    out = {"results": scanner.embed_crops(crops)}
+                else:
+                    out = {"results": [scanner.identify(img, q, number=True, fast_number=True) for q in px_quads]}
+        out["ms"] = round((time.perf_counter() - started) * 1000)
+        out["queued_ms"] = round(waited * 1000)
+        self.reply(200, out)
+
+    def log_message(self, *args):  # no access log: photos are private, outcomes are logged by Node
+        pass
+
+
+if __name__ == "__main__":
+    print(f"scan service: {len(scanner.ids)} cards, 127.0.0.1:{PORT}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

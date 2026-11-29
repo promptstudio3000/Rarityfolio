@@ -1,0 +1,493 @@
+{
+  "swshp": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swshp/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swshp",
+    "sha256": "9249f3d71e2a092b56b66fd229622edb83a562cd7bb786a7f5434cca206d541c"
+  },
+  "swsh1": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh1/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh1",
+    "sha256": "1252ce31b0befdaddd916476e2228ed1cb3fb76ca080337d8899e0ec85b58b82"
+  },
+  "swsh2": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh2/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh2",
+    "sha256": "c290db08d26c90b0388325ed0d9cc0b02daae8c809b6ce951fe6113d8bc1f7fc"
+  },
+  "swsh3": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh3/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh3",
+    "sha256": "22bea6a734d58ecdb78572dbeb17d049492f3b2852eca08975ecba236573655e"
+  },
+  "swsh3.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh3.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh3.5",
+    "sha256": "21feaa818ace50a70f5a7cd36ad8dfa159f03281f0284075046e239316f6fa4c"
+  },
+  "swsh4": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh4/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh4",
+    "sha256": "2446a3d070a7dbb53a4e8be3a4c3153f87e36c94a045673cbcf642196ca6afa1"
+  },
+  "swsh4.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh4.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh4.5",
+    "sha256": "73057a1874f912b5503acccb2b1130b1a737b79a21d40fb2566dc17332c26c37"
+  },
+  "swsh5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh5",
+    "sha256": "8be4b16c93f9498e9ecb0ab8babd15bff084b1cf10e70858e119658e158491b3"
+  },
+  "swsh6": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh6/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh6",
+    "sha256": "b26a9d7af09d1dcae7cf34bdd1800fbc43d424cad4e6b773a8b4d8cc09deea7f"
+  },
+  "swsh7": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh7/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh7",
+    "sha256": "8497f5f73837fe3e19725127929521beffb132399cbf3a7019284000efa2f41d"
+  },
+  "swsh8": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh8/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh8",
+    "sha256": "3ecb1ff34e0be3fca038658e220fbb0e3066bd04720c47c75bbab680fb8d16f1"
+  },
+  "swsh9": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh9/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh9",
+    "sha256": "97f8442344985e3041bca55ac11b8023c3d561ec07e672a857f9d0bfd1b98497"
+  },
+  "swsh10": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh10/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh10",
+    "sha256": "a8c60e08d83dc582d6877cf530b117ee02513ca56d85e7a48470b37f3ff4e144"
+  },
+  "swsh10.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh10.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh10.5",
+    "sha256": "d49ac648fb32080111083e78dfb4c14478b4b25ea1e4cb4e681249804715136e"
+  },
+  "swsh11": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh11/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh11",
+    "sha256": "10d3112b53a4c23119139e018dfba2af1827e65a35e9f2309bc51c316a5ce183"
+  },
+  "swsh12": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh12/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh12",
+    "sha256": "e6ab3c30617d22cfae282d1f97a586fedaf17fe0d29c2e34d528c0baf3116484"
+  },
+  "swsh12.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh12.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh12.5",
+    "sha256": "b35ffb0f3c6dd6b227da6e02ed098a6ea3adcf36315df706e29a6ac365b2e732"
+  },
+  "sv01": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv01/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv01",
+    "sha256": "d9bf2f5769032eac3a453896897fe5d94ccc0f5081124f736bb023719d38347b"
+  },
+  "sv02": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv02/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv02",
+    "sha256": "b76bd4dcfd93872cb8bf7ddbfa2268b30cc5ebfd8e65c6d33c18efb9ee1c11b0"
+  },
+  "sv03": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv03/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv03",
+    "sha256": "6c96f65b04a2833364f86da536d985df95b4f45afaff71663f7931d9fa242c54"
+  },
+  "sv03.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv03.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv03.5",
+    "sha256": "74a95478f0bc3e00fc536a243841902f0ca77e1f2d1104ccfb2dfe8eae3346e9"
+  },
+  "sv04": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv04/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv04",
+    "sha256": "3da90bc53a65c7928f50ea7dc4d376e9b2658298f0ce86b121da1f269dec3fbb"
+  },
+  "sv04.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv04.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv04.5",
+    "sha256": "6240f4cb1bd685b428f5499e64effc593a0ec311c0e129bfc2ef0cf4b12b5fcd"
+  },
+  "sv06": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv06/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv06",
+    "sha256": "cb6f07d13eb1d80816c1bbc240fe6c837900caf92636b880b57e3539065233cf"
+  },
+  "sv06.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv06.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv06.5",
+    "sha256": "aff469850ebc8a1f942744ac8e1ed533d1d4100e93a5ce36050c91b43c67c841"
+  },
+  "sv07": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv07/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv07",
+    "sha256": "b1d1530856f300b6455c2e0f027b7a10d5d09be85e3617c4af16dbf19f7520ff"
+  },
+  "sv08": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv08/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv08",
+    "sha256": "1edcc184bc5e02d7bd92be06ec8257fb8325f7773255b99b1b08d61bdd07805d"
+  },
+  "sv08.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv08.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv08.5",
+    "sha256": "63d652419ebfe7bc58065709b3c83e4c53c4226b8e6cbaebe7ad72cdd828ebcb"
+  },
+  "sv09": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv09/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv09",
+    "sha256": "bdf42c07f1dc3f1ab733be7ecc2868f56912f0ff0c7819699bccb1f3b8418ea4"
+  },
+  "sv10": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv10/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv10",
+    "sha256": "13e68162c2c55b3f766952a0051546c28e4a896f0a875ac31d35ee2fdb61e8bc"
+  },
+  "sv10.5w": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv10.5w/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv10.5w",
+    "sha256": "00dd83f659d5a06db95a54c9689f20ee8ef77983fd8e1651d0e71fe9d1798126"
+  },
+  "sv10.5b": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/sv10.5b",
+    "sha256": "33f4b0b040b4eece1fba8152c5755e768507b72511e817bea27cf49bbb2d3469"
+  },
+  "me01": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me01/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me01",
+    "sha256": "7715a2ff7a79371ba40611a900e5b666beafc5e6ae9122e2b9b53bf5b6dbdf02"
+  },
+  "me02": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me02/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me02",
+    "sha256": "63c0074f5922ffe6d1386426cfc8f228c1a770466f276363666f7fe735eabb93"
+  },
+  "me02.5": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me02.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me02.5",
+    "sha256": "59c97daa9d4791d6338a89f827297d3ac13b769339ea66ec5d2c870bcbc2fdf3"
+  },
+  "me03": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me03/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me03",
+    "sha256": "b00b747a5e0318e6cfc46ebd02fa01a0bbad5b1a276e71563489f651f7da4629"
+  },
+  "me04": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me04/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me04",
+    "sha256": "9e381439f043a7c6c498c558bc5ee5441797d5dac30ba5d4e5d78ec28ef06d55"
+  },
+  "me05": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/me/me05/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/me05",
+    "sha256": "77cbaae65da48d823a677c7486c01709b0628ecd26fd137f314bb63511572732"
+  },
+  "cel25": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/cel25/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/cel25",
+    "sha256": "e225f970d632d37d5b32f6eb40525d1a612ebf193ce1f61ca80f72435b7274a9"
+  },
+  "fut2020": {
+    "kind": "logo",
+    "source": "https://assets.tcgdex.net/en/swsh/fut2020/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/fut2020",
+    "sha256": "2953c760e464a058fbfb2dee9e1f408d72d750c0192eb404081143f4d72de74a"
+  },
+  "sv05": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/sv5/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/sv5",
+    "sha256": "1fa08565dd35058c9f26ca97e59fa7cfd39fb90d3d9120a61f7517aefd7ef07c"
+  },
+  "sm12": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/sm12/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/sm12",
+    "sha256": "8dddef16b718e931da8298b90064b37acea2135a6048e3abef3ba8235c21c9f5"
+  },
+  "sm115": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/sm115/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/sm115",
+    "sha256": "0b47f5d763c755e8e01b743b4a882ed3b52cc192f14bf5e2cb24285360ddb4a5"
+  },
+  "sm1": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/sm1/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/sm1",
+    "sha256": "c5e5d016373bb39e1b89546fb4f160ef3b01f317ef9330dd7452133f093f9613"
+  },
+  "2022swsh": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/mcd22/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/mcd22",
+    "sha256": "262502ae511bdc58922b529ca23a79514c37dd54e009e3232daf0be4aa1ad13c"
+  },
+  "2021swsh": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/mcd21/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/mcd21",
+    "sha256": "293e9fc63f9401c67a91f71702a69555309a7f4177f3f78005bc4c43e22f8c20"
+  },
+  "smp": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/smp/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/smp",
+    "sha256": "df03f272952649b9f3cf2a8a3ccac3a48bc9ddcb1855afd9f1a066e2ddd9d0b7"
+  },
+  "svp": {
+    "kind": "logo",
+    "source": "https://images.pokemontcg.io/svp/logo.png",
+    "reference": "https://api.pokemontcg.io/v2/sets/svp",
+    "sha256": "df03f272952649b9f3cf2a8a3ccac3a48bc9ddcb1855afd9f1a066e2ddd9d0b7"
+  },
+  "30th": {
+    "kind": "logo",
+    "source": "https://imguscdn.gamespress.com/cdn/files/PokemonAmerica/2026/06/011305-9bfee682/Pokemon_TCG_30th_Celebration_Horizontal_Logo.png?w=240&mode=max&otf=y&quality=90&format=png&bgcolor=transparent&sky=471ba59cb6a34d50503bf0511894f432a376dbe548f259e934f77059e82a31c0",
+    "reference": "https://press.pokemon.com/en/products/Pokemon-TCG-30th-Celebration",
+    "sha256": "7f205e5754d2647d98ade309993012e2b26f607af9ca936c24e2b89ad17815ca"
+  },
+  "me06": {
+    "kind": "logo",
+    "source": "https://imguscdn.gamespress.com/cdn/files/PokemonAmerica/2026/08/191449-f66f3776/Pokemon_TCG_Mega_Evolution%E2%80%94Delta_Reign_Logo.png?w=240&mode=max&otf=y&quality=90&format=png&bgcolor=transparent&sky=fbf270e9b848a4f003dd252b6da97a776d6fe7be4eae668215bddf4e3434bc2a",
+    "reference": "https://press.pokemon.com/en/Pokemon-TCG-Mega-EvolutionDelta-Reign/Focus/Pokemon-TCG-Mega-EvolutionDelta-Reign-Logo",
+    "sha256": "06d898c21af731c6a1f8ec329a8d40051175021795274638d08414d60234657a"
+  },
+  "mfb": {
+    "kind": "logo",
+    "source": "https://imguscdn.gamespress.com/cdn/files/PokemonAmerica/2023/07/110145-968aa6ed/Pokemon_TCG_My_First_Battle_Logo.png?w=240&mode=max&otf=y&quality=90&format=png&bgcolor=transparent&sky=f50471d28e98f7727a42128c25fc58c287e7aaf69123317cdd3ae9112877bb7b",
+    "reference": "https://press.pokemon.com/en/products/Pokemon-TCG-My-First-Battle",
+    "sha256": "d8a83121348b37ae07e23eb0664d3b962f01eab19ece29990de85943ceed42b3"
+  },
+  "xya": {
+    "kind": "symbol",
+    "source": "https://static.tcgcollector.com/content/images/d0/4a/01/d04a0144afc12f9dd9002c0107c88c0045fd681eff7ec8fc52a3c5be6e23906d.png",
+    "reference": "https://www.tcgcollector.com/cards/15190/escape-board-yellow-a-alternate-122a-156",
+    "sha256": "b497f4fd39fab29d4c5478a1a3f06a23cc3f6b2289bb7f25bab690a60a466ff1"
+  },
+  "sve": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/b5/20/fb/b520fb71a54523418da65e18345fc0baebc23dae7230ee9575c2bffdeea6f930.jpg",
+    "reference": "https://www.tcgcollector.com/cards/40871/basic-fire-energy-scarlet-and-violet-energies-002",
+    "card": "sve-002 · Basic Fire Energy",
+    "crop": [
+      0.11,
+      0.22,
+      0.89,
+      0.7
+    ],
+    "sha256": "796e7bdcc1cdfd9e601a8e7b037964e8d546adfee7c1f7b8f12b9761f7b1f352"
+  },
+  "mee": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/7c/05/01/7c05017127134ededb8fbc4132bcab6bc11d34b97fbabcccf92293244c7adaf3.webp",
+    "reference": "https://www.tcgcollector.com/cards/51253/basic-grass-energy-mega-evolution-energies-001",
+    "card": "mee-001 · Basic Grass Energy",
+    "crop": [
+      0.11,
+      0.22,
+      0.89,
+      0.7
+    ],
+    "sha256": "e182560e2ff1bd523c9ba6893b9b50118ddeb424fed12164bd759997d7d0fdbb"
+  },
+  "tcgc-set-11152": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/3d/0c/54/3d0c54bc5830031aab1bef7cf3e34c494ce4e099f0fa459fddd5b3a7b1ad0203.jpg",
+    "reference": "https://www.tcgcollector.com/cards/15163/fire-energy-2020-energies-no-002",
+    "card": "tcgc-card-15163 · Fire Energy",
+    "crop": [
+      0.11,
+      0.22,
+      0.89,
+      0.7
+    ],
+    "sha256": "e5d8e59177380fc8ceb5448451adaf806392eb0aa9942f527ef52df26fd5095d"
+  },
+  "mep": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/62/af/cd/62afcd0134cb76b6b144bb28bd033a81131fccd540a074611d4a96e7b59af502.webp",
+    "reference": "https://www.tcgcollector.com/cards/51261/meganium-mega-evolution-promos-001",
+    "card": "mep-001 · Meganium",
+    "crop": [
+      0.1,
+      0.123,
+      0.905,
+      0.45
+    ],
+    "sha256": "90ccffdb86b757d7885690f663e91bd01ca54259e2eabac6bdccc03225b0f10f"
+  },
+  "2023sv": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/35/a3/62/35a362e49df3940bce750b1438539eab76013456b4f40c443ddf6aa17bba45e1.jpg",
+    "reference": "https://www.tcgcollector.com/cards/42350/sprigatito-mcdonalds-match-battle-2023-001-015",
+    "card": "Sprigatito (McDonald's Match Battle 2023 001/015)",
+    "crop": [
+      0.1,
+      0.125,
+      0.907,
+      0.458
+    ],
+    "sha256": "41fdae202f0bc36f1b62f3744b904346ab4c856cf8eda28af695f402ebb92ccb"
+  },
+  "2024sv": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/06/3e/a9/063ea990ee5b2c3e048087a3abfdff1b5385d72918f00bc40c12c25737dceec4.webp",
+    "reference": "https://www.tcgcollector.com/cards/47224/charizard-mcdonalds-dragon-discovery-2024-001-015",
+    "card": "Charizard (McDonald's Dragon Discovery 2024 001/015)",
+    "crop": [
+      0.1,
+      0.125,
+      0.907,
+      0.458
+    ],
+    "sha256": "30f26e53b6e5aa11a396bd7175880e8bc058a43ab876f2a6a9fad34cfbdc72fa"
+  },
+  "tcgc-set-11594": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/58/1f/7f/581f7f4116cba3a6600d066f40d017ff1c2198f8b9604d2d81f3cca3fd472312.jpg",
+    "reference": "https://www.tcgcollector.com/cards/43841/charizard-pokemon-tcg-classic-charizard-003-034",
+    "card": "tcgc-card-43841 · Charizard",
+    "crop": [
+      0.107,
+      0.13,
+      0.892,
+      0.455
+    ],
+    "sha256": "f1e5937b6d0e42c33bcd08f321e34f937f0e43028ac639807b6616b9614e0945"
+  },
+  "tcgc-set-11595": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/ea/c1/25/eac125c1361b63395cd1d2f8a0b6451ce1873fae2818783be7e2bc3b88b37062.jpg",
+    "reference": "https://www.tcgcollector.com/cards/43807/blastoise-pokemon-tcg-classic-blastoise-003-034",
+    "card": "tcgc-card-43807 · Blastoise",
+    "crop": [
+      0.107,
+      0.13,
+      0.892,
+      0.455
+    ],
+    "sha256": "0e50ebc66bbf5655a70381740ea9a6671a118c521e8d829fef7954adf1650194"
+  },
+  "tcgc-set-11596": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/32/db/f5/32dbf55ee601ad1e4006958be4dc34966873a7c6fc4250208e1671cf74c601bf.jpg",
+    "reference": "https://www.tcgcollector.com/cards/43875/venusaur-pokemon-tcg-classic-venusaur-003-034",
+    "card": "tcgc-card-43875 · Venusaur",
+    "crop": [
+      0.107,
+      0.13,
+      0.892,
+      0.455
+    ],
+    "sha256": "28075d4b4b18d48ba26ee69cf2460b761e6dff1b6f2197b72b36b7927963c2fc"
+  },
+  "30th-c": {
+    "kind": "card-art",
+    "source": "https://static.tcgcollector.com/content/images/3a/f0/6b/3af06b62bfe28e3877929e65207945377fcd398c6d4667d2c8213d394bb9c70f.webp",
+    "reference": "https://www.tcgcollector.com/cards/89700/gengar-30th-celebration-94-102",
+    "card": "30th-c-018 · Gengar 94/102",
+    "crop": [
+      0.105,
+      0.125,
+      0.897,
+      0.443
+    ],
+    "sha256": "32bf42a29b1bba073f3f30237599db7590ddd4c1dfb8d66113b61fede3bc9207"
+  },
+  "swsh10tg": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh10/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh10tg",
+    "parent": "swsh10",
+    "sha256": "6aab8de68251127741c10e8faa9d0fa7e58fa895a322f29dcb5b9457cfb6b3dc"
+  },
+  "swsh9tg": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh9/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh9tg",
+    "parent": "swsh9",
+    "sha256": "4825ef6a8fa2757dc4a890aa6325b9b023d4654b9a4a20d9ec75deb20f540b37"
+  },
+  "cel25cc": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/cel25/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/cel25cc",
+    "parent": "cel25",
+    "sha256": "e225f970d632d37d5b32f6eb40525d1a612ebf193ce1f61ca80f72435b7274a9"
+  },
+  "swsh12.5gg": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh12.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh12.5gg",
+    "parent": "swsh12.5",
+    "sha256": "9bcb03b6ff927d79f004b05c6fb823fc5d2c82521728f6ccd43121009e86058f"
+  },
+  "swsh11tg": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh11/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh11tg",
+    "parent": "swsh11",
+    "sha256": "b7f74baa1e8ddf5c5e16e385156923e103359e01b20a53d5f564821d9a0ed28f"
+  },
+  "swsh4.5sv": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh4.5/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh4.5sv",
+    "parent": "swsh4.5",
+    "sha256": "4cc2663d575ef993863f47dc71b36d9d745fc99cd104421149061fb77197e4be"
+  },
+  "swsh12tg": {
+    "kind": "parent-logo",
+    "source": "https://assets.tcgdex.net/en/swsh/swsh12/logo.webp",
+    "reference": "https://api.tcgdex.net/v2/en/sets/swsh12tg",
+    "parent": "swsh12",
+    "sha256": "cca1b6a43ad71ecd0e7d5f0eee1e0886a8a796e923e2771e5e8ec565da5eed8b"
+  }
+}

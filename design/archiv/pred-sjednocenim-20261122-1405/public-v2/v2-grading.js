@@ -1,0 +1,448 @@
+// P6 · grading: PSA certificate lookup that fills the certificate form, a calculator for whether
+// grading pays off, and the list of saved certificates.
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, toast, money, photo, date } from './ui.js';
+import { gradingCalc, serviceWarnings } from './v2-grading-math.js';
+
+let info = null; // last /v2/grading answer, for live recalculation
+const m = (n) => (n == null || !Number.isFinite(n) ? '—' : money(n, info?.currency || 'CZK', 1000));
+const pctText = (x) => Math.round(x * 100) + ' %';
+const note = (n) => (!n ? '' : typeof n === 'string' ? n : n[state.lang] || n.cs || '');
+const go = (name, q) => {
+  const h = href(name, q);
+  if (location.hash !== h) location.hash = h;
+};
+const errors = {
+  invalid_cert: ['Číslo certifikátu PSA má 5 až 12 číslic.', 'A PSA certificate number has 5 to 12 digits.'],
+  quota_user: ['Dnešní limit ověření pro tvůj účet je vyčerpaný. Zkus to zítra.', 'Your lookups for today are used up. Try again tomorrow.'],
+  quota_total: ['Denní limit ověření PSA pro celou aplikaci je vyčerpaný. Zkus to zítra.', 'The app’s PSA lookups for today are used up. Try again tomorrow.'],
+  psa_unavailable: ['PSA teď neodpovídá. Zkus to později.', 'PSA is not responding. Try again later.'],
+  invalid_token: ['Token vypadá neplatně.', 'The token looks invalid.'],
+  graded_copy: ['Tento tisk ve sbírce nemáš, nebo už mají certifikát všechny jeho kusy.', 'You don’t own this printing, or every copy already has a certificate.'],
+  certificate_exists: ['Tento certifikát už máš uložený.', 'This certificate is already saved.'],
+};
+const say = (err) => (errors[err?.message] ? t(...errors[err.message]) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : ''));
+
+/* ---------- PSA certificate ---------- */
+function tokenBox(psa) {
+  if (!psa.token) return '';
+  const tk = psa.token;
+  return (
+    '<details class="v2-admin"><summary>' +
+    icon('settings', 16) +
+    t('PSA API · nastavení pro admina', 'PSA API · admin settings') +
+    '</summary><p class="fineprint">' +
+    e(
+      t(
+        'Token získáš po přihlášení na psacard.com/publicapi (zdarma 100 dotazů denně). Uloží se jen na server a zpátky se nezobrazí.',
+        'Get a token after signing in at psacard.com/publicapi (free, 100 calls a day). It is stored on the server only and never shown again.',
+      ),
+    ) +
+    '</p>' +
+    (tk.set
+      ? '<p>' +
+        e(t('Nastaveno ', 'Set ') + tk.hint + (tk.source === 'env' ? t(' (proměnná PSA_TOKEN na serveru)', ' (PSA_TOKEN on the server)') : '')) +
+        (tk.source === 'app' ? ' ' + action('v2-psa-token-clear', t('Odebrat', 'Remove'), 'v2-linkbtn') : '') +
+        '</p>'
+      : '') +
+    (tk.source === 'env'
+      ? ''
+      : '<form data-form="v2-psa-token" class="v2-copyline"><input class="input" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="' +
+        e(t('Vlož token PSA', 'Paste the PSA token')) +
+        '" required><button class="btn btn-secondary" type="submit">' +
+        t('Uložit', 'Save') +
+        '</button></form>') +
+    '</details>'
+  );
+}
+function certResult(r) {
+  if (!r) return '';
+  const verify = r.verify ? '<a href="' + e(r.verify) + '" target="_blank" rel="noopener noreferrer">' + t('Ověřit na psacard.com', 'Verify on psacard.com') + icon('external', 12) + '</a>' : '';
+  if (r.error) return '<p class="v2-alert">' + e(say({ message: r.error })) + '</p>';
+  if (r.available === false)
+    return (
+      '<p class="v2-alert">' +
+      e(t('Ověření přes PSA je teď nedostupné.', 'PSA lookup is unavailable right now.')) +
+      ' ' +
+      verify +
+      '</p><p class="fineprint">' +
+      e(t('Certifikát můžeš uložit ručně v detailu karty tlačítkem Certifikát.', 'You can still save the certificate by hand on the card page with the Certificate button.')) +
+      '</p>'
+    );
+  if (!r.found) return '<p class="v2-alert">' + e(t('PSA certifikát ' + r.cert + ' nenašla.', 'PSA has no certificate ' + r.cert + '.')) + ' ' + verify + '</p>';
+  const i = r.info;
+  const label = [i.year, i.brand, i.number ? '#' + i.number : '', i.variety].filter(Boolean).join(' · ');
+  const head =
+    '<div class="v2-cert"><span class="v2-cert-grade"><small>PSA</small><b>' +
+    e(i.grade || '?') +
+    '</b></span><span class="v2-cert-main"><b>' +
+    e(i.subject || t('Bez názvu', 'Untitled')) +
+    '</b><small>' +
+    e(label) +
+    '</small><small>' +
+    e(
+      [
+        i.gradeText,
+        i.population != null ? t('populace známky ', 'population ') + f(i.population) : '',
+        i.populationHigher != null ? t('vyšší ', 'higher ') + f(i.populationHigher) : '',
+        r.cached && r.fetched ? t('uloženo ', 'cached ') + date(r.fetched.slice(0, 10)) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ) +
+    '</small>' +
+    verify +
+    '</span></div>';
+  if (r.saved) return head + '<p class="v2-ok">' + icon('check', 16) + t('Tento certifikát už máš ve sbírce.', 'This certificate is already in your collection.') + '</p>';
+  if (!r.candidates.length)
+    return (
+      head +
+      '<p class="fineprint">' +
+      e(t('Kartu jsme v katalogu nenašli. Japonské a starší karty katalog zatím nemá všechny.', 'We could not find the card in the catalogue; it does not have every Japanese or older card yet.')) +
+      '</p>'
+    );
+  const first = r.candidates[0];
+  return (
+    head +
+    '<form data-form="v2-psa-save" class="v2-cert-pick"><input type="hidden" name="certificate" value="' +
+    e(r.cert) +
+    '"><input type="hidden" name="grade" value="' +
+    e(i.grade || '') +
+    '"><p class="field-label">' +
+    t('Ke kterému tisku certifikát patří?', 'Which printing is it?') +
+    '</p>' +
+    r.candidates
+      .map(
+        (c) =>
+          '<div class="v2-cand"><span class="row-thumb">' +
+          photo(c) +
+          '</span><span class="row-main"><span class="row-title">' +
+          anchor('card', { id: c.id }, e(c.name)) +
+          ' <small class="muted">' +
+          e(c.code + ' ' + c.number) +
+          '</small></span><span class="row-sub">' +
+          e(c.set_name + (c.released ? ' · ' + c.released.slice(0, 4) : '')) +
+          '</span><span class="v2-tags">' +
+          c.printings
+            .map(
+              (p) =>
+                '<label class="choice"><input type="radio" name="printing" value="' +
+                e(p.id) +
+                '"' +
+                (c === first && p.id === c.suggested ? ' checked' : '') +
+                ' required><span>' +
+                e([p.variant, p.edition].filter(Boolean).join(' · ')) +
+                (p.owned ? ' · ' + t('máš ', 'own ') + p.owned : '') +
+                '</span></label>',
+            )
+            .join('') +
+          '</span></span></div>',
+      )
+      .join('') +
+    '<div class="v2-actions"><button class="btn btn-primary" type="submit">' +
+    icon('award', 18) +
+    '<span>' +
+    t('Uložit certifikát PSA ', 'Save PSA certificate ') +
+    e(i.grade || '') +
+    '</span></button></div><p class="fineprint">' +
+    e(t('Certifikát jde uložit jen k tisku, který máš ve sbírce.', 'A certificate can only be saved to a printing you own.')) +
+    '</p></form>'
+  );
+}
+function psaPanel(psa, look, q) {
+  return (
+    '<section class="panel v2-psa"><div class="panel-head"><h2>' +
+    icon('award', 18) +
+    t('Ověřit certifikát PSA', 'Look up a PSA certificate') +
+    '</h2></div><form data-form="v2-psa" class="v2-copyline"><input class="input" name="cert" inputmode="numeric" autocomplete="off" pattern="[0-9 ]{5,14}" placeholder="' +
+    e(t('Číslo certifikátu, např. 12345678', 'Certificate number, e.g. 12345678')) +
+    '" value="' +
+    e(q.cert || '') +
+    '" required><button class="btn btn-primary" type="submit">' +
+    t('Ověřit', 'Look up') +
+    '</button></form><p class="fineprint">' +
+    e(
+      psa.available
+        ? t('Dnes ti zbývá ' + psa.quota.left + ' z ' + psa.limits.user + ' ověření. Už ověřené certifikáty se limitu nepočítají.', psa.quota.left + ' of ' + psa.limits.user + ' lookups left today. Certificates looked up before don’t count.')
+        : t('Ověření přes PSA API není nastavené. Číslo si můžeš ověřit na psacard.com a certifikát uložit ručně.', 'PSA API lookup is not set up. You can verify the number on psacard.com and save the certificate by hand.'),
+    ) +
+    '</p>' +
+    certResult(look) +
+    tokenBox(psa) +
+    '</section>'
+  );
+}
+
+/* ---------- Calculator ---------- */
+function services() {
+  return info.services;
+}
+function calcPanel(q) {
+  const card = info.card;
+  const pick = card ? card.printings.find((p) => p.owned && p.value != null) || card.printings.find((p) => p.value != null) || card.printings[0] : null;
+  const svc = services()[0];
+  const groups = [...new Set(services().map((s) => s.company))];
+  return (
+    '<section class="panel v2-calc" id="calc"><div class="panel-head"><h2>' +
+    icon('up', 18) +
+    t('Vyplatí se grading?', 'Is grading worth it?') +
+    '</h2></div>' +
+    (card
+      ? '<div class="v2-cand v2-calc-card"><span class="row-thumb">' +
+        photo(card) +
+        '</span><span class="row-main"><span class="row-title">' +
+        anchor('card', { id: card.id }, e(card.name)) +
+        ' <small class="muted">' +
+        e(card.code + ' ' + card.number) +
+        '</small></span><span class="row-sub">' +
+        e(card.set_name) +
+        '</span></span></div>'
+      : '<p class="fineprint">' +
+        e(t('Tip: otevři kalkulačku z detailu karty (tlačítko Grading) a tržní cena se doplní sama.', 'Tip: open the calculator from a card page (Grading button) and the market price fills in.')) +
+        '</p>') +
+    '<form data-form="v2-calc" class="v2-calc-form">' +
+    (card
+      ? '<label class="field"><span class="field-label">' +
+        t('Tisk', 'Printing') +
+        '</span><select class="input" name="printing">' +
+        card.printings
+          .map(
+            (p) =>
+              '<option value="' +
+              e(p.id) +
+              '"' +
+              (p === pick ? ' selected' : '') +
+              '>' +
+              e([p.variant, p.edition].filter(Boolean).join(' · ') + (p.value != null ? ' · ' + money(p.value, info.currency) : '') + (p.owned ? ' · ' + t('máš ', 'own ') + p.owned : '')) +
+              '</option>',
+          )
+          .join('') +
+        '</select></label>'
+      : '') +
+    '<div class="v2-pair">' +
+    num('raw', t('Cena bez gradingu', 'Raw value'), pick?.value ?? '', t('tržní reference', 'market reference')) +
+    '<label class="field"><span class="field-label">' +
+    t('Služba', 'Service') +
+    '</span><select class="input" name="service">' +
+    groups
+      .map(
+        (g) =>
+          '<optgroup label="' +
+          e(g) +
+          '">' +
+          services()
+            .filter((s) => s.company === g)
+            .map((s) => '<option value="' + s.id + '"' + (s === svc ? ' selected' : '') + '>' + e(s.company + ' · ' + s.tier + ' · ' + money(s.value, info.currency)) + '</option>')
+            .join('') +
+          '</optgroup>',
+      )
+      .join('') +
+    '</select></label>' +
+    num('cards', t('Karet v zásilce', 'Cards in the order'), 1) +
+    num('shipping', t('Doprava a pojištění za zásilku', 'Shipping & insurance per order'), svc?.shippingValue ?? '') +
+    num('p10', t('Šance na 10 (%)', 'Chance of a 10 (%)'), 30, t('podle stavu karty', 'depends on condition')) +
+    num('v10', t('Cena v 10', 'Value as a 10'), '', t('z prodaných aukcí', 'from sold listings')) +
+    num('v9', t('Cena, když nevyjde 10', 'Value if not a 10'), '', t('prázdné = jako bez gradingu', 'empty = same as raw')) +
+    '</div></form><div class="v2-calc-result" aria-live="polite"></div></section>'
+  );
+}
+const num = (name, caption, value, hint = '') =>
+  '<label class="field"><span class="field-label">' +
+  e(caption) +
+  '</span><input class="input" name="' +
+  name +
+  '" type="number" inputmode="decimal" min="0" step="any" value="' +
+  e(value) +
+  '">' +
+  (hint ? '<small class="field-hint">' + e(hint) + '</small>' : '') +
+  '</label>';
+
+function result(form) {
+  const b = Object.fromEntries(new FormData(form));
+  const s = services().find((x) => x.id === b.service) || services()[0];
+  if (!s) return '';
+  const raw = Number(b.raw);
+  if (!(raw >= 0) || b.raw === '') return '<p class="muted">' + t('Zadej cenu karty bez gradingu.', 'Enter the raw value of the card.') + '</p>';
+  const r = gradingCalc({ raw, fee: s.value, shipping: b.shipping === '' ? 0 : Number(b.shipping), cards: b.cards, p10: Number(b.p10) / 100, v10: b.v10 === '' ? null : Number(b.v10), v9: b.v9 === '' ? null : Number(b.v9) });
+  const warn = serviceWarnings(s, { v10: b.v10, raw, cards: b.cards })
+    .map(
+      (w) =>
+        '<li>' +
+        e(
+          {
+            over_max: t('Hodnota karty přesahuje limit úrovně ' + s.tier + ' (' + m(s.max) + '). Zvol vyšší úroveň.', 'The card is worth more than the ' + s.tier + ' limit (' + m(s.max) + '). Choose a higher tier.'),
+            min_cards: t('Tato služba chce aspoň ' + s.min_cards + ' karet v zásilce.', 'This service needs at least ' + s.min_cards + ' cards per order.'),
+            shipping_unknown: t('Cenu dopravy a pojištění doplň sám, ' + s.company + ' ji pro EU nezveřejňuje.', 'Add shipping and insurance yourself; ' + s.company + ' does not publish it for the EU.'),
+          }[w],
+        ) +
+        '</li>',
+    )
+    .join('');
+  const verdict = r.verdict
+    ? '<span class="chip ' + { yes: 'ok', close: 'warn', no: '' }[r.verdict] + ' v2-verdict">' + { yes: t('Vyplatí se', 'Worth it'), close: t('Na hraně', 'Borderline'), no: t('Nevyplatí se', 'Not worth it') }[r.verdict] + '</span>'
+    : '';
+  const ten = s.company + ' 10';
+  return (
+    '<div class="v2-calc-out"><div class="v2-calc-stat"><small>' +
+    t('Grading na kartu', 'Grading per card') +
+    '</small><b>' +
+    m(r.cost) +
+    '</b><small>' +
+    e(note(s.turnaround)) +
+    '</small></div><div class="v2-calc-stat"><small>' +
+    t('Musí se prodat v ', 'Must sell as ') +
+    e(ten) +
+    t(' aspoň za', ' for at least') +
+    '</small><b>' +
+    m(r.needV10) +
+    '</b><small>' +
+    t('při šanci ', 'at a ') +
+    e(b.p10 || 0) +
+    t(' % na 10', ' % chance of a 10') +
+    '</small></div>' +
+    (r.expected != null
+      ? '<div class="v2-calc-stat"><small>' +
+        t('Očekávaný zisk proti prodeji bez gradingu', 'Expected gain over selling raw') +
+        '</small><b class="v2-pl ' +
+        (r.profit > 0 ? 'up' : r.profit < 0 ? 'down' : '') +
+        '">' +
+        (r.profit > 0 ? '+' : '') +
+        m(r.profit) +
+        '</b><small>' +
+        (r.needP10 != null ? t('potřebná šance na 10: ', 'needed chance of a 10: ') + pctText(r.needP10) : '') +
+        '</small></div>'
+      : '<div class="v2-calc-stat"><small>' + t('Doplň cenu v 10', 'Add the value as a 10') + '</small><b>—</b><small>' + t('pak spočítáme zisk', 'to see the expected gain') + '</small></div>') +
+    '</div>' +
+    verdict +
+    (warn ? '<ul class="v2-warn">' + warn + '</ul>' : '') +
+    '<p class="fineprint">' +
+    e(
+      s.company +
+        ' ' +
+        s.tier +
+        ' · ' +
+        (s.office || '') +
+        ' · ' +
+        (s.status === 'official' ? t('ceník společnosti', 'company price list') : t('ceník z přehledů, ověř před odesláním', 'price from comparison sites, check before sending')) +
+        ' · ' +
+        t('ověřeno ', 'checked ') +
+        info.checked +
+        (s.currency === 'GBP' && info.gbp ? ' · GBP ' + t('kurzem ČNB ', 'at ČNB rate ') + info.gbp.rate + ' (' + info.gbp.date + ')' : '') +
+        (note(s.note) ? ' · ' + note(s.note) : '') +
+        (s.shipping ? ' · ' + t('doprava: ', 'shipping: ') + note(s.shipping.note) : ''),
+    ) +
+    ' ' +
+    s.sources.map((u) => '<a href="' + e(u) + '" target="_blank" rel="noopener noreferrer">' + e(new URL(u).hostname.replace(/^www\./, '')) + '</a>').join(' · ') +
+    '</p>'
+  );
+}
+function refresh(form) {
+  const out = form.closest('.v2-calc')?.querySelector('.v2-calc-result');
+  if (out) out.innerHTML = result(form);
+}
+
+/* ---------- Saved certificates ---------- */
+function gradesPanel(grades) {
+  return (
+    '<section class="panel"><div class="panel-head"><h2>' +
+    icon('award', 18) +
+    t('Moje certifikáty', 'My certificates') +
+    '</h2></div>' +
+    (grades.length
+      ? '<div class="list">' +
+        grades
+          .map(
+            (g) =>
+              '<div class="row"><span class="row-icon v2-phase">' +
+              e(g.grade) +
+              '</span><span class="row-main"><span class="row-title">' +
+              anchor('card', { id: g.card_id }, e(g.name)) +
+              '</span><span class="row-sub">' +
+              e([g.company + ' ' + g.grade, g.variant, '#' + g.certificate].filter(Boolean).join(' · ')) +
+              '</span></span><span class="row-end">' +
+              (g.company.toUpperCase() === 'PSA'
+                ? '<a href="https://www.psacard.com/cert/' + e(encodeURIComponent(g.certificate)) + '" target="_blank" rel="noopener noreferrer">psacard.com' + icon('external', 12) + '</a>'
+                : '') +
+              '</span></div>',
+          )
+          .join('') +
+        '</div>'
+      : '<p class="muted">' + e(t('Zatím žádné. Ověř certifikát PSA výše, nebo ho ulož v detailu karty.', 'None yet. Look up a PSA certificate above or save one on a card page.')) + '</p>')
+  );
+}
+
+export async function gradingView(q) {
+  const currency = state.lang === 'en' ? 'EUR' : 'CZK';
+  const [data, psa, grades] = await Promise.all([
+    api('v2/grading?' + new URLSearchParams({ currency, ...(q.card ? { card: q.card } : {}) })),
+    api('v2/psa-status'),
+    api('grades').catch(() => []),
+  ]);
+  info = data;
+  const look = q.cert ? await api('v2/psa-cert?cert=' + encodeURIComponent(q.cert)).catch((err) => ({ error: err.message })) : null;
+  return (
+    pageHead({
+      eyebrow: 'V2',
+      title: t('Grading', 'Grading'),
+      sub: e(
+        t(
+          'Ověř certifikát PSA a ulož ho ke kartě. Spočítej, jestli se grading vyplatí, s ceníky PSA, CGC, PCA a ACE pro odeslání z ČR.',
+          'Look up a PSA certificate and save it to the card. Work out whether grading pays off, with PSA, CGC, PCA and ACE prices for sending from Czechia.',
+        ),
+      ),
+    }) +
+    psaPanel(psa, look, q) +
+    calcPanel(q) +
+    gradesPanel(grades)
+  );
+}
+export function mountGrading(main) {
+  const form = main.querySelector('form[data-form="v2-calc"]');
+  if (!form) return;
+  refresh(form);
+  form.addEventListener('input', () => refresh(form));
+}
+
+export const gradingActions = {
+  'v2-psa-token-clear': async (_btn, app) => {
+    await api('v2/psa-token', { token: '' });
+    toast(t('Token odebrán', 'Token removed'));
+    await app.refresh();
+  },
+};
+export const gradingForms = {
+  'v2-calc': () => {}, // recalculates live; Enter must not submit anywhere
+  'v2-psa': (b) => go('v2-grading', { ...Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), cert: String(b.cert || '').replace(/\s+/g, '') }),
+  'v2-psa-save': async (b, _form, app) => {
+    try {
+      await api('grade', { printing: b.printing, company: 'PSA', grade: b.grade, certificate: b.certificate, photo: '', mime: '' });
+      toast(t('Certifikát uložen', 'Certificate saved'));
+      await app.refresh();
+    } catch (err) {
+      toast(say(err));
+    }
+  },
+  'v2-psa-token': async (b, form, app) => {
+    try {
+      await api('v2/psa-token', { token: b.token });
+      form.reset();
+      toast(t('Token uložen', 'Token saved'));
+      await app.refresh();
+    } catch (err) {
+      toast(say(err));
+    }
+  },
+};
+export function gradingChange(el) {
+  const form = el.closest('form[data-form="v2-calc"]');
+  if (!form) return false;
+  if (el.name === 'printing') {
+    const p = info?.card?.printings.find((x) => x.id === el.value);
+    form.elements.raw.value = p?.value ?? '';
+  }
+  if (el.name === 'service') {
+    const s = services().find((x) => x.id === el.value);
+    form.elements.shipping.value = s?.shippingValue ?? '';
+  }
+  refresh(form);
+  return true;
+}

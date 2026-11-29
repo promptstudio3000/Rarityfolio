@@ -1,0 +1,672 @@
+// Versioned, additive schema steps applied after schema.sql (PRAGMA user_version).
+//
+// Rules, because a release rollback switches code but keeps the database:
+// - only CREATE TABLE/INDEX/VIEW/TRIGGER ... IF NOT EXISTS;
+// - never DROP, RENAME or add columns to tables written with positional INSERTs
+//   (holdings, cards, printings, sets, listings, pack_pulls, products, ops, notes,
+//   portfolio_snapshots…); store new facts in side tables;
+// - ADD COLUMN only on `users`, guarded by a table_info check;
+// - triggers never RAISE, so older code keeps writing successfully.
+// Large reference data (species, calendar, other languages) is loaded by seed-style
+// loaders with a version fingerprint in `meta`, not by migrations.
+export const migrations = [
+  {
+    v: 1,
+    name: 'v2-baseline',
+    up() {},
+  },
+  {
+    // P1: optional details for individual physical copies. holdings.qty stays the source of
+    // truth for counts; active copies never exceed it (triggers cover every V1 write path).
+    v: 2,
+    name: 'v2-copies',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS copies(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          printing_id TEXT NOT NULL REFERENCES printings,
+          album_id INTEGER NOT NULL,
+          condition TEXT CHECK(condition IN ('MT','NM','EX','GD','LP','PL','PO')),
+          lang TEXT CHECK(lang IS NULL OR length(lang) BETWEEN 2 AND 8),
+          price_amount REAL CHECK(price_amount IS NULL OR price_amount>=0),
+          price_currency TEXT CHECK(price_currency IN ('CZK','EUR','USD')),
+          acquired TEXT CHECK(acquired IS NULL OR acquired GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+          origin TEXT CHECK(origin IN ('shop','pack','trade','gift','other')),
+          origin_note TEXT,
+          note TEXT,
+          grade_id INTEGER UNIQUE REFERENCES grades(id) ON DELETE SET NULL,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          removed TEXT,
+          removed_reason TEXT,
+          CHECK((price_amount IS NULL)=(price_currency IS NULL))
+        );
+        CREATE INDEX IF NOT EXISTS copies_holding ON copies(user_id,printing_id,album_id) WHERE removed IS NULL;
+        CREATE INDEX IF NOT EXISTS copies_user ON copies(user_id,removed);
+        CREATE TABLE IF NOT EXISTS copy_photos(
+          copy_id INTEGER PRIMARY KEY REFERENCES copies(id) ON DELETE CASCADE,
+          mime TEXT NOT NULL,
+          bytes BLOB NOT NULL
+        );
+        -- A lower quantity retires the least described copies first; graded copies last.
+        CREATE TRIGGER IF NOT EXISTS copies_trim AFTER UPDATE OF qty ON holdings
+        WHEN NEW.qty < OLD.qty BEGIN
+          UPDATE copies SET removed=CURRENT_TIMESTAMP, removed_reason='quantity'
+          WHERE id IN (
+            SELECT id FROM copies
+            WHERE user_id=NEW.user_id AND printing_id=NEW.printing_id AND album_id=NEW.album_id AND removed IS NULL
+            ORDER BY grade_id IS NOT NULL,
+              (price_amount IS NOT NULL)+(condition IS NOT NULL)+(acquired IS NOT NULL)+(origin IS NOT NULL)+(note IS NOT NULL),
+              id DESC
+            LIMIT max(0, (SELECT count(*) FROM copies
+              WHERE user_id=NEW.user_id AND printing_id=NEW.printing_id AND album_id=NEW.album_id AND removed IS NULL) - NEW.qty)
+          );
+        END;
+        CREATE TRIGGER IF NOT EXISTS copies_drop AFTER DELETE ON holdings BEGIN
+          UPDATE copies SET removed=CURRENT_TIMESTAMP, removed_reason='quantity'
+          WHERE user_id=OLD.user_id AND printing_id=OLD.printing_id AND album_id=OLD.album_id AND removed IS NULL;
+        END;
+        -- Collectors can report a printing the catalogue is missing; an admin verifies it.
+        CREATE TABLE IF NOT EXISTS printing_requests(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          card_id TEXT NOT NULL REFERENCES cards,
+          variant TEXT NOT NULL,
+          edition TEXT NOT NULL DEFAULT '',
+          lang TEXT NOT NULL DEFAULT 'en',
+          evidence TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '',
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','accepted','rejected')),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          resolved TEXT
+        );
+        CREATE INDEX IF NOT EXISTS printing_requests_state ON printing_requests(state,id);
+      `);
+    },
+  },
+  {
+    // P2: collection goals and CSV imports with a reviewable preview.
+    v: 3,
+    name: 'v2-goals-imports',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS goals(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          name TEXT NOT NULL,
+          set_id TEXT NOT NULL REFERENCES sets,
+          mode TEXT NOT NULL CHECK(mode IN ('base','cards','master','custom')),
+          variants TEXT NOT NULL DEFAULT '[]',
+          album_id INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS goals_user ON goals(user_id);
+        CREATE TABLE IF NOT EXISTS user_imports(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          format TEXT NOT NULL,
+          filename TEXT NOT NULL DEFAULT '',
+          columns TEXT NOT NULL DEFAULT '{}',
+          header TEXT NOT NULL DEFAULT '[]',
+          state TEXT NOT NULL DEFAULT 'preview' CHECK(state IN ('preview','committed','cancelled')),
+          album_id INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          committed TEXT,
+          report TEXT
+        );
+        CREATE INDEX IF NOT EXISTS user_imports_user ON user_imports(user_id,state);
+        CREATE TABLE IF NOT EXISTS user_import_rows(
+          import_id INTEGER NOT NULL REFERENCES user_imports(id) ON DELETE CASCADE,
+          n INTEGER NOT NULL,
+          raw TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('matched','ambiguous','unmatched','skipped')),
+          reason TEXT NOT NULL DEFAULT '',
+          printing_id TEXT REFERENCES printings,
+          candidates TEXT NOT NULL DEFAULT '[]',
+          qty INTEGER NOT NULL DEFAULT 1,
+          PRIMARY KEY(import_id,n)
+        );
+      `);
+    },
+  },
+  {
+    // P3: sealed products owned by a collector, with purchase price; opening only counts down.
+    v: 4,
+    name: 'v2-sealed',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS sealed_items(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          product_id TEXT NOT NULL REFERENCES products,
+          qty INTEGER NOT NULL CHECK(qty BETWEEN 0 AND 9999),
+          opened INTEGER NOT NULL DEFAULT 0 CHECK(opened>=0),
+          price_amount REAL CHECK(price_amount IS NULL OR price_amount>=0),
+          price_currency TEXT CHECK(price_currency IN ('CZK','EUR','USD')),
+          acquired TEXT,
+          note TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CHECK((price_amount IS NULL)=(price_currency IS NULL))
+        );
+        CREATE INDEX IF NOT EXISTS sealed_items_user ON sealed_items(user_id);
+      `);
+    },
+  },
+  {
+    // P5: Web Push subscriptions (one row per browser/device) and a log that makes every
+    // notification go out once, whichever process or release sends it.
+    v: 5,
+    name: 'v2-push',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS push_subscriptions(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          topics TEXT NOT NULL DEFAULT '[]',
+          lang TEXT NOT NULL DEFAULT 'cs' CHECK(lang IN ('cs','en')),
+          subject TEXT NOT NULL,
+          agent TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          last_ok TEXT,
+          failures INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions(user_id);
+        CREATE TABLE IF NOT EXISTS push_log(
+          user_id INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          ref TEXT NOT NULL,
+          stamp TEXT NOT NULL,
+          sent TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          delivered INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(user_id,kind,ref,stamp)
+        );
+        CREATE INDEX IF NOT EXISTS push_log_sent ON push_log(sent);
+      `);
+    },
+  },
+  {
+    // P6: PSA certificate lookups (cached, so a certificate costs one API call) and daily
+    // quotas for external APIs with a hard limit.
+    v: 6,
+    name: 'v2-grading',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS psa_certs(
+          cert TEXT PRIMARY KEY,
+          status TEXT NOT NULL CHECK(status IN ('ok','not_found')),
+          data TEXT,
+          fetched TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS api_quota(
+          day TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(day,scope)
+        );
+      `);
+    },
+  },
+  {
+    // P8: many-for-many trades settled in CZK, reviews after completion, trading region and
+    // public binder showcase. Cards move only when both sides confirm the handover; until
+    // then the giving side's cards are reserved (market.mjs available() subtracts them).
+    v: 7,
+    name: 'v2-trades',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS trade2(
+          id INTEGER PRIMARY KEY,
+          a_user INTEGER NOT NULL REFERENCES users,
+          b_user INTEGER NOT NULL REFERENCES users,
+          state TEXT NOT NULL DEFAULT 'proposed'
+            CHECK(state IN ('proposed','accepted','completed','declined','cancelled','countered')),
+          parent_id INTEGER REFERENCES trade2(id),
+          cash_czk INTEGER NOT NULL DEFAULT 0, -- agreed top-up, recorded only: >0 a pays b, <0 b pays a
+          note TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          accepted TEXT,
+          a_done TEXT,
+          b_done TEXT,
+          completed TEXT,
+          closed_by INTEGER,
+          CHECK(a_user<>b_user)
+        );
+        CREATE INDEX IF NOT EXISTS trade2_a ON trade2(a_user,state);
+        CREATE INDEX IF NOT EXISTS trade2_b ON trade2(b_user,state);
+        CREATE TABLE IF NOT EXISTS trade2_items(
+          trade_id INTEGER NOT NULL REFERENCES trade2(id),
+          side TEXT NOT NULL CHECK(side IN ('a','b')),
+          printing_id TEXT NOT NULL REFERENCES printings,
+          qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 999),
+          condition TEXT CHECK(condition IS NULL OR condition IN ('MT','NM','EX','GD','LP','PL','PO')),
+          value_czk REAL,
+          PRIMARY KEY(trade_id,side,printing_id)
+        );
+        CREATE INDEX IF NOT EXISTS trade2_items_print ON trade2_items(printing_id);
+        CREATE TABLE IF NOT EXISTS trade_reviews(
+          trade_id INTEGER NOT NULL REFERENCES trade2(id),
+          author INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+          comment TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(trade_id,author)
+        );
+        CREATE INDEX IF NOT EXISTS trade_reviews_subject ON trade_reviews(subject);
+        CREATE TABLE IF NOT EXISTS user_regions(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          region TEXT NOT NULL,
+          meetup INTEGER NOT NULL DEFAULT 1,
+          post INTEGER NOT NULL DEFAULT 1,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        -- Deleting an album (server/albums.mjs) removes it from the showcase automatically.
+        CREATE TABLE IF NOT EXISTS album_showcase(
+          album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
+  {
+    // P10: Japanese cards collected in V2. The Japanese catalogue is a separate read-only file
+    // (data/jp-catalog.json.gz); nothing Japanese enters sets/cards/printings, so V1 never
+    // shows it.
+    v: 8,
+    name: 'v2-japanese',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS jp_holdings(
+          user_id INTEGER NOT NULL REFERENCES users,
+          card_id TEXT NOT NULL,
+          variant TEXT NOT NULL CHECK(variant IN ('normal','holo','reverse','firstEdition')),
+          qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 999),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id,card_id,variant)
+        );
+      `);
+    },
+  },
+  {
+    // P7: pull statistics. Packs opened in V1 (opened_packs/pack_pulls) get V2 metadata: which
+    // set or product they came from and whether the whole pack was logged. Only complete packs
+    // of collectors who agreed to share count in community statistics.
+    v: 9,
+    name: 'v2-pack-stats',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS pack_meta(
+          pack_id INTEGER PRIMARY KEY REFERENCES opened_packs(id),
+          user_id INTEGER NOT NULL REFERENCES users,
+          set_id TEXT REFERENCES sets(id),
+          product_id TEXT REFERENCES products(id),
+          complete INTEGER NOT NULL DEFAULT 0 CHECK(complete IN (0,1)),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS pack_meta_set ON pack_meta(set_id,complete);
+        CREATE TABLE IF NOT EXISTS stats_consent(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          packs INTEGER NOT NULL DEFAULT 0 CHECK(packs IN (0,1)),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
+  {
+    // Public collector profile at /u/<handle> (server/v2/profile.mjs): a short bio, the year the
+    // member started collecting and which sections others see. No row = the defaults in
+    // profile.mjs. Profile settings, like user_regions, are not collection data (no journal).
+    v: 10,
+    name: 'v2-collector-profile',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user_profiles(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          bio TEXT CHECK(bio IS NULL OR length(bio)<=200),
+          since_year INTEGER CHECK(since_year IS NULL OR since_year BETWEEN 1996 AND 2100),
+          show_stats INTEGER NOT NULL DEFAULT 1 CHECK(show_stats IN (0,1)),
+          show_top INTEGER NOT NULL DEFAULT 1 CHECK(show_top IN (0,1)),
+          show_value INTEGER NOT NULL DEFAULT 0 CHECK(show_value IN (0,1)),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
+  {
+    // AI grading G1 (design/GRADING-AI.md, server/v2/grade-reports.mjs): saved centering
+    // measurements with the rectified front and back. The columns for the later phases (AI
+    // findings, score, retake requests, batches, the real certificate) stay empty until then.
+    // Measurements are not collection data (no journal).
+    v: 11,
+    name: 'grade-reports',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS grade_reports(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          printing_id TEXT REFERENCES printings,
+          card_id TEXT REFERENCES cards,
+          copy_id INTEGER,
+          batch_id INTEGER,
+          status TEXT NOT NULL DEFAULT 'measured'
+            CHECK(status IN ('draft','measured','queued','ai_running','needs_photos','done','failed')),
+          centering TEXT CHECK(centering IS NULL OR length(centering)<=40000),
+          metrics TEXT,
+          ai TEXT,
+          score TEXT,
+          requests TEXT,
+          standards TEXT NOT NULL,
+          grade_id INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS grade_reports_user ON grade_reports(user_id,updated);
+        CREATE TABLE IF NOT EXISTS grade_photos(
+          id INTEGER PRIMARY KEY,
+          report_id INTEGER NOT NULL REFERENCES grade_reports(id),
+          kind TEXT NOT NULL CHECK(kind IN ('front','back','front_tilt_h','front_tilt_v','back_tilt','detail')),
+          mime TEXT NOT NULL,
+          bytes BLOB NOT NULL,
+          quality TEXT,
+          keep INTEGER NOT NULL DEFAULT 1 CHECK(keep IN (0,1)),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS grade_photos_report ON grade_photos(report_id,kind);
+      `);
+    },
+  },  {
+    // Public profile showcase (server/v2/profile.mjs): the up to five cards the owner chose to
+    // show. No row = the five most valuable copies; '[]' = the owner chose to show none.
+    // Profile settings, not collection data (no journal).
+    v: 12,
+    name: 'v2-profile-highlights',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS profile_highlights(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          cards TEXT NOT NULL CHECK(json_valid(cards) AND json_type(cards)='array'),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
+  {
+    // AI grading G3 + G6 (server/v2/grade-ai.mjs): the queue of AI evaluations, their input
+    // images (deleted once the job is done) and batches of cards graded together. The
+    // findings and the score land in grade_reports.ai / .score (v11). Not collection data.
+    v: 13,
+    name: 'grade-ai-jobs',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS grade_ai_jobs(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          report_id INTEGER NOT NULL REFERENCES grade_reports(id),
+          batch_id INTEGER,
+          status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','done','failed')),
+          error TEXT,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          charged INTEGER NOT NULL DEFAULT 1 CHECK(charged IN (0,1)),
+          metrics TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          started TEXT,
+          finished TEXT
+        );
+        CREATE INDEX IF NOT EXISTS grade_ai_jobs_status ON grade_ai_jobs(status,id);
+        CREATE INDEX IF NOT EXISTS grade_ai_jobs_report ON grade_ai_jobs(report_id,id);
+        CREATE TABLE IF NOT EXISTS grade_ai_inputs(
+          job_id INTEGER NOT NULL REFERENCES grade_ai_jobs(id),
+          kind TEXT NOT NULL,
+          mime TEXT NOT NULL,
+          bytes BLOB NOT NULL,
+          PRIMARY KEY(job_id,kind)
+        );
+        CREATE TABLE IF NOT EXISTS grade_batches(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          title TEXT CHECK(title IS NULL OR length(title)<=120),
+          source TEXT CHECK(source IS NULL OR length(source)<=200),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS grade_batches_user ON grade_batches(user_id,id);
+      `);
+    },
+  },
+  {
+    // AI grading · proof video (server/v2/grade-video.mjs): one short clip per report of the
+    // card lying on a table while the camera circles it, so an estimate is easier to trust.
+    // Deleted with its report. Not collection data (no journal).
+    v: 14,
+    name: 'grade-videos',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS grade_videos(
+          report_id INTEGER PRIMARY KEY REFERENCES grade_reports(id),
+          user_id INTEGER NOT NULL REFERENCES users,
+          mime TEXT NOT NULL CHECK(mime IN ('video/webm','video/mp4')),
+          bytes BLOB NOT NULL,
+          duration REAL,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
+  {
+    // Market by place (server/v2/market-geo.mjs): continent → country → region → city on top of
+    // the trading region of v7, so offers and collectors can be filtered from the whole world
+    // down to one's own city. Profile settings, not collection data (no journal).
+    v: 15,
+    name: 'market-places',
+    up(db) {
+      const cols = db.prepare('PRAGMA table_info(user_regions)').all().map((c) => c.name);
+      for (const [c, def] of [
+        ['continent', 'TEXT'],
+        ['country', 'TEXT'],
+        ['area', 'TEXT'],
+        ['city', 'TEXT'],
+        ['city_key', 'TEXT'],
+      ])
+        if (!cols.includes(c)) db.exec(`ALTER TABLE user_regions ADD COLUMN ${c} ${def}`);
+      // The old Czech regions become places: kraj → CZ + area, SK → Slovakia, EU → Europe.
+      db.exec(`
+        UPDATE user_regions SET continent='EU', country='CZ', area=region WHERE country IS NULL AND region NOT IN ('SK','EU','WORLD');
+        UPDATE user_regions SET continent='EU', country='SK' WHERE country IS NULL AND region='SK';
+        UPDATE user_regions SET continent='EU' WHERE continent IS NULL AND region='EU';
+        CREATE INDEX IF NOT EXISTS user_regions_place ON user_regions(country,area,city_key);
+      `);
+    },
+  },
+  {
+    // Account recovery code (server/auth.mjs): hashed one-time recovery key so collectors never
+    // lose access if they forget their password.
+    v: 16,
+    name: 'account-recovery',
+    up(db) {
+      addUserColumn(db, 'recovery_hash', 'TEXT');
+    },
+  },
+  {
+    // Multi-card lot & sale shares (server/lots.mjs): public shareable URL /lot/<slug> with
+    // verified card list, conditions, market value and seller's asking price.
+    v: 17,
+    name: 'lot-shares',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS lot_shares(
+          slug TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users,
+          title TEXT NOT NULL,
+          mode TEXT NOT NULL DEFAULT 'sell' CHECK(mode IN ('sell','buyback','trade')),
+          currency TEXT NOT NULL DEFAULT 'CZK',
+          pct INTEGER NOT NULL DEFAULT 100 CHECK(pct BETWEEN 10 AND 200),
+          asking REAL,
+          note TEXT NOT NULL DEFAULT '',
+          items TEXT NOT NULL,
+          photo_path TEXT,
+          views INTEGER NOT NULL DEFAULT 0,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS lot_shares_user ON lot_shares(user_id, created DESC);
+      `);
+    },
+  },
+  {
+    // Real graded slab prices from the official eBay Browse API (server/ebay.mjs) + continental
+    // retail shop registry (server/shops.mjs) grouped by continent (EU / NA / ASIA) and country.
+    v: 18,
+    name: 'ebay-and-continental-shops',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS graded_prices(
+          card_id TEXT NOT NULL,
+          grader TEXT NOT NULL,
+          grade TEXT NOT NULL,
+          currency TEXT NOT NULL,
+          median REAL NOT NULL CHECK(median > 0),
+          low REAL,
+          high REAL,
+          samples INTEGER NOT NULL CHECK(samples > 0),
+          source TEXT NOT NULL,
+          observed TEXT NOT NULL,
+          items TEXT,
+          PRIMARY KEY(card_id, grader, grade)
+        );
+        CREATE INDEX IF NOT EXISTS graded_prices_card ON graded_prices(card_id, grader);
+        CREATE TABLE IF NOT EXISTS retail_shops(
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          continent TEXT NOT NULL CHECK(continent IN ('EU','NA','ASIA','OC')),
+          country TEXT NOT NULL,
+          currency TEXT NOT NULL,
+          feed_url TEXT,
+          feed_kind TEXT NOT NULL DEFAULT 'links',
+          site_url TEXT NOT NULL,
+          search_url TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          last_sync TEXT,
+          last_count INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT
+        );
+        CREATE INDEX IF NOT EXISTS retail_shops_region ON retail_shops(continent, country, enabled);
+        CREATE TABLE IF NOT EXISTS seller_offer_meta(
+          source TEXT PRIMARY KEY,
+          shop_id TEXT REFERENCES retail_shops(id),
+          continent TEXT NOT NULL CHECK(continent IN ('EU','NA','ASIA','OC')),
+          country TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS seller_offer_meta_region ON seller_offer_meta(continent, country);
+      `);
+    },
+  },
+  {
+    // Non-custodial trade protection & escrow state machine (E1 tracking/proofs/disputes +
+    // NEAR USDC / licensed card-escrow rail metadata; Pokelandia never holds user funds).
+    v: 19,
+    name: 'trade-protection-escrow',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS trade_protection(
+          trade_id INTEGER PRIMARY KEY REFERENCES trade2(id) ON DELETE CASCADE,
+          mode TEXT NOT NULL DEFAULT 'direct' CHECK(mode IN ('direct','tracked','escrow_near','escrow_card')),
+          status TEXT NOT NULL DEFAULT 'none' CHECK(status IN ('none','awaiting_deposit','funded','shipped','delivered','released','disputed','refunded')),
+          trade_code TEXT NOT NULL,
+          amount_czk INTEGER NOT NULL DEFAULT 0,
+          amount_eur REAL,
+          asset TEXT NOT NULL DEFAULT 'USDC',
+          escrow_ref TEXT,
+          carrier TEXT,
+          tracking_no TEXT,
+          tracking_url TEXT,
+          packing_note TEXT,
+          shipped_at TEXT,
+          ship_deadline TEXT,
+          inspect_deadline TEXT,
+          dispute_reason TEXT,
+          dispute_by INTEGER,
+          dispute_note TEXT,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS trade_protection_status ON trade_protection(status, updated);
+      `);
+    },
+  },
+  {
+    // Japanese cards join the main catalogue (server/jp-catalogue.mjs loads them from
+    // data/jp-catalog.json.gz into sets/cards/printings with ids "ja-…" and printings.lang='ja').
+    // Side tables only: set_langs flags a set's language, jp_printings maps a printing back to
+    // the TCGdex card + variant that jp_holdings used, jp_merged remembers what was carried from
+    // jp_holdings into holdings. jp_holdings itself stays untouched, so an older release still
+    // reads the collection as it was; scripts/jp-unmerge.mjs writes newer changes back.
+    v: 20,
+    name: 'japanese-in-main-catalogue',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS set_langs(
+          set_id TEXT PRIMARY KEY REFERENCES sets(id),
+          lang TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS set_langs_lang ON set_langs(lang, set_id);
+        CREATE TABLE IF NOT EXISTS jp_printings(
+          printing_id TEXT PRIMARY KEY REFERENCES printings(id),
+          jp_card TEXT NOT NULL,
+          jp_variant TEXT NOT NULL,
+          UNIQUE(jp_card, jp_variant)
+        );
+        CREATE TABLE IF NOT EXISTS jp_merged(
+          user_id INTEGER NOT NULL,
+          card_id TEXT NOT NULL,
+          variant TEXT NOT NULL,
+          qty INTEGER NOT NULL,
+          merged TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, card_id, variant)
+        );
+      `);
+    },
+  },
+];
+
+export function migrate(db, list = migrations) {
+  const version = () => Number(db.prepare('PRAGMA user_version').get().user_version);
+  const latest = list.length ? list[list.length - 1].v : 0;
+  if (version() > latest) {
+    console.warn(`Database schema ${version()} is newer than this release (${latest}); continuing.`);
+    return version();
+  }
+  for (const step of list) {
+    if (!Number.isSafeInteger(step.v) || step.v < 1) throw new Error('invalid migration ' + step.v);
+    if (step.v <= version()) continue;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      // Another process may have applied it while we waited for the write lock.
+      if (step.v > version()) {
+        step.up(db);
+        db.exec('PRAGMA user_version=' + step.v);
+        db.prepare(
+          'INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+        ).run('migration:' + step.v, JSON.stringify({ name: step.name, at: new Date().toISOString() }));
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  return version();
+}
+
+/** Adds a column to `users` only when it is missing (the one table where this is safe). */
+export function addUserColumn(db, column, definition) {
+  if (!/^[a-z_]+$/.test(column)) throw new Error('invalid column');
+  const has = db
+    .prepare('PRAGMA table_info(users)')
+    .all()
+    .some((c) => c.name === column);
+  if (!has) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
+}

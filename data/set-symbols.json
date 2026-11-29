@@ -1,0 +1,1818 @@
+{
+ "version": "8036ce7e0fad70a4",
+ "source": "TCGdex API v2 (field symbol); fallback Pokémon TCG API v2 (images.symbol), matched by name and release date",
+ "catalog": "36e2f1af67b2b37d1bbf3d6eb8211e223caaf352-en-all-42b5d69705",
+ "sets": {
+  "2011bw": {
+   "asset": "/assets/set-symbols/2011bw.png",
+   "source": "https://images.pokemontcg.io/mcd11/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd11",
+   "match": "name+date",
+   "sha256": "786461c22eb0412223d9a3e90fe74e9f28eff59541c23758133325805b7c134e",
+   "bytes": 14623
+  },
+  "2012bw": {
+   "asset": "/assets/set-symbols/2012bw.png",
+   "source": "https://images.pokemontcg.io/mcd12/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd12",
+   "match": "name+date",
+   "sha256": "81ee023ef95a34ec51f39ef6c8220b269ef0b47a957bee215548bac1c4cff734",
+   "bytes": 2300
+  },
+  "2014xy": {
+   "asset": "/assets/set-symbols/2014xy.png",
+   "source": "https://images.pokemontcg.io/mcd14/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd14",
+   "match": "name+date",
+   "sha256": "d337ab9358ae6c320eaebfc9094f5bd3307388d47d52b95fbf46b494590beae0",
+   "bytes": 22798
+  },
+  "2015xy": {
+   "asset": "/assets/set-symbols/2015xy.png",
+   "source": "https://images.pokemontcg.io/mcd15/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd15",
+   "match": "name+date",
+   "sha256": "842460eb10754c84ce7f1ccc135cad95b83e4ecbdb7c0351d51b71040eb3b351",
+   "bytes": 21473
+  },
+  "2016xy": {
+   "asset": "/assets/set-symbols/2016xy.png",
+   "source": "https://images.pokemontcg.io/mcd16/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd16",
+   "match": "name+date",
+   "sha256": "9dfb3712692f585b3b80d6b67cb63b669ae10e12924377add3b2a521b785940b",
+   "bytes": 15070
+  },
+  "2017sm": {
+   "asset": "/assets/set-symbols/2017sm.png",
+   "source": "https://images.pokemontcg.io/mcd17/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd17",
+   "match": "name+date",
+   "sha256": "09a0e4fe50fe4b5952e3f35f1693e74f359698f7e2bfb29b042ffd76df8ca717",
+   "bytes": 1274
+  },
+  "2018sm": {
+   "asset": "/assets/set-symbols/2018sm.png",
+   "source": "https://images.pokemontcg.io/mcd18/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd18",
+   "match": "name+date",
+   "sha256": "5cf45d72896488ff352af6990bb331babde85da70fae441a9fa092d2b17cbbc8",
+   "bytes": 47092
+  },
+  "2019sm": {
+   "asset": "/assets/set-symbols/2019sm.png",
+   "source": "https://images.pokemontcg.io/mcd19/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd19",
+   "match": "name+date",
+   "sha256": "e9c4da66da728bf40acf7f923c208c6b4b76adc262c2e7d5ee4d82157f12f907",
+   "bytes": 1542
+  },
+  "2021swsh": {
+   "asset": "/assets/set-symbols/2021swsh.png",
+   "source": "https://images.pokemontcg.io/mcd21/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd21",
+   "match": "name+date",
+   "sha256": "69dffad0f0c46b2f1e5551a42c4505aa34de6e269450df5f10164e1cb818b654",
+   "bytes": 554
+  },
+  "2022swsh": {
+   "asset": "/assets/set-symbols/2022swsh.png",
+   "source": "https://images.pokemontcg.io/mcd22/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/mcd22",
+   "match": "name+date",
+   "sha256": "f371ab7f19b28225549307e4bfa5e13be83d72de0c85aebf2958a7710734b364",
+   "bytes": 5137
+  },
+  "base1": {
+   "asset": "/assets/set-symbols/base1.png",
+   "source": "https://images.pokemontcg.io/base1/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/base1",
+   "match": "id+date",
+   "sha256": "4f6ed4339ced364f925fe47caa566539f8aee161e480975ec29964c05eee52b3",
+   "bytes": 57977
+  },
+  "base2": {
+   "asset": "/assets/set-symbols/base2.png",
+   "source": "https://assets.tcgdex.net/univ/base/base2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/base2",
+   "sha256": "1e0830910069f8f0a434373488890d48eaaf9a40b7f4cc2e1af9312fa571ea75",
+   "bytes": 3372
+  },
+  "base3": {
+   "asset": "/assets/set-symbols/base3.png",
+   "source": "https://assets.tcgdex.net/univ/base/base3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/base3",
+   "sha256": "7cddb12690e26816b0962c40f0edac236750dfa750bc1783a7e84f17be70a543",
+   "bytes": 3332
+  },
+  "base4": {
+   "asset": "/assets/set-symbols/base4.png",
+   "source": "https://assets.tcgdex.net/univ/base/base4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/base4",
+   "sha256": "1ac9d8c8f3a7324e485d5e03a85a559c6ca914a4f717810a3a1a64da502ea6e3",
+   "bytes": 2844
+  },
+  "base5": {
+   "asset": "/assets/set-symbols/base5.png",
+   "source": "https://assets.tcgdex.net/univ/base/base5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/base5",
+   "sha256": "eab0d2ec7dd31d55d194107fd7cf2226c1dd880219f263e2517c10f981eef1c2",
+   "bytes": 2742
+  },
+  "basep": {
+   "asset": "/assets/set-symbols/basep.png",
+   "source": "https://assets.tcgdex.net/univ/base/basep/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/basep",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "bog": {
+   "asset": "/assets/set-symbols/bog.png",
+   "source": "https://images.pokemontcg.io/bp/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/bp",
+   "match": "name+date",
+   "sha256": "e649ddd2a0aba1d5a7dcc391530479bfc5989cdaa0e89dec79ff2b01ec0b59bc",
+   "bytes": 16798
+  },
+  "bw1": {
+   "asset": "/assets/set-symbols/bw1.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw1",
+   "sha256": "e3bf90922963b2fb742d20206de5cfee56ab467785f638f177d95a732daaf8c5",
+   "bytes": 748
+  },
+  "bw10": {
+   "asset": "/assets/set-symbols/bw10.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw10",
+   "sha256": "2918b1fc0394ef8b1160f6dd3a8d7043a2edb5f051e978089b27e54836cdb71a",
+   "bytes": 19406
+  },
+  "bw11": {
+   "asset": "/assets/set-symbols/bw11.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw11/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw11",
+   "sha256": "b4b96105f3520ffe6909a2735163a9846c9d290173ea6f6b5a6a214e25f6be27",
+   "bytes": 20281
+  },
+  "bw2": {
+   "asset": "/assets/set-symbols/bw2.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw2",
+   "sha256": "7d4e5b3ba53dbd3ac9d127f38c6e6d725fe03600bb474c50dab0cd0d31c37a71",
+   "bytes": 12272
+  },
+  "bw3": {
+   "asset": "/assets/set-symbols/bw3.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw3",
+   "sha256": "2d86050d5a3dac7b2c53844d72b0caaf72ed7214cdaff660b11c931dc7ec95a0",
+   "bytes": 15945
+  },
+  "bw4": {
+   "asset": "/assets/set-symbols/bw4.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw4",
+   "sha256": "ce7fada17c9f3f52745871b2f29bfc8d7cb509821eb40fa6d033b9094d9988b0",
+   "bytes": 13803
+  },
+  "bw5": {
+   "asset": "/assets/set-symbols/bw5.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw5",
+   "sha256": "51386111c8e9d4118e8eb12fea62a9eeb18c3a2ea404a366168c403cfeefa6b7",
+   "bytes": 12726
+  },
+  "bw6": {
+   "asset": "/assets/set-symbols/bw6.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw6",
+   "sha256": "c8498d5127b25431fd851af9aab3a181deccbaf612b47f1b4bb6abb07ec150e7",
+   "bytes": 23105
+  },
+  "bw7": {
+   "asset": "/assets/set-symbols/bw7.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw7",
+   "sha256": "58fd87bbe695f21028997a5b0ca289cf6ba5623ad74d96b68518bce503c3b943",
+   "bytes": 16192
+  },
+  "bw8": {
+   "asset": "/assets/set-symbols/bw8.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw8",
+   "sha256": "5c01c1b6a00f0f5706ab2db788732c5f5896fa58d6a6733085f94ca5d4e761a1",
+   "bytes": 23667
+  },
+  "bw9": {
+   "asset": "/assets/set-symbols/bw9.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bw9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bw9",
+   "sha256": "e9d959b3cc9b2b2a27bfedc67cb9f10e16b323e6bf7dfdb2189d232385b58e47",
+   "bytes": 17335
+  },
+  "bwp": {
+   "asset": "/assets/set-symbols/bwp.png",
+   "source": "https://assets.tcgdex.net/univ/bw/bwp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/bwp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "cel25": {
+   "asset": "/assets/set-symbols/cel25.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/cel25/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/cel25",
+   "sha256": "98357211faf93b2b0d76ef93a3c7f9ec3c116c91be3dd6a904bfb85b8ed4acf0",
+   "bytes": 1708
+  },
+  "cel25cc": {
+   "asset": "/assets/set-symbols/cel25cc.png",
+   "source": "https://images.pokemontcg.io/cel25c/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/cel25c",
+   "match": "name+date",
+   "sha256": "0a295d8c0e12daa2a41ead51ece9d8f47af7c44daf9cc192eb38fa437ab17a02",
+   "bytes": 3587
+  },
+  "col1": {
+   "asset": "/assets/set-symbols/col1.png",
+   "source": "https://assets.tcgdex.net/univ/col/col1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/col1",
+   "sha256": "94c32ab4a914bb3bee15eae76762e83fdddad0ef818e1593fcef7a819ed94524",
+   "bytes": 15555
+  },
+  "dc1": {
+   "asset": "/assets/set-symbols/dc1.png",
+   "source": "https://assets.tcgdex.net/univ/xy/dc1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dc1",
+   "sha256": "f887296423bd91815e73a0e86f88a3e60699987418e4e74d698e6ee1ecd360dc",
+   "bytes": 27569
+  },
+  "det1": {
+   "asset": "/assets/set-symbols/det1.png",
+   "source": "https://assets.tcgdex.net/univ/sm/det1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/det1",
+   "sha256": "f8d247866205402649f009632b7467bf231e1aa7e1653758725074b507a53dfb",
+   "bytes": 731
+  },
+  "dp1": {
+   "asset": "/assets/set-symbols/dp1.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp1",
+   "sha256": "69cd6873be91dfccb26846e01662017ecab520c27aa4e2531c8fbd2249dfb27c",
+   "bytes": 20496
+  },
+  "dp2": {
+   "asset": "/assets/set-symbols/dp2.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp2",
+   "sha256": "5f08ff03597a74603e377f5a0433d30024ef862c731f054e7920a6bc9d9ef608",
+   "bytes": 25351
+  },
+  "dp3": {
+   "asset": "/assets/set-symbols/dp3.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp3",
+   "sha256": "c92e105c919e86de1cc26cf3f80c06990be82dd6281283361ad74e42a2f8a7cf",
+   "bytes": 29575
+  },
+  "dp4": {
+   "asset": "/assets/set-symbols/dp4.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp4",
+   "sha256": "b32d2a839beb47ebf29fc3efa5407792e0260650e84207e03d6f88985db57801",
+   "bytes": 15369
+  },
+  "dp5": {
+   "asset": "/assets/set-symbols/dp5.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp5",
+   "sha256": "bd298e49975300e962ffa5a649522dcf68f3dd73a62d6f1e8f43ca1d0897cdb7",
+   "bytes": 27985
+  },
+  "dp6": {
+   "asset": "/assets/set-symbols/dp6.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp6",
+   "sha256": "b984bd8ea415b92616382b0c86d6f0a02a8233f7144b6d3292f332bd0000cb7e",
+   "bytes": 18874
+  },
+  "dp7": {
+   "asset": "/assets/set-symbols/dp7.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dp7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dp7",
+   "sha256": "934ba136bf35ee25340acf25aec96905d3abebaaaec1725cbd9ec18af7c97376",
+   "bytes": 17296
+  },
+  "dpp": {
+   "asset": "/assets/set-symbols/dpp.png",
+   "source": "https://assets.tcgdex.net/univ/dp/dpp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dpp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "dv1": {
+   "asset": "/assets/set-symbols/dv1.png",
+   "source": "https://assets.tcgdex.net/univ/bw/dv1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/dv1",
+   "sha256": "27d04a22a84c4c65ce2e8e94f8b9d5e141243d6c7f5680ddbb08389ef3363f3c",
+   "bytes": 1512
+  },
+  "ecard1": {
+   "asset": "/assets/set-symbols/ecard1.png",
+   "source": "https://assets.tcgdex.net/univ/ecard/ecard1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ecard1",
+   "sha256": "2aa8aadc0f9bfe2c571db5f95959d46282ec11223b3d5de6ad438c477e971e20",
+   "bytes": 3315
+  },
+  "ecard2": {
+   "asset": "/assets/set-symbols/ecard2.png",
+   "source": "https://assets.tcgdex.net/univ/ecard/ecard2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ecard2",
+   "sha256": "d41e0e70aa95225024c20f799c6877439ab0b1eac4be31dc5a19006f9341e7a4",
+   "bytes": 3463
+  },
+  "ecard3": {
+   "asset": "/assets/set-symbols/ecard3.png",
+   "source": "https://assets.tcgdex.net/univ/ecard/ecard3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ecard3",
+   "sha256": "84a1bfed5137e7301899e164ac65fca933667496f689bd1756073f345d14bffc",
+   "bytes": 3499
+  },
+  "ex1": {
+   "asset": "/assets/set-symbols/ex1.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex1",
+   "sha256": "d7744a7f259c1e5f792d0bc01750cb1dcc9961bfca9f62e7d82a87f302b0f555",
+   "bytes": 4497
+  },
+  "ex10": {
+   "asset": "/assets/set-symbols/ex10.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex10",
+   "sha256": "9e0204b4eb8567a9a68f64614b0df5186994f9c7f7bccbc9ceacf516c27faa01",
+   "bytes": 25850
+  },
+  "ex11": {
+   "asset": "/assets/set-symbols/ex11.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex11/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex11",
+   "sha256": "9cea466c8f7a2d5e384c6b26f6ee34b7ea0301e770c69854225128827def835e",
+   "bytes": 13333
+  },
+  "ex12": {
+   "asset": "/assets/set-symbols/ex12.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex12/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex12",
+   "sha256": "70016c2e09256a864fe687eaf887d4835bd11e71ccbce87d2b2cbba584f64059",
+   "bytes": 18136
+  },
+  "ex13": {
+   "asset": "/assets/set-symbols/ex13.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex13/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex13",
+   "sha256": "c71970499e3ee493251fb81586bbc5dea73e7a25759ac086e7eb68f61983f1fa",
+   "bytes": 13579
+  },
+  "ex14": {
+   "asset": "/assets/set-symbols/ex14.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex14/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex14",
+   "sha256": "a2bc80e753b68ae943d247d9539b999d046c3738b6aee6388489a9cc7bb4376c",
+   "bytes": 10610
+  },
+  "ex15": {
+   "asset": "/assets/set-symbols/ex15.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex15/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex15",
+   "sha256": "c86b538863ff66c69ffd4660a65e13af043d05285e4b0719c628792daf417ae2",
+   "bytes": 17726
+  },
+  "ex16": {
+   "asset": "/assets/set-symbols/ex16.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex16/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex16",
+   "sha256": "7687b27ef5ca8ddc1b59cadd68aacc1d356f7fd8015e77142e85458f3241a6ad",
+   "bytes": 24123
+  },
+  "ex2": {
+   "asset": "/assets/set-symbols/ex2.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex2",
+   "sha256": "5874733f4b851e78568fc1d86371f83d885cc24cab7a2e794a37139b3b945526",
+   "bytes": 6138
+  },
+  "ex3": {
+   "asset": "/assets/set-symbols/ex3.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex3",
+   "sha256": "dc60200dd3c13ee6aaadf179df4c94abf928558a1a4c873ba40dc5f044511315",
+   "bytes": 5594
+  },
+  "ex4": {
+   "asset": "/assets/set-symbols/ex4.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex4",
+   "sha256": "8b416cd0bbc17a4141b403cdb65e16ae76d81f4730ed236e4102c517469ed854",
+   "bytes": 5087
+  },
+  "ex5": {
+   "asset": "/assets/set-symbols/ex5.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex5",
+   "sha256": "377f1f587f4bbb6b7745a530ae4eebcad09be62fec91b1c8a88bd9b3965dab45",
+   "bytes": 5002
+  },
+  "ex6": {
+   "asset": "/assets/set-symbols/ex6.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex6",
+   "sha256": "a8a59f6de5a12c5a7b0bd49627f355e7148ada283200daa198249c0dbd13f8e4",
+   "bytes": 5127
+  },
+  "ex7": {
+   "asset": "/assets/set-symbols/ex7.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex7",
+   "sha256": "1c716cb039413cc6c5e4b483d84c7236ca7251ce14a2ac4be011a1ff8f3077a3",
+   "bytes": 1373
+  },
+  "ex8": {
+   "asset": "/assets/set-symbols/ex8.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex8",
+   "sha256": "78156fd638fa9030e0db592c9a06da9ace8cf74b9b2216d5f1a0ede39cb1523f",
+   "bytes": 20064
+  },
+  "ex9": {
+   "asset": "/assets/set-symbols/ex9.png",
+   "source": "https://assets.tcgdex.net/univ/ex/ex9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ex9",
+   "sha256": "378bc660765b8e0e7780704f4e2dd5415293da860da2f16bb807735ca3cac5b2",
+   "bytes": 13258
+  },
+  "fut2020": {
+   "asset": "/assets/set-symbols/fut2020.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/fut2020/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/fut2020",
+   "sha256": "3f8fb2dc79149e7a1d74134b588d974c3efd20266c75745ac4a5475da4732542",
+   "bytes": 896
+  },
+  "g1": {
+   "asset": "/assets/set-symbols/g1.png",
+   "source": "https://assets.tcgdex.net/univ/xy/g1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/g1",
+   "sha256": "a515c142ab9e8cee738e98b961ad46c53f1a26861e728ee1e66ebf98ba058b9d",
+   "bytes": 9278
+  },
+  "gym1": {
+   "asset": "/assets/set-symbols/gym1.png",
+   "source": "https://assets.tcgdex.net/univ/gym/gym1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/gym1",
+   "sha256": "37c05e0aebc3a73c3fdfd5c326ffb0a7196a665c9451a8a02e20753ab1382b03",
+   "bytes": 3797
+  },
+  "gym2": {
+   "asset": "/assets/set-symbols/gym2.png",
+   "source": "https://assets.tcgdex.net/univ/gym/gym2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/gym2",
+   "sha256": "bb9d55690d51e184a359af4f588b6991d3da17248c0d0ad0c0207335576ed404",
+   "bytes": 3115
+  },
+  "hgss1": {
+   "asset": "/assets/set-symbols/hgss1.png",
+   "source": "https://assets.tcgdex.net/univ/hgss/hgss1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/hgss1",
+   "sha256": "cbb577758a2c6195517bc1579d47e56f5ab637f2ded9776f64654ca12d0cf030",
+   "bytes": 23962
+  },
+  "hgss2": {
+   "asset": "/assets/set-symbols/hgss2.png",
+   "source": "https://assets.tcgdex.net/univ/hgss/hgss2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/hgss2",
+   "sha256": "5ff6094935ec036e8d7c0f69932aea6ab6a89ff9ae886ccd5e24561032f0f446",
+   "bytes": 15624
+  },
+  "hgss3": {
+   "asset": "/assets/set-symbols/hgss3.png",
+   "source": "https://assets.tcgdex.net/univ/hgss/hgss3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/hgss3",
+   "sha256": "2dadac3f2e8418577b0912fb72372f6006a3a4857387664b5927bfa6b31f7374",
+   "bytes": 24295
+  },
+  "hgss4": {
+   "asset": "/assets/set-symbols/hgss4.png",
+   "source": "https://assets.tcgdex.net/univ/hgss/hgss4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/hgss4",
+   "sha256": "4202fd7107dd9adff5489f97b229bc832c2764e6218abddb4d85b3834bfa8456",
+   "bytes": 24993
+  },
+  "hgssp": {
+   "asset": "/assets/set-symbols/hgssp.png",
+   "source": "https://assets.tcgdex.net/univ/hgss/hgssp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/hgssp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "lc": {
+   "asset": "/assets/set-symbols/lc.png",
+   "source": "https://assets.tcgdex.net/univ/lc/lc/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/lc",
+   "sha256": "93b7a765517d00cfeeeb10150ac82f49e114ad424b0d7430c6f5b708446fbdb0",
+   "bytes": 3123
+  },
+  "me01": {
+   "asset": "/assets/set-symbols/me01.png",
+   "source": "https://assets.tcgdex.net/univ/me/me01/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/me01",
+   "sha256": "cbea0abcd10cb1f1c3c24950017aba5935c1d98aad6216fc8502839db8cd227a",
+   "bytes": 4423
+  },
+  "me02": {
+   "asset": "/assets/set-symbols/me02.png",
+   "source": "https://images.pokemontcg.io/me2/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/me2",
+   "match": "name+date",
+   "sha256": "a3e79d18bb986bde10e12acc3d9b55e0d69cfe1d5adf7713529bf7458489b659",
+   "bytes": 1423
+  },
+  "me02.5": {
+   "asset": "/assets/set-symbols/me02.5.png",
+   "source": "https://assets.tcgdex.net/univ/me/me02.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/me02.5",
+   "sha256": "6ff0caa092f5c50668b569f04011ee35306db9c0b99e70a1bb856cfab0ef1d21",
+   "bytes": 5089
+  },
+  "me03": {
+   "asset": "/assets/set-symbols/me03.png",
+   "source": "https://assets.tcgdex.net/univ/me/me03/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/me03",
+   "sha256": "863ab893883c4b27898069abb31e847635e0820fc03b1613c0e8f8acbe115aee",
+   "bytes": 4972
+  },
+  "me04": {
+   "asset": "/assets/set-symbols/me04.png",
+   "source": "https://assets.tcgdex.net/univ/me/me04/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/me04",
+   "sha256": "e5a3e431566a9391f96aa2fd9a05d53287b260d69130ae1ac950e88fd4a1dff7",
+   "bytes": 4814
+  },
+  "me05": {
+   "asset": "/assets/set-symbols/me05.png",
+   "source": "https://images.scrydex.com/pokemon/me5-symbol/symbol",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/me5",
+   "match": "name+date",
+   "sha256": "bc05dd72f47e43ad3baba0a4ff703665ae4677c2a847f52826e1388146c083fc",
+   "bytes": 1033
+  },
+  "me06": {
+   "asset": "/assets/set-symbols/me06.png",
+   "source": "https://images.scrydex.com/pokemon/me6-symbol/symbol",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/me6",
+   "match": "name+date",
+   "sha256": "5bedd56130dbe02b81afc2c10bbc5b411b1ffbc245836efe58bcb759b4031c82",
+   "bytes": 1226
+  },
+  "neo1": {
+   "asset": "/assets/set-symbols/neo1.png",
+   "source": "https://assets.tcgdex.net/univ/neo/neo1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/neo1",
+   "sha256": "190f9d0e756527fee57b6e64af6b02591d3372d711158628ae6da31e349d5a76",
+   "bytes": 2904
+  },
+  "neo2": {
+   "asset": "/assets/set-symbols/neo2.png",
+   "source": "https://assets.tcgdex.net/univ/neo/neo2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/neo2",
+   "sha256": "9043315cbbea103d6827db23c7f35696bc5310e0813ca5d1df1b9a840f681667",
+   "bytes": 1315
+  },
+  "neo3": {
+   "asset": "/assets/set-symbols/neo3.png",
+   "source": "https://assets.tcgdex.net/univ/neo/neo3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/neo3",
+   "sha256": "2c2476d37d1c3eb4f112eacedb16fbd83b256f22cf97bfa4b7a3d4958cb29db2",
+   "bytes": 3741
+  },
+  "neo4": {
+   "asset": "/assets/set-symbols/neo4.png",
+   "source": "https://assets.tcgdex.net/univ/neo/neo4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/neo4",
+   "sha256": "ad9e92752ae7c6a0107af3e21008179c4a26e098b219a4ecee8b968c05b9a756",
+   "bytes": 781
+  },
+  "np": {
+   "asset": "/assets/set-symbols/np.png",
+   "source": "https://assets.tcgdex.net/univ/pop/np/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/np",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "pl1": {
+   "asset": "/assets/set-symbols/pl1.png",
+   "source": "https://assets.tcgdex.net/univ/pl/pl1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pl1",
+   "sha256": "4a255e6e8c952ad089c27949cbe39303bd9f5ed57ed94657670423e34690c16d",
+   "bytes": 24037
+  },
+  "pl2": {
+   "asset": "/assets/set-symbols/pl2.png",
+   "source": "https://assets.tcgdex.net/univ/pl/pl2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pl2",
+   "sha256": "865d809ec763b598c76e7deecc2889d52ee26c5c64d055fb416c09f7fb31084e",
+   "bytes": 16150
+  },
+  "pl3": {
+   "asset": "/assets/set-symbols/pl3.png",
+   "source": "https://assets.tcgdex.net/univ/pl/pl3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pl3",
+   "sha256": "975dcbe02d88406029c8d811432da553f4e39c2be9f7897dbeb878c6b47c11c7",
+   "bytes": 10180
+  },
+  "pl4": {
+   "asset": "/assets/set-symbols/pl4.png",
+   "source": "https://assets.tcgdex.net/univ/pl/pl4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pl4",
+   "sha256": "55562a741afb696e0981292cf59f1952ed52422969702638aea7d6879b48dfa9",
+   "bytes": 14012
+  },
+  "pop1": {
+   "asset": "/assets/set-symbols/pop1.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop1",
+   "sha256": "86e50fde5446ce315390e0704a30a7eca365e7c844161f7bbf29c3e5e6681db9",
+   "bytes": 1626
+  },
+  "pop2": {
+   "asset": "/assets/set-symbols/pop2.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop2",
+   "sha256": "e88549cae53db9eaec3d9f45b9b44ec4a4aab66f9a1912596df84f881a0143ea",
+   "bytes": 1774
+  },
+  "pop3": {
+   "asset": "/assets/set-symbols/pop3.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop3",
+   "sha256": "00b5921cc94c21da4fd9747eeae23d610335e41cb1a029d0edc98bfc9b538673",
+   "bytes": 686
+  },
+  "pop4": {
+   "asset": "/assets/set-symbols/pop4.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop4",
+   "sha256": "7b3fdbe44d6e61348d2bc52ea1710b0c1fbc253c6948512d80ae36ac8d413a7a",
+   "bytes": 15750
+  },
+  "pop5": {
+   "asset": "/assets/set-symbols/pop5.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop5",
+   "sha256": "799c7ba83ba92ea8f33f5bd3a31652e6278a163970617130bb2550548d119618",
+   "bytes": 18106
+  },
+  "pop6": {
+   "asset": "/assets/set-symbols/pop6.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop6",
+   "sha256": "ff09d67095f16b82298e84d65c7dfb58092731b6c41876951477b42958c0198c",
+   "bytes": 18591
+  },
+  "pop7": {
+   "asset": "/assets/set-symbols/pop7.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop7",
+   "sha256": "4f17b6f47337622370f7644a4f52757c3ed6296088d0b90b72affae6249f5268",
+   "bytes": 16830
+  },
+  "pop8": {
+   "asset": "/assets/set-symbols/pop8.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop8",
+   "sha256": "43f53e3b0e646090a2cbf50469418fc9ec0461530e496b6ec62b365eccb3b827",
+   "bytes": 19160
+  },
+  "pop9": {
+   "asset": "/assets/set-symbols/pop9.png",
+   "source": "https://assets.tcgdex.net/univ/pop/pop9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/pop9",
+   "sha256": "2a77d946877d09823c1130194330fdb3476bdc5a5e88d1293f9a4d60c87a8785",
+   "bytes": 18896
+  },
+  "ru1": {
+   "asset": "/assets/set-symbols/ru1.png",
+   "source": "https://assets.tcgdex.net/univ/pl/ru1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/ru1",
+   "sha256": "3ffa51f8197f9628ea86335a2a65d0a15fdf26bcc94ef9b55be5796650632a4a",
+   "bytes": 17657
+  },
+  "si1": {
+   "asset": "/assets/set-symbols/si1.png",
+   "source": "https://assets.tcgdex.net/univ/neo/si1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/si1",
+   "sha256": "0a854f5abda14f2b7e4a5c990adf98bf0f8c6810e1c741a2080893224f366d93",
+   "bytes": 3197
+  },
+  "sm1": {
+   "asset": "/assets/set-symbols/sm1.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm1",
+   "sha256": "88fa9fb5f6c794b16b0d9b13d6f76472c18d49745cfb14593423473d9c99f43e",
+   "bytes": 18499
+  },
+  "sm10": {
+   "asset": "/assets/set-symbols/sm10.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm10",
+   "sha256": "20405db61f2a38d1e1f12a26c1476d8912089e4d4b2b2ff0b398b10141720361",
+   "bytes": 2153
+  },
+  "sm11": {
+   "asset": "/assets/set-symbols/sm11.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm11/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm11",
+   "sha256": "812a611affbd2f8db5bf03ba54dad516557420016224afe30a74233410f04d9d",
+   "bytes": 2548
+  },
+  "sm115": {
+   "asset": "/assets/set-symbols/sm115.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm115/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm115",
+   "sha256": "760c803e3b49bd9f7ff0dd6165cb0a667460fffa485279d2fc66cb53ac302538",
+   "bytes": 2722
+  },
+  "sm12": {
+   "asset": "/assets/set-symbols/sm12.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm12/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm12",
+   "sha256": "e599a189c1ac67caaf0103620c216cdc53287cfbb03b610b6b90e0e64717ff5c",
+   "bytes": 2795
+  },
+  "sm2": {
+   "asset": "/assets/set-symbols/sm2.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm2",
+   "sha256": "8fc223073740c05bd2738083a660a20d85ad74a779a87f46f8ac6bfe7ba8eafb",
+   "bytes": 1812
+  },
+  "sm3": {
+   "asset": "/assets/set-symbols/sm3.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm3",
+   "sha256": "232c4a68397a44debda11073028469fca5b40fd763b0ddaec06828983cc1f180",
+   "bytes": 2439
+  },
+  "sm3.5": {
+   "asset": "/assets/set-symbols/sm3.5.png",
+   "source": "https://images.pokemontcg.io/sm35/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sm35",
+   "match": "name+date",
+   "sha256": "7a938369ce6a9bf5d2e36ed34f573a6882d4c2f5062a53501e6cb74cd48ab2d2",
+   "bytes": 2753
+  },
+  "sm4": {
+   "asset": "/assets/set-symbols/sm4.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm4",
+   "sha256": "59ba8fbcd1a798e0f69d0f57cc562572e580c989128c579ae2d2ef2310bedaec",
+   "bytes": 2487
+  },
+  "sm5": {
+   "asset": "/assets/set-symbols/sm5.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm5",
+   "sha256": "8425cabf971c90944791e442926fb1383221ebfdace0aa35faa6a5ff1145f4e7",
+   "bytes": 4961
+  },
+  "sm6": {
+   "asset": "/assets/set-symbols/sm6.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm6",
+   "sha256": "98896cfda500859ba534c1d85818fa76a00a56d577c67a7aff0f80f10166b9d8",
+   "bytes": 2299
+  },
+  "sm7": {
+   "asset": "/assets/set-symbols/sm7.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm7",
+   "sha256": "0cc3369100c938eab1d2aa8eacb9e4cf2903fb52e82d28a2e140405cfd9cea54",
+   "bytes": 2540
+  },
+  "sm7.5": {
+   "asset": "/assets/set-symbols/sm7.5.png",
+   "source": "https://images.pokemontcg.io/sm75/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sm75",
+   "match": "name+date",
+   "sha256": "f24aff3bc7b00dbae6c56acb84c19a60a4cfede9cf2c117a41e9217351572dd4",
+   "bytes": 2515
+  },
+  "sm8": {
+   "asset": "/assets/set-symbols/sm8.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm8",
+   "sha256": "a29927d39e6100b3e0ff9e05c587398bbef316348d67ee97636e4f5e62f88d24",
+   "bytes": 2364
+  },
+  "sm9": {
+   "asset": "/assets/set-symbols/sm9.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sm9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sm9",
+   "sha256": "dc0298058bfb910ad6df8897a73692e69b12ff3e680d3431f1f33cf5ef7c1ba0",
+   "bytes": 1382
+  },
+  "sma": {
+   "asset": "/assets/set-symbols/sma.png",
+   "source": "https://assets.tcgdex.net/univ/sm/sma/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sma",
+   "sha256": "0d378e142d4b978772e9a8f21aaa16fb888332f5f0345dc116608c36fa122b6c",
+   "bytes": 1167
+  },
+  "smp": {
+   "asset": "/assets/set-symbols/smp.png",
+   "source": "https://assets.tcgdex.net/univ/sm/smp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/smp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "sv01": {
+   "asset": "/assets/set-symbols/sv01.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv01/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv01",
+   "sha256": "dd85b409cdeb8ef8f716ed5e7a30189d09bfd98dfbc4a7ac15d3c18e6d5bccba",
+   "bytes": 1813
+  },
+  "sv02": {
+   "asset": "/assets/set-symbols/sv02.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv02/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv02",
+   "sha256": "ba9fd105953ab2a2690fbbdd371722629d1f96161dd3a29bdb63c50528e44940",
+   "bytes": 1797
+  },
+  "sv03": {
+   "asset": "/assets/set-symbols/sv03.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv03/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv03",
+   "sha256": "4e05aaceb491ff16d2d83cfa524597de4cc59ddc44ea1ff207bd56ab82e52f7b",
+   "bytes": 1777
+  },
+  "sv03.5": {
+   "asset": "/assets/set-symbols/sv03.5.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv03.5",
+   "sha256": "e3520429aa0a7269ddbce40dd3efc40f628adaaa1f1bf6054c105d60a67969d5",
+   "bytes": 1907
+  },
+  "sv04": {
+   "asset": "/assets/set-symbols/sv04.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv04/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv04",
+   "sha256": "fafff64c0c2315226a476e45dab1524ce5f4b0a57737a52a4c67b11576d14aa5",
+   "bytes": 1900
+  },
+  "sv04.5": {
+   "asset": "/assets/set-symbols/sv04.5.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv04.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv04.5",
+   "sha256": "1a9d5c5cd055921976703a125d364b84f0729c8baaf7181556de42d2bcd6b4db",
+   "bytes": 1935
+  },
+  "sv05": {
+   "asset": "/assets/set-symbols/sv05.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv05/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv05",
+   "sha256": "fd75bbb71cbe3ebadf51c341e65b14a3c726768d9d61a6b9ca480f5499f18c0e",
+   "bytes": 904
+  },
+  "sv06": {
+   "asset": "/assets/set-symbols/sv06.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv06/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv06",
+   "sha256": "29d78d390bcb708deb01e5ab54ee4c7fa29eb17a70456b0e017df3a0e4554e40",
+   "bytes": 997
+  },
+  "sv06.5": {
+   "asset": "/assets/set-symbols/sv06.5.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv06.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv06.5",
+   "sha256": "94a94c608e55e4f365c797ab2cba056e215ac19237c9b9e2d531ae67ee9f739e",
+   "bytes": 2143
+  },
+  "sv07": {
+   "asset": "/assets/set-symbols/sv07.png",
+   "source": "https://images.pokemontcg.io/sv7/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sv7",
+   "match": "name+date",
+   "sha256": "95a0b9c24578af164b18cd79d8ccf7e08361d36eebc741064a9b2a7ad1782487",
+   "bytes": 3033
+  },
+  "sv08": {
+   "asset": "/assets/set-symbols/sv08.png",
+   "source": "https://images.pokemontcg.io/sv8/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sv8",
+   "match": "name+date",
+   "sha256": "e7ae129e377d47380e5dbae878730875be63af9b1fe2dc94e11811c5767ec258",
+   "bytes": 2901
+  },
+  "sv08.5": {
+   "asset": "/assets/set-symbols/sv08.5.png",
+   "source": "https://images.pokemontcg.io/sv8pt5/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sv8pt5",
+   "match": "name+date",
+   "sha256": "4c78ceb552073d457b6769fb2ad6d46191dcb89039b9e692249d6354629fbee1",
+   "bytes": 5076
+  },
+  "sv09": {
+   "asset": "/assets/set-symbols/sv09.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv09/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv09",
+   "sha256": "def8985fa5716ba62bb760b0e19251a41e38c5189e6fcb18657a8c0ee1283d2b",
+   "bytes": 4292
+  },
+  "sv10": {
+   "asset": "/assets/set-symbols/sv10.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv10",
+   "sha256": "a9901ff8d59c385d2e6e967ec81c742fc11a545d70fb6fa4a106dfaa1fd3330b",
+   "bytes": 4377
+  },
+  "sv10.5b": {
+   "asset": "/assets/set-symbols/sv10.5b.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv10.5b",
+   "sha256": "98a6f3f4c1915f08faa2a68f625607daab73ac78b8baf2c99d7353ebc8e7785d",
+   "bytes": 4833
+  },
+  "sv10.5w": {
+   "asset": "/assets/set-symbols/sv10.5w.png",
+   "source": "https://assets.tcgdex.net/univ/sv/sv10.5w/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/sv10.5w",
+   "sha256": "0f3631a2af44656032a767d3ed263d632f2fc012cba336c7286dfdc5819dc5e7",
+   "bytes": 4951
+  },
+  "sve": {
+   "asset": "/assets/set-symbols/sve.png",
+   "source": "https://images.pokemontcg.io/sve/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/sve",
+   "match": "id+date",
+   "sha256": "22eda47e443749734c2706531e110d1f05257e8fbbcbfcdeb24e222f5ce58988",
+   "bytes": 9840
+  },
+  "svp": {
+   "asset": "/assets/set-symbols/svp.png",
+   "source": "https://images.pokemontcg.io/svp/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/svp",
+   "match": "id+date",
+   "sha256": "3e35f14d859ae2a7c310a1ef720e1bb60d2ac04c7fe37a5f2eaead1bd226e917",
+   "bytes": 28174
+  },
+  "swsh1": {
+   "asset": "/assets/set-symbols/swsh1.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh1",
+   "sha256": "2bbf60841439e7e609caca8661069d288edbcb44ab2b701cf4515112f1a99aa5",
+   "bytes": 2037
+  },
+  "swsh10": {
+   "asset": "/assets/set-symbols/swsh10.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh10",
+   "sha256": "e13b0b8d05edf4c93331061217647dab5b7b59b560ef8389a773c37b6d3b63d1",
+   "bytes": 3679
+  },
+  "swsh10.5": {
+   "asset": "/assets/set-symbols/swsh10.5.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh10.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh10.5",
+   "sha256": "ffaf4663f6684d6efe8933ae9fb5bf52c4bb2f4f31aa47ba58e527200f605c0a",
+   "bytes": 2314
+  },
+  "swsh10tg": {
+   "asset": "/assets/set-symbols/swsh10tg.png",
+   "source": "https://images.pokemontcg.io/swsh10tg/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh10tg",
+   "match": "name+date",
+   "sha256": "59aeef316da441f546f6521959639d9db022804ff7ff12c0c3ad52f737c0a5f9",
+   "bytes": 3874
+  },
+  "swsh11": {
+   "asset": "/assets/set-symbols/swsh11.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh11/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh11",
+   "sha256": "65d5ee9a72239ec17eb8668c7352bc466d7221c8af957512296882764c284524",
+   "bytes": 3386
+  },
+  "swsh11tg": {
+   "asset": "/assets/set-symbols/swsh11tg.png",
+   "source": "https://images.pokemontcg.io/swsh11tg/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh11tg",
+   "match": "name+date",
+   "sha256": "752c5d3adc4bbf1a11eeed845019116ee0b0ae99c55219babd50b1555e383186",
+   "bytes": 2807
+  },
+  "swsh12": {
+   "asset": "/assets/set-symbols/swsh12.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh12/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh12",
+   "sha256": "bfa656c5b36c6a89d3575928e4c968ff46dc5b87b99761d010dcb43303bd0266",
+   "bytes": 2585
+  },
+  "swsh12.5": {
+   "asset": "/assets/set-symbols/swsh12.5.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh12.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh12.5",
+   "sha256": "895aaa2f6764767a8553da93199d2070febe64e6b82a7664073065a7723b5068",
+   "bytes": 2144
+  },
+  "swsh12.5gg": {
+   "asset": "/assets/set-symbols/swsh12.5gg.png",
+   "source": "https://images.pokemontcg.io/swsh12pt5gg/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh12pt5gg",
+   "match": "name+date",
+   "sha256": "20bc4c8770b95575d3ca4cff887009629093aa578ce0b6240012f60242d17375",
+   "bytes": 2791
+  },
+  "swsh12tg": {
+   "asset": "/assets/set-symbols/swsh12tg.png",
+   "source": "https://images.pokemontcg.io/swsh12tg/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh12tg",
+   "match": "name+date",
+   "sha256": "c3d9050b5d50dab4f1e580da85c881f2f3cd59339758f0016c9ab9ddeaa33284",
+   "bytes": 3785
+  },
+  "swsh2": {
+   "asset": "/assets/set-symbols/swsh2.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh2",
+   "sha256": "dd52051db95156eafa2634e332dfa2f744181cc038b9ec1e8b06274bafa42f30",
+   "bytes": 5063
+  },
+  "swsh3": {
+   "asset": "/assets/set-symbols/swsh3.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh3",
+   "sha256": "89777b3fc6398d7627c5458ee332e0930abb36fcc9cf555b0d4c05afeb488b26",
+   "bytes": 4913
+  },
+  "swsh3.5": {
+   "asset": "/assets/set-symbols/swsh3.5.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh3.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh3.5",
+   "sha256": "477e75628c17543cd1d320f2e23759004f2f45157e1d7ed04ad0be76f37ff478",
+   "bytes": 2697
+  },
+  "swsh4": {
+   "asset": "/assets/set-symbols/swsh4.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh4",
+   "sha256": "54a79365aa65f4cae78dd5e79ead6e3231677d3311c9d3210cb97570a5bd278b",
+   "bytes": 2158
+  },
+  "swsh4.5": {
+   "asset": "/assets/set-symbols/swsh4.5.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh4.5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh4.5",
+   "sha256": "68c6e227ffc3ec9c4eed9f95812949c0370756ee89b6e49e630e716cd7d9e1da",
+   "bytes": 1853
+  },
+  "swsh4.5sv": {
+   "asset": "/assets/set-symbols/swsh4.5sv.png",
+   "source": "https://images.pokemontcg.io/swsh45sv/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh45sv",
+   "match": "name+date",
+   "sha256": "e8cea7cbc99d1a20caef52e7d59a282105d93939f2e50ac740658994a7d944e0",
+   "bytes": 1907
+  },
+  "swsh5": {
+   "asset": "/assets/set-symbols/swsh5.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh5",
+   "sha256": "b89fbfa4a63fdd373164ef4ad2b8b961baeaa1c780110d140a82131bcb48dadb",
+   "bytes": 2738
+  },
+  "swsh6": {
+   "asset": "/assets/set-symbols/swsh6.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh6",
+   "sha256": "e32845189c048b5df14249a01d78580b3300439542b5f16a72c8a5cc3e8ddd69",
+   "bytes": 5047
+  },
+  "swsh7": {
+   "asset": "/assets/set-symbols/swsh7.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh7",
+   "sha256": "d85a5635eb2aa063aecfd6e2d687bc3d6c7e5b5a1769ccd8d771dd6a0a91bc1e",
+   "bytes": 1685
+  },
+  "swsh8": {
+   "asset": "/assets/set-symbols/swsh8.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh8",
+   "sha256": "69f25929febf533c1459c808a83b2119afc63f9e9a095c4d00cada8e39c947f9",
+   "bytes": 5252
+  },
+  "swsh9": {
+   "asset": "/assets/set-symbols/swsh9.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swsh9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swsh9",
+   "sha256": "e8ec03b77684d39decf7c999a80e828b9e0c28e83ea035c3bf45d292f4f08123",
+   "bytes": 5459
+  },
+  "swsh9tg": {
+   "asset": "/assets/set-symbols/swsh9tg.png",
+   "source": "https://images.pokemontcg.io/swsh9tg/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/swsh9tg",
+   "match": "name+date",
+   "sha256": "1c604f394ab43bc1b00d685008fbe7a7253a6aab816b1c473b22e802b29fbded",
+   "bytes": 5632
+  },
+  "swshp": {
+   "asset": "/assets/set-symbols/swshp.png",
+   "source": "https://assets.tcgdex.net/univ/swsh/swshp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/swshp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  },
+  "tk-ex-latia": {
+   "asset": "/assets/set-symbols/tk-ex-latia.png",
+   "source": "https://images.pokemontcg.io/tk1a/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/tk1a",
+   "match": "name+date",
+   "sha256": "e668e34473ce961a586dc12036221e7a2a7ad5ed98e6e3870dc79a51100f9d81",
+   "bytes": 13464
+  },
+  "tk-ex-latio": {
+   "asset": "/assets/set-symbols/tk-ex-latio.png",
+   "source": "https://images.pokemontcg.io/tk1b/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/tk1b",
+   "match": "name+date",
+   "sha256": "327366b9b844c0ae1190658538a9b4f346a8efe52c432440adbdbe7f41344921",
+   "bytes": 11080
+  },
+  "tk-ex-m": {
+   "asset": "/assets/set-symbols/tk-ex-m.png",
+   "source": "https://images.pokemontcg.io/tk2b/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/tk2b",
+   "match": "name+date",
+   "sha256": "d82c4adb78321bc4c74966ec5d7eba080d030cf81c3b7080c75c223693fbce54",
+   "bytes": 6801
+  },
+  "tk-ex-p": {
+   "asset": "/assets/set-symbols/tk-ex-p.png",
+   "source": "https://images.pokemontcg.io/tk2a/symbol.png",
+   "provider": "pokemontcg.io",
+   "reference": "https://api.pokemontcg.io/v2/sets/tk2a",
+   "match": "name+date",
+   "sha256": "105fffe7fbdd2c151eb07563263ca9429617720ebf7a4f60f136932555db3b48",
+   "bytes": 7415
+  },
+  "xy0": {
+   "asset": "/assets/set-symbols/xy0.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy0/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy0",
+   "sha256": "9abd498379c661797aae378b6a36d5e48501d0652655f67b8f90cd0361f42b7c",
+   "bytes": 18087
+  },
+  "xy1": {
+   "asset": "/assets/set-symbols/xy1.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy1/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy1",
+   "sha256": "b6e2b4750096147d539bec923563c4ddfb8f0b1cc21a4db310d00d0fd62454ca",
+   "bytes": 18764
+  },
+  "xy10": {
+   "asset": "/assets/set-symbols/xy10.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy10/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy10",
+   "sha256": "6708f42395e7f81b18d42c999f461a913892ba07c533aa3e062af971a91c1df4",
+   "bytes": 17188
+  },
+  "xy11": {
+   "asset": "/assets/set-symbols/xy11.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy11/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy11",
+   "sha256": "b1aa322b10c78df6e47721ecb0a6ff5ff859d4c3f4283cd0fd896187b5a5c1f5",
+   "bytes": 18698
+  },
+  "xy12": {
+   "asset": "/assets/set-symbols/xy12.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy12/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy12",
+   "sha256": "7690aa4e50735fd7bdd79c5a09c4a600afb52f4448528040557d9eb05d3298b0",
+   "bytes": 20250
+  },
+  "xy2": {
+   "asset": "/assets/set-symbols/xy2.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy2/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy2",
+   "sha256": "a77bcd54441473cb5947eaba593b93c2fbec41bd1f84558960f08a80b40f5aae",
+   "bytes": 21659
+  },
+  "xy3": {
+   "asset": "/assets/set-symbols/xy3.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy3/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy3",
+   "sha256": "2f9b2c8b1d2723c82603459fa1217704d99777ca0e15f2ceeaa1d0920c2b84a0",
+   "bytes": 14027
+  },
+  "xy4": {
+   "asset": "/assets/set-symbols/xy4.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy4/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy4",
+   "sha256": "1265454fad583f7e0d55c3bbf0c82c70189b46d3d54bb647bbbeaf9591a283ea",
+   "bytes": 23010
+  },
+  "xy5": {
+   "asset": "/assets/set-symbols/xy5.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy5/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy5",
+   "sha256": "594cfa8a5559ddca4fea5cbf34fd62ca88596cc5fd67d2de7079447ce4a58752",
+   "bytes": 19417
+  },
+  "xy6": {
+   "asset": "/assets/set-symbols/xy6.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy6/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy6",
+   "sha256": "b66d3e1008b8c109e40bb972ec7e233ebd4a5c6963c6eef5802146396db1ad57",
+   "bytes": 15513
+  },
+  "xy7": {
+   "asset": "/assets/set-symbols/xy7.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy7/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy7",
+   "sha256": "196cf3ded4acdfbed66349b3dbbd153d8fdddf25f842419caf6794197e38e44e",
+   "bytes": 31860
+  },
+  "xy8": {
+   "asset": "/assets/set-symbols/xy8.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy8/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy8",
+   "sha256": "1de929b6ff9c7dee3976dc625a39a371e52d9f76eb48528154ee612c44dda8ce",
+   "bytes": 17386
+  },
+  "xy9": {
+   "asset": "/assets/set-symbols/xy9.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xy9/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xy9",
+   "sha256": "87d2a3c0d50dea007438e06da9bdd3a2248e0f791c81f081169575de015a9de7",
+   "bytes": 22247
+  },
+  "xyp": {
+   "asset": "/assets/set-symbols/xyp.png",
+   "source": "https://assets.tcgdex.net/univ/xy/xyp/symbol.png",
+   "provider": "tcgdex",
+   "reference": "https://api.tcgdex.net/v2/en/sets/xyp",
+   "sha256": "4f31f73c8115f00a15cc8ab0a91569d14e728f36606e63a0171805ef7fd2bd3a",
+   "bytes": 23744
+  }
+ },
+ "missing": [
+  {
+   "id": "2023sv",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "2024sv",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "30th",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "30th-c",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "cc-2005-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2006-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2007-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2009-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2010-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2011-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2013-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2013-world-championships-deck-american-gothic",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2013-world-championships-deck-anguille-sous-roche",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2013-world-championships-deck-darkrai",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2013-world-championships-deck-ultimate-team-plasma",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2014-world-championships-deck-crazy-punch",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2014-world-championships-deck-emerald-king",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2014-world-championships-deck-plasma-power",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2014-world-championships-deck-trevgor",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2015-world-championships-deck-honorstoise",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2015-world-championships-deck-primal-groudon",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2015-world-championships-deck-punches-n-bites",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2015-world-championships-deck-the-flying-hammer",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2016-world-championships-deck-bebe-deck",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2016-world-championships-deck-black-dragon",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2016-world-championships-deck-magical-symphony",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2016-world-championships-deck-ninja-blitz",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2017-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2017-world-championships-deck-golisodor",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2017-world-championships-deck-ice-path-ftw",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2017-world-championships-deck-infinite-force",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2017-world-championships-deck-samurai-sniper",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2018-world-championships-deck-buzzroc",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2018-world-championships-deck-dragones-y-sombras",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2018-world-championships-deck-garbanette",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2018-world-championships-deck-victory-map",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2019-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2019-world-championships-deck-fire-box",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2019-world-championships-deck-mind-blown",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2019-world-championships-deck-perfection",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2019-world-championships-deck-pikarom-judge",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2022-energies",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2022-world-championships-deck-adp",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2022-world-championships-deck-cheryl-again",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2022-world-championships-deck-ice-rider-palkia",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2022-world-championships-deck-the-shape-of-mew",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2023-world-championships-deck-colorless-lugia",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2023-world-championships-deck-lost-box-kyogre",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2023-world-championships-deck-mew-s-revenge",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2023-world-championships-deck-psychic-elegance",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2024-world-championships-deck-ancient-toolbox",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2024-world-championships-deck-crushing-thorn",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2024-world-championships-deck-regidrago-vstar",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2024-world-championships-deck-the-don",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2025-world-championships-deck-flutter-devo-gardevoir",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2025-world-championships-deck-joltdengo",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2025-world-championships-deck-jp-raging-bolt",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-2025-world-championships-deck-pult-bomb",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-burger-king-collection-2008",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-energize-your-game",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-gym-series-one",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-gym-series-three",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-gym-series-two",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-mcdonald-s-collection-2026",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-pikachu-world-collection",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-sample-set",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-sm-trainer-kit-alolan-ninetales",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-sm-trainer-kit-alolan-sandslash",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-trainer-deck-a",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-trainer-deck-b",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "cc-vs-tropical-mega-battle",
+   "reason": "not_in_tcgdex"
+  },
+  {
+   "id": "ex5.5",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "exu",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "mee",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "mep",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "mfb",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "miscp",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "tk-bw-e",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "tk-bw-z",
+   "reason": "no_published_symbol"
+  },
+  {
+   "id": "tk-dp-l",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-dp-m",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-hs-g",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-hs-r",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-sm-l",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-sm-r",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-b",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-latia",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-latio",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-n",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-p",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-su",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-sy",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "tk-xy-w",
+   "reason": "symbol_file_unavailable"
+  },
+  {
+   "id": "xya",
+   "reason": "not_in_tcgdex"
+  }
+ ]
+}

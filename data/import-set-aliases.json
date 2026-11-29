@@ -1,0 +1,1630 @@
+{
+ "version": "2026-11-21T20:06:04+0000",
+ "source": "https://tcgcsv.com/tcgplayer/3/groups + data/market-ids*.json.gz",
+ "groups": [
+  {
+   "id": 1938,
+   "name": "Alternate Art Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "sm10",
+    "sm5",
+    "xy9"
+   ]
+  },
+  {
+   "id": 1397,
+   "name": "Aquapolis",
+   "abbreviation": "AQ",
+   "sets": [
+    "ecard2"
+   ]
+  },
+  {
+   "id": 1391,
+   "name": "Arceus",
+   "abbreviation": "AR",
+   "sets": [
+    "pl4"
+   ]
+  },
+  {
+   "id": 604,
+   "name": "Base Set",
+   "abbreviation": "BS",
+   "sets": [
+    "base1"
+   ]
+  },
+  {
+   "id": 1663,
+   "name": "Base Set (Shadowless)",
+   "abbreviation": "BSS",
+   "sets": [
+    "base1"
+   ]
+  },
+  {
+   "id": 605,
+   "name": "Base Set 2",
+   "abbreviation": "BS2",
+   "sets": [
+    "base4"
+   ]
+  },
+  {
+   "id": 2686,
+   "name": "Battle Academy",
+   "abbreviation": "BTA",
+   "sets": [
+    "sm1",
+    "sm5",
+    "sm115",
+    "sm11",
+    "sm3",
+    "sm8",
+    "sm7.5",
+    "sm9",
+    "sm10"
+   ]
+  },
+  {
+   "id": 1455,
+   "name": "Best of Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "bog"
+   ]
+  },
+  {
+   "id": 1400,
+   "name": "Black and White",
+   "abbreviation": "BLW",
+   "sets": [
+    "bw1"
+   ]
+  },
+  {
+   "id": 1407,
+   "name": "Black and White Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "bwp"
+   ]
+  },
+  {
+   "id": 2289,
+   "name": "Blister Exclusives",
+   "abbreviation": "BLE",
+   "sets": [
+    "xy1",
+    "xy4",
+    "xy8",
+    "sm8",
+    "xy3",
+    "sm10",
+    "sm11",
+    "sm2",
+    "xy5",
+    "xy7",
+    "xy9",
+    "hgss1",
+    "sm7",
+    "xy2",
+    "xy6"
+   ]
+  },
+  {
+   "id": 1408,
+   "name": "Boundaries Crossed",
+   "abbreviation": "BCR",
+   "sets": [
+    "bw7"
+   ]
+  },
+  {
+   "id": 2175,
+   "name": "Burger King Promos",
+   "abbreviation": "BKP",
+   "sets": [
+    "cc-burger-king-collection-2008"
+   ]
+  },
+  {
+   "id": 1538,
+   "name": "BW Trainer Kit: Excadrill & Zoroark",
+   "abbreviation": "BLW",
+   "sets": [
+    "tk-bw-e",
+    "tk-bw-z"
+   ]
+  },
+  {
+   "id": 1415,
+   "name": "Call of Legends",
+   "abbreviation": "CL",
+   "sets": [
+    "col1"
+   ]
+  },
+  {
+   "id": 2867,
+   "name": "Celebrations",
+   "abbreviation": "CLB",
+   "sets": [
+    "cel25"
+   ]
+  },
+  {
+   "id": 1386,
+   "name": "Dark Explorers",
+   "abbreviation": "DEX",
+   "sets": [
+    "bw5"
+   ]
+  },
+  {
+   "id": 1840,
+   "name": "Deck Exclusives",
+   "abbreviation": "PR",
+   "sets": [
+    "xy12",
+    "xy8",
+    "sm2",
+    "sm4",
+    "sm11",
+    "sm8",
+    "ex1",
+    "xy1",
+    "xy3",
+    "xy4",
+    "xy5",
+    "hgss1",
+    "sm10",
+    "sm5",
+    "xy10",
+    "xy11",
+    "xy2",
+    "xy6",
+    "sm7",
+    "sm9",
+    "xy9",
+    "hgss4",
+    "sm3",
+    "sm3.5",
+    "sm6",
+    "sm7.5",
+    "xy7",
+    "hgss2",
+    "hgss3",
+    "pl3"
+   ]
+  },
+  {
+   "id": 2409,
+   "name": "Detective Pikachu",
+   "abbreviation": "DEP",
+   "sets": [
+    "det1"
+   ]
+  },
+  {
+   "id": 1525,
+   "name": "Double Crisis",
+   "abbreviation": "DCR",
+   "sets": [
+    "dc1"
+   ]
+  },
+  {
+   "id": 609,
+   "name": "DP Training Kit 1 Blue",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-dp-m"
+   ]
+  },
+  {
+   "id": 610,
+   "name": "DP Training Kit 1 Gold",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-dp-l"
+   ]
+  },
+  {
+   "id": 2295,
+   "name": "Dragon Majesty",
+   "abbreviation": "DRM",
+   "sets": [
+    "sm7.5"
+   ]
+  },
+  {
+   "id": 1426,
+   "name": "Dragon Vault",
+   "abbreviation": "DRV",
+   "sets": [
+    "dv1"
+   ]
+  },
+  {
+   "id": 1394,
+   "name": "Dragons Exalted",
+   "abbreviation": "DRX",
+   "sets": [
+    "bw6"
+   ]
+  },
+  {
+   "id": 1424,
+   "name": "Emerging Powers",
+   "abbreviation": "EPO",
+   "sets": [
+    "bw2"
+   ]
+  },
+  {
+   "id": 1853,
+   "name": "EX Battle Stadium",
+   "abbreviation": "BST",
+   "sets": [
+    "ex1",
+    "ex2"
+   ]
+  },
+  {
+   "id": 1404,
+   "name": "EX Deoxys",
+   "abbreviation": "DX",
+   "sets": [
+    "ex8"
+   ]
+  },
+  {
+   "id": 1376,
+   "name": "EX Dragon",
+   "abbreviation": "DR",
+   "sets": [
+    "ex3"
+   ]
+  },
+  {
+   "id": 1410,
+   "name": "EX Emerald",
+   "abbreviation": "EM",
+   "sets": [
+    "ex9"
+   ]
+  },
+  {
+   "id": 1419,
+   "name": "EX FireRed & LeafGreen",
+   "abbreviation": "RG",
+   "sets": [
+    "ex6"
+   ]
+  },
+  {
+   "id": 1416,
+   "name": "EX Hidden Legends",
+   "abbreviation": "HL",
+   "sets": [
+    "ex5"
+   ]
+  },
+  {
+   "id": 1393,
+   "name": "EX Ruby and Sapphire",
+   "abbreviation": "RS",
+   "sets": [
+    "ex1"
+   ]
+  },
+  {
+   "id": 1392,
+   "name": "EX Sandstorm",
+   "abbreviation": "SS",
+   "sets": [
+    "ex2"
+   ]
+  },
+  {
+   "id": 1377,
+   "name": "EX Team Magma vs Team Aqua",
+   "abbreviation": "MA",
+   "sets": [
+    "ex4"
+   ]
+  },
+  {
+   "id": 1428,
+   "name": "EX Team Rocket Returns",
+   "abbreviation": "RR",
+   "sets": [
+    "ex7"
+   ]
+  },
+  {
+   "id": 1543,
+   "name": "EX Trainer Kit 1: Latias & Latios",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-ex-latia",
+    "tk-ex-latio"
+   ]
+  },
+  {
+   "id": 1542,
+   "name": "EX Trainer Kit 2: Plusle & Minun",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-ex-m",
+    "tk-ex-p"
+   ]
+  },
+  {
+   "id": 1398,
+   "name": "EX Unseen Forces",
+   "abbreviation": "UF",
+   "sets": [
+    "ex10"
+   ]
+  },
+  {
+   "id": 1375,
+   "name": "Expedition",
+   "abbreviation": "EX",
+   "sets": [
+    "ecard1"
+   ]
+  },
+  {
+   "id": 2776,
+   "name": "First Partner Pack",
+   "abbreviation": "FPP",
+   "sets": [
+    "ex1"
+   ]
+  },
+  {
+   "id": 630,
+   "name": "Fossil",
+   "abbreviation": "FO",
+   "sets": [
+    "base3"
+   ]
+  },
+  {
+   "id": 1728,
+   "name": "Generations",
+   "abbreviation": "GEN",
+   "sets": [
+    "g1"
+   ]
+  },
+  {
+   "id": 1729,
+   "name": "Generations: Radiant Collection",
+   "abbreviation": "GEN",
+   "sets": [
+    "g1"
+   ]
+  },
+  {
+   "id": 1440,
+   "name": "Gym Challenge",
+   "abbreviation": "G2",
+   "sets": [
+    "gym2"
+   ]
+  },
+  {
+   "id": 1441,
+   "name": "Gym Heroes",
+   "abbreviation": "G1",
+   "sets": [
+    "gym1"
+   ]
+  },
+  {
+   "id": 1402,
+   "name": "HeartGold SoulSilver",
+   "abbreviation": "HS",
+   "sets": [
+    "hgss1"
+   ]
+  },
+  {
+   "id": 1453,
+   "name": "HGSS Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "hgssp"
+   ]
+  },
+  {
+   "id": 1540,
+   "name": "HGSS Trainer Kit: Gyarados & Raichu",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-hs-g",
+    "tk-hs-r"
+   ]
+  },
+  {
+   "id": 2594,
+   "name": "Hidden Fates: Shiny Vault",
+   "abbreviation": "HIF:SV",
+   "sets": [
+    "sma"
+   ]
+  },
+  {
+   "id": 1528,
+   "name": "Jumbo Cards",
+   "abbreviation": "PR",
+   "sets": [
+    "swshp",
+    "svp"
+   ]
+  },
+  {
+   "id": 635,
+   "name": "Jungle",
+   "abbreviation": "JU",
+   "sets": [
+    "base2"
+   ]
+  },
+  {
+   "id": 1522,
+   "name": "Kalos Starter Set",
+   "abbreviation": "KSS",
+   "sets": [
+    "xy0"
+   ]
+  },
+  {
+   "id": 1539,
+   "name": "League & Championship Cards",
+   "abbreviation": "PR",
+   "sets": [
+    "xy1",
+    "sm2",
+    "sm4",
+    "sm5",
+    "sm6",
+    "sm7",
+    "xy11",
+    "xy3",
+    "xy9",
+    "sm8",
+    "xy8",
+    "hgss2",
+    "xy10",
+    "pl3",
+    "hgss1",
+    "xy2",
+    "pl2",
+    "xy4",
+    "xy12",
+    "ex3",
+    "hgss3",
+    "pl1",
+    "xy0",
+    "xy7",
+    "ex1",
+    "ex5",
+    "ex9",
+    "pl4",
+    "ex2",
+    "ex8",
+    "hgss4",
+    "xyp"
+   ]
+  },
+  {
+   "id": 1374,
+   "name": "Legendary Collection",
+   "abbreviation": "LC",
+   "sets": [
+    "lc"
+   ]
+  },
+  {
+   "id": 1409,
+   "name": "Legendary Treasures",
+   "abbreviation": "LTR",
+   "sets": [
+    "bw11"
+   ]
+  },
+  {
+   "id": 1401,
+   "name": "McDonald's Promos 2011",
+   "abbreviation": "M11",
+   "sets": [
+    "2011bw"
+   ]
+  },
+  {
+   "id": 1427,
+   "name": "McDonald's Promos 2012",
+   "abbreviation": "M12",
+   "sets": [
+    "2012bw"
+   ]
+  },
+  {
+   "id": 1692,
+   "name": "McDonald's Promos 2014",
+   "abbreviation": "M14",
+   "sets": [
+    "2014xy"
+   ]
+  },
+  {
+   "id": 1694,
+   "name": "McDonald's Promos 2015",
+   "abbreviation": "M15",
+   "sets": [
+    "2015xy"
+   ]
+  },
+  {
+   "id": 3087,
+   "name": "McDonald's Promos 2016",
+   "abbreviation": "M16",
+   "sets": [
+    "2016xy"
+   ]
+  },
+  {
+   "id": 2148,
+   "name": "McDonald's Promos 2017",
+   "abbreviation": "M17",
+   "sets": [
+    "2017sm"
+   ]
+  },
+  {
+   "id": 2364,
+   "name": "McDonald's Promos 2018",
+   "abbreviation": "M18",
+   "sets": [
+    "2018sm"
+   ]
+  },
+  {
+   "id": 2555,
+   "name": "McDonald's Promos 2019",
+   "abbreviation": "M19",
+   "sets": [
+    "2019sm"
+   ]
+  },
+  {
+   "id": 24938,
+   "name": "McDonald's Promos 2026",
+   "abbreviation": "M26",
+   "sets": [
+    "cc-mcdonald-s-collection-2026"
+   ]
+  },
+  {
+   "id": 24722,
+   "name": "ME: 30th Celebration",
+   "abbreviation": "30C",
+   "sets": [
+    "30th"
+   ]
+  },
+  {
+   "id": 24837,
+   "name": "ME: 30th Celebration Classic Collection",
+   "abbreviation": "30C",
+   "sets": [
+    "30th-c"
+   ]
+  },
+  {
+   "id": 24541,
+   "name": "ME: Ascended Heroes",
+   "abbreviation": "ASC",
+   "sets": [
+    "me02.5"
+   ]
+  },
+  {
+   "id": 24451,
+   "name": "ME: Mega Evolution Promo",
+   "abbreviation": "MEP",
+   "sets": [
+    "mep"
+   ]
+  },
+  {
+   "id": 24380,
+   "name": "ME01: Mega Evolution",
+   "abbreviation": "MEG",
+   "sets": [
+    "me01"
+   ]
+  },
+  {
+   "id": 24448,
+   "name": "ME02: Phantasmal Flames",
+   "abbreviation": "PFL",
+   "sets": [
+    "me02"
+   ]
+  },
+  {
+   "id": 24587,
+   "name": "ME03: Perfect Order",
+   "abbreviation": "POR",
+   "sets": [
+    "me03"
+   ]
+  },
+  {
+   "id": 24655,
+   "name": "ME04: Chaos Rising",
+   "abbreviation": "CRI",
+   "sets": [
+    "me04"
+   ]
+  },
+  {
+   "id": 24688,
+   "name": "ME05: Pitch Black",
+   "abbreviation": "PBL",
+   "sets": [
+    "me05"
+   ]
+  },
+  {
+   "id": 24831,
+   "name": "ME06: Delta Reign",
+   "abbreviation": "DLR",
+   "sets": [
+    "me06"
+   ]
+  },
+  {
+   "id": 24461,
+   "name": "MEE: Mega Evolution Energies",
+   "abbreviation": "MEE",
+   "sets": [
+    "mee"
+   ]
+  },
+  {
+   "id": 2374,
+   "name": "Miscellaneous Cards & Products",
+   "abbreviation": "MCAP",
+   "sets": [
+    "g1",
+    "xy3",
+    "xy7",
+    "sm3.5",
+    "xy5",
+    "sm4",
+    "sm7",
+    "sm8",
+    "sv10.5b",
+    "xy2",
+    "xy6",
+    "xy8",
+    "ex8",
+    "hgss2",
+    "me02",
+    "me04",
+    "pl2",
+    "sm10",
+    "sm2",
+    "sm5",
+    "sm9",
+    "sv10.5w",
+    "svp",
+    "xy10",
+    "xy11",
+    "xy12",
+    "xy4",
+    "ex10",
+    "ex5",
+    "ex9",
+    "hgss1",
+    "pl1",
+    "sm6",
+    "sm7.5",
+    "sv03",
+    "swshp"
+   ]
+  },
+  {
+   "id": 23330,
+   "name": "My First Battle",
+   "abbreviation": "",
+   "sets": [
+    "mfb"
+   ]
+  },
+  {
+   "id": 1444,
+   "name": "Neo Destiny",
+   "abbreviation": "N4",
+   "sets": [
+    "neo4"
+   ]
+  },
+  {
+   "id": 1434,
+   "name": "Neo Discovery",
+   "abbreviation": "N2",
+   "sets": [
+    "neo2"
+   ]
+  },
+  {
+   "id": 1396,
+   "name": "Neo Genesis",
+   "abbreviation": "N1",
+   "sets": [
+    "neo1"
+   ]
+  },
+  {
+   "id": 1389,
+   "name": "Neo Revelation",
+   "abbreviation": "N3",
+   "sets": [
+    "neo3"
+   ]
+  },
+  {
+   "id": 1412,
+   "name": "Next Destinies",
+   "abbreviation": "NXD",
+   "sets": [
+    "bw4"
+   ]
+  },
+  {
+   "id": 1423,
+   "name": "Nintendo Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "np"
+   ]
+  },
+  {
+   "id": 1385,
+   "name": "Noble Victories",
+   "abbreviation": "NVI",
+   "sets": [
+    "bw3"
+   ]
+  },
+  {
+   "id": 2205,
+   "name": "Pikachu World Collection Promos",
+   "abbreviation": "PWCP",
+   "sets": [
+    "basep"
+   ]
+  },
+  {
+   "id": 1370,
+   "name": "Plasma Blast",
+   "abbreviation": "PLB",
+   "sets": [
+    "bw10"
+   ]
+  },
+  {
+   "id": 1382,
+   "name": "Plasma Freeze",
+   "abbreviation": "PLF",
+   "sets": [
+    "bw9"
+   ]
+  },
+  {
+   "id": 1413,
+   "name": "Plasma Storm",
+   "abbreviation": "PLS",
+   "sets": [
+    "bw8"
+   ]
+  },
+  {
+   "id": 1406,
+   "name": "Platinum",
+   "abbreviation": "PL",
+   "sets": [
+    "pl1"
+   ]
+  },
+  {
+   "id": 3064,
+   "name": "Pokemon GO",
+   "abbreviation": "PGO",
+   "sets": [
+    "swsh10.5"
+   ]
+  },
+  {
+   "id": 1422,
+   "name": "POP Series 1",
+   "abbreviation": "POP",
+   "sets": [
+    "pop1"
+   ]
+  },
+  {
+   "id": 1447,
+   "name": "POP Series 2",
+   "abbreviation": "POP",
+   "sets": [
+    "pop2"
+   ]
+  },
+  {
+   "id": 1442,
+   "name": "POP Series 3",
+   "abbreviation": "POP",
+   "sets": [
+    "pop3"
+   ]
+  },
+  {
+   "id": 1452,
+   "name": "POP Series 4",
+   "abbreviation": "POP",
+   "sets": [
+    "pop4"
+   ]
+  },
+  {
+   "id": 1439,
+   "name": "POP Series 5",
+   "abbreviation": "POP",
+   "sets": [
+    "pop5"
+   ]
+  },
+  {
+   "id": 1432,
+   "name": "POP Series 6",
+   "abbreviation": "POP",
+   "sets": [
+    "pop6"
+   ]
+  },
+  {
+   "id": 1414,
+   "name": "POP Series 7",
+   "abbreviation": "POP",
+   "sets": [
+    "pop7"
+   ]
+  },
+  {
+   "id": 1450,
+   "name": "POP Series 8",
+   "abbreviation": "POP",
+   "sets": [
+    "pop8"
+   ]
+  },
+  {
+   "id": 1446,
+   "name": "POP Series 9",
+   "abbreviation": "POP",
+   "sets": [
+    "pop9"
+   ]
+  },
+  {
+   "id": 22880,
+   "name": "Prize Pack Series Cards",
+   "abbreviation": "",
+   "sets": [
+    "mee"
+   ]
+  },
+  {
+   "id": 2332,
+   "name": "Professor Program Promos",
+   "abbreviation": "PPP",
+   "sets": [
+    "ex1",
+    "ex6",
+    "ex9",
+    "sv10.5b"
+   ]
+  },
+  {
+   "id": 1367,
+   "name": "Rising Rivals",
+   "abbreviation": "RR",
+   "sets": [
+    "pl2"
+   ]
+  },
+  {
+   "id": 1433,
+   "name": "Rumble",
+   "abbreviation": "RUM",
+   "sets": [
+    "ru1"
+   ]
+  },
+  {
+   "id": 2754,
+   "name": "Shining Fates",
+   "abbreviation": "SHF",
+   "sets": [
+    "swsh4.5"
+   ]
+  },
+  {
+   "id": 2054,
+   "name": "Shining Legends",
+   "abbreviation": "SHL",
+   "sets": [
+    "sm3.5"
+   ]
+  },
+  {
+   "id": 1372,
+   "name": "Skyridge",
+   "abbreviation": "SK",
+   "sets": [
+    "ecard3"
+   ]
+  },
+  {
+   "id": 1957,
+   "name": "SM - Burning Shadows",
+   "abbreviation": "SM03",
+   "sets": [
+    "sm3"
+   ]
+  },
+  {
+   "id": 2278,
+   "name": "SM - Celestial Storm",
+   "abbreviation": "CES",
+   "sets": [
+    "sm7"
+   ]
+  },
+  {
+   "id": 2071,
+   "name": "SM - Crimson Invasion",
+   "abbreviation": "SM04",
+   "sets": [
+    "sm4"
+   ]
+  },
+  {
+   "id": 2209,
+   "name": "SM - Forbidden Light",
+   "abbreviation": "SM06",
+   "sets": [
+    "sm6"
+   ]
+  },
+  {
+   "id": 1919,
+   "name": "SM - Guardians Rising",
+   "abbreviation": "SM02",
+   "sets": [
+    "sm2"
+   ]
+  },
+  {
+   "id": 2328,
+   "name": "SM - Lost Thunder",
+   "abbreviation": "SM8",
+   "sets": [
+    "sm8"
+   ]
+  },
+  {
+   "id": 2377,
+   "name": "SM - Team Up",
+   "abbreviation": "SM9",
+   "sets": [
+    "sm9"
+   ]
+  },
+  {
+   "id": 2178,
+   "name": "SM - Ultra Prism",
+   "abbreviation": "SM05",
+   "sets": [
+    "sm5"
+   ]
+  },
+  {
+   "id": 2420,
+   "name": "SM - Unbroken Bonds",
+   "abbreviation": "SM10",
+   "sets": [
+    "sm10"
+   ]
+  },
+  {
+   "id": 2464,
+   "name": "SM - Unified Minds",
+   "abbreviation": "SM11",
+   "sets": [
+    "sm11"
+   ]
+  },
+  {
+   "id": 1861,
+   "name": "SM Promos",
+   "abbreviation": "SMP",
+   "sets": [
+    "smp"
+   ]
+  },
+  {
+   "id": 2208,
+   "name": "SM Trainer Kit: Alolan Sandslash & Alolan Ninetales",
+   "abbreviation": "SMK2",
+   "sets": [
+    "cc-sm-trainer-kit-alolan-sandslash",
+    "cc-sm-trainer-kit-alolan-ninetales"
+   ]
+  },
+  {
+   "id": 2069,
+   "name": "SM Trainer Kit: Lycanroc & Alolan Raichu",
+   "abbreviation": "SMK1",
+   "sets": [
+    "tk-sm-r",
+    "tk-sm-l"
+   ]
+  },
+  {
+   "id": 24864,
+   "name": "Southeast Asia Exclusives",
+   "abbreviation": "SEA",
+   "sets": [
+    "sv10.5b"
+   ]
+  },
+  {
+   "id": 648,
+   "name": "Southern Islands",
+   "abbreviation": "SI",
+   "sets": [
+    "si1"
+   ]
+  },
+  {
+   "id": 1384,
+   "name": "Supreme Victors",
+   "abbreviation": "SV",
+   "sets": [
+    "pl3"
+   ]
+  },
+  {
+   "id": 24325,
+   "name": "SV: Black Bolt",
+   "abbreviation": "BLK",
+   "sets": [
+    "sv10.5b"
+   ]
+  },
+  {
+   "id": 23353,
+   "name": "SV: Paldean Fates",
+   "abbreviation": "PAF",
+   "sets": [
+    "sv04.5"
+   ]
+  },
+  {
+   "id": 23821,
+   "name": "SV: Prismatic Evolutions",
+   "abbreviation": "PRE",
+   "sets": [
+    "sv08.5"
+   ]
+  },
+  {
+   "id": 23237,
+   "name": "SV: Scarlet & Violet 151",
+   "abbreviation": "MEW",
+   "sets": [
+    "sv03.5"
+   ]
+  },
+  {
+   "id": 22872,
+   "name": "SV: Scarlet & Violet Promo Cards",
+   "abbreviation": "SVP",
+   "sets": [
+    "svp"
+   ]
+  },
+  {
+   "id": 23529,
+   "name": "SV: Shrouded Fable",
+   "abbreviation": "SFA",
+   "sets": [
+    "sv06.5"
+   ]
+  },
+  {
+   "id": 24326,
+   "name": "SV: White Flare",
+   "abbreviation": "WHT",
+   "sets": [
+    "sv10.5w"
+   ]
+  },
+  {
+   "id": 23120,
+   "name": "SV02: Paldea Evolved",
+   "abbreviation": "PAL",
+   "sets": [
+    "sv02"
+   ]
+  },
+  {
+   "id": 23228,
+   "name": "SV03: Obsidian Flames",
+   "abbreviation": "OBF",
+   "sets": [
+    "sv03"
+   ]
+  },
+  {
+   "id": 23286,
+   "name": "SV04: Paradox Rift",
+   "abbreviation": "PAR",
+   "sets": [
+    "sv04"
+   ]
+  },
+  {
+   "id": 23381,
+   "name": "SV05: Temporal Forces",
+   "abbreviation": "TEF",
+   "sets": [
+    "sv05"
+   ]
+  },
+  {
+   "id": 23473,
+   "name": "SV06: Twilight Masquerade",
+   "abbreviation": "TWM",
+   "sets": [
+    "sv06"
+   ]
+  },
+  {
+   "id": 23537,
+   "name": "SV07: Stellar Crown",
+   "abbreviation": "SCR",
+   "sets": [
+    "sv07"
+   ]
+  },
+  {
+   "id": 23651,
+   "name": "SV08: Surging Sparks",
+   "abbreviation": "SSP",
+   "sets": [
+    "sv08"
+   ]
+  },
+  {
+   "id": 24073,
+   "name": "SV09: Journey Together",
+   "abbreviation": "JTG",
+   "sets": [
+    "sv09"
+   ]
+  },
+  {
+   "id": 24269,
+   "name": "SV10: Destined Rivals",
+   "abbreviation": "DRI",
+   "sets": [
+    "sv10"
+   ]
+  },
+  {
+   "id": 17688,
+   "name": "SWSH: Crown Zenith",
+   "abbreviation": "CRZ",
+   "sets": [
+    "swsh12.5"
+   ]
+  },
+  {
+   "id": 2545,
+   "name": "SWSH: Sword & Shield Promo Cards",
+   "abbreviation": "SWSD",
+   "sets": [
+    "swshp"
+   ]
+  },
+  {
+   "id": 2626,
+   "name": "SWSH02: Rebel Clash",
+   "abbreviation": "SWSH02",
+   "sets": [
+    "swsh2"
+   ]
+  },
+  {
+   "id": 2675,
+   "name": "SWSH03: Darkness Ablaze",
+   "abbreviation": "SWSH03",
+   "sets": [
+    "swsh3"
+   ]
+  },
+  {
+   "id": 2701,
+   "name": "SWSH04: Vivid Voltage",
+   "abbreviation": "SWSH04",
+   "sets": [
+    "swsh4"
+   ]
+  },
+  {
+   "id": 2765,
+   "name": "SWSH05: Battle Styles",
+   "abbreviation": "SWSH05",
+   "sets": [
+    "swsh5"
+   ]
+  },
+  {
+   "id": 2807,
+   "name": "SWSH06: Chilling Reign",
+   "abbreviation": "SWSH06",
+   "sets": [
+    "swsh6"
+   ]
+  },
+  {
+   "id": 2848,
+   "name": "SWSH07: Evolving Skies",
+   "abbreviation": "SWSH07",
+   "sets": [
+    "swsh7"
+   ]
+  },
+  {
+   "id": 2906,
+   "name": "SWSH08: Fusion Strike",
+   "abbreviation": "SWSH08",
+   "sets": [
+    "swsh8"
+   ]
+  },
+  {
+   "id": 2948,
+   "name": "SWSH09: Brilliant Stars",
+   "abbreviation": "SWSH09",
+   "sets": [
+    "swsh9"
+   ]
+  },
+  {
+   "id": 3040,
+   "name": "SWSH10: Astral Radiance",
+   "abbreviation": "SWSH10",
+   "sets": [
+    "swsh10"
+   ]
+  },
+  {
+   "id": 3118,
+   "name": "SWSH11: Lost Origin",
+   "abbreviation": "SWSH11",
+   "sets": [
+    "swsh11"
+   ]
+  },
+  {
+   "id": 3172,
+   "name": "SWSH11: Lost Origin Trainer Gallery",
+   "abbreviation": "SWSH11: TG",
+   "sets": [
+    "swsh11tg"
+   ]
+  },
+  {
+   "id": 3170,
+   "name": "SWSH12: Silver Tempest",
+   "abbreviation": "SWSH12",
+   "sets": [
+    "swsh12"
+   ]
+  },
+  {
+   "id": 17674,
+   "name": "SWSH12: Silver Tempest Trainer Gallery",
+   "abbreviation": "SWSH12: TG",
+   "sets": [
+    "swsh12tg"
+   ]
+  },
+  {
+   "id": 1373,
+   "name": "Team Rocket",
+   "abbreviation": "TR",
+   "sets": [
+    "base5"
+   ]
+  },
+  {
+   "id": 1381,
+   "name": "Triumphant",
+   "abbreviation": "TM",
+   "sets": [
+    "hgss4"
+   ]
+  },
+  {
+   "id": 1403,
+   "name": "Undaunted",
+   "abbreviation": "UD",
+   "sets": [
+    "hgss3"
+   ]
+  },
+  {
+   "id": 1399,
+   "name": "Unleashed",
+   "abbreviation": "UL",
+   "sets": [
+    "hgss2"
+   ]
+  },
+  {
+   "id": 2282,
+   "name": "World Championship Decks",
+   "abbreviation": "WCD",
+   "sets": [
+    "pl1",
+    "ex1",
+    "ex5",
+    "hgss1",
+    "cc-2014-world-championships-deck-crazy-punch",
+    "cc-2013-world-championships-deck-american-gothic",
+    "cc-2015-world-championships-deck-primal-groudon",
+    "cc-2025-world-championships-deck-flutter-devo-gardevoir",
+    "cc-2025-world-championships-deck-jp-raging-bolt",
+    "cc-2016-world-championships-deck-magical-symphony",
+    "cc-2018-world-championships-deck-garbanette",
+    "cc-2019-world-championships-deck-perfection",
+    "cc-2019-world-championships-deck-pikarom-judge",
+    "cc-2014-world-championships-deck-plasma-power",
+    "cc-2014-world-championships-deck-trevgor",
+    "cc-2016-world-championships-deck-black-dragon",
+    "cc-2017-world-championships-deck-golisodor",
+    "cc-2017-world-championships-deck-infinite-force",
+    "cc-2018-world-championships-deck-victory-map",
+    "cc-2025-world-championships-deck-joltdengo",
+    "cc-2025-world-championships-deck-pult-bomb",
+    "cc-2015-world-championships-deck-honorstoise",
+    "cc-2015-world-championships-deck-punches-n-bites",
+    "cc-2017-world-championships-deck-ice-path-ftw",
+    "ex6",
+    "pl2",
+    "cc-2013-world-championships-deck-ultimate-team-plasma",
+    "cc-2014-world-championships-deck-emerald-king",
+    "cc-2015-world-championships-deck-the-flying-hammer",
+    "cc-2016-world-championships-deck-bebe-deck",
+    "cc-2017-world-championships-deck-samurai-sniper",
+    "cc-2018-world-championships-deck-buzzroc",
+    "cc-2018-world-championships-deck-dragones-y-sombras",
+    "cc-2019-world-championships-deck-mind-blown",
+    "cc-2023-world-championships-deck-lost-box-kyogre",
+    "hgss4",
+    "cc-2023-world-championships-deck-mew-s-revenge",
+    "cc-2023-world-championships-deck-psychic-elegance",
+    "cc-2013-world-championships-deck-anguille-sous-roche",
+    "cc-2013-world-championships-deck-darkrai",
+    "cc-2016-world-championships-deck-ninja-blitz",
+    "cc-2022-world-championships-deck-cheryl-again",
+    "cc-2024-world-championships-deck-ancient-toolbox",
+    "cc-2024-world-championships-deck-crushing-thorn",
+    "cc-2022-world-championships-deck-adp",
+    "cc-2022-world-championships-deck-ice-rider-palkia",
+    "cc-2023-world-championships-deck-colorless-lugia",
+    "cc-2024-world-championships-deck-regidrago-vstar",
+    "cc-2024-world-championships-deck-the-don",
+    "cc-2019-world-championships-deck-fire-box",
+    "ex8",
+    "ex2",
+    "cc-2022-world-championships-deck-the-shape-of-mew",
+    "hgss2",
+    "bw1",
+    "ex9",
+    "ex10",
+    "ex4",
+    "ex13",
+    "ecard1",
+    "col1",
+    "ecard3",
+    "ex3",
+    "hgss3",
+    "ecard2",
+    "ex7",
+    "pl3",
+    "pl4",
+    "pop7",
+    "sv10.5b",
+    "ex14",
+    "swsh10.5",
+    "swshp",
+    "ex11",
+    "pop2"
+   ]
+  },
+  {
+   "id": 1418,
+   "name": "WoTC Promo",
+   "abbreviation": "PR",
+   "sets": [
+    "basep"
+   ]
+  },
+  {
+   "id": 1576,
+   "name": "XY - Ancient Origins",
+   "abbreviation": "AOR",
+   "sets": [
+    "xy7"
+   ]
+  },
+  {
+   "id": 1701,
+   "name": "XY - BREAKpoint",
+   "abbreviation": "BKP",
+   "sets": [
+    "xy9"
+   ]
+  },
+  {
+   "id": 1661,
+   "name": "XY - BREAKthrough",
+   "abbreviation": "BKT",
+   "sets": [
+    "xy8"
+   ]
+  },
+  {
+   "id": 1842,
+   "name": "XY - Evolutions",
+   "abbreviation": "EVO",
+   "sets": [
+    "xy12"
+   ]
+  },
+  {
+   "id": 1780,
+   "name": "XY - Fates Collide",
+   "abbreviation": "FCO",
+   "sets": [
+    "xy10"
+   ]
+  },
+  {
+   "id": 1464,
+   "name": "XY - Flashfire",
+   "abbreviation": "FLF",
+   "sets": [
+    "xy2"
+   ]
+  },
+  {
+   "id": 1481,
+   "name": "XY - Furious Fists",
+   "abbreviation": "FFI",
+   "sets": [
+    "xy3"
+   ]
+  },
+  {
+   "id": 1494,
+   "name": "XY - Phantom Forces",
+   "abbreviation": "PHF",
+   "sets": [
+    "xy4"
+   ]
+  },
+  {
+   "id": 1509,
+   "name": "XY - Primal Clash",
+   "abbreviation": "PRC",
+   "sets": [
+    "xy5"
+   ]
+  },
+  {
+   "id": 1534,
+   "name": "XY - Roaring Skies",
+   "abbreviation": "ROS",
+   "sets": [
+    "xy6"
+   ]
+  },
+  {
+   "id": 1815,
+   "name": "XY - Steam Siege",
+   "abbreviation": "STS",
+   "sets": [
+    "xy11"
+   ]
+  },
+  {
+   "id": 1387,
+   "name": "XY Base Set",
+   "abbreviation": "XY",
+   "sets": [
+    "xy1"
+   ]
+  },
+  {
+   "id": 1451,
+   "name": "XY Promos",
+   "abbreviation": "PR",
+   "sets": [
+    "xyp"
+   ]
+  },
+  {
+   "id": 1533,
+   "name": "XY Trainer Kit: Bisharp & Wigglytuff",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-xy-w",
+    "tk-xy-b"
+   ]
+  },
+  {
+   "id": 1536,
+   "name": "XY Trainer Kit: Latias & Latios",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-xy-latia",
+    "tk-xy-latio"
+   ]
+  },
+  {
+   "id": 1796,
+   "name": "XY Trainer Kit: Pikachu Libre & Suicune",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-xy-p",
+    "tk-xy-su"
+   ]
+  },
+  {
+   "id": 1532,
+   "name": "XY Trainer Kit: Sylveon & Noivern",
+   "abbreviation": "PR",
+   "sets": [
+    "tk-xy-sy",
+    "tk-xy-n"
+   ]
+  }
+ ]
+}

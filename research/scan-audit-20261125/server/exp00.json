@@ -1,0 +1,733 @@
+{
+ "tally": {
+  "auto_ok": 22,
+  "choose_with": 3
+ },
+ "rows": [
+  {
+   "label": "poliwrath-base1-13",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 1,
+   "top": [
+    [
+     "xy12-25",
+     0.8475
+    ],
+    [
+     "base1-13",
+     0.7771
+    ],
+    [
+     "base4-15",
+     0.771
+    ]
+   ],
+   "read": "13/102",
+   "votes": 31,
+   "t": {
+    "detect": 1747,
+    "match": 616,
+    "number": 8144
+   },
+   "ms": 10509,
+   "px": 1450
+  },
+  {
+   "label": "nidoking-base1-11",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 0,
+   "top": [
+    [
+     "base1-11",
+     0.9602
+    ],
+    [
+     "base4-11",
+     0.9389
+    ],
+    [
+     "lc-31",
+     0.8033
+    ]
+   ],
+   "read": "11/102",
+   "votes": 39,
+   "t": {
+    "detect": 1032,
+    "match": 310,
+    "number": 5604
+   },
+   "ms": 6947,
+   "px": 659
+  },
+  {
+   "label": "mewtwo-base1-10",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 0,
+   "top": [
+    [
+     "base1-10",
+     0.9303
+    ],
+    [
+     "base4-10",
+     0.9017
+    ],
+    [
+     "tcgc-card-43818",
+     0.855
+    ]
+   ],
+   "read": "10/102",
+   "votes": 15,
+   "t": {
+    "detect": 366,
+    "match": 230,
+    "number": 1400
+   },
+   "ms": 1995,
+   "px": 762
+  },
+  {
+   "label": "vaporeon-base2-12",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 1,
+   "top": [
+    [
+     "base2-28",
+     0.9597
+    ],
+    [
+     "base2-12",
+     0.8773
+    ],
+    [
+     "sma-SV37",
+     0.7839
+    ]
+   ],
+   "read": "12/64",
+   "votes": 13,
+   "t": {
+    "detect": 377,
+    "match": 110,
+    "number": 1396
+   },
+   "ms": 1883,
+   "px": 1505
+  },
+  {
+   "label": "darkdragonite-base5-5",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 0,
+   "top": [
+    [
+     "base5-5",
+     0.9336
+    ],
+    [
+     "lc-5",
+     0.9295
+    ],
+    [
+     "base5-22",
+     0.8982
+    ]
+   ],
+   "read": "5/82",
+   "votes": 6,
+   "t": {
+    "detect": 764,
+    "match": 169,
+    "number": 2088
+   },
+   "ms": 3021,
+   "px": 1127
+  },
+  {
+   "label": "charizardex-ex6-105",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "ex6-105",
+     0.9335
+    ],
+    [
+     "xy8-21",
+     0.7304
+    ],
+    [
+     "dpp-DP45",
+     0.7012
+    ]
+   ],
+   "read": "105/110",
+   "votes": 7,
+   "t": {
+    "detect": 495,
+    "match": 187,
+    "number": 2372
+   },
+   "ms": 3055,
+   "px": 1106
+  },
+  {
+   "label": "fearow-ex6-24",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "ex6-24",
+     0.9315
+    ],
+    [
+     "swsh12.5-105",
+     0.6807
+    ],
+    [
+     "xyp-XY57",
+     0.6792
+    ]
+   ],
+   "read": "24/122",
+   "votes": 25,
+   "t": {
+    "detect": 417,
+    "match": 164,
+    "number": 1774
+   },
+   "ms": 2355,
+   "px": 1073
+  },
+  {
+   "label": "lucario-dp1-6",
+   "k": "choose_with",
+   "why": "twins, number unsure",
+   "rank": 0,
+   "top": [
+    [
+     "dp1-6",
+     0.9578
+    ],
+    [
+     "cc-burger-king-collection-2008-6",
+     0.9209
+    ],
+    [
+     "base4-12",
+     0.7667
+    ]
+   ],
+   "read": "6/110",
+   "votes": 7,
+   "t": {
+    "detect": 1160,
+    "match": 313,
+    "number": 2252
+   },
+   "ms": 3725,
+   "px": 928
+  },
+  {
+   "label": "feraligatr-hgss1-108",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "hgss1-108",
+     0.9465
+    ],
+    [
+     "hgss2-85",
+     0.7744
+    ],
+    [
+     "ex9-94",
+     0.7685
+    ]
+   ],
+   "read": "100/123",
+   "votes": 32,
+   "t": {
+    "detect": 427,
+    "match": 269,
+    "number": 2066
+   },
+   "ms": 2763,
+   "px": 1567
+  },
+  {
+   "label": "n-bw3-101",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "bw3-101",
+     0.9599
+    ],
+    [
+     "sv04-240",
+     0.7414
+    ],
+    [
+     "sv08-230",
+     0.7303
+    ]
+   ],
+   "read": "101/101",
+   "votes": 32,
+   "t": {
+    "detect": 509,
+    "match": 300,
+    "number": 1673
+   },
+   "ms": 2482,
+   "px": 829
+  },
+  {
+   "label": "charizard-xy12-11-holo",
+   "k": "choose_with",
+   "why": "twins, number unsure",
+   "rank": 1,
+   "top": [
+    [
+     "tcgc-card-43841",
+     0.8012
+    ],
+    [
+     "xy12-11",
+     0.795
+    ],
+    [
+     "30th-c-001",
+     0.7494
+    ]
+   ],
+   "read": "11/106",
+   "votes": 30,
+   "t": {
+    "detect": 354,
+    "match": 257,
+    "number": 2642
+   },
+   "ms": 3253,
+   "px": 1197
+  },
+  {
+   "label": "charizard-xy12-11-rev",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "xy12-11",
+     0.931
+    ],
+    [
+     "tcgc-card-43841",
+     0.789
+    ],
+    [
+     "cel25cc-CC002",
+     0.7689
+    ]
+   ],
+   "read": "11/106",
+   "votes": 28,
+   "t": {
+    "detect": 478,
+    "match": 314,
+    "number": 3212
+   },
+   "ms": 4004,
+   "px": 988
+  },
+  {
+   "label": "charizardgx-sma-SV49",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "sma-SV49",
+     0.9412
+    ],
+    [
+     "smp-SM60",
+     0.8051
+    ],
+    [
+     "me02-109",
+     0.7769
+    ]
+   ],
+   "read": "10/186",
+   "votes": 5,
+   "t": {
+    "detect": 390,
+    "match": 530,
+    "number": 1946
+   },
+   "ms": 2866,
+   "px": 1013
+  },
+  {
+   "label": "umbreonvmax-swsh7-215",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "swsh7-215",
+     0.9502
+    ],
+    [
+     "sv02-263",
+     0.7291
+    ],
+    [
+     "sv10.5w-134",
+     0.7267
+    ]
+   ],
+   "read": "215/203",
+   "votes": 34,
+   "t": {
+    "detect": 521,
+    "match": 251,
+    "number": 1472
+   },
+   "ms": 2245,
+   "px": 1101
+  },
+  {
+   "label": "gengar-swsh11tg-TG06",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "swsh11tg-TG06",
+     0.9817
+    ],
+    [
+     "sm9-165",
+     0.7482
+    ],
+    [
+     "swsh2-93",
+     0.7056
+    ]
+   ],
+   "read": "10/110",
+   "votes": 3,
+   "t": {
+    "detect": 317,
+    "match": 290,
+    "number": 1788
+   },
+   "ms": 2395,
+   "px": 1051
+  },
+  {
+   "label": "mewtwovstar-swsh12.5gg-GG44",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "swsh12.5gg-GG44",
+     0.9242
+    ],
+    [
+     "xyp-XY82",
+     0.6738
+    ],
+    [
+     "swshp-SWSH264",
+     0.6719
+    ]
+   ],
+   "read": "1/123",
+   "votes": 3,
+   "t": {
+    "detect": 556,
+    "match": 837,
+    "number": 1720
+   },
+   "ms": 3114,
+   "px": 1242
+  },
+  {
+   "label": "giratinavstar-swsh12.5gg-GG69",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "swsh12.5gg-GG69",
+     0.9852
+    ],
+    [
+     "swsh12.5gg-GG70",
+     0.8403
+    ],
+    [
+     "me06-095",
+     0.7943
+    ]
+   ],
+   "read": "03/44",
+   "votes": 6,
+   "t": {
+    "detect": 1403,
+    "match": 262,
+    "number": 1914
+   },
+   "ms": 3579,
+   "px": 821
+  },
+  {
+   "label": "eevee-swshp-SWSH212",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "swshp-SWSH212",
+     0.9512
+    ],
+    [
+     "2021swsh-14",
+     0.7631
+    ],
+    [
+     "xy0-8",
+     0.7482
+    ]
+   ],
+   "read": "SWSH212",
+   "votes": 24,
+   "t": {
+    "detect": 305,
+    "match": 161,
+    "number": 1429
+   },
+   "ms": 1896,
+   "px": 997
+  },
+  {
+   "label": "charizardex-sv03.5-199",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "sv03.5-199",
+     0.982
+    ],
+    [
+     "sv10.5w-133",
+     0.8361
+    ],
+    [
+     "me06-110",
+     0.7706
+    ]
+   ],
+   "read": "199/165",
+   "votes": 43,
+   "t": {
+    "detect": 465,
+    "match": 208,
+    "number": 1748
+   },
+   "ms": 2421,
+   "px": 898
+  },
+  {
+   "label": "mewex-sv03.5-205",
+   "k": "auto_ok",
+   "why": "twins, free read",
+   "rank": 0,
+   "top": [
+    [
+     "sv03.5-205",
+     0.9368
+    ],
+    [
+     "sv03.5-193",
+     0.8653
+    ],
+    [
+     "sv04.5-216",
+     0.8202
+    ]
+   ],
+   "read": "205/165",
+   "votes": 42,
+   "t": {
+    "detect": 557,
+    "match": 275,
+    "number": 1645
+   },
+   "ms": 2478,
+   "px": 835
+  },
+  {
+   "label": "gengar-sv03.5-094",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "sv03.5-094",
+     0.9462
+    ],
+    [
+     "dp6-107",
+     0.6667
+    ],
+    [
+     "mep-019",
+     0.6626
+    ]
+   ],
+   "read": "094/165",
+   "votes": 39,
+   "t": {
+    "detect": 258,
+    "match": 150,
+    "number": 1125
+   },
+   "ms": 1533,
+   "px": 1065
+  },
+  {
+   "label": "miraidon-svp-013",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "svp-013",
+     0.9422
+    ],
+    [
+     "sv10.5b-104",
+     0.75
+    ],
+    [
+     "xy9-57",
+     0.6494
+    ]
+   ],
+   "read": "013",
+   "votes": 30,
+   "t": {
+    "detect": 324,
+    "match": 164,
+    "number": 1283
+   },
+   "ms": 1772,
+   "px": 1312
+  },
+  {
+   "label": "fireenergy-base1-98",
+   "k": "choose_with",
+   "why": "twins, number unsure",
+   "rank": 3,
+   "top": [
+    [
+     "base4-126",
+     0.9697
+    ],
+    [
+     "gym2-128",
+     0.9616
+    ],
+    [
+     "neo1-107",
+     0.9602
+    ]
+   ],
+   "read": "A/123",
+   "votes": 23,
+   "t": {
+    "detect": 210,
+    "match": 176,
+    "number": 1405
+   },
+   "ms": 1791,
+   "px": 579
+  },
+  {
+   "label": "megakangaskhan-me01-182",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "me01-182",
+     0.9361
+    ],
+    [
+     "tcgc-card-16622",
+     0.7896
+    ],
+    [
+     "swsh12tg-TG03",
+     0.7588
+    ]
+   ],
+   "read": "182/132",
+   "votes": 30,
+   "t": {
+    "detect": 343,
+    "match": 102,
+    "number": 1379
+   },
+   "ms": 1824,
+   "px": 1176
+  },
+  {
+   "label": "megamanectric-me01-158",
+   "k": "auto_ok",
+   "why": "picture",
+   "rank": 0,
+   "top": [
+    [
+     "me01-158",
+     0.942
+    ],
+    [
+     "me03-106",
+     0.7202
+    ],
+    [
+     "sm8-203",
+     0.6816
+    ]
+   ],
+   "read": "158/132",
+   "votes": 35,
+   "t": {
+    "detect": 269,
+    "match": 219,
+    "number": 3575
+   },
+   "ms": 4063,
+   "px": 1130
+  }
+ ]
+}

@@ -1,0 +1,214 @@
+// Price history per printing (TCGplayer Market, USD) and the daily live refresh from TCGCSV.
+// price_history stores a row only when a printing's price changes (the value holds until the next
+// row); meta 'price-history-last' is the newest day covered. The prices table keeps current
+// observations only; old superseded TCGCSV rows are pruned so it does not grow daily.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { root, all, one, run, transaction } from './db.mjs';
+import { readData } from './importer.mjs';
+import { priceRow } from './seed.mjs';
+
+const dataDir = () => process.env.POKELANDIA_DATA || root + 'data';
+const VARIANTS = { Normal: 'Normal', Holo: 'Holofoil', Reverse: 'Reverse Holofoil' };
+export const pragueDay = (date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Prague',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+/** card_id + variant → the plain printing that a TCGplayer market price describes (same rule as the importer). */
+export function printingFor(cardId, variant) {
+  const plain = all('SELECT id,edition FROM printings WHERE card_id=? AND variant=?', cardId, variant).filter(
+    (row) => !row.edition || /^(standard|regular)$/i.test(row.edition),
+  );
+  return plain.length === 1 ? plain[0].id : null;
+}
+
+const markLast = (day) =>
+  run(
+    "INSERT INTO meta VALUES('price-history-last',?) ON CONFLICT(key) DO UPDATE SET value=max(value,excluded.value)",
+    day,
+  );
+export const lastHistoryDay = () => one("SELECT value FROM meta WHERE key='price-history-last'")?.value || null;
+
+/** Inserts change points only: a row is written when the price differs from the previous known one. */
+export function recordHistory(rows) {
+  let saved = 0,
+    last = '';
+  transaction(() => {
+    for (const r of rows) {
+      if (!r.printing_id || !/^\d{4}-\d{2}-\d{2}$/.test(r.day) || !(r.amount > 0)) continue;
+      saved += run(
+        // A new point is stored when the price moves by at least 1 % from the previous one.
+        `INSERT INTO price_history(printing_id,day,amount) SELECT ?,?,? WHERE coalesce(
+           (SELECT abs(amount-?)>=amount*0.01 FROM price_history WHERE printing_id=? AND day<=? ORDER BY day DESC LIMIT 1),1)
+         ON CONFLICT(printing_id,day) DO UPDATE SET amount=excluded.amount`,
+        r.printing_id,
+        r.day,
+        r.amount,
+        r.amount,
+        r.printing_id,
+        r.day,
+      ).changes;
+      if (r.day > last) last = r.day;
+    }
+    if (last) markLast(last);
+  });
+  return saved;
+}
+
+/**
+ * Loads data/price-history.json.gz (built by scripts/backfill-price-history.mjs) once per version.
+ * Runs in batches and yields between them, so a large archive never blocks requests for long.
+ */
+export async function importHistoryFile() {
+  const path = join(dataDir(), 'price-history.json.gz');
+  if (!existsSync(path)) return 0;
+  const data = readData(path);
+  if (one("SELECT value FROM meta WHERE key='price-history'")?.value === data.version) return 0;
+  let saved = 0,
+    batch = [];
+  const flush = async () => {
+    saved += recordHistory(batch);
+    batch = [];
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  for (const [cardId, variant, points] of data.series) {
+    // "=" rows name the exact printing (1st Edition, Unlimited, stamps); others resolve the plain printing.
+    const printing_id =
+      cardId === '='
+        ? one('SELECT id FROM printings WHERE id=?', variant)?.id
+        : printingFor(cardId, variant);
+    if (!printing_id) continue;
+    for (const [d, cents] of points) batch.push({ printing_id, day: data.days[d], amount: cents / 100 });
+    // Small batches: each one is a synchronous transaction, requests are served between them.
+    if (batch.length >= 2000) await flush();
+  }
+  await flush();
+  markLast(data.days.at(-1));
+  run(
+    "INSERT INTO meta VALUES('price-history',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    data.version,
+  );
+  return saved;
+}
+
+/** Today's TCGCSV snapshot observations (already in the prices table) also become history points. */
+export function historyFromPrices() {
+  const rows = all(
+    "SELECT printing_id,substr(observed,1,10) day,amount FROM prices WHERE printing_id IS NOT NULL AND currency='USD' AND source LIKE 'https://tcgcsv.com/%'",
+  );
+  return recordHistory(rows);
+}
+
+/** Change points per printing, extended to the newest covered day so the line reaches "today". */
+export function cardHistory(cardId) {
+  const rows = all(
+    'SELECT h.printing_id,h.day,h.amount FROM price_history h JOIN printings p ON p.id=h.printing_id WHERE p.card_id=? ORDER BY h.printing_id,h.day',
+    cardId,
+  );
+  const last = lastHistoryDay();
+  const out = {};
+  for (const r of rows) (out[r.printing_id] ||= []).push([r.day, r.amount]);
+  for (const points of Object.values(out))
+    if (last && points.at(-1)[0] < last) points.push([last, points.at(-1)[1]]);
+  return { currency: 'USD', source: 'https://tcgcsv.com/', last, series: out };
+}
+
+const headers = { 'User-Agent': 'Pokelandia/1.0', Accept: 'application/json,text/plain' };
+async function get(url, fetchImpl) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetchImpl(url, { headers, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) throw Error('HTTP ' + r.status);
+      return await r.text();
+    } catch (error) {
+      if (i) throw error;
+      await delay(700);
+    }
+  }
+}
+
+/**
+ * Daily live refresh: fetches the newest TCGCSV build for every mapped Pokémon group,
+ * records history, adds changed current prices and prunes superseded TCGCSV observations.
+ */
+export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
+  const mappingPath = join(dataDir(), 'market-ids.json.gz');
+  if (!existsSync(mappingPath)) return { skipped: 'no-mapping' };
+  const observed = new Date((await get('https://tcgcsv.com/last-updated.txt', fetchImpl)).trim()).toISOString();
+  if (one("SELECT value FROM meta WHERE key='tcgcsv-live'")?.value === observed) return { skipped: 'current' };
+  const mapping = readData(mappingPath);
+  const exactPath = join(dataDir(), 'market-ids-exact.json.gz');
+  const exact = existsSync(exactPath) ? readData(exactPath) : {};
+  const products = new Map(
+    all('SELECT id,details FROM products').map((p) => [String(JSON.parse(p.details).market_id), p]),
+  );
+  const groups = new Set([
+    ...Object.keys(mapping),
+    ...Object.keys(exact),
+    ...[...products.values()].map((p) => String(JSON.parse(p.details).market_group)).filter((g) => g !== 'undefined'),
+  ]);
+  const day = observed.slice(0, 10),
+    history = [],
+    current = [],
+    sealed = [];
+  let failed = 0;
+  for (const group of groups) {
+    const source = 'https://tcgcsv.com/tcgplayer/3/' + group + '/prices';
+    try {
+      const data = JSON.parse(await get(source, fetchImpl));
+      if (!data.success || !Array.isArray(data.results)) throw Error('Unusable upstream data');
+      const quotes = new Map(data.results.map((p) => [p.productId + ':' + p.subTypeName, p.marketPrice]));
+      for (const [card_id, variant, item] of mapping[group] || []) {
+        const amount = quotes.get(item + ':' + VARIANTS[variant]);
+        const printing_id = amount > 0 && Number.isFinite(amount) ? printingFor(card_id, variant) : null;
+        if (!printing_id) continue;
+        history.push({ printing_id, day, amount });
+        current.push({ printing_id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
+      }
+      for (const [printing_id, item, subtype] of exact[group] || []) {
+        const amount = quotes.get(item + ':' + subtype);
+        if (!(amount > 0 && Number.isFinite(amount)) || !one('SELECT 1 FROM printings WHERE id=?', printing_id)) continue;
+        history.push({ printing_id, day, amount });
+        current.push({ printing_id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
+      }
+      for (const [id, p] of products) {
+        if (String(JSON.parse(p.details).market_group) !== group) continue;
+        const amount = quotes.get(id + ':Normal');
+        if (amount > 0 && Number.isFinite(amount))
+          sealed.push({ product_id: p.id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + id });
+      }
+    } catch {
+      failed++;
+    }
+    if (pause) await delay(pause);
+  }
+  if (!history.length) return { failed, saved: 0 };
+  transaction(() => {
+    recordHistory(history);
+    for (const p of current) {
+      const last = one(
+        "SELECT amount FROM prices WHERE printing_id=? AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC,id DESC LIMIT 1",
+        p.printing_id,
+      );
+      if (last?.amount !== p.amount) priceRow(p);
+    }
+    for (const p of sealed) priceRow(p);
+    // History is kept in price_history; drop superseded TCGCSV rows unless a watch uses them as its baseline.
+    run(
+      `DELETE FROM prices WHERE printing_id IS NOT NULL AND source LIKE 'https://tcgcsv.com/%' AND observed<?
+       AND id NOT IN (SELECT base_price FROM watches WHERE base_price IS NOT NULL)
+       AND id NOT IN (SELECT max(id) FROM prices WHERE printing_id IS NOT NULL AND source LIKE 'https://tcgcsv.com/%' GROUP BY printing_id,currency)`,
+      new Date(Date.now() - 45 * 86400000).toISOString(),
+    );
+    run(
+      "INSERT INTO meta VALUES('tcgcsv-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      observed,
+    );
+  });
+  return { observed, failed, saved: history.length, sealed: sealed.length };
+}

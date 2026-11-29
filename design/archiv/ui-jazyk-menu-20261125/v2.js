@@ -1,0 +1,130 @@
+// Collector modules of Pokelandia (merged into the single app at /).
+// Heavy feature modules (AI grading CV/wizard, imports, trades, Pokédex, Japanese, etc.) are
+// lazy-loaded on demand per route so initial mobile boot downloads ~70% less JS.
+import { state, route, jpOn } from './ui.js';
+import { profileView } from './features.js';
+
+const loaded = new Map();
+const actions = {};
+const forms = {};
+const changes = [];
+
+function wire(mod) {
+  for (const [k, v] of Object.entries(mod)) {
+    if (k.endsWith('Actions') && v && typeof v === 'object') Object.assign(actions, v);
+    else if (k.endsWith('Forms') && v && typeof v === 'object') Object.assign(forms, v);
+    else if (k.endsWith('Change') && typeof v === 'function' && !changes.includes(v)) changes.push(v);
+  }
+  return mod;
+}
+
+function load(path) {
+  if (!loaded.has(path)) loaded.set(path, import(path).then(wire));
+  return loaded.get(path);
+}
+
+const ownHandle = (handle) => !!state.user?.member && String(handle || '').toLowerCase() === String(state.user.handle || '').toLowerCase();
+const profileKey = (q) => (!q.handle || ownHandle(q.handle) ? 'collector' : 'trade');
+
+export default {
+  init() {
+    if (/^#v2(\?|$)/.test(location.hash)) history.replaceState(null, '', '#dashboard');
+    // Only load calendar module to migrate legacy /v2/ push subscriptions when PushManager exists.
+    if ('serviceWorker' in navigator && 'PushManager' in window)
+      setTimeout(() => {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => {
+            if (regs.some((r) => new URL(r.scope).pathname.startsWith('/v2'))) return load('./v2-calendar.js').then((m) => m.adoptPush());
+          })
+          .catch(() => {});
+      }, 3000);
+  },
+  views(q) {
+    return {
+      v2: () => {
+        location.replace('#dashboard');
+        return '';
+      },
+      trade: () => load('./v2-trades.js').then((m) => m.tradesView(q)),
+      grades: () => load('./v2-grading.js').then((m) => m.gradingView(q)),
+      'v2-copies': () => load('./v2-copies.js').then((m) => m.copiesView(q)),
+      'v2-requests': () => load('./v2-copies.js').then((m) => m.requestsView(q)),
+      'v2-goals': () => load('./v2-collect.js').then((m) => m.goalsView(q)),
+      'v2-goal': () => load('./v2-collect.js').then((m) => m.goalView(q)),
+      'v2-import': () => load('./v2-collect.js').then((m) => m.importView(q)),
+      'v2-value': () => load('./v2-value.js').then((m) => m.valueView(q)),
+      'v2-sealed': () => load('./v2-value.js').then((m) => m.sealedView(q)),
+      'v2-dex': () => load('./v2-dex.js').then((m) => m.dexView(q)),
+      'v2-species': () => (jpOn() && load('./v2-jp.js'), load('./v2-dex.js').then((m) => m.speciesView(q))),
+      'v2-artists': () => load('./v2-dex.js').then((m) => m.artistsView(q)),
+      'v2-artist': () => load('./v2-dex.js').then((m) => m.artistView(q)),
+      'v2-binder': () => load('./v2-dex.js').then((m) => m.binderView(q)),
+      'v2-calendar': () => load('./v2-calendar.js').then((m) => m.calendarView(q)),
+      'v2-grading': () => load('./v2-grading.js').then((m) => m.gradingView(q)),
+      'v2-trades': () => load('./v2-trades.js').then((m) => m.tradesView(q)),
+      'v2-trade-new': () => load('./v2-trades.js').then((m) => m.composeView(q)),
+      'v2-trade': () => load('./v2-trades.js').then((m) => m.tradeView(q)),
+      collector: () => load('./v2-profile.js').then((m) => m.collectorView(q)),
+      'v2-trader': () => load('./v2-profile.js').then((m) => m.collectorView(q)),
+      profile: async () => profileView({ publicPanel: await load('./v2-profile.js').then((m) => m.publicProfilePanel()) }),
+      'v2-fakes': () => load('./v2-trades.js').then((m) => m.fakesView(q)),
+      'v2-jp': () => load('./v2-jp.js').then((m) => (jpOn() ? m.jpView() : m.jpOffView())),
+      'v2-jp-set': () => load('./v2-jp.js').then((m) => (jpOn() ? m.jpSetView(q) : m.jpOffView())),
+      'v2-search': () => load('./v2-jp.js').then((m) => m.searchView(q)),
+      'v2-packs': () => load('./v2-products.js').then((m) => m.packsView(q)),
+      centering: () =>
+        (load('./v2-grade-centering.js'),
+        q.detail
+          ? load('./v2-grade-centering.js').then((m) => m.centeringView(q))
+          : load('./v2-grade-wizard.js').then((m) => m.wizardView(q))),
+      'grade-batch': () => load('./v2-grade-batch.js').then((m) => m.batchView(q)),
+    };
+  },
+  activeKey(name, q = {}) {
+    if (name === 'collector' || name === 'v2-trader') return profileKey(q);
+    return {
+      'v2-goal': 'v2-goals',
+      'v2-sealed': 'v2-value',
+      'v2-species': 'v2-dex',
+      'v2-artist': 'v2-artists',
+      'v2-trades': 'trade',
+      'v2-trade': 'trade',
+      'v2-trade-new': 'trade',
+      'v2-fakes': 'trade',
+      'v2-grading': 'grades',
+      centering: 'grades',
+      'grade-batch': 'grades',
+      'v2-jp-set': 'v2-jp',
+    }[name];
+  },
+  change(el, app) {
+    for (const fn of changes) if (fn(el, app)) return true;
+    return false;
+  },
+  mounted(name, main) {
+    if (name === 'card') {
+      load('./v2-copies.js').then((m) => main.isConnected && m.mountCopies(main)).catch(console.error);
+      load('./v2-grade-card.js').then((m) => main.isConnected && m.mountGradeCard(main)).catch(console.error);
+    }
+    if (name === 'v2-grading' || name === 'grades')
+      load('./v2-grading.js').then((m) => main.isConnected && m.mountGrading(main)).catch(console.error);
+    if (['trade', 'v2-trades', 'v2-trade-new', 'v2-trade', 'v2-fakes'].includes(name))
+      load('./v2-trades.js').then((m) => main.isConnected && m.mountTrades(name, main)).catch(console.error);
+    if (name === 'products')
+      load('./v2-products.js').then((m) => main.isConnected && m.mountProduct(main, route().q)).catch(console.error);
+    if (name === 'centering') {
+      const q = route().q;
+      (q.detail
+        ? load('./v2-grade-centering.js').then((m) => main.isConnected && m.mountCentering(main))
+        : load('./v2-grade-wizard.js').then((m) => main.isConnected && m.mountWizard(main))
+      ).catch(console.error);
+    }
+    if (name === 'grade-batch')
+      load('./v2-grade-batch.js').then((m) => main.isConnected && m.mountBatch(main, route().q)).catch(console.error);
+    if (name === 'scanner' && route().q.pick)
+      load('./v2-grade-centering.js').then((m) => main.isConnected && m.mountScanGrading(main)).catch(console.error);
+  },
+  actions,
+  forms,
+};

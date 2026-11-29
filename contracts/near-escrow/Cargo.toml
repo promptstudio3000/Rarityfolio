@@ -1,0 +1,20 @@
+[package]
+name = "pokelandia-near-escrow"
+version = "0.1.0"
+edition = "2021"
+description = "Non-custodial P2P trading card escrow smart contract on NEAR Protocol (Testnet / Mainnet)"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+near-sdk = "5.5.0"
+
+[profile.release]
+codegen-units = 1
+opt-level = "z"
+lto = true
+debug = false
+panic = "abort"
+overflow-checks = true

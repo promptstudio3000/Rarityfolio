@@ -1,0 +1,11 @@
+{
+  "note": "pokemon-card.com picture folder -> TCGdex Japanese set id, where the names differ (matched by set name and card count, 2026-11-26). Folders named like the set map by themselves.",
+  "folders": {
+    "L1-Bhg": "L1a", "L1-Bss": "L1b", "L2-B": "L2", "L3-B": "L3",
+    "BW1-Bb": "BW1a", "BW1-Bw": "BW1b", "BW2-B": "BW2", "BW3-Bp": "BW3a", "BW3-Bh": "BW3b", "BW4-B": "BW4",
+    "BW5-Brz": "BW5a", "BW5-Brn": "BW5b", "BW6-Bf": "BW6a", "BW6-Bc": "BW6b", "BW7-B": "BW7",
+    "BW8-Brf": "BW8a", "BW8-Brn": "BW8b", "BW9-B": "BW9",
+    "XY1-Bx": "XY1a", "XY1-By": "XY1b", "XY5-Bg": "XY5a", "XY5-Bt": "XY5b",
+    "XY8-Bb": "XY8a", "XY8-Br": "XY8b", "XY9-B": "XY9", "XY10-B": "XY10", "XY11-Bb": "XY11a", "XY11-Br": "XY11b"
+  }
+}

@@ -1,0 +1,253 @@
+// The visual layer of the scanner: the CardCorpus Scanner (ONNX) in a local Python service
+// (deploy/scan-service). It finds the card in the photo, matches its picture against our catalogue
+// and reads the number; this module maps its decision to the scanner's shape and adds what the
+// live view shows on each card (owned copies, a reference price).
+// Fast live paths:
+//   - b.crops: array of small already-straightened card JPEGs -> POST /embed-crops (one batched ViT pass)
+//   - b.numberOnly: one straightened card JPEG + candidates -> POST /read-number (CRNN only, no DINOv3 re-run)
+//   - b.quads: legacy full-frame quads -> POST /identify
+import { all, fail } from './db.mjs';
+import { scanCards } from './scan.mjs';
+import { photoOf } from './scan-ai.mjs';
+
+const service = () => (process.env.POKELANDIA_SCAN_SERVICE || 'http://127.0.0.1:4389').replace(/\/+$/, '');
+export const matchEnabled = () => process.env.POKELANDIA_SCAN_MODEL !== 'off';
+const MAX_QUADS = 12;
+
+// Cached health probe (10 s) so GET /api/scan-match reports the true availability of scan-service.
+let healthCache = { at: 0, ok: false, url: '' };
+export async function matchHealthy(fetchImpl = fetch) {
+  if (!matchEnabled()) return false;
+  const url = service();
+  const now = Date.now();
+  if (healthCache.url === url && now - healthCache.at < 10000) return healthCache.ok;
+  let ok = false;
+  try {
+    const res = await fetchImpl(url + '/health', { signal: AbortSignal.timeout(1500) });
+    ok = res.ok;
+  } catch {
+    ok = false;
+  }
+  healthCache = { at: now, ok, url };
+  return ok;
+}
+
+// Per actor (member user id, or IP for guests) and 10 minutes: 600 identifications and 1,500 live frames.
+const recent = new Map();
+function limit(actor, kind, max) {
+  const key = kind + ':' + actor,
+    now = Date.now(),
+    list = (recent.get(key) || []).filter((t) => t > now - 600000);
+  if (list.length >= max) fail('try_later', 429);
+  list.push(now);
+  recent.set(key, list);
+  if (recent.size > 10000) for (const [k, v] of recent) if (!v.some((t) => t > now - 600000)) recent.delete(k);
+}
+
+async function call(path, body, headers, fetchImpl, label, contentType = 'application/octet-stream') {
+  try {
+    const res = await fetchImpl(service() + path, {
+      method: 'POST',
+      headers: { 'Content-Type': contentType, ...headers },
+      body,
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) throw Error('scan service HTTP ' + res.status);
+    return await res.json();
+  } catch (err) {
+    console.error(label, err.message);
+    fail('scan_model_unavailable', 503);
+  }
+}
+
+/** Batch-enriches all candidate card ids across one or more scanner results in 3 SQL queries total. */
+function enrichIds(user, allIds) {
+  const uniqueIds = [...new Set(allIds.filter(Boolean))];
+  if (!uniqueIds.length) return new Map();
+  const cards = scanCards(uniqueIds);
+  const ids = [...cards.keys()];
+  if (!ids.length) return new Map();
+  const idsJson = JSON.stringify(ids);
+  const ownedMap = new Map(
+    all(
+      `SELECT p.card_id, coalesce(sum(h.qty),0) n FROM holdings h JOIN printings p ON p.id=h.printing_id
+       WHERE h.user_id=? AND p.card_id IN (SELECT value FROM json_each(?)) GROUP BY p.card_id`,
+      user,
+      idsJson,
+    ).map((r) => [r.card_id, r.n]),
+  );
+  const priceMap = new Map(
+    all(
+      `WITH ranked AS (
+         SELECT p.card_id, pr.amount, pr.currency,
+           row_number() OVER (PARTITION BY p.card_id ORDER BY pr.currency='USD' DESC, pr.observed DESC, pr.id DESC) r
+         FROM prices pr JOIN printings p ON p.id=pr.printing_id
+         WHERE p.card_id IN (SELECT value FROM json_each(?)) AND pr.currency IN ('USD','EUR')
+       ) SELECT card_id, amount, currency FROM ranked WHERE r=1`,
+      idsJson,
+    ).map((r) => [r.card_id, { amount: r.amount, currency: r.currency }]),
+  );
+  for (const [id, c] of cards) {
+    c.owned = ownedMap.get(id) || 0;
+    c.price = priceMap.get(id) || null;
+  }
+  return cards;
+}
+
+function idsOf(r) {
+  const raw = r.decision === 'auto' ? [r.card, ...(r.candidates || []).map(([id]) => id)] : r.decision === 'choose' ? r.choices || [] : [];
+  return [...new Set(raw)].slice(0, 8);
+}
+
+function cardsOf(enriched, r) {
+  return idsOf(r)
+    .map((id) => enriched.get(id))
+    .filter(Boolean);
+}
+
+export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user } = {}) {
+  if (!matchEnabled()) fail('scan_model_unavailable', 503);
+  if (b.crops !== undefined) return scanCrops(user, b, fetchImpl, rateKey);
+  const photo = Buffer.from(photoOf(b.image), 'base64');
+  if (b.numberOnly) return scanNumberOnly(user, b, photo, fetchImpl, rateKey);
+  if (b.quads !== undefined) return scanQuads(user, b, photo, fetchImpl, rateKey);
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call('/match', photo, { 'X-Crop': b.crop ? '1' : '0' }, fetchImpl, 'scan-match');
+  const enriched = enrichIds(user, idsOf(r));
+  const candidates = cardsOf(enriched, r);
+  const card = r.decision === 'auto' ? candidates.find((c) => c.id === r.card) || null : null;
+  const out = {
+    status: card ? 'certain' : candidates.length ? 'choose' : 'none',
+    card: card?.id || null,
+    candidates,
+    via: 'model',
+    why: r.why || null,
+    read: r.read?.text || null,
+    quad: r.quad || null,
+    sim: r.candidates?.[0]?.[1] ?? null,
+    ms: Date.now() - started,
+  };
+  console.log('scan-match ' + JSON.stringify({ status: out.status, card: out.card, why: out.why, read: out.read, sim: out.sim, ms: out.ms, crop: !!b.crop }));
+  return out;
+}
+
+/** Fast live batch of small already-straightened card crops (15–30 KB each) -> single batched ViT pass. */
+async function scanCrops(user, b, fetchImpl, rateKey) {
+  if (!Array.isArray(b.crops) || !b.crops.length || b.crops.length > MAX_QUADS) fail('invalid_image');
+  const crops = b.crops.map((img) => photoOf(img));
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call('/embed-crops', JSON.stringify({ crops }), {}, fetchImpl, 'scan-match crops', 'application/json');
+  const list = (r.results || []).slice(0, crops.length);
+  const enriched = enrichIds(user, list.flatMap(idsOf));
+  const results = list.map((x) => {
+    const candidates = cardsOf(enriched, x);
+    const best = x.decision === 'auto' ? candidates.find((c) => c.id === x.card) || null : null;
+    // Strong non-twin picture match (need_number === false) can be shown immediately without waiting for CRNN.
+    const sure = !!best && x.need_number === false;
+    const status = !candidates.length ? 'none' : sure ? 'certain' : 'likely';
+    return {
+      status,
+      card: (best || candidates[0])?.id || null,
+      candidates,
+      sims: (x.candidates || []).slice(0, 10),
+      flipped: !!x.flipped,
+      need_number: x.need_number !== false && !!candidates.length,
+      why: x.why || null,
+      read: null,
+      px: x.px ?? null,
+    };
+  });
+  const ms = Date.now() - started;
+  console.log('scan-match crops ' + JSON.stringify({ n: crops.length, statuses: results.map((x) => x.status), ms }));
+  return { results, via: 'model', number: false, ms };
+}
+
+/** Second-stage CRNN number confirmation on a crisp straightened crop without re-running DINOv3. */
+async function scanNumberOnly(user, b, photo, fetchImpl, rateKey) {
+  if (!Array.isArray(b.candidates) || !b.candidates.length || b.candidates.length > 12) fail('invalid_candidates');
+  const sims = b.candidates.map((c) => {
+    if (!Array.isArray(c) || c.length !== 2 || typeof c[0] !== 'string' || !Number.isFinite(Number(c[1]))) fail('invalid_candidates');
+    return [c[0].slice(0, 120), Math.round(Number(c[1]) * 10000) / 10000];
+  });
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call(
+    '/read-number',
+    photo,
+    { 'X-Candidates': JSON.stringify(sims), 'X-Flipped': b.flipped ? '1' : '0' },
+    fetchImpl,
+    'scan-match number',
+  );
+  const enriched = enrichIds(user, idsOf(r));
+  const candidates = cardsOf(enriched, r);
+  const best = r.decision === 'auto' ? candidates.find((c) => c.id === r.card) || null : null;
+  const sure = !!best && (r.why !== 'picture' || r.read_ok === true);
+  const status = !candidates.length ? 'none' : sure ? 'certain' : r.decision === 'choose' ? 'choose' : 'likely';
+  const ms = Date.now() - started;
+  console.log('scan-match number ' + JSON.stringify({ status, card: (best || candidates[0])?.id || null, read: r.read?.text || null, ms }));
+  return {
+    status,
+    card: (best || candidates[0])?.id || null,
+    candidates,
+    why: r.why || null,
+    read: r.read?.text || null,
+    px: r.px ?? null,
+    via: 'model',
+    ms,
+  };
+}
+
+/** Corners as the live view sends them: 1–12 quads of 4 [x, y] pairs, 0–1 of the frame. */
+function quadsOf(v) {
+  if (!Array.isArray(v) || !v.length || v.length > MAX_QUADS) fail('invalid_quads');
+  return v.map((q) => {
+    if (!Array.isArray(q) || q.length !== 4) fail('invalid_quads');
+    return q.map((p) => {
+      if (!Array.isArray(p) || p.length !== 2 || !p.every((n) => Number.isFinite(n) && n >= -0.2 && n <= 1.2)) fail('invalid_quads');
+      return p.map((n) => Math.round(n * 10000) / 10000);
+    });
+  });
+}
+
+/**
+ * Several cards of one live frame. Status per card:
+ *   certain  the full pass agrees: the printed number confirmed the picture (or settled twins)
+ *   likely   a best guess: the quick pass, or the picture alone without a readable number
+ *   choose   twins or a close call the number could not settle: the user picks later
+ *   none     not a card we know
+ */
+async function scanQuads(user, b, photo, fetchImpl, rateKey) {
+  const quads = quadsOf(b.quads);
+  const number = b.number !== false;
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call('/identify', photo, { 'X-Quads': JSON.stringify(quads), 'X-Number': number ? '1' : '0' }, fetchImpl, 'scan-match live');
+  const list = (r.results || []).slice(0, quads.length);
+  const enriched = enrichIds(user, list.flatMap(idsOf));
+  const results = list.map((x) => {
+    const candidates = cardsOf(enriched, x);
+    const best = x.decision === 'auto' ? candidates.find((c) => c.id === x.card) || null : null;
+    const sure = !!best && number && (x.why !== 'picture' || x.read_ok === true);
+    const status = !candidates.length ? 'none' : sure ? 'certain' : x.decision === 'choose' && number ? 'choose' : 'likely';
+    return { status, card: (best || candidates[0])?.id || null, candidates, why: x.why || null, read: x.read?.text || null, px: x.px ?? null };
+  });
+  const ms = Date.now() - started;
+  console.log('scan-match live ' + JSON.stringify({ n: quads.length, number, statuses: results.map((x) => x.status), ms }));
+  return { results, via: 'model', number, ms };
+}
+
+/** Every card in a live camera frame: corners 0–1 of the frame, best first. */
+export async function scanFrame(user, b, { fetchImpl = fetch, rateKey = user } = {}) {
+  if (!matchEnabled()) fail('scan_model_unavailable', 503);
+  const photo = Buffer.from(photoOf(b.image), 'base64');
+  limit(rateKey, 'frame', 1500);
+  const r = await call('/detect', photo, {}, fetchImpl, 'scan-frame');
+  const w = r.w || 1,
+    h = r.h || 1;
+  return {
+    cards: (r.cards || []).slice(0, 30).map((c) => ({ corners: c.quad.map(([x, y]) => [x / w, y / h]), score: c.score })),
+    ms: r.ms ?? null,
+  };
+}

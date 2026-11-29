@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'pokelandia-recovery-'));
+process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+
+const { guest, authenticate, rotateRecoveryCode, resetPassword } = await import('../server/auth.mjs');
+const { one } = await import('../server/db.mjs');
+
+const fakeReq = (cookie = '') => ({ headers: { cookie }, socket: { remoteAddress: '127.0.0.1' } });
+const fakeRes = () => {
+  const headers = {};
+  return {
+    headers,
+    setHeader(k, v) {
+      headers[k.toLowerCase()] = v;
+    },
+  };
+};
+
+test('registration returns a one-time recovery code that resets the password and rotates itself', async () => {
+  const res1 = fakeRes();
+  const g = guest(fakeReq(), res1);
+  const gUser = one('SELECT * FROM users WHERE id=?', g.id);
+
+  const res2 = fakeRes();
+  const reg = await authenticate(fakeReq(), res2, gUser, { handle: 'MistyTest', password: 'initial-password-123' }, true);
+  assert.equal(reg.member, true);
+  assert.equal(reg.hasRecovery, true);
+  assert.match(reg.recoveryCode, /^PK-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  // Wrong recovery code is rejected.
+  await assert.rejects(
+    resetPassword(fakeReq(), fakeRes(), {
+      handle: 'MistyTest',
+      code: 'PK-AAAA-BBBB-CCCC-DDDD',
+      password: 'new-password-456',
+    }),
+    /invalid_recovery_code/,
+  );
+
+  // Valid recovery code resets password and issues a fresh code (old one stops working).
+  const res3 = fakeRes();
+  const reset = await resetPassword(fakeReq(), res3, {
+    handle: 'MistyTest',
+    code: reg.recoveryCode,
+    password: 'new-password-456',
+  });
+  assert.equal(reset.handle, 'MistyTest');
+  assert.notEqual(reset.recoveryCode, reg.recoveryCode);
+
+  // Old code cannot be reused.
+  await assert.rejects(
+    resetPassword(fakeReq(), fakeRes(), {
+      handle: 'MistyTest',
+      code: reg.recoveryCode,
+      password: 'another-password-789',
+    }),
+    /invalid_recovery_code/,
+  );
+
+  // New password works for login; old password fails.
+  await assert.rejects(
+    authenticate(fakeReq(), fakeRes(), null, { handle: 'MistyTest', password: 'initial-password-123' }, false),
+    /bad_credentials/,
+  );
+  const loggedIn = await authenticate(fakeReq(), fakeRes(), null, { handle: 'MistyTest', password: 'new-password-456' }, false);
+  assert.equal(loggedIn.handle, 'MistyTest');
+
+  // Rotating code works for members and invalidates the previous code.
+  const member = one('SELECT * FROM users WHERE id=?', loggedIn.id);
+  const rotated = await rotateRecoveryCode(fakeReq(), member);
+  assert.match(rotated.recoveryCode, /^PK-/);
+  assert.notEqual(rotated.recoveryCode, reset.recoveryCode);
+
+  rmSync(dir, { recursive: true, force: true });
+});

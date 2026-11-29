@@ -1,0 +1,1438 @@
+import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker } from './catalogue-controls.js';
+import { openCamera, closeCamera, captureCard, freeze } from './camera.js';
+import { startLive, stopLive } from './live-scan.js';
+import {
+  state,
+  t,
+  e,
+  f,
+  icon,
+  api,
+  href,
+  route,
+  anchor,
+  action,
+  iconAction,
+  label,
+  select,
+  field,
+  input,
+  empty,
+  modal,
+  close,
+  toast,
+  message,
+  skeleton,
+  photo,
+  placeholder,
+  setSymbol,
+  localStore,
+  cardsWord,
+  closeTip,
+  setTips,
+  jpOn,
+  setJp,
+} from './ui.js';
+import { wishView } from './wishlist.js';
+import { scanner, scanQuote, scanAddSummary } from './pack.js';
+import { authView } from './account.js';
+import { unidentifiedView } from './identify.js';
+import { offlineCatalogue } from './offline.js';
+import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView } from './views.js';
+import { mountCharts, setRange, updateChart } from './chart.js';
+import { historyView, mountHistory, historyActions, historyForms, historyInput } from './history.js';
+import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
+import { scanPhoto } from './scan-flow.js';
+import { cardmarketActions } from './cardmarket-pick.js';
+import {
+  runScan,
+  showMatches,
+  productView,
+  radarView,
+  tradeView,
+  gradeView,
+  profileView,
+  sourceInventoryView,
+  adminView,
+} from './features.js';
+
+const $ = (s, root = document) => root.querySelector(s);
+const desktop = () => matchMedia('(min-width: 1100px)').matches;
+
+/* ---------------- Collector modules ---------------- */
+// One app at / (the former /v2/ edition is merged in): v2.js adds the collector navigation,
+// views, actions and forms. boot() loads it before the first render.
+let ext = {};
+
+/* ---------------- Navigation model ---------------- */
+function navGroups() {
+  const u = state.user || {};
+  const groups = [
+    [
+      t('Sbírka', 'Collection'),
+      [
+        ['dashboard', 'home', t('Přehled', 'Overview')],
+        ['collection', 'binder', t('Moje sbírka', 'My collection')],
+        ['missing', 'missing', t('Chybějící', 'Missing')],
+        ['wishlist', 'heart', 'Wishlist', state.wishCount],
+        ['changes', 'undo', t('Historie změn', 'Change history')],
+      ],
+    ],
+    [
+      t('Katalog', 'Catalogue'),
+      [
+        ['sets', 'layers', t('Edice', 'Expansions')],
+        ['cards', 'cards', t('Karty', 'Cards')],
+        ['history', 'clock', t('Historie', 'History')],
+        ['scanner', 'scan', t('Skener', 'Scanner')],
+      ],
+    ],
+    [
+      t('Trh a komunita', 'Market & community'),
+      [
+        ['products', 'box', t('Produkty', 'Products')],
+        ['radar', 'radar', 'Radar'],
+        ['trade', 'trade', t('Výměny', 'Trades')],
+      ],
+    ],
+    [
+      t('Nástroje', 'Tools'),
+      [
+        ['grades', 'award', t('Grading a export', 'Grading & export')],
+        u.externalProfile ? ['unidentified', 'sparkles', t('K přiřazení', 'To assign')] : null,
+        u.admin ? ['admin', 'settings', t('Správa katalogu', 'Catalogue admin')] : null,
+      ].filter(Boolean),
+    ],
+  ];
+  return ext.navGroups ? ext.navGroups(groups) : groups;
+}
+/** Which navigation entry represents the current route. */
+function activeKey(name, q) {
+  const own = ext.activeKey?.(name, q);
+  if (own) return own;
+  if (name === 'cards' && q.set) return 'sets';
+  if (name === 'card') return state.lastNav || 'cards';
+  return (
+    { sourceInventory: 'profile', login: 'profile', register: 'profile', portfolio: 'dashboard' }[name] || name
+  );
+}
+/** The phone tab that stands for a navigation entry: its group, or Menu for everything else. */
+function tabFor(key) {
+  if (key === 'dashboard' || key === 'scanner') return key;
+  const group = navGroups().findIndex(([, items]) => items.some((it) => it[0] === key));
+  return ['collection', 'sets'][group] || 'menu';
+}
+
+function avatar(u, cls = '') {
+  return u?.member
+    ? '<span class="avatar ' + cls + '">' + e((u.handle || '?').slice(0, 2)) + '</span>'
+    : '<span class="avatar guest ' + cls + '">' + icon('user', 18) + '</span>';
+}
+const themeIcon = () =>
+  ({ light: 'sun', dark: 'moon' })[localStore('poke-theme')] || 'auto';
+const themeName = () =>
+  ({
+    light: t('Světlý motiv', 'Light theme'),
+    dark: t('Tmavý motiv', 'Dark theme'),
+  })[localStore('poke-theme')] || t('Motiv podle systému', 'System theme');
+
+/** Navigation groups the collector folded (a folded group still shows the current page). */
+const navClosed = () => new Set((localStore('poke-nav-closed') || '').split(',').filter(Boolean).map(Number));
+let shellKey = '';
+function ensureShell() {
+  const u = state.user;
+  const key = [state.lang, u.id, u.member, u.admin, !!u.externalProfile, u.handle, jpOn()].join('|');
+  if (key === shellKey && $('.app')) return;
+  shellKey = key;
+  document.body.classList.remove('auth-page');
+  document.documentElement.lang = state.lang;
+  const closed = navClosed();
+  const groups = navGroups()
+    .map(
+      ([caption, items], i) =>
+        '<div class="nav-group' +
+        (closed.has(i) ? ' is-closed' : '') +
+        '"><button type="button" class="nav-label" data-action="nav-group" data-group="' +
+        i +
+        '" aria-expanded="' +
+        !closed.has(i) +
+        '"><span>' +
+        caption +
+        '</span>' +
+        icon('down', 14) +
+        '</button>' +
+        items
+          .map(([n, ic, text, count]) =>
+            anchor(
+              n,
+              {},
+              icon(ic) +
+                '<span>' +
+                text +
+                '</span>' +
+                (n === 'wishlist' ? '<b class="badge" data-badge' + (count ? '' : ' hidden') + '>' + f(count) + '</b><i class="badge-dot" data-badge' + (count ? '' : ' hidden') + '></i>' : ''),
+              'nav-item',
+              'data-nav="' + n + '" title="' + e(text) + '"',
+            ),
+          )
+          .join('') +
+        '</div>',
+    )
+    .join('');
+  const tab = (n, ic, text) =>
+    anchor(n, {}, icon(ic, 22) + '<span>' + text + '</span>', 'tab', 'data-tab="' + n + '"');
+  $('#shell').innerHTML =
+    '<div class="app"><aside class="sidebar" id="app-navigation" aria-label="' +
+    t('Hlavní navigace', 'Main navigation') +
+    '"><div class="sidebar-head"><a class="brand" href="#dashboard" aria-label="Pokelandia"><img src="/assets/mark.svg?jiskra=2" alt=""><b>Poke<span>landia</span></b></a>' +
+    iconAction('rail', 'panel', t('Sbalit panel', 'Collapse sidebar'), 'rail-toggle sm') +
+    iconAction('menu', 'x', t('Zavřít menu', 'Close menu'), 'drawer-close sm') +
+    '</div><nav class="nav">' +
+    groups +
+    '</nav><div class="sidebar-foot"><div class="quick-prefs">' +
+    action('language', label('globe', state.lang === 'en' ? 'English' : 'Čeština', 16), 'btn btn-ghost btn-sm') +
+    action('theme', label(themeIcon(), t('Motiv', 'Theme'), 16), 'btn btn-ghost btn-sm', 'title="' + e(themeName()) + '"') +
+    '</div>' +
+    anchor(
+      'profile',
+      {},
+      avatar(u) +
+        '<span class="account-text"><b>' +
+        e(u.member ? u.handle : t('Host', 'Guest')) +
+        '</b><small>' +
+        (u.member ? t('Profil a nastavení', 'Profile & settings') : t('Přihlásit nebo registrovat', 'Sign in or register')) +
+        '</small></span>',
+      'account',
+      'data-nav="profile" title="' + e(t('Profil a nastavení', 'Profile & settings')) + '"',
+    ) +
+    '</div></aside><div class="scrim" data-action="menu"></div><div class="workspace"><header class="topbar">' +
+    '<a class="brand" href="#dashboard" aria-label="Pokelandia"><img src="/assets/mark.svg?jiskra=2" alt=""></a>' +
+    '<button type="button" class="search-trigger" data-action="search" aria-haspopup="dialog">' +
+    icon('search', 18) +
+    '<span>' +
+    t('Hledat kartu, číslo nebo edici', 'Search card, number or set') +
+    '</span><kbd>/</kbd></button><div class="topbar-actions">' +
+    action('language', icon('globe', 18) + (state.lang === 'en' ? 'EN' : 'CS'), 'icon-btn lang', 'aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
+    iconAction('theme', themeIcon(), themeName(), 'theme') +
+    anchor('profile', {}, avatar(u), 'icon-btn account-btn', 'aria-label="' + e(t('Profil a nastavení', 'Profile & settings')) + '"') +
+    '</div></header><main id="main" tabindex="-1" aria-busy="true"></main></div><nav class="tabbar" aria-label="' +
+    t('Rychlá navigace', 'Quick navigation') +
+    '">' +
+    tab('dashboard', 'home', t('Přehled', 'Home')) +
+    tab('sets', 'layers', t('Katalog', 'Catalogue')) +
+    anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"') +
+    tab('collection', 'binder', t('Sbírka', 'Collection')) +
+    '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
+    icon('menu', 22) +
+    '<span>' +
+    t('Menu', 'Menu') +
+    '</span></button></nav></div>';
+  document.body.classList.toggle('nav-rail', localStore('poke-rail') === '1');
+}
+function syncBadges() {
+  for (const el of document.querySelectorAll('[data-badge]')) {
+    el.hidden = !state.wishCount;
+    if (el.tagName === 'B') el.textContent = f(state.wishCount);
+  }
+}
+function syncTheme() {
+  for (const el of document.querySelectorAll('[data-action=theme]')) {
+    const svg = el.querySelector('svg');
+    if (svg) svg.outerHTML = icon(themeIcon(), svg.getAttribute('width'));
+    el.title = themeName();
+    el.setAttribute('aria-label', themeName());
+  }
+}
+function syncShell(name, q) {
+  if (name !== 'card') state.lastNav = activeKey(name, q);
+  const key = activeKey(name, q),
+    tab = tabFor(key);
+  for (const el of document.querySelectorAll('[data-nav]')) {
+    const on = el.dataset.nav === key;
+    el.classList.toggle('is-active', on);
+    if (on) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
+  for (const el of document.querySelectorAll('[data-tab]'))
+    el.classList.toggle('is-active', el.dataset.tab === tab);
+  // The current entry of a long navigation stays in view.
+  const list = $('.nav'),
+    on = list?.querySelector('.nav-item.is-active');
+  if (on) {
+    const box = list.getBoundingClientRect(),
+      r = on.getBoundingClientRect();
+    if (r.top < box.top) list.scrollTop -= box.top - r.top + 12;
+    else if (r.bottom > box.bottom - 24) list.scrollTop += r.bottom - box.bottom + 36;
+  }
+}
+function setNav(open) {
+  document.body.classList.toggle('nav-open', open);
+  for (const b of document.querySelectorAll('[data-action=menu][aria-expanded]'))
+    b.setAttribute('aria-expanded', String(open));
+}
+
+/* ---------------- Page transitions and scroll memory ---------------- */
+// Every history entry carries an index (history.state.i). Going to a lower index is a step back:
+// the page then returns to the scroll position it was left at and slides the other way.
+const nav = { i: history.state?.i ?? 0, kind: 'none', scroll: null, from: { name: '', q: {} } };
+const scrollMemo = new Map();
+{
+  // replaceState always rewrites the current entry, so it keeps that entry's index.
+  const replace = history.replaceState.bind(history);
+  history.replaceState = (data, title, url) => replace({ ...(data || {}), i: nav.i }, title, url);
+  history.replaceState(history.state, '');
+  // The app restores scroll itself, after the returning screen has rendered.
+  history.scrollRestoration = 'manual';
+}
+/** Screens opened from a list: they slide in from the side, and slide back out on return. */
+const DETAIL = new Set([
+  'card', 'portfolio', 'sourceInventory', 'centering',
+  'v2-goal', 'v2-sealed', 'v2-species', 'v2-artist', 'v2-trade', 'v2-trade-new', 'v2-fakes', 'v2-jp-set',
+]);
+const isDetail = ({ name, q }) => DETAIL.has(name) || (name === 'cards' && !!q.set) || (name === 'v2-packs' && !!q.set);
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+/** Called on every hash change, before the new screen renders. */
+function trackNavigation() {
+  const to = route();
+  scrollMemo.set(nav.i, scrollY);
+  const known = history.state?.i;
+  const back = known != null && known < nav.i;
+  if (known == null) {
+    for (const k of scrollMemo.keys()) if (k > nav.i) scrollMemo.delete(k);
+    nav.i += 1;
+    history.replaceState(history.state, '');
+    nav.scroll = 0;
+  } else {
+    nav.i = known;
+    nav.scroll = scrollMemo.get(known) ?? 0;
+  }
+  const from = nav.from;
+  nav.kind =
+    from.name === to.name && !(isDetail(from) && isDetail(to))
+      ? 'none'
+      : back
+        ? isDetail(from) ? 'back' : 'fade'
+        : isDetail(to) ? 'forward' : 'fade';
+}
+/**
+ * Swaps the screen content. The first swap after a navigation runs inside a view transition
+ * (cross-fade or slide, see "Page transitions" in app.css). A slow screen first swaps to its
+ * skeleton (final = false); the remembered scroll position is applied once the real content is in.
+ */
+function swap(update, final = true) {
+  const kind = nav.kind;
+  const scroll = nav.scroll;
+  nav.kind = 'none';
+  if (final) nav.scroll = null;
+  // A view transition calls this one frame later; an update that returns false came too late.
+  const run = () => {
+    if (update() !== false && scroll != null) window.scrollTo(0, final ? scroll : 0);
+  };
+  if (kind === 'none' || !document.startViewTransition || calmMotion.matches) return run();
+  const root = document.documentElement;
+  root.dataset.nav = kind;
+  const vt = document.startViewTransition(run);
+  vt.finished.catch(() => {}).finally(() => {
+    if (root.dataset.nav === kind) delete root.dataset.nav;
+  });
+  return vt.updateCallbackDone.catch(() => {});
+}
+
+/* ---------------- Rendering ---------------- */
+let renderVersion = 0;
+const skeletonKind = (name) =>
+  ['cards', 'collection', 'missing', 'sets', 'products'].includes(name) ? 'grid' : 'blocks';
+/** soft = refresh in place (no enter animation, keeps scroll). */
+async function render(soft = false) {
+  // The paused stream survives a re-render of the scanner (no new camera prompt).
+  closeCamera(true);
+  stopLive();
+  const version = ++renderVersion;
+  const { name, q } = route();
+  const u = state.user;
+  if (!u.member && (name === 'login' || name === 'register')) {
+    document.body.classList.add('auth-page');
+    shellKey = '';
+    $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
+    document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Pokelandia';
+    setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
+    return;
+  }
+  if (u.member && (name === 'login' || name === 'register')) {
+    history.replaceState(null, '', '#profile');
+    return render();
+  }
+  ensureShell();
+  syncShell(name, q);
+  const main = $('#main');
+  main.setAttribute('aria-busy', 'true');
+  // A slow screen moves to its skeleton after 140 ms; the content then fades in over it.
+  let painted = false;
+  const pending = soft
+    ? 0
+    : setTimeout(() => {
+        if (version !== renderVersion) return;
+        swap(() => {
+          if (painted || version !== renderVersion) return false;
+          main.innerHTML = '<div class="page">' + skeleton(skeletonKind(name)) + '</div>';
+        }, false);
+      }, 140);
+  const views = {
+    dashboard: home,
+    portfolio: portfolioView,
+    sets: () => editions(q),
+    cards: () => catalogue('cards', q),
+    collection: () => catalogue('collection', q),
+    missing: () => catalogue('missing', q),
+    card: () => detail(q),
+    history: () => historyView(q),
+    changes: () => journalView(q),
+    wishlist: () => wishView(q),
+    scanner: () => scanner(q),
+    products: () => productView(q),
+    radar: radarView,
+    trade: tradeView,
+    grades: gradeView,
+    profile: profileView,
+    unidentified: () => unidentifiedView(q),
+    sourceInventory: () => sourceInventoryView(q),
+    admin: adminView,
+    ...(ext.views?.(q) || {}),
+  };
+  try {
+    const html = await (views[name] || home)();
+    clearTimeout(pending);
+    if (version !== renderVersion) return;
+    await swap(() => {
+      if (version !== renderVersion) return false;
+      painted = true;
+      main.innerHTML = '<div class="page' + (soft ? ' is-soft' : '') + '" data-view="' + e(name) + '">' + html + '</div>';
+    });
+    if (version !== renderVersion) return;
+    nav.from = { name, q };
+    if (name === 'scanner') {
+      scanQuote();
+      // The camera starts with the scanner screen (a paused stream is reused, no new prompt).
+      if (q.camera) history.replaceState(null, '', href('scanner', { ...q, camera: undefined }));
+      if (!q.pick) openCamera();
+      if (!q.pick && q.mode === 'live') startLive(main);
+      if (q.find) main.querySelector('[data-form=scan-text] [name=text]')?.focus();
+    }
+    if (name === 'history') mountHistory(main);
+    mountCharts(main);
+    ext.mounted?.(name, main);
+    if (state.bump) {
+      const out = main.querySelector('[data-out="' + CSS.escape(state.bump) + '"]');
+      out?.classList.add('bump');
+      state.bump = null;
+    }
+    main.setAttribute('aria-busy', 'false');
+    document.title = (main.querySelector('h1')?.textContent || 'Pokelandia') + ' · Pokelandia';
+  } catch (err) {
+    clearTimeout(pending);
+    if (version !== renderVersion) return;
+    painted = true;
+    nav.kind = 'none';
+    nav.scroll = null;
+    nav.from = { name, q };
+    main.innerHTML =
+      '<div class="page">' +
+      empty(
+        t('Tohle se nepovedlo načíst', 'This view could not load'),
+        message(err),
+        action('reload', label('refresh', t('Zkusit znovu', 'Try again')), 'btn btn-primary'),
+        'offline',
+      ) +
+      '</div>';
+    main.setAttribute('aria-busy', 'false');
+  }
+}
+const refresh = () => (isQuickOpen() ? renderQuick() : render(true));
+
+/* ---------------- Boot ---------------- */
+// What the V2 extension may call back into.
+const appContext = { render, refresh: () => refresh(), ask, formModal, download, route, href };
+async function boot() {
+  // A shared profile link /u/<handle> opens that collector's profile (#collector) in the app.
+  const shared = /^\/u\/([^/]+)\/?$/.exec(location.pathname);
+  if (shared) {
+    let handle = shared[1];
+    try {
+      handle = decodeURIComponent(shared[1]);
+    } catch {
+      /* malformed link: the profile view reports an unknown collector */
+    }
+    history.replaceState(null, '', '/' + (location.hash || href('collector', { handle })));
+  }
+  ext = (await import('./v2.js').catch(() => null))?.default || {};
+  ext.init?.(appContext);
+  try {
+    state.user = await api('start', {});
+    state.lang = state.user.lang || state.lang;
+    localStore('pokelandia-lang', state.lang);
+    [state.opts, state.featured] = await Promise.all([
+      api('options'),
+      fetch('/assets/featured.json', { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : { cards: [] }))
+        .catch(() => ({ cards: [] })),
+    ]);
+    state.art = state.featured.images || {};
+    state.wishCount = (await api('wish-count')).unread;
+    if (!state.user.member && !localStore('poke-guest') && !location.hash)
+      history.replaceState(null, '', '#login');
+    await render();
+  } catch {
+    document.body.classList.add('auth-page');
+    $('#shell').innerHTML = '<main id="main" class="page"></main>';
+    try {
+      await offlineCatalogue();
+    } catch {
+      $('#main').innerHTML = empty(
+        t('Jsi offline', 'You are offline'),
+        t('Pro sbírku je potřeba spojení se serverem.', 'Your collection needs a connection to the server.'),
+        action('reconnect', label('refresh', t('Připojit znovu', 'Reconnect')), 'btn btn-primary'),
+        'offline',
+      );
+    }
+  }
+}
+const albumId = () => {
+  const saved = Number(localStore('poke-album'));
+  return state.opts.albums.some((a) => a.id === saved) ? saved : state.opts.albums[0]?.id;
+};
+state.albumId = albumId;
+
+/* ---------------- Search palette ---------------- */
+const recent = () => {
+  try {
+    return JSON.parse(localStore('poke-recent') || '[]');
+  } catch {
+    return [];
+  }
+};
+function remember(q) {
+  if (!q) return;
+  localStore('poke-recent', JSON.stringify([q, ...recent().filter((x) => x !== q)].slice(0, 6)));
+}
+function openSearch() {
+  const d = $('#search');
+  d.setAttribute('aria-label', t('Hledat', 'Search'));
+  d.innerHTML =
+    '<div class="palette"><div class="palette-bar"><form data-form="search" class="searchbox" role="search">' +
+    icon('search', 20) +
+    '<input class="input" name="q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-controls="palette-results" placeholder="' +
+    t('Název nebo číslo karty…', 'Card name or number…') +
+    '"></form>' +
+    action('search-close', t('Zavřít', 'Close'), 'btn btn-ghost btn-sm') +
+    '</div><div class="palette-body" id="palette-results" role="listbox"></div></div>';
+  paletteIdle();
+  d.showModal();
+  $('input', d).focus();
+}
+function paletteIdle() {
+  const list = recent();
+  const sample = ['Pikachu', 'Charizard', 'Umbreon', '151', 'Mega'];
+  $('#palette-results').innerHTML =
+    (list.length
+      ? '<p class="palette-label">' + t('Nedávno hledané', 'Recent') + '</p><div class="palette-hint">' +
+        list.map((x) => '<button type="button" class="pill-link" data-action="palette-fill" data-q="' + e(x) + '">' + icon('clock', 14) + e(x) + '</button>').join('') +
+        '</div>'
+      : '') +
+    '<p class="palette-label">' + t('Zkuste', 'Try') + '</p><div class="palette-hint">' +
+    sample.map((x) => '<button type="button" class="pill-link" data-action="palette-fill" data-q="' + e(x) + '">' + e(x) + '</button>').join('') +
+    '</div><p class="palette-label">' + t('Tip', 'Tip') + '</p><p class="fineprint">' +
+    t('Hledej i podle čísla, např. „199/165“ nebo „Pikachu 160“ – stejné názvy rozliší edice a číslo.', 'Search by number too, e.g. “199/165” or “Pikachu 160” – identical names are told apart by set and number.') +
+    '</p>';
+}
+let searchTimer = 0,
+  searchVersion = 0;
+async function livesearch(raw) {
+  const v = ++searchVersion;
+  const box = $('#palette-results');
+  if (!box) return;
+  if (!raw.trim()) return paletteIdle();
+  const q = raw.trim();
+  const list = await api('cards?' + new URLSearchParams({ q, limit: 8 }));
+  if (v !== searchVersion || !box.isConnected) return;
+  const rows = list.rows;
+  const needle = raw.trim().toLowerCase();
+  const sets = state.opts.sets
+    .filter((s) => (s.name + ' ' + s.code).toLowerCase().includes(needle))
+    .slice(0, 3);
+  box.innerHTML =
+    (sets.length
+      ? '<p class="palette-label">' + t('Edice', 'Expansions') + '</p>' +
+        sets.map((s) => anchor('cards', { set: s.id }, '<span class="row-icon row-sym">' + setSymbol(s, 26) + '</span><span class="row-main"><span class="row-title">' + e(s.name) + '</span><span class="row-sub">' + e(s.code + ' · ' + s.series) + '</span></span>' + icon('right', 18), 'row', 'role="option"')).join('')
+      : '') +
+    '<p class="palette-label">' + t('Karty', 'Cards') + '</p>' +
+    (rows.length
+      ? rows.slice(0, 8).map((c) =>
+          anchor('card', { id: c.id }, '<span class="row-thumb">' + photo(c) + '</span><span class="row-main"><span class="row-title">' + e(c.name) + '</span><span class="row-sub">' + setSymbol(c.set_id, 14) + e(c.code + ' · ' + c.number + ' · ' + c.set_name) + '</span></span>' + (c.copies ? '<span class="chip ok">' + f(c.copies) + '×</span>' : icon('right', 18)), 'row', 'role="option"'),
+        ).join('') +
+        (list.total > rows.length ? anchor('cards', { q }, label('search', t('Zobrazit všechny výsledky', 'Show all results') + ' (' + f(list.total) + ')'), 'btn btn-secondary btn-block palette-all') : '')
+      : '<p class="fineprint">' + t('Nic jsme nenašli. Zkus jiný název nebo číslo.', 'Nothing found. Try another name or number.') + '</p>');
+}
+
+/* ---------------- Quick add sheet ---------------- */
+let quickCard = null,
+  quickDirty = false,
+  quickMode = 'add';
+const isQuickOpen = () => $('#dialog')?.open && $('#dialog [data-quick]');
+async function renderQuick() {
+  const c = await api('card?id=' + encodeURIComponent(quickCard));
+  state.card = c;
+  const body = $('#dialog .sheet-body');
+  const html =
+    '<div data-quick class="stack">' +
+    '<div class="row" style="border:0;padding-top:0"><span class="row-thumb" style="width:56px">' + photo(c) + '</span><span class="row-main"><span class="row-title">' + e(c.name) + '</span><span class="row-sub">' + e(c.set_name + ' · ' + c.number) + '</span></span></div>' +
+    (quickMode === 'pull'
+      ? '<p class="fineprint pull-hint">' + icon('pack', 16) + t('Který tisk jsi vylosoval? Klepni na balíček u tisku.', 'Which printing did you pull? Tap the pack next to it.') + '</p>'
+      : '') +
+    printingsEditor(c, albumId()) +
+    anchor('card', { id: c.id }, label('right', t('Otevřít detail karty', 'Open card details')), 'btn btn-secondary btn-block') +
+    '</div>';
+  if (body && isQuickOpen()) body.innerHTML = html;
+  else modal(html, { title: quickMode === 'pull' ? t('Vylosoval jsem', 'I pulled this') : t('Přidat do sbírky', 'Add to collection') });
+  if (state.bump) {
+    $('#dialog [data-out="' + CSS.escape(state.bump) + '"]')?.classList.add('bump');
+    state.bump = null;
+  }
+}
+$('#dialog').addEventListener('close', () => {
+  if (quickDirty) {
+    quickDirty = false;
+    render(true);
+  }
+});
+
+/* ---------------- Confirm sheet ---------------- */
+function ask(text, ok, danger = false) {
+  return new Promise((resolve) => {
+    let d = $('#confirm');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'confirm';
+      d.className = 'sheet-dialog';
+      document.body.append(d);
+    }
+    d.innerHTML =
+      '<form method="dialog" class="sheet"><div class="sheet-grab"></div><div class="sheet-body" style="padding-top:20px"><h2>' +
+      e(text) +
+      '</h2><div class="sheet-foot" style="position:static;margin:20px 0 0;padding:0;border:0"><button class="btn btn-secondary" value="no">' +
+      t('Zpět', 'Back') +
+      '</button><button class="btn ' +
+      (danger ? 'btn-danger' : 'btn-primary') +
+      '" value="yes">' +
+      e(ok) +
+      '</button></div></div></form>';
+    d.onclose = () => resolve(d.returnValue === 'yes');
+    d.returnValue = '';
+    d.showModal();
+  });
+}
+
+/* ---------------- Actions ---------------- */
+const optPrint = (owned = false) =>
+  state.card.printings
+    .filter((p) => !owned || p.qty > 0)
+    .map((p) => [p.id, [p.variant, p.edition].filter(Boolean).join(' · ')]);
+function formModal(title, form, content, submit, extra = '') {
+  modal(
+    '<form data-form="' + form + '" class="form-grid" ' + extra + '>' + content +
+      '<p class="form-error" role="alert"></p><div class="sheet-foot"><button class="btn btn-primary btn-lg">' + submit + '</button></div></form>',
+    { title },
+  );
+}
+/* ---------------- Binders ---------------- */
+let albumRows = [];
+const albumCount = (n) => (n ? f(n) + ' ' + cardsWord(n) : t('Prázdné', 'Empty'));
+async function albumsSheet() {
+  albumRows = await api('albums');
+  modal(
+    '<div class="action-list">' +
+      albumRows
+        .map((a) =>
+          action(
+            'album-edit',
+            '<span class="row-icon">' + icon('binder', 18) + '</span><span class="row-main"><span class="row-title">' + e(a.name) + '</span><span class="row-sub">' + albumCount(a.cards) + '</span></span>' + icon('edit', 18),
+            'row',
+            'data-id="' + a.id + '" aria-label="' + e(t('Upravit album', 'Edit binder') + ' ' + a.name) + '"',
+          ),
+        )
+        .join('') +
+      '</div><div class="sheet-foot">' +
+      action('new-album', label('plus', t('Nové album', 'New binder')), 'btn btn-secondary btn-lg') +
+      '</div>',
+    { title: t('Alba', 'Binders') },
+  );
+}
+function albumEdit(id) {
+  const a = albumRows.find((x) => x.id === id);
+  if (!a) return albumsSheet();
+  const last = albumRows.length < 2;
+  modal(
+    '<form data-form="album-rename" class="form-grid"><input type="hidden" name="album" value="' + a.id + '">' +
+      field(t('Název alba', 'Binder name'), input('name', 'text', 'required maxlength="70" autocomplete="off" value="' + e(a.name) + '"')) +
+      '<p class="muted" style="margin:0">' + albumCount(a.cards) + (last ? ' · ' + t('Poslední album smazat nejde.', 'Your last binder cannot be deleted.') : '') + '</p>' +
+      '<p class="form-error" role="alert"></p><div class="sheet-foot">' +
+      (last ? '' : action('album-delete', label('trash', t('Smazat', 'Delete')), 'btn btn-danger btn-lg', 'data-id="' + a.id + '"')) +
+      '<button class="btn btn-primary btn-lg">' + t('Uložit', 'Save') + '</button></div></form>',
+    { title: t('Upravit album', 'Edit binder') },
+  );
+}
+async function albumDelete(id) {
+  const a = albumRows.find((x) => x.id === id),
+    others = albumRows.filter((x) => x.id !== id);
+  if (!a || !others.length) return;
+  if (!a.cards) {
+    if (!(await ask(t('Smazat album „', 'Delete binder “') + a.name + t('“?', '”?'), t('Smazat album', 'Delete binder'), true))) return;
+    return albumDeleted(await api('album-delete', { album: id }), a);
+  }
+  modal(
+    '<form data-form="album-delete" class="form-grid"><input type="hidden" name="album" value="' + a.id + '">' +
+      '<p style="margin:0">' + t('Karty z alba (', 'The cards in this binder (') + albumCount(a.cards) + t(') se přesunou i se stavem a poznámkami do vybraného alba. Pak se album smaže.', ') move with their condition and notes to the chosen binder. Then the binder is deleted.') + '</p>' +
+      field(t('Přesunout do', 'Move to'), select('into', others.map((o) => [o.id, o.name]), others[0].id, '', t('Cílové album', 'Target binder'), 'required')) +
+      '<p class="form-error" role="alert"></p><div class="sheet-foot">' +
+      action('album-edit', t('Zpět', 'Back'), 'btn btn-secondary btn-lg', 'data-id="' + a.id + '"') +
+      '<button class="btn btn-danger btn-lg">' + t('Přesunout a smazat', 'Move and delete') + '</button></div></form>',
+    { title: t('Smazat „', 'Delete “') + a.name + t('“', '”') },
+  );
+}
+async function albumDeleted(result, a) {
+  state.opts = await api('options');
+  if (localStore('poke-album') === String(a.id)) localStore('poke-album', null);
+  close();
+  const into = state.opts.albums.find((x) => x.id === result.into)?.name;
+  offerUndo(result.moved && into ? t('Album smazáno, karty jsou v albu ', 'Binder deleted, cards moved to ') + into : t('Album smazáno', 'Binder deleted'), appContext);
+  const r = route();
+  if (r.q.album === String(a.id)) location.hash = href(r.name, { ...r.q, album: undefined, page: undefined });
+  else render(true);
+}
+function download(name, data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function applyTheme(next) {
+  localStore('poke-theme', next === 'system' ? null : next);
+  if (next === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+}
+async function changeQuantity(btn) {
+  const printing = btn.dataset.id,
+    album = Number(btn.dataset.album),
+    delta = Number(btn.dataset.delta);
+  const out = document.querySelector('[data-out="' + CSS.escape(printing) + '"]');
+  if (out) out.textContent = String(Math.max(0, Number(out.textContent) + delta));
+  state.bump = printing;
+  await api('holding', { printing, album, delta, key: crypto.randomUUID() });
+  if (isQuickOpen()) quickDirty = true;
+  // Undo reverts exactly this step through the change history (Historie změn).
+  offerUndo((delta > 0 ? t('Přidán kus', 'Copy added') : t('Odebrán kus', 'Copy removed')) + ' · ' + btn.dataset.label, appContext);
+  await refresh();
+}
+/* "Vylosoval jsem": one more copy with origin "pack" through the V2 copies API; Undo removes
+   exactly that copy again (copy-remove with reduce also lowers the holding). */
+async function pullCopy(printing, album, name) {
+  const { id } = await api('v2/copy', { printing, album, add: true, origin: 'pack' });
+  state.bump = printing;
+  if (isQuickOpen()) quickDirty = true;
+  toast(t('Vylosováno', 'Pulled') + ' · ' + name, {
+    action: {
+      label: t('Vrátit', 'Undo'),
+      run: async () => {
+        await api('v2/copy-remove', { id, reduce: true });
+        await refresh();
+      },
+    },
+  });
+  await refresh();
+}
+/** Tile action: adds straight away when the printing is clear, otherwise asks which one. */
+async function quickPull(cardId) {
+  const c = await api('card?id=' + encodeURIComponent(cardId));
+  const owned = c.printings.filter((p) => p.qty > 0);
+  const only = c.printings.length === 1 ? c.printings[0] : owned.length === 1 ? owned[0] : null;
+  if (!only) {
+    quickCard = cardId;
+    quickMode = 'pull';
+    return renderQuick();
+  }
+  const held = c.holdings.filter((h) => h.printing_id === only.id);
+  const album = (held.find((h) => String(h.album_id) === route().q.album) || held[0])?.album_id || albumId();
+  return pullCopy(only.id, album, c.name + ' · ' + [only.variant, only.edition].filter(Boolean).join(' · '));
+}
+async function clicked(btn) {
+  const a = btn.dataset.action,
+    id = btn.dataset.id;
+  if (ext.actions?.[a]) return ext.actions[a](btn, appContext);
+  if (historyActions[a]) return historyActions[a](btn);
+  if (cardmarketActions[a]) return cardmarketActions[a](btn, appContext);
+  if (journalActions[a]) return journalActions[a](btn, appContext);
+  switch (a) {
+    case 'menu':
+      if (desktop()) return toggleRail();
+      return setNav(!document.body.classList.contains('nav-open'));
+    case 'rail':
+      return desktop() ? toggleRail() : setNav(!document.body.classList.contains('nav-open'));
+    case 'nav-group': {
+      const closed = navClosed(),
+        i = Number(btn.dataset.group);
+      if (!closed.delete(i)) closed.add(i);
+      localStore('poke-nav-closed', [...closed].join(',') || null);
+      btn.closest('.nav-group').classList.toggle('is-closed', closed.has(i));
+      btn.setAttribute('aria-expanded', String(!closed.has(i)));
+      return;
+    }
+    case 'search':
+      return openSearch();
+    case 'search-close':
+      return $('#search').close();
+    case 'palette-fill': {
+      const inp = $('#search input');
+      inp.value = btn.dataset.q;
+      inp.focus();
+      return livesearch(inp.value);
+    }
+    case 'theme': {
+      const order = ['system', 'light', 'dark'];
+      const now = localStore('poke-theme') || 'system';
+      applyTheme(order[(order.indexOf(now) + 1) % 3]);
+      syncTheme();
+      return toast(themeName());
+    }
+    case 'tip-close': {
+      // One tip closes for good; the toast offers to switch all of them off.
+      const el = btn.closest('.tip');
+      closeTip(btn.dataset.key);
+      el?.classList.add('is-leaving');
+      setTimeout(() => el?.remove(), 240);
+      return toast(t('Rada skryta', 'Tip hidden'), {
+        action: {
+          label: t('Skrýt všechny', 'Hide all'),
+          run: () => {
+            setTips(false);
+            for (const x of document.querySelectorAll('.tip')) x.remove();
+            toast(t('Rady jsou vypnuté. Zapneš je v profilu.', 'Tips are off. Turn them on in your profile.'));
+          },
+        },
+      });
+    }
+    case 'set-tips':
+      setTips(btn.dataset.value === 'on');
+      return render(true);
+    case 'set-jp':
+      setJp(btn.dataset.value === 'on');
+      if (btn.dataset.toast) toast(jpOn() ? t('Japonské karty jsou zapnuté', 'Japanese cards are on') : t('Japonské karty jsou vypnuté', 'Japanese cards are off'));
+      return render(true);
+    case 'set-theme':
+      applyTheme(btn.dataset.value);
+      syncTheme();
+      return render(true);
+    case 'language':
+    case 'set-lang': {
+      const lang = a === 'set-lang' ? btn.dataset.value : state.lang === 'cs' ? 'en' : 'cs';
+      state.user = await api('profile', { lang, visible: state.user.visible });
+      state.lang = lang;
+      localStore('pokelandia-lang', lang);
+      shellKey = '';
+      return render(true);
+    }
+    case 'guest':
+      localStore('poke-guest', '1');
+      location.hash = 'dashboard';
+      return;
+    case 'toggle-password': {
+      const inp = btn.parentElement.querySelector('input');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.innerHTML = icon(show ? 'eyeoff' : 'eye', 18);
+      btn.setAttribute('aria-pressed', String(show));
+      return;
+    }
+    case 'detail-tab': {
+      state.detailTab = btn.dataset.tab;
+      const root = btn.closest('.panel');
+      for (const b of root.querySelectorAll('[data-action=detail-tab]')) {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      }
+      for (const panel of root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== state.detailTab;
+      mountCharts(root);
+      return;
+    }
+    case 'chart-range':
+      return setRange(btn);
+    case 'price-print': {
+      state.histPrint = id;
+      const p = state.card.printings.find((x) => x.id === id);
+      const name = [p.variant, p.edition].filter(Boolean).join(' · ');
+      for (const b of btn.parentElement.querySelectorAll('[data-action=price-print]')) {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      const block = btn.closest('.tab-panel').querySelector('.chart-block');
+      return updateChart(block, {
+        label: state.card.name + ' ' + name,
+        series: [{ key: id, label: name, cls: 's1', points: state.cardHistory.series[id] }],
+      });
+    }
+    case 'close':
+      return close();
+    case 'reload':
+      return render();
+    case 'reconnect':
+      return boot();
+    case 'catalog-filters':
+      return openCatalogueFilters();
+    case 'filter-reset':
+      return filterAction(a);
+    case 'set-picker':
+      return openSetPicker();
+    case 'set-pick-series':
+      return filterSetPicker(btn.dataset.series);
+    case 'camera-shutter':
+      return captureCard();
+    case 'scan-opts': {
+      const box = document.getElementById('scan-opts');
+      if (!box) return;
+      box.hidden = !box.hidden;
+      btn.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) box.querySelector('select, input')?.focus();
+      return;
+    }
+    case 'dismiss':
+      return btn.closest('[data-dismiss]')?.remove();
+    case 'capture-file':
+      return document.getElementById(btn.dataset.input)?.click();
+    case 'quick-add':
+      quickCard = id;
+      quickMode = 'add';
+      return renderQuick();
+    case 'quick-pull':
+      return quickPull(id);
+    case 'scan-alts': {
+      const alts = $('#scan-alts');
+      if (!alts) return;
+      alts.open = true;
+      return alts.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+    case 'pull':
+      return pullCopy(id, Number(btn.dataset.album), (state.card?.name ? state.card.name + ' · ' : '') + btn.dataset.label);
+    case 'quantity':
+      return changeQuantity(btn);
+    case 'remove-printing': {
+      const n = Number(btn.dataset.qty);
+      if (!(await ask(t('Odebrat všech ' + n + ' kusů tohoto tisku z alba?', 'Remove all ' + n + ' copies of this printing from the binder?'), t('Odebrat', 'Remove'), true)))
+        return;
+      await api('remove-printing', { album: Number(btn.dataset.album), printing: id, expected: n });
+      if (isQuickOpen()) quickDirty = true;
+      offerUndo(t('Tisk odebrán z alba', 'Printing removed from binder'), appContext);
+      return refresh();
+    }
+    case 'refresh-prices': {
+      const result = await api('refresh-prices', { card: state.card.id });
+      toast(
+        result.cached
+          ? t('Ceny byly ověřeny během posledních 6 hodin.', 'Prices were checked in the last 6 hours.')
+          : result.matched
+            ? t('Ceny aktualizovány', 'Prices updated')
+            : t('Zdroj zatím neuvádí cenu tohoto tisku.', 'The source lists no matching price yet.'),
+      );
+      return render(true);
+    }
+    case 'watch':
+    case 'unwatch':
+      await api('watch', { kind: btn.dataset.kind, target: id, on: a === 'watch' });
+      toast(a === 'watch' ? t('Přidáno do Radaru', 'Added to Radar') : t('Odebráno z Radaru', 'Removed from Radar'));
+      return render(true);
+    case 'albums':
+      return albumsSheet();
+    case 'album-edit':
+      return albumEdit(Number(btn.dataset.id));
+    case 'album-delete':
+      return albumDelete(Number(btn.dataset.id));
+    case 'new-album':
+      return formModal(
+        t('Nové album', 'New binder'),
+        'album',
+        field(t('Název alba', 'Binder name'), input('name', 'text', 'required maxlength="70" autocomplete="off" placeholder="' + t('Např. Scarlet & Violet', 'e.g. Scarlet & Violet') + '"')),
+        t('Vytvořit album', 'Create binder'),
+      );
+    case 'card-actions':
+      return cardActions();
+    case 'wish-dialog':
+      return formModal(
+        t('Hlídat cenu tisku', 'Watch a printing'),
+        'wish-card',
+        field(t('Tisk', 'Printing'), select('printing', optPrint(), '', '', '', 'required')) +
+          field(
+            t('Upozornit při slevě alespoň', 'Alert at a discount of'),
+            select('discount', [[5, '5 %'], [10, '10 %'], [20, '20 %'], [30, '30 %']], 10),
+          ),
+        label('heart', t('Přidat do wishlistu', 'Add to wishlist')),
+      );
+    case 'track-dialog':
+      return formModal(
+        t('Sledovat v Radaru', 'Track in Radar'),
+        'track',
+        field(t('Tisk', 'Printing'), select('target', optPrint(), '')),
+        label('radar', t('Sledovat cenu', 'Track price')),
+      );
+    case 'list-dialog':
+      if (!state.user.member) {
+        close();
+        location.hash = 'register';
+        return;
+      }
+      return formModal(
+        t('Nabídnout nebo hledat', 'Offer or request'),
+        'listing',
+        field(t('Tisk', 'Printing'), select('printing', optPrint(), '')) +
+          '<div class="segmented full" role="radiogroup">' +
+          ['offer', 'want']
+            .map((k, i) => '<label class="choice" style="flex:1"><input type="radio" name="kind" value="' + k + '"' + (i ? '' : ' checked') + '><span style="width:100%;justify-content:center">' + (k === 'offer' ? t('Nabízím', 'Offering') : t('Hledám', 'Looking for')) + '</span></label>')
+            .join('') +
+          '</div>' +
+          field(t('Počet kusů', 'Copies'), input('qty', 'number', 'min="1" max="9999" value="1" required inputmode="numeric"')),
+        t('Uložit', 'Save'),
+      );
+    case 'grade-dialog':
+      if (!optPrint(true).length)
+        return toast(t('Nejdřív přidej kus do sbírky.', 'Add a copy to your collection first.'));
+      return formModal(
+        t('Přidat certifikát', 'Add certificate'),
+        'grade',
+        field(t('Tisk', 'Printing'), select('printing', optPrint(true), '')) +
+          '<div class="split">' +
+          field(t('Společnost', 'Company'), input('company', 'text', 'placeholder="PSA / CGC / BGS" required list="grade-companies"')) +
+          field(t('Známka', 'Grade'), input('grade', 'text', 'required placeholder="10"')) +
+          '</div><datalist id="grade-companies"><option value="PSA"><option value="CGC"><option value="BGS"><option value="SGC"></datalist>' +
+          field(t('Číslo certifikátu', 'Certificate number'), input('certificate', 'text', 'required')) +
+          field(t('Fotografie (nepovinné)', 'Photo (optional)'), input('file', 'file', 'accept="image/jpeg,image/png"'), t('JPG nebo PNG do 2,5 MB', 'JPG or PNG up to 2.5 MB')),
+        t('Uložit certifikát', 'Save certificate'),
+      );
+    case 'ungrade':
+      if (await ask(t('Odpojit certifikát od kusu?', 'Detach this certificate?'), t('Odpojit', 'Detach'), true)) {
+        await api('ungrade', { id: Number(id) });
+        toast(t('Certifikát odpojen', 'Certificate detached'));
+        await render(true);
+      }
+      return;
+    case 'export':
+      download('Pokelandia-inventory.json', JSON.stringify(await api('inventory'), null, 2));
+      return toast(t('Inventář stažen', 'Inventory downloaded'));
+    case 'logout':
+      await api('logout', {});
+      localStore('poke-guest', null);
+      state.user = null;
+      shellKey = '';
+      history.replaceState(null, '', '#login');
+      return boot();
+    case 'wish-remove':
+    case 'wish-seen':
+      await api('wishlist', a === 'wish-remove' ? { action: 'remove', ids: [id] } : { action: 'seen', source: id });
+      state.wishCount = (await api('wish-count')).unread;
+      syncBadges();
+      return render(true);
+    case 'del-listing':
+      await api('listing', { printing: id, kind: btn.dataset.kind, qty: 0 });
+      return render(true);
+    case 'settle':
+      if (await ask(t('Potvrdit změnu stavu výměny?', 'Confirm this trade update?'), t('Potvrdit', 'Confirm'), btn.dataset.kind !== 'accept')) {
+        await api('settle', { id: Number(id), action: btn.dataset.kind });
+        toast(t('Výměna aktualizována', 'Trade updated'));
+        await render(true);
+      }
+      return;
+  }
+}
+function toggleRail() {
+  const on = document.body.classList.toggle('nav-rail');
+  localStore('poke-rail', on ? '1' : null);
+}
+function cardActions() {
+  const c = state.card;
+  const item = (act, ic, title, sub, attrs = '') =>
+    action(act, '<span class="row-icon">' + icon(ic, 18) + '</span><span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + icon('right', 18), 'row', attrs);
+  modal(
+    '<div class="action-list">' +
+      item('wish-dialog', 'heart', 'Wishlist', t('Upozornění na výhodnou nabídku', 'Alert me about a good deal')) +
+      item('track-dialog', 'radar', t('Sledovat v Radaru', 'Track in Radar'), t('Vývoj ceny vybraného tisku', 'Price trend of a printing')) +
+      item('list-dialog', 'trade', t('Nabídnout nebo hledat', 'Offer or request'), t('Zveřejnit pro výměny', 'List it for trading')) +
+      item('grade-dialog', 'award', t('Přidat certifikát', 'Add certificate'), t('PSA, CGC a další', 'PSA, CGC and more')) +
+      item('refresh-prices', 'refresh', t('Ověřit ceny u zdroje', 'Check prices at source'), t('Nejvýše jednou za 6 hodin', 'At most once per 6 hours')) +
+      '</div>',
+    { title: c.name },
+  );
+}
+
+/* ---------------- Forms ---------------- */
+async function submitted(form) {
+  const b = Object.fromEntries(new FormData(form)),
+    k = form.dataset.form;
+  if (ext.forms?.[k]) return ext.forms[k](b, form, appContext);
+  if (historyForms[k]) return historyForms[k](b, form);
+  const nav = (n, q) => {
+    const h = href(n, q);
+    if (location.hash === h) render(true);
+    else location.hash = h;
+  };
+  if (k === 'search') {
+    const q = (b.q || '').trim();
+    remember(q);
+    const hits = /\d/.test(q) ? (await api('cards?' + new URLSearchParams({ q, limit: 2 }))).rows : [];
+    $('#search').close();
+    // An exact name + number match opens the card straight away.
+    if (hits.length === 1) return nav('card', { id: hits[0].id });
+    return nav('cards', { q });
+  }
+  if (k === 'compare') return nav('products', { first: b.first, second: b.second });
+  if (k === 'advisor') return nav('products', { id: route().q.id, target: b.target });
+  if (k === 'identify-filter') return nav('unidentified', { q: b.q });
+  if (k === 'identify-search')
+    return nav('unidentified', { ...route().q, q: b.q, set: b.set, series: b.series, results: 1 });
+  if (k === 'identify-save') {
+    const row = route().q;
+    await api('assign-source', {
+      source_card: row.source_card,
+      source_variant: Number(row.source_variant),
+      source_lang: Number(row.source_lang),
+      printing: b.printing,
+      qty: Number(b.qty),
+      album: Number(b.album),
+      request_key: form.dataset.key,
+      expected_remaining: Number(form.dataset.remaining),
+    });
+    toast(t('Kusy přidány do alba', 'Copies added to the binder'));
+    return nav('unidentified', { q: row.filter, page: row.from });
+  }
+  if (k === 'wish-filter') return nav('wishlist', { ...b, tab: route().q.tab });
+  if (k === 'wish-approve' || k === 'wish-card') {
+    const ids = k === 'wish-card' ? [b.printing] : new FormData(form).getAll('ids');
+    if (!ids.length || !ids[0]) return toast(t('Vyber alespoň jeden tisk.', 'Select at least one printing.'));
+    await api('wishlist', { action: 'approve', ids, discount: Number(b.discount || 10) });
+    state.wishCount = (await api('wish-count')).unread;
+    syncBadges();
+    close();
+    toast(t('Přidáno do wishlistu', 'Added to wishlist'));
+    return render(true);
+  }
+  if (k === 'catalog-search') return nav(route().name, { ...route().q, q: b.q, page: undefined });
+  if (k === 'catalog-filters') {
+    close();
+    // Missing cards are not in any binder: the binder filter only applies to owned cards.
+    if (b.mode === 'missing') b.album = '';
+    return nav(route().name, { ...route().q, ...b, page: undefined });
+  }
+  if (k === 'scan-add') {
+    const qty = Number(b.qty),
+      album = Number(b.album),
+      printing = b.printing;
+    if (!printing) return toast(t('Vyberte tisk.', 'Choose a printing.'));
+    // One copy can carry the scanned photo and its origin (V2 copy details); the rest are plain.
+    const shot = b.photo ? scanPhoto(state.scanCard.id) : null;
+    let copy = null;
+    if (state.user?.member && (shot || b.origin)) {
+      copy = await api('v2/copy', { printing, album, add: true, origin: b.origin || null })
+        .then((r) => r.id)
+        .catch(() => null);
+      if (copy && shot) await api('v2/copy-photo', { id: copy, photo: shot.b64 }).catch(() => toast(t('Fotku se nepodařilo uložit.', 'The photo could not be saved.'), { tone: 'error' }));
+    }
+    const rest = copy ? qty - 1 : qty;
+    if (rest) await api('holding', { printing, album, delta: rest, key: form.dataset.key });
+    localStore('poke-album', String(album));
+    if (b.origin != null) localStore('poke-origin', b.origin || null);
+    const name = state.scanCard.name + ' · ' + form.querySelector('input[name=printing]:checked').closest('label').textContent.replace(/\s*\d+×$/, '');
+    toast(t('Přidáno', 'Added') + ' · ' + name + (copy && shot ? ' · ' + t('s fotkou', 'with photo') : ''), {
+      action: {
+        label: t('Vrátit', 'Undo'),
+        run: async () => {
+          if (copy) await api('v2/copy-remove', { id: copy, reduce: true });
+          if (rest) await api('holding', { printing, album, delta: -rest, key: crypto.randomUUID() });
+          await render(true);
+        },
+      },
+    });
+    if (copy && shot) shot.saved = true;
+    // Stay on the card so the new count is visible; keep the chosen printing.
+    if (route().q.print !== printing) return nav('scanner', { ...route().q, print: printing });
+    return render(true);
+  }
+  if (k === 'scan-text') return showMatches(b.text);
+  if (k === 'register' || k === 'login') {
+    state.user = await api(k, b);
+    localStore('poke-guest', null);
+    state.opts = await api('options');
+    state.lang = state.user.lang;
+    toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
+    shellKey = '';
+    // A new account starts with the guide for moving a collection over from another app.
+    return k === 'register' ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {});
+  }
+  if (k === 'album') {
+    const { id } = await api('album', b);
+    state.opts = await api('options');
+    localStore('poke-album', String(id));
+  }
+  if (k === 'album-rename') {
+    await api('album-rename', { album: Number(b.album), name: b.name });
+    state.opts = await api('options');
+  }
+  if (k === 'album-delete') {
+    const a = albumRows.find((x) => x.id === Number(b.album)) || { id: Number(b.album) };
+    return albumDeleted(await api('album-delete', { album: a.id, into: Number(b.into) }), a);
+  }
+  if (k === 'note') await api('note', { card: state.card.id, note: b.note });
+  if (k === 'listing') await api('listing', { ...b, qty: Number(b.qty) });
+  if (k === 'track') await api('watch', { kind: 'printing', target: b.target, on: true });
+  if (k === 'grade') {
+    let photoData = '',
+      mime = '';
+    if (b.file?.size) {
+      if (b.file.size > 2500000) throw new Error('too_large');
+      const data = await new Promise((ok, no) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(fr.result);
+        fr.onerror = no;
+        fr.readAsDataURL(b.file);
+      });
+      photoData = data.split(',')[1];
+      mime = b.file.type;
+    }
+    delete b.file;
+    await api('grade', { ...b, photo: photoData, mime });
+  }
+  if (k === 'import') await api('admin/import', { source: b.source, rows: JSON.parse(await b.file.text()) });
+  if (k === 'resolve') await api('admin/resolve', b);
+  close();
+  toast(k === 'note' ? t('Poznámka uložena', 'Note saved') : t('Uloženo', 'Saved'));
+  return render(true);
+}
+
+/* ---------------- Global listeners ---------------- */
+document.addEventListener('submit', async (ev) => {
+  const form = ev.target;
+  if (form.method === 'dialog') return;
+  ev.preventDefault();
+  const btn = ev.submitter;
+  if (btn) btn.disabled = true;
+  const out = form.querySelector('.form-error');
+  if (out) out.textContent = '';
+  try {
+    await submitted(form);
+  } catch (err) {
+    if (out) out.textContent = message(err);
+    else toast(message(err), { tone: 'error' });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-action]');
+  if (!b) {
+    if (ev.target.closest('.sidebar a') && document.body.classList.contains('nav-open')) setNav(false);
+    return;
+  }
+  if (b.tagName === 'A') ev.preventDefault();
+  if (b.disabled) return;
+  b.disabled = true;
+  try {
+    await clicked(b);
+  } catch (err) {
+    toast(message(err), { tone: 'error' });
+  } finally {
+    b.disabled = false;
+  }
+});
+document.addEventListener('change', async (ev) => {
+  const el = ev.target;
+  if (ext.change?.(el, appContext)) return;
+  if (el.name === 'origin-printing') return updateOriginFilter(el.value);
+  if (el.name === 'catalog-order') {
+    location.hash = href(route().name, { ...route().q, sort: el.value, page: undefined });
+    return;
+  }
+  if (el.dataset.toggle === 'wish-page')
+    el.form.querySelectorAll('[name=ids]').forEach((box) => (box.checked = el.checked));
+  if (el.name === 'printing' && el.closest('[data-form=scan-add]')) scanQuote();
+  if (['album', 'qty', 'origin'].includes(el.name) && el.closest('[data-form=scan-add]')) scanAddSummary();
+  if (el.name === 'album-pick') {
+    localStore('poke-album', el.value);
+    return refresh();
+  }
+  if (el.name === 'visible' && el.closest('[data-settings]')) {
+    try {
+      state.user = await api('profile', { lang: state.lang, visible: el.checked });
+      toast(el.checked ? t('Profil je veřejný pro výměny', 'Profile is public for trading') : t('Profil je soukromý', 'Profile is private'));
+    } catch (err) {
+      el.checked = !el.checked;
+      toast(message(err), { tone: 'error' });
+    }
+    return;
+  }
+  if (el.id === 'scan-file')
+    try {
+      // The uploaded photo replaces the preview while it is being recognised.
+      if (el.files[0]?.type.startsWith('image/')) freeze(URL.createObjectURL(el.files[0]));
+      await runScan(el.files[0]);
+      el.value = '';
+    } catch (err) {
+      toast(message(err), { tone: 'error' });
+      const s = document.querySelector('#scan-status');
+      if (s) s.textContent = t('Zkus jinou fotku nebo hledej podle názvu.', 'Try another photo or search by name.');
+    }
+});
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (el.closest('#search') && el.name === 'q') {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => livesearch(el.value).catch(() => {}), 180);
+    return;
+  }
+  if (el.id === 'history-q') return historyInput(el);
+  if (el.id === 'set-pick-q') return filterSetPicker();
+  if (el.id === 'people-search')
+    for (const p of document.querySelectorAll('[data-person]'))
+      p.hidden = !p.dataset.person.includes(el.value.toLowerCase());
+  if (el.id === 'set-filter') {
+    const needle = el.value.trim().toLowerCase();
+    let shown = 0;
+    for (const tile of document.querySelectorAll('[data-set-name]')) {
+      const hit = tile.dataset.setName.includes(needle);
+      tile.hidden = !hit;
+      shown += hit;
+    }
+    const n = document.querySelector('#set-count');
+    if (n) n.textContent = f(shown);
+  }
+});
+document.addEventListener(
+  'error',
+  (ev) => {
+    const img = ev.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const src = img.getAttribute('src') || '';
+    if (src.startsWith('/assets/card-fronts/') && src.endsWith('.thumb.webp')) {
+      img.src = src.replace(/\.thumb\.webp$/, '.webp');
+      return;
+    }
+    // A missing file shows the placeholder of its item type (set symbol, set, product, card).
+    const sym = img.closest('.set-sym');
+    if (sym) {
+      sym.classList.add('is-ph');
+      img.outerHTML = icon('layers', Math.round(sym.offsetWidth * 0.7) || 14);
+      return;
+    }
+    img.outerHTML = placeholder(img.closest('.set-logo') ? 'set' : img.closest('.product-art') ? 'product' : 'card');
+  },
+  true,
+);
+document.addEventListener('keydown', (ev) => {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName);
+  if ((ev.key === '/' && !typing) || ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k')) {
+    if (!state.user || document.body.classList.contains('auth-page')) return;
+    ev.preventDefault();
+    if (!$('#search').open) openSearch();
+    return;
+  }
+  // ⌘Z / Ctrl+Z outside text fields and dialogs: undo the latest collection change.
+  if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'z') {
+    if (typing || ev.target.isContentEditable || document.querySelector('dialog[open]')) return;
+    if (!state.user || document.body.classList.contains('auth-page')) return;
+    ev.preventDefault();
+    undoLatest(appContext);
+    return;
+  }
+  if ($('#search').open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(ev.key)) {
+    const rows = [...document.querySelectorAll('#palette-results .row')];
+    if (!rows.length) return;
+    let i = rows.findIndex((r) => r.getAttribute('aria-selected') === 'true');
+    if (ev.key === 'Enter') {
+      if (i >= 0) {
+        ev.preventDefault();
+        rows[i].click();
+        $('#search').close();
+      }
+      return;
+    }
+    ev.preventDefault();
+    i = ev.key === 'ArrowDown' ? Math.min(rows.length - 1, i + 1) : Math.max(0, i - 1);
+    rows.forEach((r, j) => r.setAttribute('aria-selected', String(i === j)));
+    rows[i].scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (ev.key === 'Escape' && document.body.classList.contains('nav-open')) {
+    setNav(false);
+    document.querySelector('.tabbar [data-action=menu]')?.focus();
+  }
+});
+$('#search').addEventListener('click', (ev) => {
+  if (ev.target.id === 'search') ev.target.close();
+  if (ev.target.closest('#palette-results a')) {
+    const q = $('#search input')?.value.trim();
+    remember(q);
+    $('#search').close();
+  }
+});
+$('#dialog').addEventListener('click', (ev) => {
+  if (ev.target.id === 'dialog') close();
+});
+/* 3D tilt for the large card artwork (pointer devices only). */
+document.addEventListener('pointermove', (ev) => {
+  if (ev.pointerType !== 'mouse') return;
+  const card = ev.target.closest?.('.card3d');
+  document.querySelectorAll('.card3d.is-tilting').forEach((c) => {
+    if (c !== card) {
+      c.classList.remove('is-tilting');
+      c.style.removeProperty('--rx');
+      c.style.removeProperty('--ry');
+    }
+  });
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width,
+    y = (ev.clientY - r.top) / r.height;
+  card.classList.add('is-tilting');
+  card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(2) + 'deg');
+  card.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(2) + 'deg');
+  card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+  card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+});
+addEventListener(
+  'scroll',
+  () => document.body.classList.toggle('scrolled', scrollY > 4),
+  { passive: true },
+);
+addEventListener('hashchange', () => {
+  close();
+  if ($('#search').open) $('#search').close();
+  setNav(false);
+  trackNavigation();
+  if (state.user) render();
+  else window.scrollTo(0, 0);
+});
+matchMedia('(min-width: 768px)').addEventListener('change', () => setNav(false));
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+boot();
+
+async function updateWishBadge() {
+  if (!state.user || document.hidden || !navigator.onLine) return;
+  try {
+    const { unread } = await api('wish-count');
+    if (unread === state.wishCount) return;
+    if (unread > state.wishCount) toast(t('Wishlist má novou nabídku', 'New wishlist deal available'));
+    state.wishCount = unread;
+    syncBadges();
+    if (route().name === 'wishlist' && route().q.tab === 'alerts') await render(true);
+  } catch {
+    /* polling is best effort */
+  }
+}
+setInterval(updateWishBadge, 60000);
+document.addEventListener('visibilitychange', updateWishBadge);

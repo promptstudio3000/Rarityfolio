@@ -1,0 +1,131 @@
+{
+ "about": "Ověřená data vydání z Historie, která se liší od TCGdex nebo TCG Collector. Uplatňuje je scripts/build-catalog.cjs i server/seed.mjs, takže Edice a Historie ukazují stejné datum. Vytváří scripts/build-history.mjs z data/history-curated.json a data/history/dates.json.",
+ "sets": {
+  "2016xy": {
+   "date": "2016-08-19",
+   "upstream": "2016-08-20",
+   "status": "verified",
+   "node": "2016xy"
+  },
+  "2018sm": {
+   "date": "2018-10-16",
+   "upstream": "2018-10-19",
+   "status": "verified",
+   "node": "2018sm"
+  },
+  "2023sv": {
+   "date": "2023-07-27",
+   "upstream": "2023-08-01",
+   "status": "single",
+   "node": "2023sv"
+  },
+  "dp1": {
+   "date": "2007-05-23",
+   "upstream": "2007-05-01",
+   "status": "single",
+   "node": "dp1"
+  },
+  "dp2": {
+   "date": "2007-08-22",
+   "upstream": "2007-08-01",
+   "status": "verified",
+   "node": "dp2"
+  },
+  "dp3": {
+   "date": "2007-11-07",
+   "upstream": "2007-11-01",
+   "status": "single",
+   "node": "dp3"
+  },
+  "dp4": {
+   "date": "2008-02-13",
+   "upstream": "2008-02-01",
+   "status": "single",
+   "node": "dp4"
+  },
+  "dp5": {
+   "date": "2008-05-21",
+   "upstream": "2008-05-01",
+   "status": "single",
+   "node": "dp5"
+  },
+  "dp6": {
+   "date": "2008-08-20",
+   "upstream": "2008-08-01",
+   "status": "single",
+   "node": "dp6"
+  },
+  "dp7": {
+   "date": "2008-11-05",
+   "upstream": "2008-11-01",
+   "status": "single",
+   "node": "dp7"
+  },
+  "ex1": {
+   "date": "2003-06-18",
+   "upstream": "2003-07-01",
+   "status": "verified",
+   "node": "ex1"
+  },
+  "ex16": {
+   "date": "2007-02-14",
+   "upstream": "2007-02-17",
+   "status": "verified",
+   "node": "ex16"
+  },
+  "ex4": {
+   "date": "2004-03-15",
+   "upstream": "2004-03-01",
+   "status": "single",
+   "node": "ex4"
+  },
+  "ex5": {
+   "date": "2004-06-14",
+   "upstream": "2004-06-01",
+   "status": "verified",
+   "node": "ex5"
+  },
+  "ex6": {
+   "date": "2004-08-30",
+   "upstream": "2004-09-01",
+   "status": "verified",
+   "node": "ex6"
+  },
+  "ex7": {
+   "date": "2004-11-08",
+   "upstream": "2004-11-01",
+   "status": "verified",
+   "node": "ex7"
+  },
+  "ex8": {
+   "date": "2005-02-14",
+   "upstream": "2005-02-01",
+   "status": "single",
+   "node": "ex8"
+  },
+  "mee": {
+   "date": "2025-09-26",
+   "upstream": "2025-09-25",
+   "status": "single",
+   "node": "mee"
+  },
+  "sm9": {
+   "date": "2019-02-01",
+   "upstream": "2019-01-31",
+   "status": "verified",
+   "node": "sm9"
+  },
+  "sv10.5b": {
+   "date": "2025-07-18",
+   "upstream": "2025-07-17",
+   "status": "verified",
+   "node": "sv10.5b"
+  },
+  "sv10.5w": {
+   "date": "2025-07-18",
+   "upstream": "2025-07-17",
+   "status": "verified",
+   "node": "sv10.5w"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+runtime/
+*.sqlite*
+node_modules/
+test-results/
+.DS_Store
+public/assets/card-fronts/
+wiki/screenshots/
+__pycache__/
+.env
+.env.*
+*.pem
+*.key

@@ -1,0 +1,65 @@
+{
+  "id": "/",
+  "name": "Pokelandia • Pokémon TCG",
+  "short_name": "Pokelandia",
+  "lang": "cs",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0a16",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png?jiskra=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png?jiskra=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "description": "Osobní sbírka Pokémon TCG: katalog edic, tisky, alba a chybějící karty.",
+  "categories": [
+    "entertainment",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "Skenovat kartu",
+      "short_name": "Sken",
+      "url": "/#scanner",
+      "icons": [
+        {
+          "src": "/assets/icon-192.png?jiskra=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Moje sbírka",
+      "short_name": "Sbírka",
+      "url": "/#collection",
+      "icons": [
+        {
+          "src": "/assets/icon-192.png?jiskra=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Chybějící",
+      "short_name": "Chybí",
+      "url": "/#missing",
+      "icons": [
+        {
+          "src": "/assets/icon-192.png?jiskra=2",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

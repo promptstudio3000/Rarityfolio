@@ -1,0 +1,193 @@
+{
+  "about": "Kurátorovaný kalendář sběratele pro V2 (server/v2/calendar.mjs). Data vydání jsou fakta převzatá z uvedených zdrojů; status: official = potvrzeno na pokemon.com / pokemon-card.com, announced = shodují se nezávislé přehledy bez oficiálního potvrzení, rumor = jediný zdroj. Edice z katalogu se doplňují automaticky (status catalog). Při úpravě zvyš updated a spusť npm test.",
+  "updated": "2026-11-22",
+  "events": [
+    {
+      "id": "en-me06-delta-reign",
+      "date": "2026-11-06",
+      "region": "en",
+      "kind": "set",
+      "title": "Mega Evolution—Delta Reign",
+      "code": "ME06",
+      "set": "me06",
+      "status": "announced",
+      "sources": ["https://www.pokemon.com/us/pokemon-tcg", "https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"]
+    },
+    {
+      "id": "jp-special-deck-set-mega",
+      "date": "2026-11-13",
+      "region": "jp",
+      "kind": "special-set",
+      "title": "Special Deck Set MEGA",
+      "title_local": "スペシャルデッキセットMEGA",
+      "status": "announced",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"],
+      "note": { "cs": "Balíčky s Mega Feraligatr, Mega Dragonite a Mega Gengar.", "en": "Decks with Mega Feraligatr, Mega Dragonite and Mega Gengar." }
+    },
+    {
+      "id": "jp-m7-aura-seeker",
+      "date": "2026-11-27",
+      "region": "jp",
+      "kind": "set",
+      "title": "Aura Seeker",
+      "title_local": "ハドウシーカー",
+      "code": "M7",
+      "status": "official",
+      "sources": ["https://www.pokemon-card.com/ex/m7/"],
+      "note": { "cs": "Japonská předloha anglické edice Flowing Fists, v čele Mega Lucario Z ex.", "en": "Japanese counterpart of Flowing Fists, led by Mega Lucario Z ex." }
+    },
+    {
+      "id": "en-valentines-box-2027",
+      "date": "2027-01-15",
+      "region": "en",
+      "kind": "product",
+      "title": "Pokémon TCG: Valentine’s Box",
+      "status": "announced",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"]
+    },
+    {
+      "id": "en-me07-prerelease",
+      "date": "2027-01-23",
+      "end": "2027-01-31",
+      "region": "en",
+      "kind": "prerelease",
+      "title": "Mega Evolution—Flowing Fists",
+      "code": "ME07",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"],
+      "note": { "cs": "Předpremiéry v obchodech, termín podle obchodu.", "en": "In-store prerelease events; dates vary by store." }
+    },
+    {
+      "id": "en-me07-build-battle",
+      "date": "2027-01-23",
+      "region": "en",
+      "kind": "product",
+      "title": "Flowing Fists Build & Battle Box",
+      "code": "ME07",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "en-pokemon-day-collection-2027",
+      "date": "2027-01-29",
+      "region": "en",
+      "kind": "product",
+      "title": "Pokémon Day 2027 Collection",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "en-me07-flowing-fists",
+      "date": "2027-02-06",
+      "region": "en",
+      "kind": "set",
+      "title": "Mega Evolution—Flowing Fists",
+      "code": "ME07",
+      "status": "official",
+      "sources": ["https://www.pokemon.com/us/news/the-pokemon-tcg-mega-evolution-flowing-fists-expansion-arrives-february-6-2027", "https://www.pokemon.com/us/pokemon-tcg/mega-evolution-flowing-fists"],
+      "note": { "cs": "Přes 110 karet, v čele Mega Lucario Z ex.", "en": "Over 110 cards, led by Mega Lucario Z ex." }
+    },
+    {
+      "id": "en-me07-etb",
+      "date": "2027-02-06",
+      "region": "en",
+      "kind": "product",
+      "title": "Flowing Fists Elite Trainer Box",
+      "code": "ME07",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "en-me07-pc-etb",
+      "date": "2027-02-06",
+      "region": "en",
+      "kind": "product",
+      "title": "Flowing Fists Pokémon Center Elite Trainer Box",
+      "code": "ME07",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "en-me07-booster-bundle",
+      "date": "2027-02-06",
+      "region": "en",
+      "kind": "product",
+      "title": "Flowing Fists Booster Bundle",
+      "code": "ME07",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "en-mega-rayquaza-tournament-collection",
+      "date": "2027-02-12",
+      "region": "en",
+      "kind": "product",
+      "title": "Mega Rayquaza ex Premium Tournament Collection",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "jp-mega-x-mega-parade",
+      "date": "2027-02-19",
+      "region": "jp",
+      "kind": "special-set",
+      "title": "MEGA x MEGA Parade",
+      "title_local": "MEGA×MEGAパレード",
+      "status": "announced",
+      "sources": ["https://billsarchive.com/calendar.html", "https://pokeinsider.com/pokemon-release-calendar/"],
+      "note": { "cs": "Výroční high class pack, Mega Raichu X a Y.", "en": "Yearly high class pack with Mega Raichu X and Y." }
+    },
+    {
+      "id": "pokemon-day-2027",
+      "date": "2027-02-27",
+      "region": "en",
+      "kind": "event",
+      "title": "Pokémon Day",
+      "status": "official",
+      "sources": ["https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_Day"],
+      "note": { "cs": "Výročí prvních her z roku 1996. Pokémon Presents obvykle tento den, pro rok 2027 zatím neohlášeno.", "en": "Anniversary of the 1996 games. A Pokémon Presents usually airs that day; not announced for 2027 yet." }
+    },
+    {
+      "id": "jp-mega-attack-special-set",
+      "date": "2027-03-19",
+      "region": "jp",
+      "kind": "special-set",
+      "title": "MEGA Attack Special Set",
+      "status": "rumor",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/"]
+    },
+    {
+      "id": "jp-ex-star-aurora-ripples",
+      "date": "2027-05-21",
+      "region": "jp",
+      "kind": "set",
+      "title": "Aurora Ripples",
+      "title_local": "オーロラの波紋",
+      "status": "announced",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"],
+      "note": { "cs": "Začátek série Pokémon ex★, v čele Suicune.", "en": "Launch of the Pokémon ex★ series, starring Suicune." }
+    },
+    {
+      "id": "jp-ex-star-lightning-impact",
+      "date": "2027-05-21",
+      "region": "jp",
+      "kind": "set",
+      "title": "Lightning Impact",
+      "title_local": "イナズマの衝撃",
+      "status": "announced",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"],
+      "note": { "cs": "Série Pokémon ex★, v čele Raikou.", "en": "Pokémon ex★ series, starring Raikou." }
+    },
+    {
+      "id": "jp-ex-star-magma-heartbeat",
+      "date": "2027-05-21",
+      "region": "jp",
+      "kind": "set",
+      "title": "Magma Heartbeat",
+      "title_local": "マグマの鼓動",
+      "status": "announced",
+      "sources": ["https://pokeinsider.com/pokemon-release-calendar/", "https://billsarchive.com/calendar.html"],
+      "note": { "cs": "Série Pokémon ex★, v čele Entei.", "en": "Pokémon ex★ series, starring Entei." }
+    }
+  ]
+}

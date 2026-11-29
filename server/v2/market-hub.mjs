@@ -1,0 +1,466 @@
+// Live Market Hub: unified filterable & sortable offers feed (e-shops + P2P collectors),
+// marketplace coverage counts & affiliate-ready links (Cardmarket, TCGplayer, eBay, bazaars),
+// public lots, continental shops, and an external VPS scraper/API ingest endpoint.
+import { timingSafeEqual } from 'node:crypto';
+import { one, all, run, str, fail, transaction } from '../db.mjs';
+import { profile } from '../auth.mjs';
+import { register } from './routes.mjs';
+import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
+import { ebayEnabled } from '../ebay.mjs';
+import { convert } from './value.mjs';
+import { decorateOutboundUrl, getIngestToken } from '../affiliate.mjs';
+
+const VALID_CONDS = new Set(['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO']);
+const VALID_CONTS = new Set(['EU', 'NA', 'ASIA', 'OC']);
+
+function safeTokenMatch(given, expected) {
+  if (!given || !expected) return false;
+  const a = Buffer.from(given),
+    b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function refCzkMap(printingIds) {
+  if (!printingIds.length) return new Map();
+  const rows = all(
+    `SELECT printing_id, amount, currency FROM prices
+     WHERE printing_id IN (SELECT value FROM json_each(?)) AND currency IN ('USD','EUR') AND amount > 0
+     ORDER BY currency='EUR' DESC, observed DESC, id DESC`,
+    JSON.stringify([...new Set(printingIds)]),
+  );
+  const map = new Map();
+  for (const r of rows) {
+    if (map.has(r.printing_id)) continue;
+    const czk = convert(r.amount, r.currency, 'CZK');
+    if (czk != null && czk > 0) map.set(r.printing_id, Math.round(czk));
+  }
+  return map;
+}
+
+function marketHub(q) {
+  const term = String(q.q || '').trim().slice(0, 80);
+  const cont = String(q.continent || '').toUpperCase();
+  const channel = ['all', 'shops', 'p2p'].includes(String(q.channel || 'all')) ? String(q.channel || 'all') : 'all';
+  const condFilter = VALID_CONDS.has(String(q.condition || '').toUpperCase()) ? String(q.condition).toUpperCase() : '';
+  const sort = ['deal', 'price_asc', 'price_desc', 'newest'].includes(String(q.sort || '')) ? String(q.sort) : 'deal';
+  const minCzk = Number(q.minCzk) > 0 ? Math.round(Number(q.minCzk)) : 0;
+  const maxCzk = Number(q.maxCzk) > 0 ? Math.round(Number(q.maxCzk)) : 0;
+  const hasTerm = term.length >= 2;
+  const like = hasTerm ? '%' + term.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%' : '';
+
+  // 1. Live shop stock offers (Cardpeak CZ + any synced EU/NA/ASIA feeds or VPS scraper pushes within 72h).
+  const rawShopOffers =
+    channel === 'p2p'
+      ? []
+      : all(
+          `SELECT o.source, o.seller, o.sku, o.amount, o.currency, o.condition, o.observed,
+                  COALESCE(m.shop_id, rs.id, '') shop_id,
+                  COALESCE(m.continent, rs.continent, 'EU') continent,
+                  COALESCE(m.country, rs.country, 'CZ') country,
+                  p.id printing_id, p.variant, p.edition,
+                  c.id card_id, c.name, c.number, c.image,
+                  s.code, s.name set_name
+           FROM seller_offers o
+           JOIN printings p ON p.id=o.printing_id
+           JOIN illustrated_cards c ON c.id=p.card_id
+           JOIN sets s ON s.id=c.set_id
+           LEFT JOIN seller_offer_meta m ON m.source=o.source
+           LEFT JOIN retail_shops rs ON rs.name=o.seller
+           WHERE o.available=1 AND julianday(o.observed)>=julianday('now','-72 hours')
+             ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(o.seller) LIKE ? ESCAPE '\\')" : ''}
+           ORDER BY o.observed DESC, o.amount ASC
+           LIMIT 200`,
+          ...(hasTerm ? [like, term, term, like] : []),
+        );
+
+  // 2. Public P2P collector offers (listings kind='offer').
+  const rawP2p =
+    channel === 'shops'
+      ? []
+      : all(
+          `SELECT l.user_id, l.printing_id, l.qty, u.handle,
+                  COALESCE(r.continent, 'EU') continent,
+                  COALESCE(r.country, 'CZ') country,
+                  p.variant, p.edition,
+                  c.id card_id, c.name, c.number, c.image,
+                  s.code, s.name set_name
+           FROM listings l
+           JOIN users u ON u.id=l.user_id
+           LEFT JOIN user_regions r ON r.user_id=u.id
+           JOIN printings p ON p.id=l.printing_id
+           JOIN illustrated_cards c ON c.id=p.card_id
+           JOIN sets s ON s.id=c.set_id
+           WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL
+             ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(u.handle) LIKE ? ESCAPE '\\')" : ''}
+           LIMIT 120`,
+          ...(hasTerm ? [like, term, term, like] : []),
+        );
+
+  // Market reference prices in CZK for deal calculation & P2P valuation.
+  const refMap = refCzkMap([
+    ...rawShopOffers.map((o) => o.printing_id),
+    ...rawP2p.map((o) => o.printing_id),
+  ]);
+
+  const normalizedShops = rawShopOffers.map((o) => {
+    const czkRaw = convert(o.amount, o.currency, 'CZK');
+    const czk = czkRaw != null ? Math.round(czkRaw) : null;
+    const marketCzk = refMap.get(o.printing_id) ?? null;
+    const dealPct = czk && marketCzk ? Math.round((czk / marketCzk - 1) * 100) : null;
+    const buyUrl = /^https?:\/\//i.test(o.source)
+      ? decorateOutboundUrl(o.source, { shopId: o.shop_id })
+      : null;
+    return {
+      channel: 'shop',
+      source: o.source,
+      buyUrl,
+      seller: o.seller,
+      shop_id: o.shop_id || null,
+      continent: o.continent,
+      country: o.country,
+      card_id: o.card_id,
+      printing_id: o.printing_id,
+      name: o.name,
+      number: o.number,
+      code: o.code,
+      set_name: o.set_name,
+      image: o.image,
+      variant: [o.variant, o.edition].filter(Boolean).join(' · '),
+      condition: o.condition || 'NM',
+      qty: 1,
+      amount: o.amount,
+      currency: o.currency,
+      czk,
+      marketCzk,
+      dealPct,
+      observed: o.observed,
+    };
+  });
+
+  const normalizedP2p = rawP2p.map((o) => {
+    const marketCzk = refMap.get(o.printing_id) ?? null;
+    return {
+      channel: 'p2p',
+      userId: o.user_id,
+      handle: o.handle,
+      isDemo: o.handle === 'demo-trader',
+      seller: '@' + o.handle,
+      continent: o.continent,
+      country: o.country,
+      card_id: o.card_id,
+      printing_id: o.printing_id,
+      name: o.name,
+      number: o.number,
+      code: o.code,
+      set_name: o.set_name,
+      image: o.image,
+      variant: [o.variant, o.edition].filter(Boolean).join(' · '),
+      condition: 'NM',
+      qty: o.qty,
+      amount: marketCzk,
+      currency: 'CZK',
+      czk: marketCzk,
+      marketCzk,
+      dealPct: 0,
+      observed: null,
+    };
+  });
+
+  const filterFn = (o) => {
+    if (cont && cont !== 'ALL' && o.continent !== cont) return false;
+    if (condFilter && String(o.condition || '').toUpperCase() !== condFilter) return false;
+    if (minCzk && (o.czk == null || o.czk < minCzk)) return false;
+    if (maxCzk && (o.czk == null || o.czk > maxCzk)) return false;
+    return true;
+  };
+
+  const sortFn = (a, b) => {
+    if (sort === 'price_asc') return (a.czk ?? 1e12) - (b.czk ?? 1e12);
+    if (sort === 'price_desc') return (b.czk ?? -1) - (a.czk ?? -1);
+    if (sort === 'newest') return String(b.observed || '').localeCompare(String(a.observed || '')) || (a.czk ?? 1e12) - (b.czk ?? 1e12);
+    // 'deal': biggest discount below market first, then priced offers, then cheapest.
+    const da = a.dealPct != null ? a.dealPct : 999;
+    const db = b.dealPct != null ? b.dealPct : 999;
+    return da - db || (a.czk ?? 1e12) - (b.czk ?? 1e12);
+  };
+
+  const shopOffers = normalizedShops.filter(filterFn).sort(sortFn).slice(0, 48);
+  const offers = [...normalizedShops, ...normalizedP2p].filter(filterFn).sort(sortFn).slice(0, 60);
+
+  // 3. Real marketplace coverage counts (Cardmarket EUR, TCGplayer USD, active shop stock).
+  const cmCount = hasTerm
+    ? one(
+        `SELECT count(DISTINCT pr.card_id) n
+         FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
+         WHERE p.currency='EUR' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+        like,
+        term,
+      ).n
+    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='EUR' AND amount>0").n;
+
+  const tcgCount = hasTerm
+    ? one(
+        `SELECT count(DISTINCT pr.card_id) n
+         FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
+         WHERE p.currency='USD' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+        like,
+        term,
+      ).n
+    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='USD' AND amount>0").n;
+
+  const shopTotal = one(
+    "SELECT count(*) n FROM seller_offers WHERE available=1 AND julianday(observed)>=julianday('now','-72 hours')",
+  ).n;
+
+  const p2pListings = one(
+    `SELECT count(*) n FROM listings l JOIN users u ON u.id=l.user_id
+     WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL`,
+  ).n;
+
+  const matchedCards = hasTerm
+    ? all(
+        `SELECT c.id, c.name, c.number, c.image, s.code, s.name set_name,
+                (SELECT p.amount FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='EUR' AND p.amount>0 ORDER BY p.observed DESC, p.id DESC LIMIT 1) eur,
+                (SELECT p.seller FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='EUR' AND p.seller LIKE 'https://www.cardmarket.com/%' ORDER BY p.observed DESC, p.id DESC LIMIT 1) cm_url,
+                (SELECT p.amount FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='USD' AND p.amount>0 ORDER BY p.observed DESC, p.id DESC LIMIT 1) usd
+         FROM illustrated_cards c JOIN sets s ON s.id=c.set_id
+         WHERE lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?)
+         ORDER BY coalesce(eur, usd, 0) DESC, s.released DESC
+         LIMIT 8`,
+        like,
+        term,
+      )
+    : [];
+
+  const qEnc = encodeURIComponent(hasTerm ? term : 'pokemon');
+  const platforms = [
+    {
+      id: 'cardmarket',
+      name: 'Cardmarket',
+      region: 'EU',
+      kind: 'marketplace',
+      count: cmCount,
+      countLabelCs: hasTerm ? 'karet v katalogu s EUR cenou' : 'tisků s denní EUR cenou',
+      countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
+      url: decorateOutboundUrl(
+        hasTerm
+          ? `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${qEnc}`
+          : 'https://www.cardmarket.com/en/Pokemon/Products/Singles',
+        { platform: 'cardmarket' },
+      ),
+      badgeCs: 'Denní ceny EU',
+      badgeEn: 'Daily EU guide',
+    },
+    {
+      id: 'tcgplayer',
+      name: 'TCGplayer',
+      region: 'NA',
+      kind: 'marketplace',
+      count: tcgCount,
+      countLabelCs: hasTerm ? 'karet s USD tržní cenou' : 'tisků s denní USD cenou',
+      countLabelEn: hasTerm ? 'matching cards with USD market' : 'printings with daily USD market',
+      url: decorateOutboundUrl(
+        `https://www.tcgplayer.com/search/pokemon/product?productLineName=pokemon&q=${qEnc}&view=grid`,
+        { platform: 'tcgplayer' },
+      ),
+      badgeCs: 'Denní trh US',
+      badgeEn: 'Daily US market',
+    },
+    {
+      id: 'ebay',
+      name: 'eBay (Aukce & BIN)',
+      region: 'GLOBAL',
+      kind: 'auction',
+      count: null,
+      countLabelCs: ebayEnabled() ? 'Oficiální eBay Browse API aktivní' : 'Přímý výpis + připravené eBay API',
+      countLabelEn: ebayEnabled() ? 'Official eBay Browse API active' : 'Direct listings + eBay API ready',
+      url: decorateOutboundUrl(`https://www.ebay.com/sch/i.html?_nkw=${qEnc}+pokemon&_sacat=183454&_sop=15`, { platform: 'ebay' }),
+      soldUrl: decorateOutboundUrl(
+        `https://www.ebay.com/sch/i.html?_nkw=${qEnc}+pokemon&_sacat=183454&LH_Sold=1&LH_Complete=1&_sop=13`,
+        { platform: 'ebay' },
+      ),
+      badgeCs: ebayEnabled() ? 'API aktivní' : 'Výpis + Sold',
+      badgeEn: ebayEnabled() ? 'API live' : 'Listings + Sold',
+    },
+    {
+      id: 'bazaars-eu',
+      name: 'Vinted · Bazoš · Sbazar',
+      region: 'EU',
+      kind: 'bazaar',
+      count: null,
+      countLabelCs: 'Sekundární bazary (1-klik hledání)',
+      countLabelEn: 'Secondary marketplaces (1-tap search)',
+      links: [
+        { name: 'Vinted', url: `https://www.vinted.cz/catalog?search_text=${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon karta')}` },
+        { name: 'Bazoš', url: `https://www.bazos.cz/search.php?hledat=${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon')}` },
+        { name: 'Sbazar', url: `https://www.sbazar.cz/hledej/${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon')}` },
+      ],
+      badgeCs: 'Bazary CZ/EU',
+      badgeEn: 'CZ/EU Bazaars',
+    },
+  ];
+
+  // 4. Public collector sale/trade lots from lot_shares (enriched with card thumbnails).
+  const rawLots = all(
+    `SELECT l.slug, l.title, l.mode, l.currency, l.pct, l.asking, l.items, l.views, l.created, u.handle
+     FROM lot_shares l JOIN users u ON u.id=l.user_id
+     ORDER BY l.created DESC LIMIT 8`,
+  );
+  const parsedLots = rawLots.map((l) => {
+    let items = [];
+    try {
+      items = JSON.parse(l.items || '[]');
+    } catch {}
+    return { ...l, parsedItems: items };
+  });
+  const lotCardIds = [...new Set(parsedLots.flatMap((l) => l.parsedItems.slice(0, 4).map((x) => x.card_id).filter(Boolean)))];
+  const lotImgMap = lotCardIds.length
+    ? new Map(
+        all(
+          'SELECT id, image FROM illustrated_cards WHERE id IN (SELECT value FROM json_each(?))',
+          JSON.stringify(lotCardIds),
+        ).map((r) => [r.id, r.image]),
+      )
+    : new Map();
+  const lots = parsedLots.map((l) => ({
+    slug: l.slug,
+    title: l.title,
+    mode: l.mode,
+    currency: l.currency,
+    pct: l.pct,
+    asking: l.asking,
+    count: l.parsedItems.reduce((s, x) => s + (Number(x.qty) || 1), 0),
+    preview: l.parsedItems.slice(0, 4).map((x) => ({
+      name: x.name,
+      image: x.image || lotImgMap.get(x.card_id) || null,
+    })),
+    handle: l.handle,
+    views: l.views,
+    created: l.created,
+  }));
+
+  // 5. Continental shops directory with affiliate-ready search links filled for `q`.
+  const dir = shopDirectory({ continent: cont === 'ALL' ? '' : cont });
+  const searchTemplates = new Map(
+    all('SELECT id, search_url FROM retail_shops WHERE enabled=1').map((r) => [r.id, r.search_url]),
+  );
+  const shops = dir.shops.map((s) => {
+    const rawHref = hasTerm
+      ? buildShopSearchUrl(searchTemplates.get(s.id) || '', { name: term, number: '', code: '' }) || s.site_url
+      : s.site_url;
+    return {
+      ...s,
+      searchHref: decorateOutboundUrl(rawHref, { shopId: s.id }),
+    };
+  });
+
+  return {
+    q: term,
+    filters: { continent: cont || 'ALL', channel, condition: condFilter || 'ALL', sort, minCzk, maxCzk },
+    summary: { p2pListings, shopTotal, cmCount, tcgCount, lots: lots.length, shown: offers.length },
+    platforms,
+    matchedCards,
+    offers,
+    shopOffers,
+    lots,
+    continents: dir.continents,
+    shops,
+  };
+}
+
+/**
+ * External VPS scraper / feed ingest API: POST /api/v2/ingest-offers
+ * Auth: Admin session OR `Authorization: Bearer <POKELANDIA_INGEST_TOKEN>`.
+ */
+export function ingestOffers(req, user, b) {
+  const authHeader = String(req?.headers?.authorization || '');
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const isAdmin = user && profile(user).admin;
+  const tokenOk = safeTokenMatch(bearer, getIngestToken());
+  if (!isAdmin && !tokenOk) fail('forbidden', 403);
+
+  const list = Array.isArray(b?.offers) ? b.offers : fail('invalid_payload');
+  if (list.length > 500) fail('too_many_items');
+
+  const defSeller = str(b.seller || '', 80, false);
+  const defCont = VALID_CONTS.has(String(b.continent || 'EU').toUpperCase()) ? String(b.continent || 'EU').toUpperCase() : 'EU';
+  const defCountry = str(b.country || 'CZ', 4, false).toUpperCase() || 'CZ';
+  const defShopId = b.shopId ? str(b.shopId, 60, false) : null;
+
+  let accepted = 0,
+    skipped = 0;
+  transaction(() => {
+    for (const item of list) {
+      const url = str(item?.url || item?.source || '', 500, false);
+      const seller = str(item?.seller || defSeller, 80, false);
+      const amount = Number(item?.amount);
+      const currency = ['CZK', 'EUR', 'USD', 'GBP', 'JPY'].includes(String(item?.currency || '').toUpperCase())
+        ? String(item.currency).toUpperCase()
+        : 'CZK';
+      if (!url || !seller || !(amount > 0)) {
+        skipped++;
+        continue;
+      }
+      // Resolve printing_id from printing_id, card_id, or (set_code + number).
+      let printingId = item.printing_id ? one('SELECT id FROM printings WHERE id=?', String(item.printing_id))?.id : null;
+      if (!printingId && item.card_id) {
+        printingId = one(
+          "SELECT id FROM printings WHERE card_id=? ORDER BY (variant='Normal') DESC, id ASC LIMIT 1",
+          String(item.card_id),
+        )?.id;
+      }
+      if (!printingId && item.set_code && item.number) {
+        printingId = one(
+          `SELECT p.id FROM printings p JOIN cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id
+           WHERE lower(s.code)=lower(?) AND ltrim(c.number,'0')=ltrim(?,'0')
+           ORDER BY (p.variant='Normal') DESC, p.id ASC LIMIT 1`,
+          String(item.set_code),
+          String(item.number).split('/')[0],
+        )?.id;
+      }
+      if (!printingId) {
+        skipped++;
+        continue;
+      }
+      const cond = VALID_CONDS.has(String(item.condition || 'NM').toUpperCase()) ? String(item.condition || 'NM').toUpperCase() : 'NM';
+      const sku = str(item.sku || printingId, 80, false);
+      const avail = item.available === false || item.available === 0 ? 0 : 1;
+      const cont = VALID_CONTS.has(String(item.continent || defCont).toUpperCase()) ? String(item.continent || defCont).toUpperCase() : defCont;
+      const country = str(item.country || defCountry, 4, false).toUpperCase() || defCountry;
+      const shopId = item.shopId ? str(item.shopId, 60, false) : defShopId;
+
+      run(
+        `INSERT INTO seller_offers(source, seller, sku, printing_id, amount, currency, condition, available, observed)
+         VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+         ON CONFLICT(source) DO UPDATE SET
+           seller=excluded.seller, sku=excluded.sku, printing_id=excluded.printing_id,
+           amount=excluded.amount, currency=excluded.currency, condition=excluded.condition,
+           available=excluded.available, observed=CURRENT_TIMESTAMP`,
+        url,
+        seller,
+        sku,
+        printingId,
+        Math.round(amount * 100) / 100,
+        currency,
+        cond,
+        avail,
+      );
+      run(
+        `INSERT INTO seller_offer_meta(source, shop_id, continent, country)
+         VALUES(?,?,?,?)
+         ON CONFLICT(source) DO UPDATE SET shop_id=excluded.shop_id, continent=excluded.continent, country=excluded.country`,
+        url,
+        shopId,
+        cont,
+        country,
+      );
+      accepted++;
+    }
+  });
+  return { ok: true, accepted, skipped };
+}
+
+register({
+  'GET market-hub': { auth: 'user', fn: ({ q }) => marketHub(q) },
+  'POST ingest-offers': { auth: 'none', fn: ({ req, user, b }) => ingestOffers(req, user, b) },
+});

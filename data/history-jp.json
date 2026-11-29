@@ -1,0 +1,2712 @@
+{
+ "version": "2026-11-22-jp",
+ "about": "Japonské originály anglických edic. Vazby podle sloupce English equivalent / Part of na Bulbapedii (ověření, CC BY-NC-SA, převzata jen fakta), japonská ID, názvy a data z TCGdex (MIT).",
+ "sources": [
+  "https://bulbapedia.bulbagarden.net/wiki/List_of_Japanese_Pok%C3%A9mon_Trading_Card_Game_expansions",
+  "https://api.tcgdex.net/v2/ja/sets"
+ ],
+ "sets": {
+  "base1": [
+   {
+    "ja_ids": [
+     "PMCG1"
+    ],
+    "name_ja": "拡張パック",
+    "name": "Expansion Pack",
+    "date": "1996-10-20",
+    "cards": "102",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "base2": [
+   {
+    "ja_ids": [
+     "PMCG2"
+    ],
+    "name_ja": "ポケモンジャングル",
+    "name": "Pokémon Jungle",
+    "date": "1997-03-05",
+    "cards": "48",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "base3": [
+   {
+    "ja_ids": [
+     "PMCG3"
+    ],
+    "name_ja": "化石の秘密",
+    "name": "Mystery of the Fossils",
+    "date": "1997-06-21",
+    "cards": "48",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "base5": [
+   {
+    "ja_ids": [
+     "PMCG4"
+    ],
+    "name_ja": "ロケット団",
+    "name": "Rocket Gang",
+    "date": "1997-11-21",
+    "cards": "65",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "gym1": [
+   {
+    "ja_ids": [
+     "PMCG5"
+    ],
+    "name_ja": "リーダーズスタジアム",
+    "name": "Leaders' Stadium",
+    "date": "1998-10-24",
+    "cards": "96",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "gym2": [
+   {
+    "ja_ids": [
+     "PMCG6"
+    ],
+    "name_ja": "闇からの挑戦",
+    "name": "Challenge from the Darkness",
+    "date": "1999-06-25",
+    "cards": "98",
+    "part": false,
+    "section": "Original Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "neo1": [
+   {
+    "ja_ids": [
+     "neo1"
+    ],
+    "name_ja": "金、銀、新世界へ...",
+    "name": "Gold, Silver, to a New World...",
+    "date": "2000-02-04",
+    "cards": "96",
+    "part": false,
+    "section": "neo Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "neo2": [
+   {
+    "ja_ids": [
+     "neo2"
+    ],
+    "name_ja": "遺跡をこえて...",
+    "name": "Crossing the Ruins...",
+    "date": "2000-07-07",
+    "cards": "56",
+    "part": false,
+    "section": "neo Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "neo3": [
+   {
+    "ja_ids": [
+     "neo3"
+    ],
+    "name_ja": "めざめる伝説",
+    "name": "Awakening Legends",
+    "date": "2000-11-23",
+    "cards": "57",
+    "part": false,
+    "section": "neo Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "neo4": [
+   {
+    "ja_ids": [
+     "neo4"
+    ],
+    "name_ja": "闇、そして光へ...",
+    "name": "Darkness, and to Light...",
+    "date": "2001-04-20",
+    "cards": "113",
+    "part": false,
+    "section": "neo Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ecard1": [
+   {
+    "ja_ids": [
+     "E1"
+    ],
+    "name_ja": "基本拡張パック",
+    "name": "Base Expansion Pack",
+    "date": "2001-12-01",
+    "cards": "128",
+    "part": false,
+    "section": "e-Card Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ecard2": [
+   {
+    "ja_ids": [
+     "E2"
+    ],
+    "name_ja": "地図にない町",
+    "name": "The Town on No Map",
+    "date": "2002-03-08",
+    "cards": "92",
+    "part": false,
+    "section": "e-Card Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   },
+   {
+    "ja_ids": [
+     "E3"
+    ],
+    "name_ja": "海からの風",
+    "name": "Wind from the Sea",
+    "date": "2002-05-24",
+    "cards": "87 (3)",
+    "part": false,
+    "section": "e-Card Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "ecard3": [
+   {
+    "ja_ids": [
+     "E4"
+    ],
+    "name_ja": "裂けた大地",
+    "name": "Split Earth",
+    "date": "2002-08-23",
+    "cards": "88 (3)",
+    "part": false,
+    "section": "e-Card Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   },
+   {
+    "ja_ids": [
+     "E5"
+    ],
+    "name_ja": "神秘なる山",
+    "name": "Mysterious Mountains",
+    "date": "2002-10-04",
+    "cards": "88 (3)",
+    "part": false,
+    "section": "e-Card Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "ex1": [
+   {
+    "ja_ids": [
+     "ADV1"
+    ],
+    "name_ja": "拡張パック",
+    "name": "ADV Expansion Pack",
+    "date": "2003-01-31",
+    "cards": "55",
+    "part": false,
+    "section": "ADV Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex2": [
+   {
+    "ja_ids": [
+     "ADV2"
+    ],
+    "name_ja": "砂漠のきせき",
+    "name": "Miracle of the Desert",
+    "date": "2003-04-18",
+    "cards": "53",
+    "part": false,
+    "section": "ADV Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex3": [
+   {
+    "ja_ids": [
+     "ADV3"
+    ],
+    "name_ja": "天空の覇者",
+    "name": "Rulers of the Heavens",
+    "date": "2003-06-25",
+    "cards": "54",
+    "part": false,
+    "section": "ADV Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex5": [
+   {
+    "ja_ids": [
+     "ADV5"
+    ],
+    "name_ja": "とかれた封印",
+    "name": "Undone Seal",
+    "date": "2004-01-16",
+    "cards": "83",
+    "part": false,
+    "section": "ADV Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex6": [
+   {
+    "ja_ids": [
+     "PCG1"
+    ],
+    "name_ja": "伝説の飛翔",
+    "name": "Flight of Legends",
+    "date": "2004-04-09",
+    "cards": "82",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex8": [
+   {
+    "ja_ids": [
+     "PCG2"
+    ],
+    "name_ja": "蒼空の激突",
+    "name": "Clash of the Blue Sky",
+    "date": "2004-07-01",
+    "cards": "82",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex7": [
+   {
+    "ja_ids": [
+     "PCG3"
+    ],
+    "name_ja": "ロケット団の逆襲",
+    "name": "Rocket Gang Strikes Back",
+    "date": "2004-10-15",
+    "cards": "84 (1)",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex10": [
+   {
+    "ja_ids": [
+     "PCG4"
+    ],
+    "name_ja": "金の空、銀の海",
+    "name": "Golden Sky, Silvery Ocean",
+    "date": "2005-04-08",
+    "cards": "106",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex12": [
+   {
+    "ja_ids": [
+     "PCG5"
+    ],
+    "name_ja": "まぼろしの森",
+    "name": "Mirage Forest",
+    "date": "2005-06-30",
+    "cards": "86",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex11": [
+   {
+    "ja_ids": [
+     "PCG6"
+    ],
+    "name_ja": "ホロンの研究塔",
+    "name": "Holon Research Tower",
+    "date": "2005-10-28",
+    "cards": "86",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex13": [
+   {
+    "ja_ids": [
+     "PCG7"
+    ],
+    "name_ja": "ホロンの幻影",
+    "name": "Holon Phantom",
+    "date": "2006-01-27",
+    "cards": "52",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex14": [
+   {
+    "ja_ids": [
+     "PCG8"
+    ],
+    "name_ja": "きせきの結晶",
+    "name": "Miracle Crystal",
+    "date": "2006-03-10",
+    "cards": "75",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex15": [
+   {
+    "ja_ids": [
+     "PCG9"
+    ],
+    "name_ja": "さいはての攻防",
+    "name": "Offense and Defense of the Furthest Ends",
+    "date": "2006-06-29",
+    "cards": "68",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex16": [
+   {
+    "ja_ids": [
+     "PCG10"
+    ],
+    "name_ja": "ワールドチャンピオンズパック",
+    "name": "World Champions Pack",
+    "date": "2007-07-05",
+    "cards": "108",
+    "part": false,
+    "section": "PCG Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dp1": [
+   {
+    "ja_ids": [],
+    "name_ja": "時空の創造: ダイヤモンドコレクション • パールコレクション",
+    "name": "Space-Time Creation: Diamond Collection • Pearl Collection",
+    "date": "2006-11-30",
+    "cards": "117",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dp2": [
+   {
+    "ja_ids": [],
+    "name_ja": "湖の秘密",
+    "name": "Secret of the Lakes",
+    "date": "2007-03-02",
+    "cards": "123",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dp3": [
+   {
+    "ja_ids": [],
+    "name_ja": "ひかる闇",
+    "name": "Shining Darkness",
+    "date": "2007-07-05",
+    "cards": "119",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dp4": [
+   {
+    "ja_ids": [],
+    "name_ja": "月光の追跡 • 夜明けの疾走",
+    "name": "Moonlit Pursuit • Dawn Dash",
+    "date": "2007-10-26",
+    "cards": "70",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "dp5": [
+   {
+    "ja_ids": [],
+    "name_ja": "月光の追跡 • 夜明けの疾走",
+    "name": "Moonlit Pursuit • Dawn Dash",
+    "date": "2007-10-26",
+    "cards": "70",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "dp6": [
+   {
+    "ja_ids": [],
+    "name_ja": "秘境の叫び • 怒りの神殿",
+    "name": "Cry from the Mysterious • Temple of Anger",
+    "date": "2008-03-14",
+    "cards": "65",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dp7": [
+   {
+    "ja_ids": [],
+    "name_ja": "破空の激闘",
+    "name": "Intense Fight in the Destroyed Sky",
+    "date": "2008-07-10",
+    "cards": "92",
+    "part": false,
+    "section": "DP Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "pl1": [
+   {
+    "ja_ids": [],
+    "name_ja": "ギンガの覇道",
+    "name": "Galactic's Conquest",
+    "date": "2008-10-10",
+    "cards": "96",
+    "part": false,
+    "section": "DPt Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "pl2": [
+   {
+    "ja_ids": [],
+    "name_ja": "時の果ての絆",
+    "name": "Bonds to the End of Time",
+    "date": "2008-12-26",
+    "cards": "90",
+    "part": false,
+    "section": "DPt Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "pl3": [
+   {
+    "ja_ids": [],
+    "name_ja": "フロンティアの鼓動",
+    "name": "Beat of the Frontier",
+    "date": "2009-03-06",
+    "cards": "100",
+    "part": false,
+    "section": "DPt Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "pl4": [
+   {
+    "ja_ids": [],
+    "name_ja": "アルセウス光臨",
+    "name": "Advent of Arceus",
+    "date": "2009-07-08",
+    "cards": "90",
+    "part": false,
+    "section": "DPt Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "hgss1": [
+   {
+    "ja_ids": [
+     "L1a",
+     "L1b"
+    ],
+    "name_ja": "ハートゴールドコレクション • ソウルシルバーコレクション",
+    "name": "HeartGold Collection • SoulSilver Collection",
+    "date": "2009-10-09",
+    "cards": "70 (1)",
+    "part": false,
+    "section": "LEGEND Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "hgss3": [
+   {
+    "ja_ids": [
+     "L2"
+    ],
+    "name_ja": "よみがえる伝説",
+    "name": "Reviving Legends",
+    "date": "2010-02-11",
+    "cards": "80 (1)",
+    "part": false,
+    "section": "LEGEND Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "hgss4": [
+   {
+    "ja_ids": [],
+    "name_ja": "ロストリンク",
+    "name": "Lost Link",
+    "date": "2010-04-16",
+    "cards": "40",
+    "part": true,
+    "section": "LEGEND Era",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "L3"
+    ],
+    "name_ja": "頂上大激突",
+    "name": "Clash at the Summit",
+    "date": "2010-07-08",
+    "cards": "80 (1)",
+    "part": false,
+    "section": "LEGEND Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "bw2": [
+   {
+    "ja_ids": [
+     "BW1a",
+     "BW1b"
+    ],
+    "name_ja": "ブラックコレクション • ホワイトコレクション",
+    "name": "Black Collection • White Collection",
+    "date": "2010-12-17",
+    "cards": "53 (3)",
+    "part": true,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "bw3": [
+   {
+    "ja_ids": [
+     "BW2"
+    ],
+    "name_ja": "レッドコレクション",
+    "name": "Red Collection",
+    "date": "2011-07-15",
+    "cards": "66 (6)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw4": [
+   {
+    "ja_ids": [
+     "BW3a",
+     "BW3b"
+    ],
+    "name_ja": "サイコドライブ • ヘイルブリザード",
+    "name": "Psycho Drive • Hail Blizzard",
+    "date": "2011-09-16",
+    "cards": "52 (5)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw5": [
+   {
+    "ja_ids": [
+     "BW4"
+    ],
+    "name_ja": "ダークラッシュ",
+    "name": "Dark Rush",
+    "date": "2011-12-16",
+    "cards": "69 (7)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw6": [
+   {
+    "ja_ids": [
+     "BW5a",
+     "BW5b"
+    ],
+    "name_ja": "リューズブラスト • リューノブレード",
+    "name": "Dragon Blast • Dragon Blade",
+    "date": "2012-03-16",
+    "cards": "50 (5)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw7": [
+   {
+    "ja_ids": [
+     "BW6a",
+     "BW6b"
+    ],
+    "name_ja": "フリーズボルト • コールドフレア",
+    "name": "Freeze Bolt • Cold Flare",
+    "date": "2012-07-13",
+    "cards": "59 (6)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw8": [
+   {
+    "ja_ids": [
+     "BW7"
+    ],
+    "name_ja": "プラズマゲイル",
+    "name": "Plasma Gale",
+    "date": "2012-09-14",
+    "cards": "70 (9)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw9": [
+   {
+    "ja_ids": [
+     "BW8a",
+     "BW8b"
+    ],
+    "name_ja": "ラセンフォース • ライデンナックル",
+    "name": "Spiral Force • Thunder Knuckle",
+    "date": "2012-12-14",
+    "cards": "51 (7)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "bw10": [
+   {
+    "ja_ids": [
+     "BW9"
+    ],
+    "name_ja": "メガロキャノン",
+    "name": "Megalo Cannon",
+    "date": "2013-03-15",
+    "cards": "76 (10)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy1": [
+   {
+    "ja_ids": [
+     "XY1a",
+     "XY1b"
+    ],
+    "name_ja": "コレクションX • コレクションY",
+    "name": "Collection X • Collection Y",
+    "date": "2013-12-13",
+    "cards": "60 (3)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy2": [
+   {
+    "ja_ids": [
+     "XY2"
+    ],
+    "name_ja": "ワイルドブレイズ",
+    "name": "Wild Blaze",
+    "date": "2014-03-15",
+    "cards": "80 (10)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy3": [
+   {
+    "ja_ids": [
+     "XY3"
+    ],
+    "name_ja": "ライジングフィスト",
+    "name": "Rising Fist",
+    "date": "2014-06-14",
+    "cards": "96 (9)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy4": [
+   {
+    "ja_ids": [
+     "XY4"
+    ],
+    "name_ja": "ファントムゲート",
+    "name": "Phantom Gate",
+    "date": "2014-09-13",
+    "cards": "88 (9)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy5": [
+   {
+    "ja_ids": [
+     "XY5a",
+     "XY5b"
+    ],
+    "name_ja": "ガイアボルケーノ • タイダルストーム",
+    "name": "Gaia Volcano • Tidal Storm",
+    "date": "2014-12-13",
+    "cards": "70 (10)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy6": [
+   {
+    "ja_ids": [
+     "XY6"
+    ],
+    "name_ja": "エメラルドブレイク",
+    "name": "Emerald Break",
+    "date": "2015-03-14",
+    "cards": "78 (13)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy7": [
+   {
+    "ja_ids": [
+     "XY7"
+    ],
+    "name_ja": "バンデットリング",
+    "name": "Bandit Ring",
+    "date": "2015-06-20",
+    "cards": "81 (16)",
+    "part": false,
+    "section": "XY Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy8": [
+   {
+    "ja_ids": [
+     "CP2"
+    ],
+    "name_ja": "伝説キラコレクション",
+    "name": "Legendary Shine Collection",
+    "date": "2015-07-18",
+    "cards": "27",
+    "part": true,
+    "section": "Concept Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "XY8a",
+     "XY8b"
+    ],
+    "name_ja": "青い衝撃 • 赤い閃光",
+    "name": "Blue Shock • Red Flash",
+    "date": "2015-09-26",
+    "cards": "59 (6)",
+    "part": false,
+    "section": "XY BREAK Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "xy9": [
+   {
+    "ja_ids": [
+     "XY9"
+    ],
+    "name_ja": "破天の怒り",
+    "name": "Rage of the Broken Heavens",
+    "date": "2015-12-11",
+    "cards": "80 (9)",
+    "part": false,
+    "section": "XY BREAK Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy10": [
+   {
+    "ja_ids": [
+     "XY10"
+    ],
+    "name_ja": "めざめる超王",
+    "name": "Awakening Psychic King",
+    "date": "2016-03-18",
+    "cards": "78 (10)",
+    "part": false,
+    "section": "XY BREAK Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "xy11": [
+   {
+    "ja_ids": [
+     "XY11a",
+     "XY11b"
+    ],
+    "name_ja": "爆熱の闘士 • 冷酷の反逆者",
+    "name": "Fever-Burst Fighter • Cruel Traitor",
+    "date": "2016-06-17",
+    "cards": "54 (5)",
+    "part": false,
+    "section": "XY BREAK Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm1": [
+   {
+    "ja_ids": [
+     "SM1S",
+     "SM1M"
+    ],
+    "name_ja": "コレクション サン • コレクション ムーン",
+    "name": "Collection Sun • Collection Moon",
+    "date": "2016-12-09",
+    "cards": "60 (13)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm2": [
+   {
+    "ja_ids": [
+     "SM1+"
+    ],
+    "name_ja": "サン＆ムーン",
+    "name": "Sun & Moon",
+    "date": "2017-01-27",
+    "cards": "51 (17)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM2K",
+     "SM2L"
+    ],
+    "name_ja": "キミを待つ島々 • アローラの月光",
+    "name": "Islands Await You • Alolan Moonlight",
+    "date": "2017-03-17",
+    "cards": "50 (12)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm3": [
+   {
+    "ja_ids": [
+     "sm2+"
+    ],
+    "name_ja": "新たなる試練の向こう",
+    "name": "Facing a New Trial",
+    "date": "2017-04-21",
+    "cards": "49 (17)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM3H",
+     "SM3N"
+    ],
+    "name_ja": "闘う虹を見たか • 光を喰らう闇",
+    "name": "To Have Seen the Battle Rainbow • Darkness that Consumes Light",
+    "date": "2017-06-16",
+    "cards": "51 (13)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm4": [
+   {
+    "ja_ids": [
+     "SM4S",
+     "SM4A"
+    ],
+    "name_ja": "覚醒の勇者 • 超次元の暴獣",
+    "name": "Awakened Heroes • Ultradimensional Beasts",
+    "date": "2017-09-15",
+    "cards": "50 (12)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm5": [
+   {
+    "ja_ids": [
+     "SM4+"
+    ],
+    "name_ja": "GXバトルブースト",
+    "name": "GX Battle Boost",
+    "date": "2017-10-20",
+    "cards": "114 (11)",
+    "part": true,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM5S",
+     "SM5M"
+    ],
+    "name_ja": "ウルトラサン • ウルトラムーン",
+    "name": "Ultra Sun • Ultra Moon",
+    "date": "2017-12-08",
+    "cards": "66 (12)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm6": [
+   {
+    "ja_ids": [
+     "SM5+"
+    ],
+    "name_ja": "ウルトラフォース",
+    "name": "Ultra Force",
+    "date": "2018-01-19",
+    "cards": "50 (13)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM6"
+    ],
+    "name_ja": "禁断の光",
+    "name": "Forbidden Light",
+    "date": "2018-03-02",
+    "cards": "94 (16)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm7": [
+   {
+    "ja_ids": [
+     "SM6b"
+    ],
+    "name_ja": "チャンピオンロード",
+    "name": "Champion Road",
+    "date": "2018-05-30",
+    "cards": "66 (20)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM7"
+    ],
+    "name_ja": "裂空のカリスマ",
+    "name": "Sky-Splitting Charisma",
+    "date": "2018-06-01",
+    "cards": "96 (16)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm8": [
+   {
+    "ja_ids": [
+     "SM7a"
+    ],
+    "name_ja": "迅雷スパーク",
+    "name": "Thunderclap Spark",
+    "date": "2018-07-06",
+    "cards": "60 (13)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM7b"
+    ],
+    "name_ja": "フェアリーライズ",
+    "name": "Fairy Rise",
+    "date": "2018-08-03",
+    "cards": "50 (13)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM8"
+    ],
+    "name_ja": "超爆インパクト",
+    "name": "Super-Burst Impact",
+    "date": "2018-09-07",
+    "cards": "95 (16)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm9": [
+   {
+    "ja_ids": [
+     "SM8a"
+    ],
+    "name_ja": "ダークオーダー",
+    "name": "Dark Order",
+    "date": "2018-10-05",
+    "cards": "52 (13)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM9"
+    ],
+    "name_ja": "タッグボルト",
+    "name": "Tag Bolt",
+    "date": "2018-12-07",
+    "cards": "95 (23)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm10": [
+   {
+    "ja_ids": [
+     "SM9a"
+    ],
+    "name_ja": "ナイトユニゾン",
+    "name": "Night Unison",
+    "date": "2019-01-11",
+    "cards": "55 (15)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM9b"
+    ],
+    "name_ja": "フルメタルウォール",
+    "name": "Full Metal Wall",
+    "date": "2019-02-01",
+    "cards": "54 (15)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM10"
+    ],
+    "name_ja": "ダブルブレイズ",
+    "name": "Double Blaze",
+    "date": "2019-03-01",
+    "cards": "95 (21)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm11": [
+   {
+    "ja_ids": [
+     "SM10a"
+    ],
+    "name_ja": "ジージーエンド",
+    "name": "GG End",
+    "date": "2019-04-05",
+    "cards": "54 (15)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM10b"
+    ],
+    "name_ja": "スカイレジェンド",
+    "name": "Sky Legend",
+    "date": "2019-04-26",
+    "cards": "54 (15)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM11"
+    ],
+    "name_ja": "ミラクルツイン",
+    "name": "Miracle Twin",
+    "date": "2019-05-31",
+    "cards": "94 (21)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sm12": [
+   {
+    "ja_ids": [
+     "SM11a"
+    ],
+    "name_ja": "リミックスバウト",
+    "name": "Remix Bout",
+    "date": "2019-07-05",
+    "cards": "64 (16)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM11b"
+    ],
+    "name_ja": "ドリームリーグ",
+    "name": "Dream League",
+    "date": "2019-08-02",
+    "cards": "49 (26)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SM12"
+    ],
+    "name_ja": "オルタージェネシス",
+    "name": "Alter Genesis",
+    "date": "2019-09-06",
+    "cards": "95 (22)",
+    "part": false,
+    "section": "Sun & Moon Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh1": [
+   {
+    "ja_ids": [
+     "S1W",
+     "S1H"
+    ],
+    "name_ja": "ソード • シールド",
+    "name": "Sword • Shield",
+    "date": "2019-12-06",
+    "cards": "60 (15)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh2": [
+   {
+    "ja_ids": [
+     "S1a"
+    ],
+    "name_ja": "VMAXライジング",
+    "name": "VMAX Rising",
+    "date": "2020-02-07",
+    "cards": "70 (16)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S2"
+    ],
+    "name_ja": "反逆クラッシュ",
+    "name": "Rebellion Crash",
+    "date": "2020-03-06",
+    "cards": "96 (19)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh3": [
+   {
+    "ja_ids": [
+     "S2a"
+    ],
+    "name_ja": "爆炎ウォーカー",
+    "name": "Explosive Walker",
+    "date": "2020-04-24",
+    "cards": "70 (16)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S3"
+    ],
+    "name_ja": "ムゲンゾーン",
+    "name": "Infinity Zone",
+    "date": "2020-06-05",
+    "cards": "100 (19)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh4": [
+   {
+    "ja_ids": [
+     "S3a"
+    ],
+    "name_ja": "伝説の鼓動",
+    "name": "Legendary Heartbeat",
+    "date": "2020-07-10",
+    "cards": "76 (18)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S4"
+    ],
+    "name_ja": "仰天のボルテッカー",
+    "name": "Amazing Volt Tackle",
+    "date": "2020-09-18",
+    "cards": "100 (21)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh5": [
+   {
+    "ja_ids": [
+     "S5I",
+     "S5R"
+    ],
+    "name_ja": "一撃マスター • 連撃マスター",
+    "name": "Single Strike Master • Rapid Strike Master",
+    "date": "2021-01-22",
+    "cards": "70 (21)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh6": [
+   {
+    "ja_ids": [
+     "S5a"
+    ],
+    "name_ja": "双璧のファイター",
+    "name": "Peerless Fighters",
+    "date": "2021-03-19",
+    "cards": "70 (16)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S6H",
+     "S6K"
+    ],
+    "name_ja": "白銀のランス • 漆黒のガイスト",
+    "name": "Silver Lance • Jet-Black Spirit",
+    "date": "2021-04-23",
+    "cards": "70 (25)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh7": [
+   {
+    "ja_ids": [
+     "S6a"
+    ],
+    "name_ja": "イーブイヒーローズ",
+    "name": "Eevee Heroes",
+    "date": "2021-05-28",
+    "cards": "69 (32)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S7D",
+     "S7R"
+    ],
+    "name_ja": "摩天パーフェクト • 蒼空ストリーム",
+    "name": "Skyscraping Perfection • Blue Sky Stream",
+    "date": "2021-07-09",
+    "cards": "67 (23)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh8": [
+   {
+    "ja_ids": [
+     "S6a"
+    ],
+    "name_ja": "イーブイヒーローズ",
+    "name": "Eevee Heroes",
+    "date": "2021-05-28",
+    "cards": "69 (32)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S8"
+    ],
+    "name_ja": "フュージョンアーツ",
+    "name": "Fusion Arts",
+    "date": "2021-09-24",
+    "cards": "100 (29)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh9": [
+   {
+    "ja_ids": [
+     "S9"
+    ],
+    "name_ja": "スターバース",
+    "name": "Star Birth",
+    "date": "2022-01-14",
+    "cards": "100 (27)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh10": [
+   {
+    "ja_ids": [
+     "S9a"
+    ],
+    "name_ja": "バトルリージョン",
+    "name": "Battle Region",
+    "date": "2022-02-25",
+    "cards": "67 (26)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S10D",
+     "S10P"
+    ],
+    "name_ja": "タイムゲイザー • スペースジャグラー",
+    "name": "Time Gazer • Space Juggler",
+    "date": "2022-04-08",
+    "cards": "67 (21)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh11": [
+   {
+    "ja_ids": [
+     "S9a"
+    ],
+    "name_ja": "バトルリージョン",
+    "name": "Battle Region",
+    "date": "2022-02-25",
+    "cards": "67 (26)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S10a"
+    ],
+    "name_ja": "ダークファンタズマ",
+    "name": "Dark Phantasma",
+    "date": "2022-05-13",
+    "cards": "71 (28)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S11"
+    ],
+    "name_ja": "ロストアビス",
+    "name": "Lost Abyss",
+    "date": "2022-07-15",
+    "cards": "100 (27)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "swsh12": [
+   {
+    "ja_ids": [
+     "S11a"
+    ],
+    "name_ja": "白熱のアルカナ",
+    "name": "Incandescent Arcana",
+    "date": "2022-09-02",
+    "cards": "68 (26)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "S12"
+    ],
+    "name_ja": "パラダイムトリガー",
+    "name": "Paradigm Trigger",
+    "date": "2022-10-21",
+    "cards": "98 (27)",
+    "part": false,
+    "section": "Sword & Shield Era",
+    "share": null,
+    "split": false,
+    "relation": "merged"
+   }
+  ],
+  "sv01": [
+   {
+    "ja_ids": [
+     "SV1S",
+     "SV1V"
+    ],
+    "name_ja": "スカーレットex • バイオレットex",
+    "name": "Scarlet ex • Violet ex",
+    "date": "2023-01-20",
+    "cards": "78 (30)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv02": [
+   {
+    "ja_ids": [
+     "SV1a"
+    ],
+    "name_ja": "トリプレットビート",
+    "name": "Triplet Beat",
+    "date": "2023-03-10",
+    "cards": "73 (30)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "⅓",
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SV2P",
+     "SV2D"
+    ],
+    "name_ja": "スノーハザード • クレイバースト",
+    "name": "Snow Hazard • Clay Burst",
+    "date": "2023-04-14",
+    "cards": "71 (28)",
+    "part": true,
+    "section": "Scarlet & Violet Era",
+    "share": "⅔",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "sv03": [
+   {
+    "ja_ids": [
+     "SV3"
+    ],
+    "name_ja": "黒炎の支配者",
+    "name": "Ruler of the Black Flame",
+    "date": "2023-07-28",
+    "cards": "108 (33)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv04": [
+   {
+    "ja_ids": [
+     "SV3a"
+    ],
+    "name_ja": "レイジングサーフ",
+    "name": "Raging Surf",
+    "date": "2023-09-22",
+    "cards": "62 (30)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "⅓",
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SV4K",
+     "SV4M"
+    ],
+    "name_ja": "古代の咆哮 • 未来の一閃",
+    "name": "Ancient Roar • Future Flash",
+    "date": "2023-10-27",
+    "cards": "66 (29)",
+    "part": true,
+    "section": "Scarlet & Violet Era",
+    "share": "⅔",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "sv05": [
+   {
+    "ja_ids": [
+     "SV5K",
+     "SV5M"
+    ],
+    "name_ja": "ワイルドフォース• サイバージャッジ",
+    "name": "Wild Force • Cyber Judge",
+    "date": "2024-01-26",
+    "cards": "71 (29)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv06": [
+   {
+    "ja_ids": [
+     "SV5a"
+    ],
+    "name_ja": "クリムゾンヘイズ",
+    "name": "Crimson Haze",
+    "date": "2024-03-22",
+    "cards": "66 (30)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "⅓",
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SV6"
+    ],
+    "name_ja": "変幻の仮面",
+    "name": "Transformation Mask",
+    "date": "2024-04-26",
+    "cards": "101 (32)",
+    "part": true,
+    "section": "Scarlet & Violet Era",
+    "share": "⅔",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "sv07": [
+   {
+    "ja_ids": [
+     "SV7"
+    ],
+    "name_ja": "ステラミラクル",
+    "name": "Stellar Miracle",
+    "date": "2024-07-19",
+    "cards": "102 (33)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv08": [
+   {
+    "ja_ids": [
+     "SV7a"
+    ],
+    "name_ja": "楽園ドラゴーナ",
+    "name": "Paradise Dragona",
+    "date": "2024-09-13",
+    "cards": "64 (30)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "⅓",
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SV8"
+    ],
+    "name_ja": "超電ブレイカー",
+    "name": "Super Electric Breaker",
+    "date": "2024-10-18",
+    "cards": "106 (32)",
+    "part": true,
+    "section": "Scarlet & Violet Era",
+    "share": "⅔",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "sv09": [
+   {
+    "ja_ids": [
+     "SV9"
+    ],
+    "name_ja": "バトルパートナーズ",
+    "name": "Battle Partners",
+    "date": "2025-01-24",
+    "cards": "100 (32)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv10": [
+   {
+    "ja_ids": [
+     "SV9a"
+    ],
+    "name_ja": "熱風のアリーナ",
+    "name": "Hot Wind Arena",
+    "date": "2025-03-14",
+    "cards": "63 (29)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "⅓",
+    "split": false,
+    "relation": "part"
+   },
+   {
+    "ja_ids": [
+     "SV10"
+    ],
+    "name_ja": "ロケット団の栄光",
+    "name": "Glory of the Rocket Gang",
+    "date": "2025-04-18",
+    "cards": "98 (34)",
+    "part": true,
+    "section": "Scarlet & Violet Era",
+    "share": "⅔",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "sv10.5b": [
+   {
+    "ja_ids": [
+     "SV11B",
+     "SV11W"
+    ],
+    "name_ja": "ブラックボルト • ホワイトフレア",
+    "name": "Black Bolt • White Flare",
+    "date": "2025-06-06",
+    "cards": "86 (88)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "sv10.5w": [
+   {
+    "ja_ids": [
+     "SV11B",
+     "SV11W"
+    ],
+    "name_ja": "ブラックボルト • ホワイトフレア",
+    "name": "Black Bolt • White Flare",
+    "date": "2025-06-06",
+    "cards": "86 (88)",
+    "part": false,
+    "section": "Scarlet & Violet Era",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "me01": [
+   {
+    "ja_ids": [
+     "M1L",
+     "M1S"
+    ],
+    "name_ja": "メガブレイブ • メガシンフォニア",
+    "name": "Mega Brave • Mega Symphonia",
+    "date": "2025-08-01",
+    "cards": "63 (29)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me02": [
+   {
+    "ja_ids": [
+     "M2"
+    ],
+    "name_ja": "インフェルノX",
+    "name": "Inferno X",
+    "date": "2025-09-26",
+    "cards": "80 (36)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me03": [
+   {
+    "ja_ids": [
+     "M3"
+    ],
+    "name_ja": "ムニキスゼロ",
+    "name": "Nihil Zero",
+    "date": "2026-01-23",
+    "cards": "80 (37)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me04": [
+   {
+    "ja_ids": [
+     "M4"
+    ],
+    "name_ja": "ニンジャスピナー",
+    "name": "Ninja Spinner",
+    "date": "2026-03-13",
+    "cards": "83 (37)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me05": [
+   {
+    "ja_ids": [
+     "M5"
+    ],
+    "name_ja": "アビスアイ",
+    "name": "Abyss Eye",
+    "date": "2026-05-22",
+    "cards": "81 (37)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me06": [
+   {
+    "ja_ids": [
+     "M6"
+    ],
+    "name_ja": "ストームエメラルダ",
+    "name": "Storm Emeralda",
+    "date": "2026-07-31",
+    "cards": "76 (37)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "x-flowing-fists": [
+   {
+    "ja_ids": [],
+    "name_ja": "ハドウシーカー",
+    "name": "Aura Seeker",
+    "date": "2026-11-27",
+    "cards": "78 (TBA)",
+    "part": false,
+    "section": "MEGA Series",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "ex4": [
+   {
+    "ja_ids": [],
+    "name_ja": "マグマVSアクア ふたつの野望",
+    "name": "Magma VS Aqua: Two Ambitions",
+    "date": "2003-10-24",
+    "cards": "80",
+    "part": false,
+    "section": "ADV Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "col1": [
+   {
+    "ja_ids": [],
+    "name_ja": "ロストリンク",
+    "name": "Lost Link",
+    "date": "2010-04-16",
+    "cards": "40",
+    "part": true,
+    "section": "LEGEND Era",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   }
+  ],
+  "dv1": [
+   {
+    "ja_ids": [
+     "DS"
+    ],
+    "name_ja": "ドラゴンセレクション",
+    "name": "Dragon Selection",
+    "date": "2012-01-27",
+    "cards": "20",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "rc": [
+   {
+    "ja_ids": [
+     "SC"
+    ],
+    "name_ja": "シャイニーコレクション",
+    "name": "Shiny Collection",
+    "date": "2013-02-01",
+    "cards": "20 (5)",
+    "part": true,
+    "section": "BW Era",
+    "share": "subset",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "bw11": [
+   {
+    "ja_ids": [
+     "EBB"
+    ],
+    "name_ja": "EXバトルブースト",
+    "name": "EX Battle Boost",
+    "date": "2013-07-13",
+    "cards": "93 (6)",
+    "part": false,
+    "section": "BW Era",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "dc1": [
+   {
+    "ja_ids": [
+     "CP1"
+    ],
+    "name_ja": "マグマ団VSアクア団 ダブルクライシス",
+    "name": "Magma Gang VS Aqua Gang: Double Crisis",
+    "date": "2015-01-30",
+    "cards": "34",
+    "part": false,
+    "section": "Concept Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "g1": [
+   {
+    "ja_ids": [
+     "CP3"
+    ],
+    "name_ja": "ポケキュンコレクション",
+    "name": "PokéKyun Collection",
+    "date": "2016-01-29",
+    "cards": "32",
+    "part": true,
+    "section": "Concept Packs",
+    "share": "subset",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "xy12": [
+   {
+    "ja_ids": [],
+    "name_ja": "拡張パック 20th Anniversary",
+    "name": "Expansion Pack 20th Anniversary",
+    "date": "2016-09-16",
+    "cards": "87 (16)",
+    "part": false,
+    "section": "Concept Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm3.5": [
+   {
+    "ja_ids": [
+     "SM3+"
+    ],
+    "name_ja": "ひかる伝説",
+    "name": "Shining Legends",
+    "date": "2017-07-15",
+    "cards": "72 (10)",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm7.5": [
+   {
+    "ja_ids": [
+     "SM6a"
+    ],
+    "name_ja": "ドラゴンストーム",
+    "name": "Dragon Storm",
+    "date": "2018-04-06",
+    "cards": "53 (13)",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sm115": [
+   {
+    "ja_ids": [
+     "SM10b"
+    ],
+    "name_ja": "スカイレジェンド",
+    "name": "Sky Legend",
+    "date": "2019-04-26",
+    "cards": "54 (15)",
+    "part": true,
+    "section": "Enhanced Expansion Packs",
+    "share": "part",
+    "split": true,
+    "relation": "part"
+   }
+  ],
+  "sma": [
+   {
+    "ja_ids": [
+     "SM8b"
+    ],
+    "name_ja": "GXウルトラシャイニー",
+    "name": "GX Ultra Shiny",
+    "date": "2018-11-02",
+    "cards": "150 (100)",
+    "part": true,
+    "section": "High Class Expansion Packs",
+    "share": "subset",
+    "split": false,
+    "relation": "part"
+   }
+  ],
+  "cel25": [
+   {
+    "ja_ids": [],
+    "name_ja": "25th ANNIVERSARY COLLECTION",
+    "name": "25th Anniversary Collection",
+    "date": "2021-10-22",
+    "cards": "28 (2) + 8 special",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh10.5": [
+   {
+    "ja_ids": [
+     "S10b"
+    ],
+    "name_ja": "Pokémon GO",
+    "name": "",
+    "date": "2022-06-17",
+    "cards": "71 (22) + 8 special",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh4.5": [
+   {
+    "ja_ids": [
+     "S4a"
+    ],
+    "name_ja": "シャイニースターV",
+    "name": "Shiny Star V",
+    "date": "2020-11-20",
+    "cards": "190 (140)",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "swsh9tg": [
+   {
+    "ja_ids": [
+     "S8b"
+    ],
+    "name_ja": "VMAXクライマックス",
+    "name": "VMAX Climax",
+    "date": "2021-12-03",
+    "cards": "184 (101) + 8 special",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "swsh10tg": [
+   {
+    "ja_ids": [
+     "S8b"
+    ],
+    "name_ja": "VMAXクライマックス",
+    "name": "VMAX Climax",
+    "date": "2021-12-03",
+    "cards": "184 (101) + 8 special",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "swsh11tg": [
+   {
+    "ja_ids": [
+     "S8b"
+    ],
+    "name_ja": "VMAXクライマックス",
+    "name": "VMAX Climax",
+    "date": "2021-12-03",
+    "cards": "184 (101) + 8 special",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "swsh12tg": [
+   {
+    "ja_ids": [
+     "S8b"
+    ],
+    "name_ja": "VMAXクライマックス",
+    "name": "VMAX Climax",
+    "date": "2021-12-03",
+    "cards": "184 (101) + 8 special",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": true,
+    "relation": "split"
+   }
+  ],
+  "swsh12.5": [
+   {
+    "ja_ids": [
+     "S12a"
+    ],
+    "name_ja": "VSTARユニバース",
+    "name": "VSTAR Universe",
+    "date": "2022-12-02",
+    "cards": "172 (90)",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv03.5": [
+   {
+    "ja_ids": [
+     "SV2a"
+    ],
+    "name_ja": "ポケモンカード151",
+    "name": "Pokémon Card 151",
+    "date": "2023-06-16",
+    "cards": "165 (45)",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv06.5": [
+   {
+    "ja_ids": [
+     "SV6a"
+    ],
+    "name_ja": "ナイトワンダラー",
+    "name": "Night Wanderer",
+    "date": "2024-06-07",
+    "cards": "64 (30)",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv04.5": [
+   {
+    "ja_ids": [
+     "SV4a"
+    ],
+    "name_ja": "シャイニートレジャーex",
+    "name": "Shiny Treasure ex",
+    "date": "2023-12-01",
+    "cards": "190 (170)",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "sv08.5": [
+   {
+    "ja_ids": [
+     "SV8a"
+    ],
+    "name_ja": "テラスタルフェスex",
+    "name": "Terastal Fest ex",
+    "date": "2024-12-06",
+    "cards": "187 (50)",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "30th": [
+   {
+    "ja_ids": [
+     "M6a"
+    ],
+    "name_ja": "30th CELEBRATION",
+    "name": "30th Celebration",
+    "date": "2026-09-16",
+    "cards": "103 (TBA)",
+    "part": false,
+    "section": "Enhanced Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ],
+  "me02.5": [
+   {
+    "ja_ids": [
+     "M2a"
+    ],
+    "name_ja": "MEGAドリームex",
+    "name": "MEGA Dream ex",
+    "date": "2025-11-28",
+    "cards": "193 (57)",
+    "part": false,
+    "section": "High Class Expansion Packs",
+    "share": null,
+    "split": false,
+    "relation": "direct"
+   }
+  ]
+ },
+ "jp_only": [
+  {
+   "ja_ids": [
+    "VS1"
+   ],
+   "name_ja": "ポケモンカード★VS",
+   "name": "Pokémon Card★VS",
+   "date": "2001-07-19",
+   "cards": "141 (1)",
+   "part": false,
+   "section": "VS Era"
+  },
+  {
+   "ja_ids": [
+    "web1"
+   ],
+   "name_ja": "ポケモンカード★web",
+   "name": "Pokémon Card★web",
+   "date": "2001-10-20",
+   "cards": "48",
+   "part": false,
+   "section": "web Era"
+  },
+  {
+   "ja_ids": [
+    "SM0"
+   ],
+   "name_ja": "ピカチュウと新しい仲間たち",
+   "name": "Pikachu's New Friends",
+   "date": "2016-11-18",
+   "cards": "4",
+   "part": false,
+   "section": "Sun & Moon Era"
+  },
+  {
+   "ja_ids": [
+    "CP4"
+   ],
+   "name_ja": "プレミアムチャンピオンパック EX×M×BREAK",
+   "name": "Premium Champion Pack EX×M×BREAK",
+   "date": "2016-04-16",
+   "cards": "131",
+   "part": false,
+   "section": "Concept Packs"
+  },
+  {
+   "ja_ids": [],
+   "name_ja": "幻・伝説ドリームキラコレクション",
+   "name": "Mythical & Legendary Dream Shine Collection",
+   "date": "2016-07-16",
+   "cards": "36 (2)",
+   "part": false,
+   "section": "Concept Packs"
+  },
+  {
+   "ja_ids": [],
+   "name_ja": "THE BEST OF XY",
+   "name": "THE BEST OF XY",
+   "date": "2017-04-21",
+   "cards": "171 (17)",
+   "part": false,
+   "section": "High Class Expansion Packs"
+  },
+  {
+   "ja_ids": [
+    "SM12a"
+   ],
+   "name_ja": "TAG TEAM GX タッグオールスターズ",
+   "name": "TAG TEAM GX: Tag All Stars",
+   "date": "2019-10-04",
+   "cards": "173 (53)",
+   "part": false,
+   "section": "High Class Expansion Packs"
+  }
+ ],
+ "review": [
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Space-Time Creation: Diamond Collection • Pearl Collection",
+   "ja": "時空の創造: ダイヤモンドコレクション • パールコレクション",
+   "date": "2006-11-30"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Secret of the Lakes",
+   "ja": "湖の秘密",
+   "date": "2007-03-02"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Shining Darkness",
+   "ja": "ひかる闇",
+   "date": "2007-07-05"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Moonlit Pursuit • Dawn Dash",
+   "ja": "月光の追跡 • 夜明けの疾走",
+   "date": "2007-10-26"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Cry from the Mysterious • Temple of Anger",
+   "ja": "秘境の叫び • 怒りの神殿",
+   "date": "2008-03-14"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Intense Fight in the Destroyed Sky",
+   "ja": "破空の激闘",
+   "date": "2008-07-10"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Galactic's Conquest",
+   "ja": "ギンガの覇道",
+   "date": "2008-10-10"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Bonds to the End of Time",
+   "ja": "時の果ての絆",
+   "date": "2008-12-26"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Beat of the Frontier",
+   "ja": "フロンティアの鼓動",
+   "date": "2009-03-06"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Advent of Arceus",
+   "ja": "アルセウス光臨",
+   "date": "2009-07-08"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Aura Seeker",
+   "ja": "ハドウシーカー",
+   "date": "2026-11-27"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Magma VS Aqua: Two Ambitions",
+   "ja": "マグマVSアクア ふたつの野望",
+   "date": "2003-10-24"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Lost Link",
+   "ja": "ロストリンク",
+   "date": "2010-04-16"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "Expansion Pack 20th Anniversary",
+   "ja": "拡張パック 20th Anniversary",
+   "date": "2016-09-16"
+  },
+  {
+   "reason": "no-tcgdex-ja",
+   "name": "25th Anniversary Collection",
+   "ja": "25th ANNIVERSARY COLLECTION",
+   "date": "2021-10-22"
+  }
+ ]
+}
