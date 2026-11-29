@@ -98,3 +98,13 @@ test('Chybí mi: sets count owned and wanted coins; Mám and Hledám create item
   assert.throws(() => call('GET coins/sets', ann, {}, { sp: other }), /not_a_coin_collection/);
   assert.throws(() => call('POST coins/mark', ann, { space: sp, ref: 'cnb:x' }), /coin_not_found/);
 });
+
+test('the catalogue covers the world: country names from Wikidata, euro and pfennig searches', () => {
+  const c = catalogue();
+  assert.ok(c.types.filter((x) => x.kind === 'type').length > 100000);
+  assert.ok(Object.keys(c.countries).length > 200);
+  assert.ok(searchCoins({ q: '50 pfennig' }).coins.every((x) => x.country === 'DE' || /pfennig/i.test(x.title)));
+  assert.ok(searchCoins({ q: '2 euro 2024 litva' }).coins.some((x) => x.ref.startsWith('ecb:2024-LT-')));
+  const v = call('GET coins/catalog', ann, {}, { q: '50 pfennig' }).coins[0];
+  assert.equal(v.country, 'Německo');
+});

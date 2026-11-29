@@ -12,7 +12,7 @@ import { register } from './v2/routes.mjs';
 import { ownSpace } from './collections.mjs';
 import { photoOf, aiEnabled } from './scan-ai.mjs';
 import { ollamaJson } from './ollama.mjs';
-import { catalogue, coinView, COUNTRY } from './coins-catalogue.mjs';
+import { catalogue, coinView, COUNTRY, countryName } from './coins-catalogue.mjs';
 
 const model = () => process.env.OLLAMA_COIN_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 const SURE = 0.6;
@@ -114,12 +114,12 @@ export function matchCoins(read, limit_ = 6) {
 /** The item form's fields from what was read (only the sure ones). */
 export function formFrom(read, lang = 'cs') {
   if (!read?.is_coin) return {};
-  const i = lang === 'en' ? 1 : 0;
+  const name = read.code ? countryName(read.code, lang) : null;
   const unit = read.currency === 'EUR' ? '€' : UNITS[read.code]?.[1] || read.unit || '';
   const value = read.value != null ? read.value.toLocaleString('cs-CZ') + (unit ? ' ' + unit : '') : '';
   return {
     title: [value, read.year, read.motif && read.commemorative ? '· ' + read.motif : ''].filter(Boolean).join(' ').slice(0, 200) || null,
-    country: COUNTRY[read.code]?.[i] || read.country,
+    country: name && name !== read.code ? name : read.country,
     face_value: read.value,
     face_unit: read.value != null ? unit || null : null,
     year_from: read.year,
