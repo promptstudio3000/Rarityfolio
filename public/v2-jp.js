@@ -1,7 +1,7 @@
 // P10 · Japanese cards and search across languages. Japanese sets live in the main catalogue
 // (Expansions, ids "ja-…"); this module keeps the multilingual search, the species section and
 // the page shown while Japanese cards are switched off.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, bar, pct, cardTile, grid, jpOn } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, toast, money, cardTile, grid, jpOn } from './ui.js';
 
 const cur = () => (state.lang === 'en' ? 'EUR' : 'CZK');
 const go = (name, q) => {
@@ -75,93 +75,6 @@ export function jpOffView() {
       'globe',
     ) +
     '</section>'
-  );
-}
-
-/* ---------- Japanese sets ---------- */
-export async function jpView() {
-  const d = await api('v2/jp-sets?currency=' + cur());
-  const seriesBlock = (s, open) =>
-    '<details class="panel v2-jp-series"' +
-    (open ? ' open' : '') +
-    '><summary class="panel-head"><h2>' +
-    e(s.name) +
-    ' <small class="muted">' +
-    e(s.id) +
-    '</small></h2>' +
-    (s.detailed ? '<span class="chip ok">' + t('rarity a ceny', 'rarity & prices') + '</span>' : '<span class="chip">' + t('seznam karet', 'checklist') + '</span>') +
-    '</summary><div class="list">' +
-    s.sets
-      .map(
-        (x) =>
-          '<a class="row" href="' +
-          e(href('v2-jp-set', { id: x.id })) +
-          '"><span class="row-icon v2-phase">' +
-          e(x.id.slice(0, 5)) +
-          '</span><span class="row-main"><span class="row-title">' +
-          e(x.name) +
-          '</span><span class="row-sub">' +
-          e([x.id, x.released, f(x.cards) + ' ' + t('karet', 'cards')].filter(Boolean).join(' · ')) +
-          '</span>' +
-          (x.owned ? bar(x.owned, x.cards, x.name) : '') +
-          '</span><span class="row-end">' +
-          (x.owned ? '<b>' + pct(x.owned, x.cards) + '</b>' : '') +
-          '</span></a>',
-      )
-      .join('') +
-    '</div></details>';
-  return (
-    pageHead({
-      title: t('Japonské karty', 'Japanese cards'),
-      hint: ['jp', t('Japonské edice od roku 1996. Mají vlastní sbírku vedle té anglické.', 'Japanese sets since 1996. They have their own collection next to the English one.')],
-    }) +
-    '<section class="panel v2-dex-head"><div class="v2-goal-top"><span><b>' +
-    f(d.owned.distinct) +
-    '</b><small>' +
-    t('různých japonských karet', 'distinct Japanese cards') +
-    ' · ' +
-    f(d.owned.cards) +
-    ' ' +
-    t('kusů', 'copies') +
-    '</small></span><span class="v2-goal-pct">' +
-    (d.owned.priced ? money(d.owned.value, cur(), 1000) : '—') +
-    '</span></div>' +
-    searchForm() +
-    '</section>' +
-    (d.series.length
-      ? d.series.map((s, i) => seriesBlock(s, i < 2)).join('')
-      : empty(t('Japonský katalog chybí', 'Japanese catalogue missing'), t('Na serveru není data/jp-catalog.json.gz.', 'data/jp-catalog.json.gz is missing on the server.'), '', 'globe')) +
-    '<p class="fineprint v2-note">' +
-    e(t('Zdroj: TCGdex (MIT), ceny z Cardmarketu přes TCGdex. Obrázky má TCGdex jen u části japonských karet.', 'Source: TCGdex (MIT); prices from Cardmarket via TCGdex. TCGdex has images for only part of the Japanese cards.')) +
-    (d.built ? ' ' + e(t('Sestaveno ', 'Built ') + d.built.slice(0, 10) + '.') : '') +
-    '</p>'
-  );
-}
-export async function jpSetView(q) {
-  const d = await api('v2/jp-set?id=' + encodeURIComponent(q.id || '') + '&currency=' + cur());
-  const show = ['owned', 'missing'].includes(q.show) ? q.show : 'all';
-  const list = d.cards.filter((c) => show === 'all' || (show === 'owned' ? c.qty : !c.qty));
-  return (
-    pageHead({
-      back: ['v2-jp', {}, t('Japonské karty', 'Japanese cards')],
-      eyebrow: [d.set.seriesName, d.set.id, d.set.released].filter(Boolean).join(' · '),
-      title: e(d.set.name),
-      sub: e(t('Máš ', 'You have ') + f(d.owned) + ' / ' + f(d.cards.length) + (d.value ? ' · ' + money(d.value, cur(), 1000) : '')),
-    }) +
-    '<section class="panel v2-dex-head">' +
-    bar(d.owned, d.cards.length, d.set.name) +
-    '</section><div class="v2-filters">' +
-    segmented(
-      [
-        ['v2-jp-set', { id: d.set.id }, t('Vše', 'All'), show === 'all'],
-        ['v2-jp-set', { id: d.set.id, show: 'missing' }, t('Chybí', 'Missing'), show === 'missing'],
-        ['v2-jp-set', { id: d.set.id, show: 'owned' }, t('Mám', 'Owned'), show === 'owned'],
-      ],
-      t('Zobrazit', 'Show'),
-    ) +
-    '</div>' +
-    (d.set.detailed ? '' : '<p class="fineprint">' + e(t('Starší éra: jen seznam karet bez rarit a cen. Každou kartu jde vést jako normální variantu.', 'Older era: checklist only, without rarity or prices; each card is tracked as the normal variant.')) + '</p>') +
-    (list.length ? '<div class="v2-jp-grid">' + list.map((c) => jpCard(c)).join('') + '</div>' : empty(t('Nic tu není', 'Nothing here')))
   );
 }
 

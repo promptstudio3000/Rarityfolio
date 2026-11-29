@@ -394,7 +394,6 @@ function closeMenu(focus = true) {
   opener?.setAttribute('aria-expanded', 'false');
   if (focus) opener?.focus();
 }
-export const menuOpen = () => !!menu;
 
 document.addEventListener('click', (ev) => {
   const open = ev.target.closest('[data-space-open]');
