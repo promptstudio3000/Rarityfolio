@@ -1,0 +1,312 @@
+// Collections: the top layer of the app (design/SBIRKY-VRSTVY.md §1–4).
+//
+// Pokémon is one collection; other card games (Magic…) and, from F1b on, coins, stamps and the
+// collector's own collections are others. Clicking the logo switches between them. The layout
+// stays the same everywhere; a collection changes the palette, the mark, the words ("card",
+// "coin", "item") and which sections and tabs exist (its capabilities, `caps`).
+//
+// The active collection lives in the address as ?sp=<key> (#collection?sp=mtg). Without sp the
+// app is in Pokémon, so every existing link, bookmark and shared address keeps working.
+// href() in ui.js adds sp by itself while another collection is active (spaceLink below).
+
+import { state, localStore, t, e, icon, spaceLink } from './ui.js';
+import { PALETTES, paletteCss } from './collections-palettes.js';
+
+const STORE = 'rf-space';
+
+/** Everything Pokémon can do today. Other collections list what they share with it. */
+const POKEMON_CAPS = {
+  // Sbírka
+  owned: true, missing: true, goals: true, value: true, copies: true, binder: true, import: true,
+  // Skener, Grading
+  scan: true, grading: true,
+  // Market
+  market: true, trades: true, wishlist: true, radar: true, products: true, packs: true,
+  // Katalog
+  catalog: true, pokedex: true, jp: true, timeline: true, calendar: true, artists: true, languages: true,
+  cardSize: [63, 88],
+};
+
+const spaces = new Map();
+
+/**
+ * Adds a built-in collection. Card games register themselves here (Magic: server/mtg*, H0).
+ *   key       URL value of sp and the X-Collector-Game value for card games ('mtg')
+ *   kind      'pokemon' | 'tcg' | 'coins' | 'stamps' | 'custom'
+ *   name      [cs, en]
+ *   palette   a key of PALETTES, or null for the default violet
+ *   mark      icon name (ui.js icons) or an image URL
+ *   noun      { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] }
+ *   caps      capabilities, see POKEMON_CAPS
+ *   game      card games: the value of the X-Collector-Game header
+ *   ready     false keeps it in the switcher as "coming soon" (still reachable via ?sp=)
+ */
+export function registerSpace(def) {
+  spaces.set(def.key, { ready: true, position: spaces.size, ...def, caps: { ...def.caps } });
+}
+
+registerSpace({
+  key: 'pokemon',
+  kind: 'pokemon',
+  name: ['Pokémon', 'Pokémon'],
+  palette: null,
+  mark: '/assets/mark.svg?jiskra=2',
+  noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+  caps: POKEMON_CAPS,
+});
+// Magic: The Gathering (design §12, thread "Přidat Magic"). The catalogue, prices and scanner come
+// with H0+H1; until then the entry waits in the switcher as "coming soon".
+registerSpace({
+  key: 'mtg',
+  kind: 'tcg',
+  game: 'mtg',
+  name: ['Magic: The Gathering', 'Magic: The Gathering'],
+  short: ['Magic', 'Magic'],
+  palette: 'sand',
+  mark: 'cards',
+  noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+  caps: {
+    owned: true, missing: true, value: true, copies: true, binder: true, import: true,
+    scan: true, grading: true,
+    market: true, trades: true, wishlist: true,
+    catalog: true,
+    cardSize: [63, 88],
+  },
+  ready: false,
+});
+
+export const spaceList = () => [...spaces.values()].sort((a, b) => a.position - b.position);
+export const getSpace = (key) => spaces.get(key) || spaces.get('pokemon');
+
+let active = spaces.get('pokemon');
+export const activeSpace = () => active;
+/** Can the active collection do this? navSections() asks for every section and tab. */
+export const can = (cap) => !!active.caps[cap];
+export const spaceName = (s = active, short = false) => t(...((short && s.short) || s.name));
+
+/**
+ * Reads the collection from the route and applies it: links, API header, palette, mark.
+ * Returns true when it changed (the shell is then built anew).
+ */
+export function syncSpace(q) {
+  const next = spaces.get(q.sp) || spaces.get('pokemon');
+  const changed = next !== active;
+  active = next;
+  spaceLink.sp = next.key === 'pokemon' ? '' : next.key;
+  spaceLink.headers = next.game ? { 'X-Collector-Game': next.game } : {};
+  document.documentElement.dataset.space = next.key;
+  if (next.palette) document.documentElement.dataset.palette = next.palette;
+  else delete document.documentElement.dataset.palette;
+  if (changed || !document.querySelector('link[rel=icon][data-space]')) setFavicon(next);
+  localStore(STORE, next.key === 'pokemon' ? null : next.key);
+  return changed;
+}
+
+/**
+ * A bare start (no hash, or #dashboard without sp) opens the collection used last on this device.
+ * Called once on boot, before the first render.
+ */
+export function restoreSpace() {
+  const last = localStore(STORE);
+  const [name = '', qs = ''] = location.hash.slice(1).split('?');
+  if (!last || !spaces.has(last) || (name && name !== 'dashboard') || qs) return;
+  history.replaceState(history.state, '', '#dashboard?sp=' + encodeURIComponent(last));
+}
+
+/* ---------------- Mark, favicon, palette CSS ---------------- */
+const isImage = (mark) => mark.includes('/');
+/** The collection's mark: Pokémon keeps its Jiskra image, the others an icon on their gradient. */
+export function spaceMark(s = active, size = 34) {
+  if (isImage(s.mark)) return '<img src="' + e(s.mark) + '" alt="" width="' + size + '" height="' + size + '">';
+  return (
+    '<span class="space-mark" data-palette="' + e(s.palette || '') + '" style="--mark:' + size + 'px">' +
+    icon(s.mark, Math.round(size * 0.56)) +
+    '</span>'
+  );
+}
+function setFavicon(s) {
+  const link = document.querySelector('link[rel=icon]');
+  if (!link) return;
+  link.dataset.space = s.key;
+  link.dataset.original ??= link.getAttribute('href');
+  if (isImage(s.mark) || !s.palette) return void link.setAttribute('href', link.dataset.original);
+  const [a, , c] = PALETTES[s.palette].grad;
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs>' +
+    '<rect width="64" height="64" rx="16" fill="url(#g)"/>' +
+    '<path d="M32 12l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#fff"/></svg>';
+  link.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg));
+}
+{
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = '/collections.css';
+  document.head.append(css);
+  const style = document.createElement('style');
+  style.id = 'collection-palettes';
+  // Palette marks in the switcher show their own colours whatever collection is active.
+  style.textContent =
+    paletteCss() +
+    '\n' +
+    Object.entries(PALETTES)
+      .map(([k, p]) => `.space-mark[data-palette='${k}'] { --mark-grad: linear-gradient(135deg, ${p.grad[0]}, ${p.grad[2]}); }`)
+      .join('\n');
+  document.head.append(style);
+}
+
+/* ---------------- The switcher ---------------- */
+/** The logo as a button: mark + collection name + ▾. Used in the sidebar and the phone top bar. */
+export function switcherButton(where) {
+  return (
+    '<button type="button" class="brand space-switch" data-space-open="' + where + '" aria-haspopup="true" aria-expanded="false" aria-controls="space-menu" aria-label="' +
+    e(t('Sbírka: ', 'Collection: ') + spaceName() + t('. Přepnout sbírku', '. Switch collection')) +
+    '">' +
+    spaceMark(active, where === 'top' ? 32 : 34) +
+    '<b><span>' + e(spaceName(active, true)) + '</span></b>' +
+    icon('down', 16).replace('<svg', '<svg class="space-caret"') +
+    '</button>'
+  );
+}
+
+function menuHtml() {
+  const list = spaceList();
+  const rows = list
+    .map((s, i) => {
+      const on = s === active;
+      const soon = !s.ready && !on;
+      return (
+        '<a class="space-row' + (on ? ' is-active' : '') + (soon ? ' is-soon' : '') + '" role="menuitemradio" aria-checked="' + on + '"' +
+        (soon ? ' aria-disabled="true"' : ' href="' + e(spaceHref(s)) + '"') +
+        ' data-space-key="' + e(s.key) + '" tabindex="-1">' +
+        spaceMark(s, 36) +
+        '<span class="space-row-text"><b>' + e(spaceName(s)) + '</b><small>' +
+        e(soon ? t('Připravujeme', 'Coming soon') : rowLine(s)) +
+        '</small></span>' +
+        (on ? icon('check', 18) : i < 9 && !soon ? '<kbd class="space-key">' + (navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl+') + (i + 1) + '</kbd>' : '') +
+        '</a>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="space-menu-head"><b>' + t('Sbírky', 'Collections') + '</b>' +
+    '<button type="button" class="icon-btn sm" data-space-close aria-label="' + e(t('Zavřít', 'Close')) + '">' + icon('x') + '</button></div>' +
+    '<div class="space-list" role="menu" aria-label="' + e(t('Sbírky', 'Collections')) + '">' + rows + '</div>' +
+    '<div class="space-menu-foot">' +
+    // Custom collections arrive with F1b (server/collections*.mjs); the entry already shows the way.
+    '<span class="space-row is-soon" role="menuitem" aria-disabled="true" tabindex="-1">' +
+    '<span class="space-mark space-mark-add">' + icon('plus', 20) + '</span>' +
+    '<span class="space-row-text"><b>' + t('Nová sbírka', 'New collection') + '</b><small>' +
+    t('Mince, známky, odznaky… připravujeme', 'Coins, stamps, pins… coming soon') + '</small></span></span>' +
+    '</div>'
+  );
+}
+/** One line of numbers under a collection's name; Pokémon shows its card count when known. */
+function rowLine(s) {
+  if (s.kind === 'pokemon' && state.user?.member && state.user.cards != null)
+    return state.user.cards + ' ' + t('karet', 'cards');
+  return { pokemon: t('Karetní hra', 'Trading card game'), tcg: t('Karetní hra', 'Trading card game') }[s.kind] || '';
+}
+/** The same screen in another collection when it has it there, else its overview. */
+export function spaceHref(s) {
+  const [name] = location.hash.slice(1).split('?');
+  const keep = ['dashboard', 'collection', 'missing', 'v2-value', 'v2-copies', 'v2-binder', 'v2-import', 'scanner', 'grades', 'trade', 'wishlist', 'sets', 'cards'];
+  const to = keep.includes(name) && sameCaps(name, s) ? name : 'dashboard';
+  return '#' + to + (s.key === 'pokemon' ? '' : '?sp=' + encodeURIComponent(s.key));
+}
+const ROUTE_CAP = {
+  collection: 'owned', missing: 'missing', 'v2-value': 'value', 'v2-copies': 'copies', 'v2-binder': 'binder',
+  'v2-import': 'import', scanner: 'scan', grades: 'grading', trade: 'market', wishlist: 'wishlist', sets: 'catalog', cards: 'catalog',
+};
+const sameCaps = (name, s) => !ROUTE_CAP[name] || !!s.caps[ROUTE_CAP[name]];
+
+let menu = null,
+  opener = null;
+function openMenu(btn) {
+  closeMenu(false);
+  opener = btn;
+  menu = document.createElement('div');
+  menu.id = 'space-menu';
+  menu.className = 'space-menu';
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-label', t('Přepnout sbírku', 'Switch collection'));
+  menu.innerHTML = menuHtml();
+  const sheet = !matchMedia('(min-width: 768px)').matches;
+  menu.classList.toggle('is-sheet', sheet);
+  document.body.append(menu);
+  if (sheet) {
+    const scrim = document.createElement('div');
+    scrim.className = 'space-scrim';
+    scrim.dataset.spaceClose = '';
+    document.body.append(scrim);
+  } else {
+    // Under the logo; in the collapsed rail to the right of it.
+    const r = btn.getBoundingClientRect();
+    const rail = document.body.classList.contains('nav-rail') && matchMedia('(min-width: 1100px)').matches;
+    menu.style.top = (rail ? r.top : r.bottom + 6) + 'px';
+    menu.style.left = (rail ? r.right + 10 : Math.max(8, r.left)) + 'px';
+  }
+  btn.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => {
+    menu?.classList.add('is-open');
+    (menu?.querySelector('.space-row.is-active') || menu?.querySelector('.space-row'))?.focus();
+  });
+}
+function closeMenu(focus = true) {
+  if (!menu) return;
+  menu.remove();
+  document.querySelector('.space-scrim')?.remove();
+  menu = null;
+  opener?.setAttribute('aria-expanded', 'false');
+  if (focus) opener?.focus();
+}
+export const menuOpen = () => !!menu;
+
+document.addEventListener('click', (ev) => {
+  const open = ev.target.closest('[data-space-open]');
+  if (open) {
+    ev.preventDefault();
+    return menu ? closeMenu() : openMenu(open);
+  }
+  if (!menu) return;
+  if (ev.target.closest('[data-space-close]')) return closeMenu();
+  const row = ev.target.closest('.space-row');
+  if (row?.getAttribute('aria-disabled') === 'true') return ev.preventDefault();
+  // A row is a plain link: the hash change re-renders in the other collection.
+  if (row) return closeMenu(false);
+  if (!ev.target.closest('#space-menu')) closeMenu(false);
+});
+document.addEventListener(
+  'keydown',
+  (ev) => {
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName) || ev.target.isContentEditable;
+    // Ctrl/⌘ + 1…9: the n-th collection (desktop).
+    if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key) && !typing) {
+      const s = spaceList()[Number(ev.key) - 1];
+      if (!s || !s.ready || !state.user || document.body.classList.contains('auth-page')) return;
+      ev.preventDefault();
+      closeMenu(false);
+      location.hash = spaceHref(s).slice(1);
+      return;
+    }
+    if (!menu) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return closeMenu();
+    }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Home' || ev.key === 'End') {
+      ev.preventDefault();
+      const rows = [...menu.querySelectorAll('.space-row')];
+      const i = rows.indexOf(document.activeElement);
+      const n =
+        ev.key === 'Home' ? 0 : ev.key === 'End' ? rows.length - 1 : (i + (ev.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      rows[n]?.focus();
+    } else if (ev.key === 'Tab') {
+      closeMenu(false);
+    }
+  },
+  true,
+);
+addEventListener('hashchange', () => closeMenu(false));
+addEventListener('resize', () => closeMenu(false));
