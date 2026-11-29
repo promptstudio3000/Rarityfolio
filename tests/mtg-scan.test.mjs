@@ -1,0 +1,97 @@
+// The scanner's Magic reader (server/mtg-scan.mjs): set code + number + name, language, old cards by name.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+const dir = mkdtempSync(join(tmpdir(), 'rf-mtg-scan-'));
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
+process.env.RARITYFOLIO_GAMES = 'mtg';
+const SID = (n) => '0000000' + n + '-0000-4000-8000-000000000000';
+writeFileSync(
+  join(dir, 'mtg-catalog.json.gz'),
+  gzipSync(
+    JSON.stringify({
+      version: 'mtg-scan-test-1',
+      langs: ['en', 'ja', 'fr', 'de'],
+      sets: [
+        ['lea', 'Limited Edition Alpha', 'core', '1993-08-05', null],
+        ['2x2', 'Double Masters 2022', 'masters', '2022-07-08', null],
+        ['blb', 'Bloomburrow', 'expansion', '2024-08-02', null],
+        ['m20', 'Core Set 2020', 'core', '2019-07-12', null],
+      ],
+      cards: [
+        [SID(1), 'lea', '161', 'Lightning Bolt', 'common', 101, 'Christopher Rush', 1, 1, 0, 1],
+        [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 102, 'Christopher Moeller', 3, 1 | 8, 0, 3],
+        [SID(3), 'blb', '224', 'Mabel, Heir to Cragflame', 'rare', 103, 'Ryan Pancoast', 3, 1 | 8, 0, 3],
+        [SID(4), 'lea', '232', 'Black Lotus', 'rare', 104, 'Christopher Rush', 1, 1, 0, 1],
+        [SID(5), 'blb', '225', 'Season of Gathering', 'mythic', 105, 'Someone', 1, 1, 0, 1],
+        [SID(6), 'm20', '117', 'Scorch Spitter', 'common', 106, 'Other', 1, 1, 0, 1],
+        [SID(7), 'blb', '14', 'Delver of Secrets // Insectile Aberration', 'common', 107, 'X', 1, 1, 1, 1],
+      ],
+    }),
+  ),
+);
+writeFileSync(join(dir, 'mtg-prices.json.gz'), gzipSync(JSON.stringify({ version: 'p1', created: '2026-11-29T01:00:00.000Z', prices: [] })));
+
+const { db, withLanguages, one } = await import('../server/db.mjs');
+const { seed } = await import('../server/seed.mjs');
+const { identifyMtg, readMtgCodes, readMtgNumbers, scanMtgCandidates } = await import('../server/mtg-scan.mjs');
+seed();
+after(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('reads the set code with its language and the collector number, despite OCR noise', () => {
+  const known = new Set(['BLB', '2X2', 'M20']);
+  assert.deepEqual(readMtgCodes('0224 R BLB • DE Ryan', known), [{ code: 'BLB', lang: 'de' }]);
+  assert.deepEqual(readMtgCodes('117/332 U 2X2EN', known), [{ code: '2X2', lang: 'en' }]);
+  assert.deepEqual(readMtgCodes('M2O EN', known), [{ code: 'M20', lang: 'en' }], 'a zero read as O');
+  assert.deepEqual(readMtgCodes('bolt 2x2 117', known), [{ code: '2X2', lang: null }], 'typed by hand');
+  assert.deepEqual(readMtgCodes('the sides of', known), []);
+  assert.deepEqual(readMtgNumbers('0224 R'), [{ key: '224', total: null }]);
+  assert.deepEqual(readMtgNumbers('l17/332 U'), [{ key: '117', total: 332 }]);
+  assert.deepEqual(readMtgNumbers('TM & © 2024 Wizards'), [], 'the copyright year is no number');
+});
+
+test('set code, number and name make the card certain; the code keeps reprints apart', () => {
+  const r = identifyMtg('Lightning Bolt\n0117 U 2X2 • EN Christopher Moeller TM & © 2022 Wizards of the Coast');
+  assert.equal(r.certain?.id, 'mtg-2x2-117');
+  assert.deepEqual(r.certain.printings.map((p) => p.id).sort(), ['mtg-2x2-117:Foil:', 'mtg-2x2-117:Nonfoil:']);
+  assert.ok(!r.candidates.some((c) => c.id === 'mtg-m20-117' && c.evidence.number), 'same number in another set is no match');
+  // A stylised name OCR cannot read: the artist confirms set code + number.
+  assert.equal(identifyMtg('%%~~ ##\n117/332 U 2X2EN Christopher Moeller').certain?.id, 'mtg-2x2-117');
+  // Number and code without any name or artist: likely, not certain.
+  const bare = identifyMtg('117 2X2 EN');
+  assert.equal(bare.certain, null);
+  assert.equal(bare.candidates[0].id, 'mtg-2x2-117');
+  assert.equal(bare.candidates[0].evidence.number, true);
+});
+
+test('a card in another language gets that language printing', () => {
+  const r = identifyMtg('Mabel, Heir to Cragflame\n0224 R BLB • DE Ryan Pancoast');
+  assert.equal(r.certain?.id, 'mtg-blb-224');
+  assert.equal(r.read.lang, 'de');
+  assert.deepEqual(r.certain.printings.map((p) => p.lang), ['de', 'de']);
+  assert.equal(one("SELECT lang FROM printings WHERE id='mtg-blb-224:Foil::de'").lang, 'de');
+});
+
+test('old cards without a number: a name printed once is certain, reprints are for the user to pick', () => {
+  assert.equal(identifyMtg('Black Lotus\nIllus. Christopher Rush').certain?.id, 'mtg-lea-232');
+  const bolt = identifyMtg('Lightning Bolt');
+  assert.equal(bolt.certain, null);
+  assert.equal(bolt.twins, 1);
+  assert.deepEqual(bolt.candidates.map((c) => c.id), ['mtg-2x2-117', 'mtg-lea-161'], 'newest first');
+  assert.equal(identifyMtg('Insectile Aberration').certain?.id, 'mtg-blb-14', 'either face of a double-faced card');
+  assert.deepEqual(scanMtgCandidates('Lightning Bolt', { set: 'mtg-lea' }).map((c) => c.id), ['mtg-lea-161']);
+});
+
+test('the scan routes follow the request game: Pokémon stays on its own reader', async () => {
+  const { identify } = await import('../server/scan.mjs');
+  assert.equal(identify('Lightning Bolt').candidates.length, 0, 'the Pokémon reader never offers Magic cards');
+  const r = withLanguages(false, () => identifyMtg('Black Lotus'), 'mtg');
+  assert.equal(r.certain?.id, 'mtg-lea-232');
+});

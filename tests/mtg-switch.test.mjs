@@ -10,14 +10,14 @@ globalThis.location ??= { search: '', hash: '', pathname: '/' };
 globalThis.document ??= { createElement: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
 const c = await import('../public/collections.js');
 
-test('Magic is ready in the switcher, with catalogue, import and Market but no scanner yet', () => {
+test('Magic is ready in the switcher, with catalogue, import, Market and the scanner', () => {
   const m = c.getSpace('mtg');
   assert.equal(m.key, 'mtg');
   assert.equal(m.ready, true);
   assert.equal(m.game, 'mtg');
-  for (const cap of ['catalog', 'owned', 'missing', 'value', 'import', 'market', 'wishlist', 'trades', 'grading'])
+  for (const cap of ['catalog', 'owned', 'missing', 'value', 'import', 'market', 'wishlist', 'trades', 'grading', 'scan'])
     assert.equal(m.caps[cap], true, cap);
-  for (const cap of ['scan', 'pokedex', 'jp', 'timeline', 'packs']) assert.ok(!m.caps[cap], cap);
+  for (const cap of ['pokedex', 'jp', 'timeline', 'packs']) assert.ok(!m.caps[cap], cap);
   assert.deepEqual(m.caps.cardSize, [63, 88]);
 });
 
