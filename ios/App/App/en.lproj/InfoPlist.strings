@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Rarityfolio uses the camera to scan your cards and photograph them for grading.";
+"NSPhotoLibraryUsageDescription" = "Rarityfolio lets you pick photos of your cards from your library to scan or attach them.";
+"NSPhotoLibraryAddUsageDescription" = "Rarityfolio can save card photos and exports to your library.";
