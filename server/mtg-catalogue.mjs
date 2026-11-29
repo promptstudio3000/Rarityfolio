@@ -20,6 +20,7 @@
 // Scryfall terms: the data stays free, images come from Scryfall's CDN uncropped and with the
 // artist's name (mtgCard() gives both to the card detail).
 import { db, one, all, run, transaction, gameOf } from './db.mjs';
+import { env } from './env.mjs';
 
 export const GAME = 'mtg';
 export const PREFIX = 'mtg-';
@@ -43,7 +44,7 @@ export const imageUrl = (sid, size = 'normal', face = 'front') =>
 const scryfallUrl = (set, number) => SCRYFALL + encodeURIComponent(set) + '/' + encodeURIComponent(number);
 
 /** Games other than Pokémon switched on for this server (RARITYFOLIO_GAMES=mtg). */
-export const mtgEnabled = () => /(^|,)\s*mtg\s*(,|$)/.test(process.env.RARITYFOLIO_GAMES || '');
+export const mtgEnabled = () => /(^|,)\s*mtg\s*(,|$)/.test(env('GAMES') || '');
 
 let ready = false;
 export function ensureTables() {
