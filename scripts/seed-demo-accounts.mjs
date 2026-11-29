@@ -1,0 +1,549 @@
+// Demo accounts for testing every collection layer: Pokémon, Magic, Yu-Gi-Oh!, Coins and own
+// collections. Each account collects a few real sets (20–60 % of the cards), has duplicates on
+// offer, wants and watched cards, and trades with the other demo accounts in every state, so the
+// Market tabs (Nabídky, Výměny, Hlídám) and the profiles have something to show.
+//
+//   node scripts/seed-demo-accounts.mjs seed [--password <heslo>]   creates or rebuilds them
+//   node scripts/seed-demo-accounts.mjs remove                     deletes them with everything
+//   node scripts/seed-demo-accounts.mjs list                       shows the accounts
+//
+// The server's database comes from RARITYFOLIO_DB like for the server; run it as the server's
+// user. Magic and Yu-Gi-Oh! parts need their catalogue (RARITYFOLIO_GAMES=pokemon,mtg,ygo on the
+// server); a game without its catalogue is skipped. "seed" again rebuilds the content from
+// scratch (same handles, same passwords unless --password is given). Real collectors never see
+// demo accounts in the Market unless RARITYFOLIO_DEMO_MARKET=public (server/demo.mjs).
+// Passwords are printed once and never stored in the repository.
+import { randomBytes, scryptSync } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { db, one, all, run, transaction, changeQuantity } from '../server/db.mjs';
+import { routes } from '../server/v2/routes.mjs';
+import '../server/v2/index.mjs';
+import { proposeTrade, actTrade, reviewTrade, free } from '../server/v2/trades.mjs';
+import { saveSpace, saveItem, saveOrder } from '../server/collections.mjs';
+import { markCoin, setView } from '../server/coins-sets.mjs';
+import { purgeUser, TERMS_VERSION } from '../server/account.mjs';
+import { demoIds, saveDemoIds } from '../server/demo.mjs';
+
+/* ---------- Who the demo collectors are ---------- */
+// sets: [set id, share of its cards owned]. The first game is the account's main layer.
+export const ACCOUNTS = [
+  {
+    handle: 'demo-pokemon',
+    bio: 'Demo: sbírám hlavně Scarlet & Violet a 151. Duplikáty měním, ráda se potkám v Praze.',
+    since: 2016,
+    place: { country: 'CZ', area: 'PHA', city: 'Praha' },
+    games: ['pokemon', 'mtg', 'ygo'],
+    sets: [
+      ['sv03.5', 0.58],
+      ['sv08.5', 0.42],
+      ['sv08', 0.3],
+      ['base1', 0.24],
+      ['mtg-fdn', 0.08],
+      ['ygo-rota', 0.12],
+    ],
+  },
+  {
+    handle: 'demo-magic',
+    bio: 'Demo: Magic od Bloomburrow dál, Commander, občas Pokémon pro děti. Brno a okolí.',
+    since: 2009,
+    place: { country: 'CZ', area: 'JHM', city: 'Brno' },
+    games: ['mtg', 'pokemon', 'ygo'],
+    sets: [
+      ['mtg-blb', 0.52],
+      ['mtg-dsk', 0.36],
+      ['mtg-fdn', 0.26],
+      ['mtg-mh3', 0.22],
+      ['sv03.5', 0.22],
+      ['ygo-lob', 0.06],
+    ],
+  },
+  {
+    handle: 'demo-yugioh',
+    bio: 'Demo: Yu-Gi-Oh! od LOB po Quarter Century Bonanza. Výměny osobně v Ostravě nebo poštou.',
+    since: 2004,
+    place: { country: 'CZ', area: 'MSK', city: 'Ostrava' },
+    games: ['ygo', 'mtg', 'pokemon'],
+    sets: [
+      ['ygo-lob', 0.4],
+      ['ygo-ra03', 0.3],
+      ['ygo-rota', 0.46],
+      ['ygo-blc1', 0.25],
+      ['mtg-dsk', 0.2],
+      ['sv08', 0.12],
+    ],
+  },
+  {
+    handle: 'demo-mix',
+    bio: 'Demo: od všeho trochu. Pokémon, Magic, Yu-Gi-Oh!, k tomu odznaky a pár mincí.',
+    since: 2012,
+    place: { country: 'SK', area: 'BA', city: 'Bratislava' },
+    games: ['pokemon', 'mtg', 'ygo'],
+    sets: [
+      ['sv08.5', 0.3],
+      ['sv08', 0.25],
+      ['mtg-blb', 0.24],
+      ['mtg-mh3', 0.1],
+      ['ygo-lob', 0.24],
+      ['ygo-blc1', 0.32],
+    ],
+    own: 'pins',
+    coins: [
+      ['ecb-2e-2023', 0.3],
+      ['ecb-2e-2024', 0.25],
+    ],
+  },
+  {
+    handle: 'demo-mince',
+    main: 'mince',
+    bio: 'Demo: numismatik. Pamětní mince ČNB a 2 € pamětní, k tomu pohlednice a trochu Pokémonů.',
+    since: 1998,
+    place: { country: 'CZ', area: 'PLK', city: 'Plzeň' },
+    games: ['pokemon'],
+    sets: [
+      ['base1', 0.3],
+      ['sv03.5', 0.2],
+    ],
+    own: 'postcards',
+    coins: [
+      ['cnb-cz-200', 0.28],
+      ['cnb-cs-100', 0.36],
+      ['cnb-cz-5000', 0.22],
+      ['ecb-2e-2022', 0.4],
+      ['ecb-2e-2023', 0.5],
+      ['ecb-2e-2024', 0.45],
+    ],
+  },
+];
+const GAME_ORDER = { pokemon: 'pokemon', mtg: 'mtg', ygo: 'ygo' };
+
+/* ---------- Deterministic randomness (same seed, same collection) ---------- */
+function rng(seedText) {
+  let h = 1779033703 ^ seedText.length;
+  for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 3432918353), (h = (h << 13) | (h >>> 19));
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+const shuffle = (list, r) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const gameOfSet = (id) => (id.startsWith('mtg-') ? 'mtg' : id.startsWith('ygo-') ? 'ygo' : 'pokemon');
+const BASE_VARIANT = /^(normal|nonfoil|unlimited|1st edition)$/i;
+
+/** Cards of a set with their base printing, extra printings and reference price (USD/EUR). */
+function setCards(setId) {
+  const rows = all(
+    `SELECT c.id card_id,c.number,c.name,p.id printing,p.variant,
+       (SELECT x.amount FROM prices x WHERE x.printing_id=p.id AND x.currency IN ('USD','EUR') ORDER BY x.observed DESC LIMIT 1) price
+     FROM cards c JOIN printings p ON p.card_id=c.id
+     WHERE c.set_id=? AND p.lang='en' ORDER BY c.number,p.variant`,
+    setId,
+  );
+  const cards = new Map();
+  for (const r of rows) {
+    const c = cards.get(r.card_id) || { card: r.card_id, name: r.name, number: r.number, prints: [] };
+    c.prints.push({ id: r.printing, variant: r.variant, price: r.price || 0 });
+    cards.set(r.card_id, c);
+  }
+  for (const c of cards.values()) {
+    c.base = c.prints.find((p) => BASE_VARIANT.test(p.variant)) || [...c.prints].sort((a, b) => (a.price || 1e9) - (b.price || 1e9))[0];
+    c.price = Math.max(...c.prints.map((p) => p.price));
+  }
+  return [...cards.values()];
+}
+
+/* ---------- Accounts ---------- */
+function hashPassword(pass) {
+  const salt = randomBytes(16).toString('hex');
+  return salt + ':' + scryptSync(pass, salt, 64).toString('hex');
+}
+const makePassword = () => 'demo-' + randomBytes(5).toString('hex');
+const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
+
+/** Removes every demo account and what it stored; trades between two demo accounts go entirely. */
+export function removeDemo() {
+  const ids = [...demoIds()].filter((id) => one('SELECT id FROM users WHERE id=?', id));
+  const handles = ids.map((id) => one('SELECT handle FROM users WHERE id=?', id).handle);
+  if (ids.length) {
+    const list = JSON.stringify(ids);
+    transaction(() => {
+      db.exec('PRAGMA defer_foreign_keys=ON');
+      const inner = `SELECT id FROM trade2 WHERE a_user IN (SELECT value FROM json_each('${list}')) AND b_user IN (SELECT value FROM json_each('${list}'))`;
+      for (const t of ['trade2_items', 'trade_protection', 'trade_reviews']) run(`DELETE FROM ${t} WHERE trade_id IN (${inner})`);
+      run(`UPDATE trade2 SET parent_id=NULL WHERE parent_id IN (${inner})`);
+      run(`DELETE FROM trade2 WHERE id IN (${inner})`);
+    });
+    for (const id of ids) purgeUser(id);
+  }
+  saveDemoIds([]);
+  return handles;
+}
+
+function createUser(a, hash) {
+  if (one('SELECT id FROM users WHERE handle=?', a.handle)) throw new Error(`${a.handle} already exists and is not a demo account`);
+  const id = Number(
+    run("INSERT INTO users(handle,password,visible,lang,terms_accepted) VALUES(?,?,1,'cs',?)", a.handle, hash, TERMS_VERSION).lastInsertRowid,
+  );
+  run(
+    'INSERT INTO user_profiles(user_id,bio,since_year,show_stats,show_top,show_value) VALUES(?,?,?,1,1,1) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,since_year=excluded.since_year',
+    id,
+    a.bio,
+    a.since,
+  );
+  call('POST trade-settings', id, { place: a.place, meetup: true, post: true });
+  return id;
+}
+
+/** Holdings of one account in its sets; returns what it owns per set for wants and offers later. */
+function collect(u, a, catalogue) {
+  const r = rng(a.handle);
+  const owned = [];
+  const albums = new Map();
+  for (const [setId, share] of a.sets) {
+    const cards = catalogue.get(setId);
+    if (!cards?.length) continue;
+    const set = one('SELECT name FROM sets WHERE id=?', setId);
+    const albumName = set.name.slice(0, 60);
+    const album = Number(run('INSERT INTO albums(user_id,name) VALUES(?,?)', u, albumName).lastInsertRowid);
+    albums.set(setId, album);
+    // Cheap cards are more likely to be owned than chase cards, like in a real binder.
+    const cheapFirst = shuffle(cards, r).sort((x, y) => (x.price > 25) - (y.price > 25) || (r() < 0.5 ? -1 : 1));
+    const n = Math.max(1, Math.round(cards.length * share));
+    for (const c of cheapFirst.slice(0, n)) {
+      const qty = r() < 0.22 ? 2 + Math.floor(r() * 3) : 1;
+      changeQuantity(u, c.base.id, album, qty);
+      owned.push({ set: setId, card: c, printing: c.base.id, qty });
+      const extra = c.prints.find((p) => p.id !== c.base.id);
+      if (extra && r() < 0.12) {
+        changeQuantity(u, extra.id, album, 1);
+        owned.push({ set: setId, card: c, printing: extra.id, qty: 1 });
+      }
+    }
+    if (share >= 0.2) call('POST goal', u, { set: setId, mode: 'cards' });
+  }
+  // The richest album is on show in the profile.
+  const top = [...albums.values()][0];
+  if (top) run('INSERT OR IGNORE INTO album_showcase(album_id,user_id) VALUES(?,?)', top, u);
+  return owned;
+}
+
+/** Duplicates (and a few valuable singles) go on offer. */
+function offer(u, a, owned) {
+  const r = rng(a.handle + ':offer');
+  let n = 0;
+  for (const o of shuffle(owned, r)) {
+    const qty = o.qty > 1 ? o.qty - 1 : o.card.price >= 4 && r() < 0.08 ? 1 : 0;
+    if (!qty || n >= 70) continue;
+    run("INSERT INTO listings(user_id,printing_id,kind,qty) VALUES(?,?,'offer',?)", u, o.printing, qty);
+    n++;
+  }
+  return n;
+}
+
+/** Wants: missing cards of the account's sets, first those another demo account offers; watched chase cards. */
+function wish(u, a, catalogue) {
+  const r = rng(a.handle + ':want');
+  const have = new Set(all('SELECT DISTINCT printing_id p FROM holdings WHERE user_id=?', u).map((x) => x.p));
+  const offered = new Set(all("SELECT printing_id p FROM listings WHERE kind='offer' AND user_id<>?", u).map((x) => x.p));
+  let wants = 0,
+    watched = 0;
+  for (const [setId] of a.sets) {
+    const missing = (catalogue.get(setId) || []).filter((c) => !c.prints.some((p) => have.has(p.id)));
+    const fromOthers = shuffle(
+      missing.filter((c) => offered.has(c.base.id)),
+      r,
+    ).slice(0, 10);
+    for (const c of fromOthers) {
+      run("INSERT OR IGNORE INTO listings(user_id,printing_id,kind,qty) VALUES(?,?,'want',1)", u, c.base.id);
+      wants++;
+    }
+    const chase = missing
+      .filter((c) => c.price > 0)
+      .sort((x, y) => y.price - x.price)
+      .slice(0, 4);
+    for (const c of chase) {
+      const p = c.prints.reduce((best, x) => (x.price > best.price ? x : best), c.prints[0]);
+      run('INSERT OR IGNORE INTO wish_items(user_id,printing_id,discount) VALUES(?,?,?)', u, p.id, [10, 15, 20][Math.floor(r() * 3)]);
+      watched++;
+    }
+  }
+  return { wants, watched };
+}
+
+/* ---------- Own collections: coins and a custom one ---------- */
+const COIN_GRADES = ['0 (UNC)', '0/1', '1 (aUNC)', '1/2', '2 (XF)'];
+function coinPrice(v, r) {
+  const face = Number(v.value) || 0;
+  if (v.unit === '€') return Math.round(face * 25 * (1.2 + r() * 1.5));
+  if (face >= 1000) return Math.round(face * (2.2 + r() * 2));
+  if (face >= 100) return Math.round(face * (2.5 + r() * 4));
+  return Math.round(150 + r() * 600);
+}
+function collectCoins(u, a) {
+  if (!a.coins) return 0;
+  const r = rng(a.handle + ':coins');
+  const space = saveSpace(u, { preset: 'coins', name: 'Mince', palette: 'gold', mark: 'coin' });
+  let n = 0;
+  for (const [key, share] of a.coins) {
+    let coins;
+    try {
+      coins = setView(u, space.id, key, 'cs').coins;
+    } catch {
+      continue;
+    }
+    const list = shuffle(coins, r);
+    const own = Math.max(1, Math.round(list.length * share));
+    for (const c of list.slice(0, own)) {
+      const item = markCoin(u, { space: space.id, ref: c.ref, state: 'owned' });
+      saveItem(u, {
+        id: item.id,
+        est_amount: coinPrice(c, r),
+        est_currency: 'CZK',
+        est_source: 'Demo odhad',
+        f_grade: COIN_GRADES[Math.floor(r() * COIN_GRADES.length)],
+        f_quality: c.unit === '€' ? 'oběžná' : r() < 0.4 ? 'špičková (proof)' : 'běžná (b.k.)',
+        origin: ['shop', 'auction', 'trade', 'gift'][Math.floor(r() * 4)],
+      });
+      n++;
+    }
+    // A few of the missing ones are wanted ("Hledám").
+    for (const c of list.slice(own, own + 3)) markCoin(u, { space: space.id, ref: c.ref, state: 'wanted' });
+  }
+  return n;
+}
+
+const PINS = [
+  ['Olympijské hry Nagano 1998', 1998, 'JP', 'smalt', 'Sport'],
+  ['Hokejové MS Praha 2015', 2015, 'CZ', 'smalt', 'Sport'],
+  ['Pokémon World Championships 2019', 2019, 'US', 'kov', 'Pokémon'],
+  ['Pokémon World Championships 2023 Yokohama', 2023, 'JP', 'smalt', 'Pokémon'],
+  ['Pikachu Illustrator pin', 2021, 'JP', 'smalt', 'Pokémon'],
+  ['Magic: The Gathering 30th Anniversary', 2023, 'US', 'kov', 'Magic'],
+  ['MagicCon Barcelona', 2024, 'ES', 'smalt', 'Magic'],
+  ['Yu-Gi-Oh! WCQ Europe', 2023, 'DE', 'kov', 'Yu-Gi-Oh!'],
+  ['Pražský hrad', 2005, 'CZ', 'kov', 'Města'],
+  ['Bratislavský hrad', 2010, 'SK', 'smalt', 'Města'],
+  ['ČSA Československé aerolinie', 1985, 'CS', 'smalt', 'Letectví'],
+  ['Škoda 100 let', 1995, 'CZ', 'kov', 'Auta'],
+  ['Tatra T87', 1990, 'CZ', 'smalt', 'Auta'],
+  ['Svazarm', 1975, 'CS', 'kov', 'Historie'],
+  ['Spartakiáda 1985', 1985, 'CS', 'smalt', 'Sport'],
+  ['Expo 58 Brusel', 1958, 'BE', 'smalt', 'Historie'],
+  ['Mickey Mouse 50', 1978, 'US', 'smalt', 'Kreslené'],
+  ['Krteček', 1990, 'CS', 'smalt', 'Kreslené'],
+  ['Večerníček', 1995, 'CZ', 'smalt', 'Kreslené'],
+  ['Slovan Bratislava', 1969, 'CS', 'kov', 'Sport'],
+  ['Sparta Praha', 1993, 'CZ', 'kov', 'Sport'],
+  ['Pokémon Center Tokyo DX', 2019, 'JP', 'smalt', 'Pokémon'],
+];
+const POSTCARDS = [
+  ['Karlův most v zimě', 1925, 'CZ', 'Praha', 'Orbis', true],
+  ['Staroměstský orloj', 1930, 'CZ', 'Praha', 'Orbis', true],
+  ['Plzeň, náměstí Republiky', 1912, 'CZ', 'Plzeň', 'Jos. Sterzl', true],
+  ['Měšťanský pivovar Plzeň', 1935, 'CZ', 'Plzeň', 'Pilsner Urquell', false],
+  ['Karlovy Vary, Vřídelní kolonáda', 1908, 'CZ', 'Karlovy Vary', 'Brück & Sohn', true],
+  ['Mariánské Lázně', 1929, 'CZ', 'Mariánské Lázně', 'Brück & Sohn', true],
+  ['Sněžka', 1938, 'CZ', 'Krkonoše', 'Fotoateliér Riesengebirge', true],
+  ['Hrad Karlštejn', 1956, 'CS', 'Karlštejn', 'Orbis', false],
+  ['Bratislava, Michalská brána', 1960, 'CS', 'Bratislava', 'Tatran', true],
+  ['Vysoké Tatry, Štrbské Pleso', 1964, 'CS', 'Tatry', 'Tatran', true],
+  ['Brno, Petrov', 1911, 'CZ', 'Brno', 'Ottmar Zieher', true],
+  ['Olomouc, sloup Nejsvětější Trojice', 1927, 'CZ', 'Olomouc', 'Orbis', false],
+  ['Český Krumlov', 1948, 'CS', 'Český Krumlov', 'Orbis', true],
+  ['Telč, náměstí', 1970, 'CS', 'Telč', 'Pressfoto', true],
+  ['Vídeň, Stephansdom', 1905, 'AT', 'Wien', 'Brüder Kohn', true],
+  ['Paříž, Eiffelova věž', 1937, 'FR', 'Paris', 'Yvon', true],
+  ['Liberec, Ještěd', 1975, 'CS', 'Liberec', 'Pressfoto', false],
+  ['Kutná Hora, chrám sv. Barbory', 1932, 'CZ', 'Kutná Hora', 'Orbis', true],
+];
+function collectOwn(u, a) {
+  if (!a.own) return 0;
+  const r = rng(a.handle + ':own');
+  const pins = a.own === 'pins';
+  const space = saveSpace(u, { preset: a.own, name: pins ? 'Odznaky' : 'Pohlednice' });
+  const albums = pins ? ['Sport', 'Sběratelské hry', 'Ostatní'] : ['Čechy', 'Morava a Slovensko', 'Zahraničí'];
+  const albumIds = albums.map(
+    (name, i) => Number(run('INSERT INTO space_albums(space_id,name,position) VALUES(?,?,?)', space.id, name, i).lastInsertRowid),
+  );
+  let n = 0;
+  for (const row of pins ? PINS : POSTCARDS) {
+    const wanted = r() < 0.15;
+    const common = {
+      space: space.id,
+      state: wanted ? 'wanted' : 'owned',
+      title: row[0],
+      year_from: row[1],
+      year_to: row[1],
+      country: row[2],
+      condition: ['výborný', 'velmi dobrý', 'dobrý'][Math.floor(r() * 3)],
+      est_amount: wanted ? null : Math.round(80 + r() * (pins ? 900 : 1400)),
+      est_currency: 'CZK',
+      origin: wanted ? null : ['shop', 'trade', 'gift', 'inheritance', 'other'][Math.floor(r() * 5)],
+      tags: [pins ? row[4] : row[3]],
+    };
+    const album = pins
+      ? albumIds[row[4] === 'Sport' ? 0 : /Pokémon|Magic|Yu-Gi-Oh/.test(row[4]) ? 1 : 2]
+      : albumIds[row[2] === 'CZ' || (row[2] === 'CS' && !/Bratislava|Tatry/.test(row[3])) ? 0 : ['CS', 'SK'].includes(row[2]) ? 1 : 2];
+    const extra = pins
+      ? { f_material: row[3], f_fastening: 'špendlík', f_theme: row[4] }
+      : { f_place: row[3], f_publisher: row[4], f_sent: row[5] };
+    saveItem(u, { ...common, ...extra, album });
+    n++;
+  }
+  return n;
+}
+
+/* ---------- Trades between the demo accounts ---------- */
+const STATES = ['proposed', 'accepted', 'completed', 'proposed', 'declined'];
+function tradeBetween(a, b, game, state, i) {
+  const prefix = { mtg: "p.id LIKE 'mtg-%'", ygo: "p.id LIKE 'ygo-%'", pokemon: "p.id NOT LIKE 'mtg-%' AND p.id NOT LIKE 'ygo-%'" }[game];
+  // What a asks for: b's offers, preferably cards a wants.
+  const bOffers = all(
+    `SELECT l.printing_id p,(l.printing_id IN (SELECT printing_id FROM listings WHERE user_id=? AND kind='want')) wanted
+     FROM listings l JOIN printings p ON p.id=l.printing_id WHERE l.user_id=? AND l.kind='offer' AND ${prefix} ORDER BY wanted DESC, l.printing_id`,
+    a,
+    b,
+  ).filter((x) => free(b, x.p) > 0);
+  // What a gives: cards b wants, else a's own duplicates.
+  const aGives = all(
+    `SELECT h.printing_id p,(h.printing_id IN (SELECT printing_id FROM listings WHERE user_id=? AND kind='want')) wanted,sum(h.qty) q
+     FROM holdings h JOIN printings p ON p.id=h.printing_id WHERE h.user_id=? AND ${prefix} GROUP BY h.printing_id HAVING q>1 OR wanted
+     ORDER BY wanted DESC, h.printing_id`,
+    b,
+    a,
+  ).filter((x) => free(a, x.p) > 0);
+  if (!bOffers.length || !aGives.length) return null;
+  const pick = (list, k) => list.slice(i % Math.max(1, list.length - k), (i % Math.max(1, list.length - k)) + k);
+  const want = pick(bOffers, 1 + (i % 2)).map((x) => ({ printing: x.p, qty: 1, condition: 'NM' }));
+  const give = pick(aGives, 1 + ((i + 1) % 2))
+    .filter((g) => !want.some((w) => w.printing === g.p))
+    .map((x) => ({ printing: x.p, qty: 1, condition: ['NM', 'EX', 'NM'][i % 3] }));
+  if (!give.length) return null;
+  const notes = ['Ahoj, prosím o výměnu, můžeme se potkat.', 'Pošlu doporučeně, karty v toploaderu.', 'Doplatím rozdíl, pokud je potřeba.', null];
+  const { id } = proposeTrade(a, { partner: b, give, want, cash: i % 3 === 2 ? 50 : 0, note: notes[i % notes.length], protection: 'direct' });
+  if (state === 'accepted' || state === 'completed') actTrade(b, { id, action: 'accept' });
+  if (state === 'completed') {
+    actTrade(a, { id, action: 'done' });
+    actTrade(b, { id, action: 'done' });
+    reviewTrade(a, { id, rating: 5, comment: 'Rychlá a férová výměna, doporučuji.' });
+    reviewTrade(b, { id, rating: i % 2 ? 4 : 5, comment: 'Vše v pořádku, karty přesně podle popisu.' });
+  }
+  if (state === 'declined') actTrade(b, { id, action: 'decline' });
+  // Spread the dates over the last weeks so lists look lived in.
+  const days = 1 + ((i * 3) % 24);
+  run(`UPDATE trade2 SET created=datetime('now',?),updated=datetime('now',?) WHERE id=?`, `-${days} days`, `-${Math.max(0, days - 1)} days`, id);
+  return id;
+}
+function makeTrades(users) {
+  const made = [];
+  let i = 0;
+  for (const a of users)
+    for (const b of users) {
+      if (a.id === b.id) continue;
+      const shared = a.games.filter((g) => b.games.includes(g));
+      if (!shared.length) continue;
+      const game = shared[i % shared.length];
+      const state = STATES[i % STATES.length];
+      try {
+        const id = tradeBetween(a.id, b.id, game, state, i);
+        if (id) made.push({ id, from: a.handle, to: b.handle, game, state });
+      } catch (e) {
+        // A trade the rules refuse (e.g. a card already reserved) is simply left out.
+        if (!['not_enough', 'not_offered', 'invalid_trade'].includes(e.message)) throw e;
+      }
+      i++;
+    }
+  return made;
+}
+
+/* ---------- Seed ---------- */
+export function seedDemo({ password } = {}) {
+  // Keep the passwords of an earlier seed unless a new one is given.
+  const kept = new Map();
+  for (const id of demoIds()) {
+    const u = one('SELECT handle,password FROM users WHERE id=?', id);
+    if (u) kept.set(u.handle, u.password);
+  }
+  return transaction(() => seedFresh(password, kept));
+}
+function seedFresh(password, kept) {
+  removeDemo();
+  const catalogue = new Map();
+  for (const a of ACCOUNTS)
+    for (const [setId] of a.sets)
+      if (!catalogue.has(setId) && one('SELECT id FROM sets WHERE id=?', setId)) catalogue.set(setId, setCards(setId));
+  const logins = [];
+  const users = [];
+  transaction(() => {
+    for (const a of ACCOUNTS) {
+      const pass = password || (kept.has(a.handle) ? null : makePassword());
+      const id = createUser(a, pass ? hashPassword(pass) : kept.get(a.handle));
+      const games = a.games.filter((g) => a.sets.some(([s]) => gameOfSet(s) === g && catalogue.has(s)));
+      users.push({ ...a, id, games });
+      logins.push({ handle: a.handle, password: pass || '(beze změny)', main: a.main || games[0] });
+    }
+    saveDemoIds(users.map((u) => u.id));
+  });
+  const report = [];
+  for (const u of users) {
+    const stats = transaction(() => {
+      const owned = collect(u.id, u, catalogue);
+      run("DELETE FROM albums WHERE user_id=? AND name='Binder 01' AND id NOT IN (SELECT album_id FROM holdings WHERE user_id=?)", u.id, u.id);
+      if (!one('SELECT 1 FROM albums WHERE user_id=?', u.id)) run("INSERT INTO albums(user_id,name) VALUES(?,'Binder 01')", u.id);
+      const offers = offer(u.id, u, owned);
+      const coins = collectCoins(u.id, u);
+      const own = collectOwn(u.id, u);
+      // Main layer first in the switcher.
+      const spaces = all('SELECT id FROM spaces WHERE user_id=? ORDER BY position', u.id).map((s) => String(s.id));
+      saveOrder(u.id, { order: [...u.games.map((g) => GAME_ORDER[g]), ...spaces], hidden: [] });
+      return { cards: owned.reduce((s, o) => s + o.qty, 0), offers, coins, own };
+    });
+    report.push({ handle: u.handle, ...stats });
+  }
+  // Wants after every account has its offers, so they can match each other.
+  for (const u of users) Object.assign(report.find((r) => r.handle === u.handle), transaction(() => wish(u.id, u, catalogue)));
+  const trades = makeTrades(users);
+  return { logins, report, trades: trades.length, tradeStates: trades.reduce((m, t) => ((m[t.state] = (m[t.state] || 0) + 1), m), {}) };
+}
+
+export function listDemo() {
+  return [...demoIds()]
+    .map((id) => one('SELECT id,handle,created FROM users WHERE id=?', id))
+    .filter(Boolean)
+    .map((u) => ({
+      ...u,
+      cards: one('SELECT coalesce(sum(qty),0) n FROM holdings WHERE user_id=?', u.id).n,
+      offers: one("SELECT count(*) n FROM listings WHERE user_id=? AND kind='offer'", u.id).n,
+      trades: one('SELECT count(*) n FROM trade2 WHERE a_user=? OR b_user=?', u.id, u.id).n,
+    }));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const opt = (name) => {
+    const i = rest.indexOf('--' + name);
+    return i >= 0 ? rest[i + 1] : undefined;
+  };
+  if (cmd === 'seed') {
+    const password = opt('password');
+    if (password !== undefined && password.length < 8) throw new Error('--password needs at least 8 characters');
+    const out = seedDemo({ password });
+    console.log(JSON.stringify({ report: out.report, trades: out.trades, tradeStates: out.tradeStates }, null, 2));
+    console.log('\nPřihlášení (heslo se nikam neukládá, zapiš si ho):');
+    for (const l of out.logins) console.log(`  ${l.handle.padEnd(14)} ${l.password.padEnd(18)} ${l.main}`);
+  } else if (cmd === 'remove') console.log('Odstraněno:', removeDemo().join(', ') || 'nic');
+  else if (cmd === 'list') console.log(JSON.stringify(listDemo(), null, 2));
+  else {
+    console.log('Použití: node scripts/seed-demo-accounts.mjs seed [--password <heslo>] | remove | list');
+    process.exitCode = 1;
+  }
+}
