@@ -5,6 +5,7 @@ import { one, all, fail } from '../db.mjs';
 import { register } from './routes.mjs';
 import { cleanPlace, nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { trustOf } from './trust.mjs';
+import { hiddenFor } from './safety.mjs';
 
 /** A user's place, or null when they have not set one. */
 export function placeOf(u) {
@@ -39,7 +40,9 @@ function offers(u, q) {
     term,
   );
   const by = new Map();
+  const hidden = hiddenFor(u);
   for (const r of rows) {
+    if (hidden.has(r.user_id)) continue;
     if (!by.has(r.user_id)) by.set(r.user_id, []);
     by.get(r.user_id).push(r);
   }
