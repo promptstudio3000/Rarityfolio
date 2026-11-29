@@ -4,6 +4,9 @@ import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segme
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
+// Report / block (App Store 1.2): the ⋯ menu; v2.js wires the re-exported actions with this module.
+import { safetyMenu, safetyError } from './v2-safety.js';
+export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
 const go = (name, q) => {
@@ -56,7 +59,8 @@ const errors = {
   tx_failed: ['Transakce na NEAR Testnetu skončila chybou.', 'Transaction failed on NEAR Testnet.'],
   near_rpc_unavailable: ['NEAR Testnet RPC je dočasně nedostupný, zkus to za chvilku.', 'NEAR Testnet RPC is temporarily unavailable; try again shortly.'],
 };
-const say = (err) => (errors[err?.message] ? t(...errors[err.message]) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : ''));
+const say = (err) =>
+  errors[err?.message] ? t(...errors[err.message]) : ['blocked', 'account_suspended'].includes(err?.message) ? safetyError(err) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : '');
 function trustChips(p) {
   if (!p) return '';
   return (
@@ -532,6 +536,7 @@ async function offersPanel(q) {
         ? '<small class="muted">' + e(t('Trh ≈ ', 'Market ≈ ') + czk(o.marketCzk)) + '</small>'
         : '<small class="muted">' + e(o.channel === 'p2p' ? t('P2P sběratel', 'P2P collector') : o.country || '') + '</small>') +
       cta +
+      (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, kind: 'offer', ref: o.printing_id, cls: 'icon-btn ghost btn-sm' }) : '') +
       '</div></div></article>'
     );
   };
@@ -632,11 +637,12 @@ async function offersPanel(q) {
       anchor('collector', { handle: p.trader.handle }, '@' + e(p.trader.handle)) +
       (isDemo ? ' <span class="chip accent">' + e(t('DEMO · interaktivní test', 'DEMO · interactive sandbox')) + '</span>' : '') +
       nearChip(p.near) +
-      '</h2>' +
+      '</h2><span class="safety-head">' +
       (state.user?.member
         ? anchor('v2-trade-new', { partner: p.trader.id }, icon('trade', 16) + '<span>' + t('Sestavit výměnu', 'Build a trade') + '</span>', 'btn btn-sm btn-primary')
         : anchor('register', {}, t('Přihlásit k výměně', 'Sign in to trade'), 'btn btn-sm btn-secondary')) +
-      '</div>' +
+      safetyMenu({ user: p.trader.id, handle: p.trader.handle }) +
+      '</span></div>' +
       (isDemo
         ? '<p class="fineprint">' +
           e(
@@ -1324,7 +1330,9 @@ export async function tradeView(q) {
       eyebrow: '#' + d.id + ' · ' + date(String(d.created).slice(0, 10)),
       title: t('Výměna s @', 'Trade with @') + e(d.partner.handle),
       sub: stateChip(d.state) + ' ' + trustChips(d.partner),
-      actions: anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary'),
+      actions:
+        anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary') +
+        safetyMenu({ user: d.partner.id, handle: d.partner.handle, kind: 'trade', ref: d.id }),
     }) +
     '<section class="panel v2-trade-status"><p>' +
     e(status) +

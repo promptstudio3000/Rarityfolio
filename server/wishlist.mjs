@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { all, one, run, transaction, db, int, str, fail } from './db.mjs';
+import { all, one, run, transaction, db, int, str, fail, gameVisible } from './db.mjs';
 import { pricesForCards } from './market-data.mjs';
 import { convertFx, refreshFx } from './cnb-fx.mjs';
 import { refreshRetail } from './retail.mjs';
@@ -26,6 +26,8 @@ export function wishlist(user, q = {}) {
     );
     args.push(term, term, term);
   }
+  // Only the active game's cards (Pokémon or Magic, server/db.mjs).
+  filter.push(gameVisible('c.id'));
   const tab = q.tab === 'watch' ? 'watch' : 'suggest';
   if (tab === 'suggest')
     filter.push(

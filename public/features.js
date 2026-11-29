@@ -485,7 +485,9 @@ export function profileView(opts = {}) {
     link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
     link('trade', 'trade', t('Výměny', 'Trades'), t('Nabídky, sběratelé a návrhy', 'Listings, collectors and proposals')) +
     (u.externalProfile ? link('sourceInventory', 'upload', t('Převod sbírky', 'Collection import'), e(u.externalProfile.provider)) + link('unidentified', 'sparkles', t('K přiřazení', 'To assign'), t('Kusy čekající na určení tisku', 'Copies awaiting a printing')) : '') +
+    (u.member ? link('v2-blocked', 'eyeoff', t('Blokovaní sběratelé', 'Blocked collectors'), t('Koho jsi v Marketu zablokoval', 'Who you blocked in the Market')) : '') +
     (u.admin ? link('admin', 'settings', t('Správa katalogu', 'Catalogue admin'), t('Importy a ruční kontrola', 'Imports and manual review')) : '') +
+    (u.admin ? link('v2-moderation', 'lock', t('Moderace Marketu', 'Market moderation'), t('Nahlášené profily, nabídky a hodnocení', 'Reported profiles, offers and reviews')) : '') +
     '</section>' +
     (u.member ? '<div style="margin-top:16px">' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger btn-block') + '</div>' : '')
   );

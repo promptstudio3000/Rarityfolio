@@ -157,6 +157,7 @@ function navSections() {
             tabs: [
               ['admin', t('Katalog', 'Catalogue')],
               ['v2-requests', t('Návrhy tisků', 'Printing reports')],
+              ['v2-moderation', t('Moderace', 'Moderation')],
             ],
           }
         : null,

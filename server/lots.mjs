@@ -151,6 +151,8 @@ export function getLot(slugRaw, viewerId = 0) {
     slug,
   );
   if (!row) fail('lot_not_found', 404);
+  // A suspended seller's lots are offline (server/v2/safety.mjs, migration 22).
+  if (viewerId !== row.user_id && one('SELECT 1 FROM user_suspensions WHERE user_id=?', row.user_id)) fail('lot_not_found', 404);
   if (viewerId !== row.user_id) run('UPDATE lot_shares SET views=views+1 WHERE slug=?', slug);
 
   const rawItems = JSON.parse(row.items || '[]');
@@ -290,7 +292,10 @@ export function lotPage(pathname, req) {
   let html = readFileSync(root + 'public/index.html', 'utf8');
   const slug = pathname.replace(/^\/lot\//, '').replace(/\/$/, '');
   if (!/^[a-zA-Z0-9_-]{4,24}$/.test(slug)) return { status: 404, html };
-  const row = one('SELECT slug, title, mode, asking, pct, items, photo_path FROM lot_shares WHERE slug=?', slug);
+  const row = one(
+    'SELECT slug, title, mode, asking, pct, items, photo_path FROM lot_shares l WHERE slug=? AND NOT EXISTS(SELECT 1 FROM user_suspensions z WHERE z.user_id=l.user_id)',
+    slug,
+  );
   if (!row) return { status: 404, html };
 
   const items = JSON.parse(row.items || '[]');
