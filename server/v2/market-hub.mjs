@@ -2,7 +2,7 @@
 // marketplace coverage counts & affiliate-ready links (Cardmarket, TCGplayer, eBay, bazaars),
 // public lots, continental shops, and an external VPS scraper/API ingest endpoint.
 import { timingSafeEqual } from 'node:crypto';
-import { one, all, run, str, fail, transaction } from '../db.mjs';
+import { one, all, run, str, fail, transaction, gameVisible } from '../db.mjs';
 import { profile } from '../auth.mjs';
 import { register } from './routes.mjs';
 import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
@@ -196,7 +196,7 @@ function marketHub(q, viewer = 0) {
     ? one(
         `SELECT count(DISTINCT pr.card_id) n
          FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
-         WHERE p.currency='EUR' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+         WHERE p.currency='EUR' AND p.amount>0 AND ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
         like,
         term,
       ).n
@@ -206,7 +206,7 @@ function marketHub(q, viewer = 0) {
     ? one(
         `SELECT count(DISTINCT pr.card_id) n
          FROM prices p JOIN printings pr ON pr.id=p.printing_id JOIN cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
-         WHERE p.currency='USD' AND p.amount>0 AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
+         WHERE p.currency='USD' AND p.amount>0 AND ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))`,
         like,
         term,
       ).n
@@ -228,7 +228,7 @@ function marketHub(q, viewer = 0) {
                 (SELECT p.seller FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='EUR' AND p.seller LIKE 'https://www.cardmarket.com/%' ORDER BY p.observed DESC, p.id DESC LIMIT 1) cm_url,
                 (SELECT p.amount FROM prices p JOIN printings pr ON pr.id=p.printing_id WHERE pr.card_id=c.id AND p.currency='USD' AND p.amount>0 ORDER BY p.observed DESC, p.id DESC LIMIT 1) usd
          FROM illustrated_cards c JOIN sets s ON s.id=c.set_id
-         WHERE lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?)
+         WHERE ${gameVisible('c.id')} AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?))
          ORDER BY coalesce(eur, usd, 0) DESC, s.released DESC
          LIMIT 8`,
         like,
