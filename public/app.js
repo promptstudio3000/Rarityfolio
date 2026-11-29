@@ -61,8 +61,6 @@ import {
   showMatches,
   productView,
   radarView,
-  tradeView,
-  gradeView,
   profileView,
   sourceInventoryView,
   adminView,
@@ -569,8 +567,7 @@ async function render(soft = false) {
     lot: () => renderLotView(q),
     products: () => productView(q),
     radar: radarView,
-    trade: tradeView,
-    grades: gradeView,
+    // trade (Market → Nabídky) and grades (Grading) come from v2.js: v2-trades.js, v2-grading.js.
     profile: profileView,
     unidentified: () => unidentifiedView(q),
     sourceInventory: () => sourceInventoryView(q),

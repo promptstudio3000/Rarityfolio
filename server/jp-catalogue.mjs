@@ -13,7 +13,6 @@ export const JA_PREFIX = 'ja-';
 // Every Japanese set, card and printing id starts with "ja-" (no English TCGdex id does), so the
 // check needs no lookup and works on any of the three; set_langs is the stored language flag.
 // The SQL function lang_hidden(id) is registered in db.mjs.
-export const isJa = (id) => typeof id === 'string' && id.startsWith(JA_PREFIX);
 /** SQL condition keeping a row whose set/card/printing id column is `col` unless it is hidden. */
 export const visible = (col) => `lang_hidden(${col})=0`;
 

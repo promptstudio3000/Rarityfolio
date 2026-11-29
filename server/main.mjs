@@ -52,6 +52,7 @@ import { refreshMtgPrices, mtgEnabled } from './mtg-catalogue.mjs';
 import { refreshYgoPrices, ygoEnabled } from './ygo-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
+import { snapshotSpaces } from './collections.mjs';
 import { collectorPage } from './v2/profile.mjs';
 import { cardLiquidity, liquidityForCards, marketMovers } from './liquidity.mjs';
 import { createLot, getLot, userLots, deleteLot, sendLotPhoto, lotPage } from './lots.mjs';
@@ -585,6 +586,12 @@ if (process.env.NODE_ENV === 'production') {
     const ygo = ygoEnabled() ? await refreshYgoPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
     const shops = await syncAllConfiguredShops().catch((e) => ({ failed: e.message }));
     const users = snapshotAll();
+    // Own collections and coins: one value point per day for the Hodnota chart (space_snapshots).
+    try {
+      snapshotSpaces();
+    } catch (e) {
+      console.error('space snapshots', e);
+    }
     console.log('market refresh', JSON.stringify(result), 'cardmarket', JSON.stringify(cardmarket), 'mtg', JSON.stringify(mtg), 'ygo', JSON.stringify(ygo), 'shops', JSON.stringify(shops), 'snapshots', users);
     await warmSeries();
   };
