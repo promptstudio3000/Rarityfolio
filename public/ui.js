@@ -13,11 +13,18 @@ export function localStore(key, value) {
   return null;
 }
 
+/** Czech when the device lists Czech or Slovak among its languages, otherwise English. */
+export function systemLang() {
+  const list = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  return list.some((l) => /^(cs|sk)\b/i.test(l || '')) ? 'cs' : 'en';
+}
+
 export const state = {
   user: null,
   opts: { sets: [], albums: [], variants: [], rarities: [], distributions: [] },
-  // English unless this device picked another language (Settings, or the switch on the sign-in page).
-  lang: localStore('pokelandia-lang') || 'en',
+  // The language this device picked (Settings, or the switch on the sign-in page), else the
+  // system's: Czech for a Czech or Slovak phone, English for everyone else.
+  lang: localStore('pokelandia-lang') || systemLang(),
   art: {},
   featured: null,
 };
@@ -973,12 +980,22 @@ export const jpOn = () => localStore('poke-jp') === '1';
 export function setJp(on) {
   localStore('poke-jp', on ? '1' : null);
 }
+// A tip is a first-run hint: it shows on the first visit of its screen and stays for the rest of
+// that session (a re-render or a step back keeps it), then never again on this device.
+const tipsSeen = new Set();
+const keepClosed = (key) => localStore('poke-tips-closed', JSON.stringify([...tipsClosed().add(key)]));
+/** Closed with its ×: gone at once, also for the rest of this session. */
 export function closeTip(key) {
-  localStore('poke-tips-closed', JSON.stringify([...tipsClosed().add(key)]));
+  tipsSeen.delete(key);
+  keepClosed(key);
 }
 /** tip('collection', 'Plain sentence') → HTML, or '' when the tip is closed or tips are off. */
 export function tip(key, text) {
-  if (!text || !tipsOn() || tipsClosed().has(key)) return '';
+  if (!text || !tipsOn() || (tipsClosed().has(key) && !tipsSeen.has(key))) return '';
+  if (!tipsSeen.has(key)) {
+    tipsSeen.add(key);
+    keepClosed(key);
+  }
   return (
     '<p class="tip" data-tip="' +
     e(key) +

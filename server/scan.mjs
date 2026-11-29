@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { all, one, str, root, pokemonOnly } from './db.mjs';
 import { printedCounts } from './set-printed-counts.mjs';
+import { registerScanReader } from './scan-games.mjs';
 
 const dataDir = () => env('DATA') || root + 'data';
 export const norm = (v) =>
@@ -309,3 +310,4 @@ export function scanCandidates(raw, filter = {}) {
     suggestion: c.printings.length === 1 ? c.printings[0] : null,
   }));
 }
+registerScanReader('pokemon', { identify, candidates: scanCandidates, image: true, ai: true });

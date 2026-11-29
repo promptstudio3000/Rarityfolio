@@ -226,13 +226,6 @@ export async function home() {
         t('Jakmile přidáš karty s dostupnou cenou, objeví se tu jejich žebříček.', 'Once you add cards with a known price, they will be ranked here.') +
         '</p>') +
     '</section>';
-  const series = [...new Set(sets.map((s) => s.series))];
-  const seriesBlock =
-    '<section class="panel">' +
-    section(t('Série', 'Series')) +
-    '<div class="chip-row">' +
-    series.map((x) => anchor('sets', { series: x }, e(x), 'pill-link')).join('') +
-    '</div></section>';
   const recentBlock = recent.length
     ? '<section class="section">' +
       section(t('Nejnovější přírůstky', 'Recent additions'), more('collection', {}, t('Celá sbírka', 'All'))) +
@@ -273,6 +266,10 @@ export async function home() {
     '<div class="carousel">' +
     gallery.map((c, i) => cardTile(c, { index: i })).join('') +
     '</div></section>';
+  // An empty collection gets one way in: the welcome panel (import, pile, scan), the newest sets
+  // and the catalogue. Quick actions would repeat the welcome panel, and the missing and most
+  // valuable panels have nothing to say yet. Series live in the catalogue (Edice).
+  if (!recent.length && !n.copies) return hero + recentBlock + '<div class="section">' + progress + '</div>' + highlights;
   return (
     hero +
     quick +
@@ -281,10 +278,9 @@ export async function home() {
     '<div class="split section">' +
     '<div class="stack">' +
     progress +
-    missing +
     '</div><div class="stack">' +
+    missing +
     valuable +
-    seriesBlock +
     '</div></div>' +
     highlights
   );
@@ -503,9 +499,9 @@ export async function catalogue(name, q) {
         ' ' +
         plural(mine.length, ['edice', 'edice', 'edic'], ['set', 'sets']),
       actions:
-        anchor('changes', {}, label('undo', t('Historie změn', 'History')), 'btn btn-ghost btn-sm', 'aria-label="' + t('Historie změn', 'Change history') + '" title="' + t('Historie změn · vrátit úpravu', 'Change history · undo an edit') + '"') +
+        // Change history is under ⋯ of the section; on a phone the scan button of the tab bar adds.
         action('albums', label('binder', t('Alba', 'Binders')), 'btn btn-secondary btn-sm', 'aria-label="' + t('Alba', 'Binders') + '"') +
-        anchor('scanner', {}, label('scan', t('Přidat', 'Add')), 'btn btn-primary btn-sm', 'aria-label="' + t('Přidat kartu', 'Add a card') + '"'),
+        anchor('scanner', {}, label('scan', t('Přidat', 'Add')), 'btn btn-primary btn-sm not-phone', 'aria-label="' + t('Přidat kartu', 'Add a card') + '"'),
     }).replace('class="page-head"', 'class="page-head is-compact"');
   } else if (name === 'missing') {
     head = pageHead({
