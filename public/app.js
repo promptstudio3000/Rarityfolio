@@ -1336,11 +1336,21 @@ function cardActions() {
   const c = state.card;
   const item = (act, ic, title, sub, attrs = '') =>
     action(act, '<span class="row-icon">' + icon(ic, 18) + '</span><span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + icon('right', 18), 'row', attrs);
+  // A link row like item(): AI grading opens its own full-screen guide.
+  const grade = can('grading')
+    ? anchor(
+        'centering',
+        { card: c.id },
+        '<span class="row-icon">' + icon('scan', 18) + '</span><span class="row-main"><span class="row-title">' + t('Ohodnotit kartu (AI)', 'Grade the card (AI)') + '</span><span class="row-sub">' + t('Centrování, rohy a odhad známky', 'Centering, corners and a grade estimate') + '</span></span>' + icon('right', 18),
+        'row',
+      )
+    : '';
   modal(
     '<div class="action-list">' +
       item('wish-dialog', 'heart', 'Wishlist', t('Upozornění na výhodnou nabídku', 'Alert me about a good deal')) +
       item('track-dialog', 'radar', t('Sledovat v Radaru', 'Track in Radar'), t('Vývoj ceny vybraného tisku', 'Price trend of a printing')) +
       item('list-dialog', 'trade', t('Nabídnout nebo hledat', 'Offer or request'), t('Zveřejnit pro výměny', 'List it for trading')) +
+      grade +
       item('grade-dialog', 'award', t('Přidat certifikát', 'Add certificate'), t('PSA, CGC a další', 'PSA, CGC and more')) +
       item('refresh-prices', 'refresh', t('Ověřit ceny u zdroje', 'Check prices at source'), t('Nejvýše jednou za 6 hodin', 'At most once per 6 hours')) +
       '</div>',

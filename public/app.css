@@ -7552,3 +7552,84 @@ button.nav-label:hover {
     display: none;
   }
 }
+
+/* ============ Card detail on a phone ============ */
+/* The card sits beside its name, price and chips, so ownership and the printings (where a copy
+   is added) start on the first screen instead of under a full-width picture. The wrappers turn
+   into grid items with display: contents; the third row is flexible so the picture's height
+   goes there and the name, price and chips stay together at the top. */
+@media (max-width: 767px) {
+  .detail {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: var(--s-2) var(--s-4);
+    align-items: start;
+  }
+  .detail > .stack,
+  .detail > .stack > .detail-head {
+    display: contents;
+  }
+  .detail > .detail-art {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    padding-top: 0;
+  }
+  .detail > .detail-art::before {
+    inset: 5%;
+    filter: blur(36px);
+  }
+  .detail .detail-head > .set-link {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .detail .detail-head > .detail-title-row {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-1);
+  }
+  .detail .detail-head > .chip-row:not(.v2-traits) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .detail .detail-head > .v2-traits,
+  .detail .detail-head > .own-summary,
+  .detail > .stack > :not(.detail-head) {
+    grid-column: 1 / -1;
+  }
+  .detail .detail-head > .own-summary,
+  .detail > .stack > section {
+    margin-top: var(--s-2);
+  }
+  .detail .card3d {
+    width: 100%;
+  }
+  .detail .zoom-link {
+    margin-top: var(--s-2);
+  }
+  .detail .detail-head h1 {
+    font-size: var(--fs-2xl);
+    overflow-wrap: anywhere;
+  }
+  .detail .detail-price {
+    align-items: flex-start;
+  }
+  .detail .own-summary {
+    gap: var(--s-2);
+    padding: 10px;
+  }
+}
+/* Small phones (iPhone SE): the side column is too narrow for the chips, so they go full width
+   under the card; the picture link drops its icon to stay on one line. */
+@media (max-width: 374px) {
+  .detail .detail-head > .chip-row:not(.v2-traits) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .detail .zoom-link svg {
+    display: none;
+  }
+}

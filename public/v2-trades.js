@@ -228,8 +228,8 @@ function matchesPanel(list) {
       empty(
         t('Zatím žádná shoda', 'No matches yet'),
         t(
-          'Párování porovná tvůj Seznam přání a hledané karty s veřejnými nabídkami ostatních. Přidej hledané karty, nebo nabídni svoje v detailu karty tlačítkem Výměna.',
-          'Matching compares your wishlist and wanted cards with others’ public offers. Add wanted cards, or offer yours on a card page with the Trade button.',
+          'Párování porovná tvůj Seznam přání a hledané karty s veřejnými nabídkami ostatních. Přidej hledané karty, nebo nabídni svoje v detailu karty přes ⋯ → Nabídnout nebo hledat.',
+          'Matching compares your wishlist and wanted cards with others’ public offers. Add wanted cards, or offer yours on a card page via ⋯ → Offer or request.',
         ),
         anchor('wishlist', {}, t('Seznam přání', 'Wishlist'), 'btn btn-secondary'),
         'trade',
@@ -291,6 +291,8 @@ const nearChip = (near) => (NEAR()[near] ? ' <span class="chip' + (near === 'cit
 /** Chips from the whole world down to the user's city; counts when known. */
 function scopeBar(tab, me, scope, counts = null, extra = {}, route = 'trade') {
   const levels = scopesOf(me);
+  // Without a place in the profile there is only "the whole world": nothing to choose from.
+  if (levels.length < 2) return '';
   const active = levels.includes(scope) ? scope : levels[levels.length - 1];
   return (
     '<nav class="v2-scopes" aria-label="' +
@@ -611,7 +613,7 @@ async function marketParts(q, withPeople) {
         d.q ? t('Žádný sběratel teď tuhle kartu nenabízí', 'No collector offers that card right now') : t('Tady zatím nikdo ze sběratelů nenabízí', 'No collector offers here yet'),
         scope !== 'world'
           ? t('Zkus širší okruh, třeba celou zemi nebo celý svět.', 'Try a wider circle, e.g. the whole country or world.')
-          : t('Nabídni svoje karty v detailu karty tlačítkem Výměna. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page with the Trade button; collectors nearby will see them.'),
+          : t('Nabídni svoje karty v detailu karty přes ⋯ → Nabídnout nebo hledat. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page via ⋯ → Offer or request; collectors nearby will see them.'),
         scope !== 'world' ? anchor('trade', { scope: SCOPES[Math.max(0, SCOPES.indexOf(scope) - 1)], q: d.q || undefined }, t('Rozšířit okruh', 'Widen the circle'), 'btn btn-secondary') : '',
         'trade',
       ) +

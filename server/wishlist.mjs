@@ -48,12 +48,18 @@ export function wishlist(user, q = {}) {
   const total = one('SELECT count(*) n' + from, ...args).n,
     pages = Math.max(1, Math.ceil(total / 15)),
     page = Math.min(pages, int(Number(q.page || 1), 1, 100000));
+  // Suggestions start with the sets the collector has started: the printings they miss there are
+  // the likely wishes, not the whole catalogue from the newest set down.
+  const started = tab === 'suggest' ? 's.id IN (SELECT cc.set_id FROM card_holdings ch JOIN cards cc ON cc.id=ch.card_id WHERE ch.user_id=?) DESC,' : '';
   const rows = all(
     'SELECT c.id,c.number,c.name,c.image,s.code,s.name set_name,p.id printing,p.variant,p.edition,w.discount,EXISTS(SELECT 1 FROM holdings hh WHERE hh.user_id=? AND hh.printing_id=p.id) owned' +
       from +
-      ' ORDER BY s.released DESC,s.id,CAST(c.number AS INTEGER),c.number,c.id,p.variant,p.edition LIMIT 15 OFFSET ?',
+      ' ORDER BY ' +
+      started +
+      's.released DESC,s.id,CAST(c.number AS INTEGER),c.number,c.id,p.variant,p.edition LIMIT 15 OFFSET ?',
     user,
     ...args,
+    ...(started ? [user] : []),
     (page - 1) * 15,
   );
   if (rows.length) {
