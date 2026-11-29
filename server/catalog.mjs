@@ -1,7 +1,7 @@
 import { cardOrigins } from './card-origins.mjs';
 import { pricesForCards } from './market-data.mjs';
 import { fxRates } from './portfolio.mjs';
-import { db, all, one, fail, jpShown } from './db.mjs';
+import { db, all, one, fail, jpShown, catalogVisible } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
@@ -41,7 +41,7 @@ export function setList(user, album = 0, { withHidden = false } = {}) {
       ` SELECT s.*,(SELECT complete FROM collector_set_coverage k WHERE k.set_id=s.id) coverage_complete,count(c.id) total,count(o.card_id) owned,coalesce(sum(o.copies),0) copies,coalesce(sum(o.owned_prints),0) owned_printings,
  (SELECT count(*) FROM cards sc JOIN printings sp ON sp.card_id=sc.id WHERE sc.set_id=s.id) printing_total,
  coalesce((SELECT lang FROM set_langs sl WHERE sl.set_id=s.id),'en') lang,lang_hidden(s.id) hidden
- FROM sets s LEFT JOIN cards c ON c.set_id=s.id LEFT JOIN owned o ON o.card_id=c.id WHERE ?=1 OR lang_hidden(s.id)=0 GROUP BY s.id ORDER BY s.released DESC,s.name`,
+ FROM sets s LEFT JOIN cards c ON c.set_id=s.id LEFT JOIN owned o ON o.card_id=c.id WHERE (?=1 AND game_of(s.id)=active_game()) OR lang_hidden(s.id)=0 GROUP BY s.id ORDER BY s.released DESC,s.name`,
     user,
     ...(album ? [album] : []),
     withHidden ? 1 : 0,
@@ -49,7 +49,7 @@ export function setList(user, album = 0, { withHidden = false } = {}) {
 }
 export function dashboard(user) {
   const totals = one(
-    `SELECT (SELECT count(*) FROM cards WHERE lang_hidden(id)=0) total,(SELECT count(*) FROM printings WHERE lang_hidden(id)=0) printings,
+    `SELECT (SELECT count(*) FROM cards WHERE ${catalogVisible('id')}) total,(SELECT count(*) FROM printings WHERE ${catalogVisible('id')}) printings,
  (SELECT count(*) FROM sets WHERE lang_hidden(id)=0) sets,coalesce(sum(h.qty),0) copies,count(DISTINCT h.card_id) owned,count(DISTINCT h.printing_id) owned_prints,
  (SELECT coalesce(sum(qty),0) FROM pending_album_cards WHERE user_id=?) pending_copies
  FROM card_holdings h WHERE h.user_id=? AND lang_hidden(h.card_id)=0`,
@@ -174,7 +174,7 @@ export function cardList(user, q, only = null) {
   };
   exact(q.set, 'c.set_id=?');
   if (only === 'ja') clauses.push("c.id LIKE 'ja-%'");
-  else if (!q.set) clauses.push('lang_hidden(c.id)=0');
+  else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
   exact(q.rarity, 'c.rarity=?');
   if (q.q) {
@@ -433,7 +433,7 @@ export function options(user) {
       "SELECT variant,count(*) printings,count(DISTINCT card_id) cards FROM printings WHERE variant IN ('Trick or Trade','Holiday Calendar','Prize Pack','Battle Academy') GROUP BY variant ORDER BY variant",
     ),
     sets: all('SELECT id,name,code,series,released FROM sets WHERE lang_hidden(id)=0 ORDER BY released DESC,name').map(withSymbol),
-    rarities: all("SELECT DISTINCT rarity FROM cards WHERE rarity<>'' AND lang_hidden(id)=0 ORDER BY rarity").map(
+    rarities: all(`SELECT DISTINCT rarity FROM cards WHERE rarity<>'' AND ${catalogVisible('id')} ORDER BY rarity`).map(
       (x) => x.rarity,
     ),
     variants: all('SELECT id FROM variants ORDER BY id').map((x) => x.id),

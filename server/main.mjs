@@ -43,6 +43,7 @@ import { fetchMarket } from './provider.mjs';
 import { seed, priceRow, saveMarketObservations } from './seed.mjs';
 import { importHistoryFile, historyFromPrices, cardHistory, refreshLive } from './price-history.mjs';
 import { refreshCardmarket, cardmarketInfo, pickCardmarket } from './cardmarket.mjs';
+import { refreshMtgPrices, mtgEnabled } from './mtg-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
 import { collectorPage } from './v2/profile.mjs';
@@ -472,8 +473,11 @@ const server = createServer(async (req, res) => {
       const path = uri.pathname.slice(5);
       // A collector's POST is one change of the history (Historie změn).
       // Japanese cards switched on in this browser (public/ui.js jpOn) → X-Pokelandia-Jp: 1.
-      const data = await withLanguages(req.headers['x-pokelandia-jp'] === '1', () =>
-        journaled(req, res, path, () => api(req, res, path, Object.fromEntries(uri.searchParams))),
+      // The active card game (X-Collector-Game: mtg, Pokémon without it) keeps the catalogue inside it.
+      const data = await withLanguages(
+        req.headers['x-pokelandia-jp'] === '1',
+        () => journaled(req, res, path, () => api(req, res, path, Object.fromEntries(uri.searchParams))),
+        String(req.headers['x-collector-game'] || 'pokemon'),
       );
       if (!res.writableEnded) send(res, 200, data);
       return;
@@ -535,9 +539,10 @@ if (process.env.NODE_ENV === 'production') {
     const result = await refreshLive();
     // Cardmarket EUR references; a failed download must not stop the TCGplayer refresh.
     const cardmarket = await refreshCardmarket().catch((e) => ({ failed: e.message }));
+    const mtg = mtgEnabled() ? await refreshMtgPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
     const shops = await syncAllConfiguredShops().catch((e) => ({ failed: e.message }));
     const users = snapshotAll();
-    console.log('market refresh', JSON.stringify(result), 'cardmarket', JSON.stringify(cardmarket), 'shops', JSON.stringify(shops), 'snapshots', users);
+    console.log('market refresh', JSON.stringify(result), 'cardmarket', JSON.stringify(cardmarket), 'mtg', JSON.stringify(mtg), 'shops', JSON.stringify(shops), 'snapshots', users);
     await warmSeries();
   };
   setTimeout(() => daily().catch(console.error), 60000).unref();
