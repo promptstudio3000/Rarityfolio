@@ -19,6 +19,7 @@ const shell = [
   '/collections-palettes.js',
   '/collections.css',
   '/collections-views.js',
+  '/collections-photos.js',
   '/views.js',
   '/chart.js',
   '/card-origins.js',

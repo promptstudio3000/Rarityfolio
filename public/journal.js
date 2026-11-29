@@ -153,6 +153,8 @@ const KIND = {
   'v2/items': ['Předmět ve sbírce', 'Collection item'],
   'v2/items/remove': ['Předmět smazán', 'Item deleted'],
   'v2/items/split': ['Předmět rozdělen', 'Item split'],
+  'v2/items/photo': ['Fotka předmětu', 'Item photo'],
+  'v2/items/photo-edit': ['Fotka předmětu', 'Item photo'],
   'v2/collection/field': ['Pole sbírky', 'Collection field'],
   'v2/collection/album': ['Album sbírky', 'Collection album'],
 };
