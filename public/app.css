@@ -4069,11 +4069,6 @@ prices) instead of widening the page. */
 .era-seg span {
   white-space: nowrap;
 }
-@container (max-width: 24px) {
-  .era-seg span {
-    display: none;
-  }
-}
 .era-ticks {
   position: relative;
   height: 34px;
@@ -4102,15 +4097,6 @@ prices) instead of widening the page. */
   top: -2px;
   bottom: -2px;
   border-left: 1px dashed rgba(255, 255, 255, 0.75);
-}
-.era-today b {
-  position: absolute;
-  top: -2px;
-  right: 4px;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .era-axis {
   position: relative;
@@ -7630,6 +7616,46 @@ button.nav-label:hover {
     grid-row: auto;
   }
   .detail .zoom-link svg {
+    display: none;
+  }
+}
+
+/* ============ History strip on a phone ============ */
+/* "Today" is an axis label under its dashed line (history.js strip()), so it no longer covers the
+   set ticks; the year just before it gives way on a phone. Era labels shrink in a narrow segment
+   and hide only when they cannot fit: two letters from 16 px, three or four (data-long) from 27 px. */
+.era-axis .era-axis-today {
+  padding-right: 3px;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: translateX(-100%);
+}
+.era-seg span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+}
+@container (max-width: 34px) {
+  .era-seg span {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+}
+@container (max-width: 26px) {
+  .era-seg[data-long] span {
+    display: none;
+  }
+}
+@container (max-width: 15px) {
+  .era-seg span {
+    display: none;
+  }
+}
+@media (max-width: 559px) {
+  .era-axis span.near-today {
     display: none;
   }
 }
