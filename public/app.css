@@ -7265,6 +7265,25 @@ button.nav-label:hover {
   border-radius: 3px 3px 0 0;
   background: var(--grad);
 }
+/* ⋯ after the tabs: the section's other screens in a sheet (app.js sectionMore). */
+.section-tabs .section-more {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.section-tabs .section-more:hover {
+  color: var(--text);
+}
+.section-more-list .row.is-active .row-title {
+  color: var(--accent, var(--text));
+}
 @media (min-width: 768px) {
   .section-tabs {
     margin: 0 0 var(--s-5);

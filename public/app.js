@@ -83,10 +83,11 @@ let ext = {};
 /* ---------------- Navigation model ---------------- */
 // The sidebar holds a few sections; the related screens of a section are tabs at the top of
 // its pages (sectionTabs). The collector's own things come first, browsing and the market after.
-// A section: { key, icon, name, tabs: [[route, tab label]], badge? }. Its link opens the first tab.
+// A section: { key, icon, name, tabs: [[route, tab label]], more?: [[route, label]], badge? }. Its
+// link opens the first tab. At most four tabs show at the top of a page; the screens in `more`
+// (tools and less used views) open from the ⋯ button after them (sectionMore).
 // A tab or section may name the capability it needs as a third element / `cap` (collections.js):
-// the active collection shows only what it can do. Pokémon can do everything, so its navigation is
-// exactly what it was.
+// the active collection shows only what it can do. Pokémon can do everything.
 function navSections() {
   // An own collection (odznaky, pohlednice…) has its own short navigation (collections.js).
   const own = spaceSections();
@@ -105,8 +106,10 @@ function navSections() {
           // Owned and missing side by side: the first two tabs switch between them.
           ['collection', t('Vlastním', 'Owned'), 'owned'],
           ['missing', t('Chybí mi', 'Missing'), 'missing'],
-          ['v2-goals', t('Cíle', 'Goals'), 'goals'],
           ['v2-value', t('Hodnota', 'Value'), 'value'],
+        ]),
+        more: tabs([
+          ['v2-goals', t('Cíle', 'Goals'), 'goals'],
           ['v2-copies', t('Kusy', 'Copies'), 'copies'],
           ['v2-binder', 'Binder', 'binder'],
           ['v2-import', t('Import', 'Import'), 'import'],
@@ -141,6 +144,8 @@ function navSections() {
           ['sets', t('Edice', 'Expansions')],
           ['cards', t('Karty', 'Cards')],
           ['products', t('Produkty', 'Products'), 'products'],
+        ]),
+        more: tabs([
           ['v2-packs', t('Balíčky', 'Pull rates'), 'packs'],
           ['v2-dex', 'Pokédex', 'pokedex'],
           // Japanese cards appear only once switched on in Profile → Settings (ui.js jpOn).
@@ -175,8 +180,10 @@ const ROUTE_NEEDS = {
   'v2-copies': 'copies', 'v2-value': 'value', 'v2-import': 'import', missing: 'missing', collection: 'owned',
   sets: 'catalog', cards: 'catalog',
 };
+/** All screens of a section: its tabs, then the ones behind ⋯. */
+const screensOf = (s) => [...s.tabs, ...(s.more || [])];
 /** The section a navigation entry (route key) belongs to. */
-const sectionOf = (key) => navSections().flat().find((s) => s.tabs.some(([k]) => k === key));
+const sectionOf = (key) => navSections().flat().find((s) => screensOf(s).some(([k]) => k === key));
 // Owned and Missing are two views of the same collection: the chosen set or series, the search
 // text and the variant/rarity filters stay when switching between them (page, sort and binder
 // belong to one view only).
@@ -191,12 +198,14 @@ function sectionTabs(route_) {
   if (isDetail(route_) || route_.name === 'card') return '';
   const key = activeKey(route_.name, route_.q),
     sec = sectionOf(key);
-  if (!sec || sec.tabs.length < 2) return '';
+  if (!sec || screensOf(sec).length < 2) return '';
+  // A screen from ⋯ is open: it shows as the last tab, highlighted, so the bar says where you are.
+  const extra = sec.more?.find(([k]) => k === key);
   return (
     '<nav class="section-tabs" aria-label="' +
     e(sec.name) +
     '">' +
-    sec.tabs
+    [...sec.tabs, ...(extra ? [extra] : [])]
       .map(([k, text]) =>
         anchor(
           k,
@@ -210,7 +219,30 @@ function sectionTabs(route_) {
         ),
       )
       .join('') +
+    (sec.more?.length
+      ? '<button type="button" class="section-more" data-action="section-more" data-section="' +
+        e(sec.key) +
+        '" aria-haspopup="dialog" aria-label="' +
+        e(t('Další v sekci ', 'More in ') + sec.name) +
+        '">' +
+        icon('dots', 20) +
+        '</button>'
+      : '') +
     '</nav>'
+  );
+}
+/** The ⋯ sheet of a section: the screens that are not tabs. */
+function sectionMore(key) {
+  const sec = navSections().flat().find((s) => s.key === key);
+  if (!sec?.more?.length) return;
+  const cur = activeKey(route().name, route().q);
+  modal(
+    '<nav class="list section-more-list">' +
+      sec.more
+        .map(([k, text]) => anchor(k, {}, '<span class="row-main"><span class="row-title">' + e(text) + '</span></span>' + icon('right', 18), 'row' + (k === cur ? ' is-active' : ''), k === cur ? 'aria-current="page"' : ''))
+        .join('') +
+      '</nav>',
+    { title: sec.name },
   );
 }
 /** Which navigation entry represents the current route. */
@@ -271,8 +303,8 @@ function ensureShell() {
             ) +
             // The section's screens right under it (full sidebar and the phone menu): one click to
             // any screen, and a desktop sidebar that is more than a few lonely icons.
-            (s.tabs.length > 1
-              ? '<div class="nav-sub">' + s.tabs.map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
+            (screensOf(s).length > 1
+              ? '<div class="nav-sub">' + screensOf(s).map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
               : ''),
           )
           .join('') +
@@ -1057,6 +1089,8 @@ async function clicked(btn) {
     }
     case 'close':
       return close();
+    case 'section-more':
+      return sectionMore(btn.dataset.section);
     case 'reload':
       return render();
     case 'reconnect':
