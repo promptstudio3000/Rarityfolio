@@ -12,6 +12,7 @@ import { register } from './v2/routes.mjs';
 import { ownSpace } from './collections.mjs';
 import { photoOf, aiEnabled } from './scan-ai.mjs';
 import { ollamaJson } from './ollama.mjs';
+import { cached } from './numista.mjs';
 import { catalogue, coinView, COUNTRY, countryName } from './coins-catalogue.mjs';
 
 const model = () => process.env.OLLAMA_COIN_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
@@ -106,6 +107,15 @@ export function matchCoins(read, limit_ = 6) {
     let score = (read.year != null && c.year === read.year ? 3 : 0) + (read.commemorative === (c.kind === 'commemorative') ? 1 : 0);
     for (const w of words) if (title.includes(w)) score += 2;
     out.push([score, c]);
+  }
+  out.sort((a, b) => b[0] - a[0]);
+  // The legends Numista gave for types someone opened before (cache only, no API call) rank the
+  // first 30 again: the rim text read from the photo is the strongest sign which type it is.
+  for (const row of out.slice(0, 30)) {
+    const t = row[1].numista ? cached(row[1].numista) : null;
+    if (!t) continue;
+    const legend = fold([t.obverse?.lettering, t.reverse?.lettering].join(' '));
+    for (const w of words) if (legend.includes(w)) row[0] += 3;
   }
   out.sort((a, b) => b[0] - a[0]);
   return out.slice(0, limit_).map(([, c]) => c);
