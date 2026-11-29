@@ -149,8 +149,8 @@ export function nounOf(s, n) {
 export const isOwn = (s = active) => s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps';
 
 /**
- * Navigation of an own collection (design §4): Přehled · Sbírka (Předměty, Hledám, Hodnota, Alba,
- * Nastavení). The same sections as Pokémon, only those it has; null for card games.
+ * Navigation of an own collection (design §4): Přehled · Sbírka (Předměty, Hledám, Hodnota; Alba and
+ * Nastavení behind ⋯). The same sections as Pokémon, only those it has; null for card games.
  */
 export function spaceSections() {
   if (!isOwn()) return null;
@@ -167,6 +167,9 @@ export function spaceSections() {
           // Coins: the catalogue's sets (ČNB commemoratives, €2) against the collection (server/coins-sets.mjs).
           ...(active.kind === 'coins' ? [['c-missing', t('Chybí mi', 'Missing')]] : []),
           ['c-value', t('Hodnota', 'Value')],
+        ],
+        // At most four tabs on a phone (like Pokémon): albums and settings are behind ⋯.
+        more: [
           ['c-albums', t('Alba', 'Albums')],
           ['c-settings', t('Nastavení', 'Settings')],
         ],
@@ -193,6 +196,8 @@ export function syncSpace(q) {
   active = next;
   spaceLink.sp = next.key === 'pokemon' ? '' : next.key;
   spaceLink.headers = next.game ? { 'X-Collector-Game': next.game } : {};
+  // The picture of an empty list (ui.js empty()): Poké Ball only in Pokémon.
+  spaceLink.icon = next.key === 'pokemon' ? 'pokeball' : next.kind === 'tcg' ? 'cards' : next.kind === 'coins' ? 'coin' : 'box';
   document.documentElement.dataset.space = next.key;
   if (next.palette) document.documentElement.dataset.palette = next.palette;
   else delete document.documentElement.dataset.palette;
@@ -389,7 +394,6 @@ function closeMenu(focus = true) {
   opener?.setAttribute('aria-expanded', 'false');
   if (focus) opener?.focus();
 }
-export const menuOpen = () => !!menu;
 
 document.addEventListener('click', (ev) => {
   const open = ev.target.closest('[data-space-open]');

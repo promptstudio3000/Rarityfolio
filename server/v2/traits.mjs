@@ -78,10 +78,6 @@ export const setAliases = () =>
 /** Pokémon type, trainer kind and energy kind per card (data/card-types.json.gz). */
 export const cardTypes = () => load('types', 'card-types.json.gz', (data) => ({ types: data?.types || {}, trainer: data?.trainer || {}, energy: data?.energy || {} }));
 
-export function resetTraitCache() {
-  cache.clear();
-}
-
 /** National Pokédex 1–1025: { dex, name, gen, names?, legendary?, mythical? } */
 export const speciesList = () => load('species', 'species.json.gz', (data) => data?.species || []);
 
