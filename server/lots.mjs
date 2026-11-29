@@ -151,7 +151,7 @@ export function getLot(slugRaw, viewerId = 0) {
     slug,
   );
   if (!row) fail('lot_not_found', 404);
-  // A suspended seller's lots are offline (server/v2/safety.mjs, migration 23).
+  // A suspended seller's lots are offline (server/v2/safety.mjs, migration 22).
   if (viewerId !== row.user_id && one('SELECT 1 FROM user_suspensions WHERE user_id=?', row.user_id)) fail('lot_not_found', 404);
   if (viewerId !== row.user_id) run('UPDATE lot_shares SET views=views+1 WHERE slug=?', slug);
 

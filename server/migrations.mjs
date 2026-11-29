@@ -629,46 +629,6 @@ export const migrations = [
         );
       `);
     },
-  },  {
-    // Market safety (App Store guideline 1.2, server/v2/safety.mjs): members block each other,
-    // report users and their public content, and an admin works the queue (remove the content,
-    // suspend the user or dismiss). Side tables only; a suspension hides the user from the Market
-    // without touching users.visible, so lifting it restores everything as it was.
-    v: 23,
-    name: 'market-reports-blocks',
-    up(db) {
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS user_blocks(
-          blocker INTEGER NOT NULL REFERENCES users,
-          blocked INTEGER NOT NULL REFERENCES users,
-          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY(blocker,blocked)
-        );
-        CREATE INDEX IF NOT EXISTS user_blocks_blocked ON user_blocks(blocked);
-        CREATE TABLE IF NOT EXISTS ugc_reports(
-          id INTEGER PRIMARY KEY,
-          reporter INTEGER NOT NULL REFERENCES users,
-          subject INTEGER NOT NULL REFERENCES users,
-          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade')),
-          ref TEXT NOT NULL DEFAULT '',
-          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
-          note TEXT CHECK(note IS NULL OR length(note)<=500),
-          snapshot TEXT,
-          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
-          resolved_by INTEGER,
-          resolved TEXT,
-          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE INDEX IF NOT EXISTS ugc_reports_state ON ugc_reports(state, created);
-        CREATE INDEX IF NOT EXISTS ugc_reports_subject ON ugc_reports(subject, state);
-        CREATE TABLE IF NOT EXISTS user_suspensions(
-          user_id INTEGER PRIMARY KEY REFERENCES users,
-          reason TEXT,
-          by_user INTEGER,
-          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-      `);
-    },
   },
   {
     // Collections beyond Pokémon (design/SBIRKY-VRSTVY.md §7, server/collections.mjs): the
@@ -786,6 +746,47 @@ export const migrations = [
         );
       `);
       addUserColumn(db, 'space_order', "TEXT CHECK(space_order IS NULL OR json_valid(space_order))");
+    },
+  },
+  {
+    // Market safety (App Store guideline 1.2, server/v2/safety.mjs): members block each other,
+    // report users and their public content, and an admin works the queue (remove the content,
+    // suspend the user or dismiss). Side tables only; a suspension hides the user from the Market
+    // without touching users.visible, so lifting it restores everything as it was.
+    v: 22,
+    name: 'market-reports-blocks',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user_blocks(
+          blocker INTEGER NOT NULL REFERENCES users,
+          blocked INTEGER NOT NULL REFERENCES users,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(blocker,blocked)
+        );
+        CREATE INDEX IF NOT EXISTS user_blocks_blocked ON user_blocks(blocked);
+        CREATE TABLE IF NOT EXISTS ugc_reports(
+          id INTEGER PRIMARY KEY,
+          reporter INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade')),
+          ref TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
+          note TEXT CHECK(note IS NULL OR length(note)<=500),
+          snapshot TEXT,
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
+          resolved_by INTEGER,
+          resolved TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS ugc_reports_state ON ugc_reports(state, created);
+        CREATE INDEX IF NOT EXISTS ugc_reports_subject ON ugc_reports(subject, state);
+        CREATE TABLE IF NOT EXISTS user_suspensions(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          reason TEXT,
+          by_user INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
     },
   },
 ];

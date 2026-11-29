@@ -5,7 +5,7 @@
 // Blocking works both ways: neither side sees the other's offers, lots, matches or profile, and
 // neither can propose a trade to the other; open proposals between them are cancelled. A
 // suspended user disappears from the Market for everyone and cannot start trades. Tables come
-// from migration 23 (market-reports-blocks).
+// from migration 22 (market-reports-blocks).
 import { one, all, run, str, int, fail, transaction } from '../db.mjs';
 import { register } from './routes.mjs';
 import { deleteLot } from '../lots.mjs';
