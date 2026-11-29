@@ -1,0 +1,742 @@
+// Collections beyond Pokémon (design/SBIRKY-VRSTVY.md §1, §5, §7): the collector's own
+// collections, their template fields, albums and items. Mounted under /api/v2/ (v2/routes.mjs).
+//
+// A collection (`spaces`) has a kind (custom now; coins and stamps with F2), a name, a palette and
+// a mark. An item is one record with a quantity. Common fields are columns; fields of the
+// collection's template live in items.fields (JSON). Nothing here touches the Pokémon tables.
+// Every change is recorded in the change history (journal.mjs TABLES), so Undo works as for cards.
+import { one, all, run, str, int, fail, transaction } from './db.mjs';
+import { register } from './v2/routes.mjs';
+import { convert } from './v2/value.mjs';
+
+export const KINDS = ['custom', 'coins', 'stamps'];
+export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart'];
+export const CURRENCIES = ['CZK', 'EUR', 'USD'];
+export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool'];
+const MAX_SPACES = 50;
+const MAX_ITEMS = 20000;
+const PAGE = 60;
+
+/**
+ * Presets of a custom collection: a few typical fields on top of the common ones.
+ * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
+ */
+export const PRESETS = {
+  blank: { name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
+  pins: {
+    name: ['Odznaky', 'Pins'],
+    palette: 'ruby',
+    mark: 'award',
+    noun: { cs: ['odznak', 'odznaky', 'odznaků'], en: ['pin', 'pins'] },
+    fields: [
+      ['material', 'Materiál', 'select', null, ['kov', 'smalt', 'plast', 'látka', 'jiný']],
+      ['fastening', 'Uchycení', 'select', null, ['špendlík', 'šroubek', 'magnet', 'jiné']],
+      ['size', 'Velikost', 'number', 'mm'],
+      ['theme', 'Téma', 'text'],
+    ],
+  },
+  postcards: {
+    name: ['Pohlednice', 'Postcards'],
+    palette: 'post',
+    mark: 'image',
+    noun: { cs: ['pohlednice', 'pohlednice', 'pohlednic'], en: ['postcard', 'postcards'] },
+    fields: [
+      ['place', 'Místo', 'text'],
+      ['publisher', 'Vydavatel', 'text'],
+      ['sent', 'Prošlá poštou', 'bool'],
+      ['postmark', 'Razítko', 'text'],
+    ],
+  },
+  figures: {
+    name: ['Figurky', 'Figures'],
+    palette: 'coral',
+    mark: 'star',
+    noun: { cs: ['figurka', 'figurky', 'figurek'], en: ['figure', 'figures'] },
+    fields: [
+      ['series', 'Série', 'text'],
+      ['maker', 'Výrobce', 'text'],
+      ['height', 'Výška', 'number', 'cm'],
+      ['boxed', 'V krabici', 'bool'],
+    ],
+  },
+  coasters: {
+    name: ['Pivní tácky', 'Beer coasters'],
+    palette: 'sand',
+    mark: 'tag',
+    noun: { cs: ['tácek', 'tácky', 'tácků'], en: ['coaster', 'coasters'] },
+    fields: [
+      ['brewery', 'Pivovar', 'text'],
+      ['shape', 'Tvar', 'select', null, ['kulatý', 'čtvercový', 'jiný']],
+      ['sides', 'Potisk', 'select', null, ['jednostranný', 'oboustranný']],
+    ],
+  },
+  sports: {
+    name: ['Sportovní karty', 'Sports cards'],
+    palette: 'night',
+    mark: 'cards',
+    noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+    fields: [
+      ['sport', 'Sport', 'select', null, ['fotbal', 'hokej', 'basketbal', 'baseball', 'F1', 'jiný']],
+      ['player', 'Hráč', 'text'],
+      ['team', 'Tým', 'text'],
+      ['set', 'Sada / série', 'text'],
+      ['number', 'Číslo karty', 'text'],
+      ['parallel', 'Paralela / číslování', 'text'],
+      ['autograph', 'Podpis', 'bool'],
+      ['relic', 'Kus dresu', 'bool'],
+    ],
+  },
+  stickers: {
+    name: ['Samolepky do alba', 'Album stickers'],
+    palette: 'forest',
+    mark: 'pack',
+    noun: { cs: ['samolepka', 'samolepky', 'samolepek'], en: ['sticker', 'stickers'] },
+    fields: [
+      ['album', 'Album', 'text'],
+      ['number', 'Číslo', 'text'],
+      ['special', 'Speciální (lesklá, legenda…)', 'bool'],
+    ],
+  },
+};
+
+/* ---------------- Validation helpers ---------------- */
+const id = (v) => int(Number(v), 1, Number.MAX_SAFE_INTEGER);
+const opt = (v, max = 250) => (v == null || v === '' ? null : str(String(v), max));
+const num = (v, min = -1e12, max = 1e12) => {
+  if (v == null || v === '') return null;
+  const n = Number(String(v).replace(',', '.'));
+  if (!Number.isFinite(n) || n < min || n > max) fail('invalid_number');
+  return n;
+};
+const year = (v) => (v == null || v === '' ? null : int(Number(v), -3000, 2100));
+const pick = (v, list) => (v == null || v === '' ? null : list.includes(v) ? v : fail('invalid_choice'));
+const day = (v) => (v == null || v === '' ? null : /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fail('invalid_date'));
+
+function nounOf(b) {
+  if (b.noun == null || b.noun === '') return null;
+  const n = typeof b.noun === 'string' ? JSON.parse(b.noun) : b.noun;
+  const cs = Array.isArray(n.cs) ? n.cs.slice(0, 3).map((w) => str(String(w), 30)) : null;
+  const en = Array.isArray(n.en) ? n.en.slice(0, 2).map((w) => str(String(w), 30)) : null;
+  if (!cs || cs.length !== 3) fail('invalid_noun');
+  return JSON.stringify({ cs, en: en?.length === 2 ? en : null });
+}
+
+/* ---------------- Collections ---------------- */
+export function ownSpace(u, sp) {
+  const s = one('SELECT * FROM spaces WHERE id=? AND user_id=?', id(sp), u);
+  if (!s) fail('collection_not_found', 404);
+  return s;
+}
+const fieldsOf = (spaceId, retired = false) =>
+  all(
+    `SELECT key,label,type,unit,options,position,retired FROM space_fields WHERE space_id=?${retired ? '' : ' AND retired IS NULL'} ORDER BY position,key`,
+    spaceId,
+  ).map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null }));
+
+function summary(u, s) {
+  const c = one(
+    `SELECT coalesce(sum(CASE WHEN state='owned' THEN qty END),0) pieces,
+       count(CASE WHEN state='owned' THEN 1 END) owned,
+       count(CASE WHEN state='wanted' THEN 1 END) wanted
+     FROM items WHERE space_id=? AND user_id=? AND removed IS NULL`,
+    s.id,
+    u,
+  );
+  return {
+    id: s.id,
+    key: String(s.id),
+    kind: s.kind,
+    name: s.name,
+    palette: s.palette,
+    mark: s.mark,
+    noun: s.noun ? JSON.parse(s.noun) : null,
+    preset: s.preset,
+    position: s.position,
+    archived: s.archived,
+    ...c,
+  };
+}
+
+export function listSpaces(u, { archived = false } = {}) {
+  const rows = all(
+    `SELECT * FROM spaces WHERE user_id=?${archived ? '' : ' AND archived IS NULL'} ORDER BY position,id`,
+    u,
+  );
+  const order = one('SELECT space_order FROM users WHERE id=?', u)?.space_order;
+  return { spaces: rows.map((s) => summary(u, s)), order: order ? JSON.parse(order) : null };
+}
+
+export function saveSpace(u, b) {
+  return transaction(() => {
+    const name = str(String(b.name ?? ''), 40);
+    const palette = pick(b.palette, PALETTES) || 'indigo';
+    const mark = pick(b.mark, MARKS) || 'box';
+    if (b.id) {
+      const s = ownSpace(u, b.id);
+      run(
+        'UPDATE spaces SET name=?,palette=?,mark=?,noun=coalesce(?,noun) WHERE id=?',
+        name,
+        palette,
+        mark,
+        b.noun !== undefined ? nounOf(b) : null,
+        s.id,
+      );
+      return summary(u, ownSpace(u, s.id));
+    }
+    const kind = pick(b.kind, KINDS) || 'custom';
+    const preset = b.preset ? (PRESETS[b.preset] ? b.preset : fail('invalid_choice')) : 'blank';
+    if (one('SELECT count(*) n FROM spaces WHERE user_id=? AND archived IS NULL', u).n >= MAX_SPACES)
+      fail('too_many_collections', 409);
+    const p = PRESETS[preset];
+    const noun = b.noun !== undefined && b.noun !== '' ? nounOf(b) : p.noun ? JSON.stringify(p.noun) : null;
+    const position = (one('SELECT max(position) m FROM spaces WHERE user_id=?', u).m ?? -1) + 1;
+    const sid = Number(
+      run(
+        'INSERT INTO spaces(user_id,kind,name,palette,mark,noun,preset,position) VALUES(?,?,?,?,?,?,?,?)',
+        u,
+        kind,
+        name,
+        palette,
+        mark,
+        noun,
+        preset,
+        position,
+      ).lastInsertRowid,
+    );
+    p.fields.forEach(([key, label, type, unit, options], i) =>
+      run(
+        'INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(?,?,?,?,?,?,?)',
+        sid,
+        key,
+        label,
+        type,
+        unit || null,
+        options ? JSON.stringify(options) : null,
+        i,
+      ),
+    );
+    return summary(u, ownSpace(u, sid));
+  });
+}
+
+/** Hide keeps everything (archived); delete removes the collection with its items for good. */
+export function removeSpace(u, b) {
+  const s = ownSpace(u, b.id);
+  if (b.mode === 'hide') {
+    run('UPDATE spaces SET archived=CURRENT_TIMESTAMP WHERE id=?', s.id);
+    return { ok: true, archived: true };
+  }
+  if (b.mode === 'restore') {
+    run('UPDATE spaces SET archived=NULL WHERE id=?', s.id);
+    return { ok: true };
+  }
+  if (b.confirm !== s.name) fail('confirm_name');
+  transaction(() => {
+    run('DELETE FROM item_tags WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
+    run('DELETE FROM item_photos WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
+    run('DELETE FROM items WHERE space_id=?', s.id);
+    run('DELETE FROM space_albums WHERE space_id=?', s.id);
+    run('DELETE FROM space_fields WHERE space_id=?', s.id);
+    run('DELETE FROM space_snapshots WHERE space_id=?', s.id);
+    run('DELETE FROM spaces WHERE id=?', s.id);
+  });
+  return { ok: true, deleted: true };
+}
+
+/** The order of all collections in the switcher, built-in ones included ('pokemon', 'mtg', '12'). */
+export function saveOrder(u, b) {
+  const list = (Array.isArray(b.order) ? b.order : []).slice(0, 100).map((k) => str(String(k), 20));
+  const hidden = (Array.isArray(b.hidden) ? b.hidden : []).slice(0, 100).map((k) => str(String(k), 20));
+  const own = new Set(all('SELECT id FROM spaces WHERE user_id=?', u).map((r) => String(r.id)));
+  const ok = (k) => /^[a-z]+$/.test(k) || own.has(k);
+  const value = { order: [...new Set(list.filter(ok))], hidden: [...new Set(hidden.filter(ok))] };
+  run('UPDATE users SET space_order=? WHERE id=?', JSON.stringify(value), u);
+  list
+    .filter((k) => own.has(k))
+    .forEach((k, i) => run('UPDATE spaces SET position=? WHERE id=? AND user_id=?', i, Number(k), u));
+  return value;
+}
+
+/* ---------------- Template fields ---------------- */
+const slug = (label) =>
+  label
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+|_+$/g, '')
+    .slice(0, 30) || 'pole';
+
+/**
+ * Adds or changes one field. The label and the options can change; the type of a field that
+ * holds data cannot (a new field takes its place and the old one is retired, the data stays).
+ */
+export function saveField(u, b) {
+  const s = ownSpace(u, b.space);
+  const label = str(String(b.label ?? ''), 40);
+  const type = pick(b.type, FIELD_TYPES) || 'text';
+  const unit = opt(b.unit, 12);
+  let options = null;
+  if (type === 'select') {
+    const raw = Array.isArray(b.options) ? b.options : String(b.options || '').split(/[\n,]/);
+    options = [...new Set(raw.map((o) => String(o).trim()).filter(Boolean))].slice(0, 50).map((o) => str(o, 60));
+    if (!options.length) fail('options_required');
+  }
+  return transaction(() => {
+    if (b.key) {
+      const f = one('SELECT * FROM space_fields WHERE space_id=? AND key=?', s.id, str(b.key, 40));
+      if (!f) fail('field_not_found', 404);
+      if (f.type !== type) {
+        const used = one(
+          `SELECT count(*) n FROM items WHERE space_id=? AND json_extract(fields,'$.' || ?) IS NOT NULL`,
+          s.id,
+          f.key,
+        ).n;
+        if (used) fail('field_type_locked', 409);
+      }
+      run(
+        'UPDATE space_fields SET label=?,type=?,unit=?,options=? WHERE space_id=? AND key=?',
+        label,
+        type,
+        unit,
+        options ? JSON.stringify(options) : null,
+        s.id,
+        f.key,
+      );
+      return { fields: fieldsOf(s.id) };
+    }
+    const taken = new Set(all('SELECT key FROM space_fields WHERE space_id=?', s.id).map((r) => r.key));
+    // Offer the similar existing field instead of a second "Rok" (design §5).
+    const same = fieldsOf(s.id).find((f) => slug(f.label) === slug(label));
+    if (same && !b.force) fail('field_exists', 409);
+    if (taken.size >= 40) fail('too_many_fields', 409);
+    let key = slug(label);
+    for (let i = 2; taken.has(key) || COMMON.has(key); i++) key = slug(label).slice(0, 26) + '_' + i;
+    const position = (one('SELECT max(position) m FROM space_fields WHERE space_id=?', s.id).m ?? -1) + 1;
+    run(
+      'INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(?,?,?,?,?,?,?)',
+      s.id,
+      key,
+      label,
+      type,
+      unit,
+      options ? JSON.stringify(options) : null,
+      position,
+    );
+    return { key, fields: fieldsOf(s.id) };
+  });
+}
+export function retireField(u, b) {
+  const s = ownSpace(u, b.space);
+  run(
+    'UPDATE space_fields SET retired=CASE WHEN ? THEN NULL ELSE CURRENT_TIMESTAMP END WHERE space_id=? AND key=?',
+    b.restore ? 1 : 0,
+    s.id,
+    str(String(b.key), 40),
+  );
+  return { fields: fieldsOf(s.id, true) };
+}
+
+/* ---------------- Albums ---------------- */
+const albumsOf = (u, spaceId) =>
+  all(
+    `SELECT a.id,a.name,a.position,
+       (SELECT count(*) FROM items i WHERE i.album_id=a.id AND i.removed IS NULL AND i.user_id=?) items
+     FROM space_albums a WHERE a.space_id=? ORDER BY a.position,a.name`,
+    u,
+    spaceId,
+  );
+export function saveAlbum(u, b) {
+  const s = ownSpace(u, b.space);
+  const name = str(String(b.name ?? ''), 60);
+  if (b.id) {
+    const a = one('SELECT id FROM space_albums WHERE id=? AND space_id=?', id(b.id), s.id) || fail('album_not_found', 404);
+    if (one('SELECT 1 FROM space_albums WHERE space_id=? AND name=? AND id<>?', s.id, name, a.id)) fail('album_exists', 409);
+    run('UPDATE space_albums SET name=? WHERE id=?', name, a.id);
+  } else {
+    if (one('SELECT 1 FROM space_albums WHERE space_id=? AND name=?', s.id, name)) fail('album_exists', 409);
+    const position = (one('SELECT max(position) m FROM space_albums WHERE space_id=?', s.id).m ?? -1) + 1;
+    run('INSERT INTO space_albums(space_id,name,position) VALUES(?,?,?)', s.id, name, position);
+  }
+  return { albums: albumsOf(u, s.id) };
+}
+export function removeAlbum(u, b) {
+  const s = ownSpace(u, b.space);
+  const a = one('SELECT id FROM space_albums WHERE id=? AND space_id=?', id(b.id), s.id) || fail('album_not_found', 404);
+  // The items stay, only without an album.
+  transaction(() => {
+    run('UPDATE items SET album_id=NULL WHERE album_id=? AND user_id=?', a.id, u);
+    run('DELETE FROM space_albums WHERE id=?', a.id);
+  });
+  return { albums: albumsOf(u, s.id) };
+}
+
+/* ---------------- Items ---------------- */
+const COMMON = new Set([
+  'title', 'qty', 'state', 'album', 'year_from', 'year_to', 'country', 'condition', 'face_value', 'face_unit',
+  'est_amount', 'est_currency', 'est_source', 'est_date', 'paid_amount', 'paid_currency', 'acquired', 'origin',
+  'location', 'note', 'tags', 'ident',
+]);
+
+function templateValues(s, input, before = {}) {
+  const out = { ...before };
+  for (const f of fieldsOf(s.id)) {
+    const v = input['f_' + f.key] ?? input.fields?.[f.key];
+    if (v === undefined) continue;
+    if (v === '' || v == null) {
+      delete out[f.key];
+      continue;
+    }
+    if (f.type === 'number') out[f.key] = num(v);
+    else if (f.type === 'bool') out[f.key] = v === true || v === 'on' || v === '1' || v === 'true';
+    else if (f.type === 'date') out[f.key] = day(v);
+    else if (f.type === 'select') out[f.key] = f.options.includes(v) ? v : fail('invalid_choice');
+    else out[f.key] = str(String(v), 500);
+  }
+  return out;
+}
+function tagsOf(v) {
+  if (v == null) return null;
+  const raw = Array.isArray(v) ? v : String(v).split(',');
+  return [...new Set(raw.map((x) => String(x).trim().toLowerCase()).filter(Boolean))].slice(0, 20).map((x) => str(x, 40));
+}
+const itemRow = (u, iid) => one('SELECT * FROM items WHERE id=? AND user_id=? AND removed IS NULL', id(iid), u);
+export function ownItem(u, iid) {
+  return itemRow(u, iid) || fail('item_not_found', 404);
+}
+
+/** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
+export function saveItem(u, b) {
+  const before = b.id ? ownItem(u, b.id) : null;
+  const s = ownSpace(u, before ? before.space_id : b.space);
+  if (!before && one('SELECT count(*) n FROM items WHERE user_id=? AND removed IS NULL', u).n >= MAX_ITEMS)
+    fail('too_many_items', 409);
+  const has = (k) => Object.hasOwn(b, k);
+  const v = (k, parse, fallback) => (has(k) ? parse(b[k]) : before ? before[k] : fallback);
+  const estAmount = v('est_amount', (x) => num(x, 0), null);
+  const paidAmount = v('paid_amount', (x) => num(x, 0), null);
+  const row = {
+    title: has('title') || !before ? str(String(b.title ?? ''), 200) : before.title,
+    qty: has('qty') ? int(Number(b.qty || 1), 1, 999999) : before?.qty ?? 1,
+    state: v('state', (x) => pick(x, ['owned', 'wanted']) || 'owned', 'owned'),
+    album_id: has('album')
+      ? b.album
+        ? (one('SELECT id FROM space_albums WHERE id=? AND space_id=?', id(b.album), s.id) || fail('album_not_found', 404)).id
+        : null
+      : before?.album_id ?? null,
+    year_from: v('year_from', year, null),
+    year_to: v('year_to', year, null),
+    country: v('country', (x) => opt(x, 60), null),
+    condition: v('condition', (x) => opt(x, 40), null),
+    face_value: v('face_value', (x) => num(x, 0), null),
+    face_unit: v('face_unit', (x) => opt(x, 12), null),
+    est_amount: estAmount,
+    est_currency: estAmount == null ? null : v('est_currency', (x) => pick(x, CURRENCIES), null) || 'CZK',
+    est_source: estAmount == null ? null : v('est_source', (x) => opt(x, 120), null),
+    est_date: estAmount == null ? null : v('est_date', day, null),
+    paid_amount: paidAmount,
+    paid_currency: paidAmount == null ? null : v('paid_currency', (x) => pick(x, CURRENCIES), null) || 'CZK',
+    acquired: v('acquired', day, null),
+    origin: v('origin', (x) => pick(x, ORIGINS), null),
+    location: v('location', (x) => opt(x, 120), null),
+    note: v('note', (x) => opt(x, 4000), null),
+    ident: v('ident', (x) => pick(x, ['unknown', 'identified', 'verified']), 'unknown'),
+  };
+  if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
+  // "Určeno" once country and year are filled, unless the collector chose otherwise.
+  if (!has('ident') && row.ident === 'unknown' && row.country && row.year_from != null) row.ident = 'identified';
+  const fields = JSON.stringify(templateValues(s, b, before ? JSON.parse(before.fields) : {}));
+  const tags = tagsOf(b.tags);
+  const cols = Object.keys(row);
+  return transaction(() => {
+    let iid;
+    if (before) {
+      run(
+        `UPDATE items SET ${cols.map((c) => c + '=?').join(',')},fields=?,updated=CURRENT_TIMESTAMP WHERE id=?`,
+        ...cols.map((c) => row[c]),
+        fields,
+        before.id,
+      );
+      iid = before.id;
+    } else {
+      iid = Number(
+        run(
+          `INSERT INTO items(user_id,space_id,${cols.join(',')},fields) VALUES(?,?,${cols.map(() => '?').join(',')},?)`,
+          u,
+          s.id,
+          ...cols.map((c) => row[c]),
+          fields,
+        ).lastInsertRowid,
+      );
+    }
+    if (tags) {
+      run('DELETE FROM item_tags WHERE item_id=?', iid);
+      for (const tag of tags) run('INSERT INTO item_tags(item_id,tag) VALUES(?,?)', iid, tag);
+    }
+    return itemView(u, iid);
+  });
+}
+
+export function itemView(u, iid) {
+  const i = ownItem(u, iid);
+  return {
+    ...i,
+    fields: JSON.parse(i.fields),
+    ai_fields: JSON.parse(i.ai_fields),
+    tags: all('SELECT tag FROM item_tags WHERE item_id=? ORDER BY tag', i.id).map((r) => r.tag),
+    album: i.album_id ? one('SELECT name FROM space_albums WHERE id=?', i.album_id)?.name : null,
+    photos: all('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? ORDER BY position,id', i.id),
+  };
+}
+
+export function removeItem(u, b) {
+  const i = ownItem(u, b.id);
+  run('UPDATE items SET removed=CURRENT_TIMESTAMP WHERE id=?', i.id);
+  return { ok: true, space: i.space_id };
+}
+/** Splits n pieces off into a new item with the same data (its own photos or condition follow). */
+export function splitItem(u, b) {
+  const i = ownItem(u, b.id);
+  const n = int(Number(b.qty || 1), 1, i.qty - 1 || fail('nothing_to_split'));
+  return transaction(() => {
+    run('UPDATE items SET qty=qty-?,updated=CURRENT_TIMESTAMP WHERE id=?', n, i.id);
+    const cols = all('PRAGMA table_info(items)')
+      .map((c) => c.name)
+      .filter((c) => !['id', 'qty', 'created', 'updated'].includes(c));
+    const nid = Number(
+      run(`INSERT INTO items(${cols.join(',')},qty) SELECT ${cols.join(',')},? FROM items WHERE id=?`, n, i.id).lastInsertRowid,
+    );
+    run('INSERT INTO item_tags(item_id,tag) SELECT ?,tag FROM item_tags WHERE item_id=?', nid, i.id);
+    return { from: itemView(u, i.id), item: itemView(u, nid) };
+  });
+}
+
+const SORTS = {
+  new: 'i.created DESC,i.id DESC',
+  title: 'i.title COLLATE NOCASE,i.id',
+  year: 'i.year_from IS NULL,i.year_from,i.title COLLATE NOCASE',
+  value: 'i.est_amount IS NULL,i.est_amount*i.qty DESC,i.id DESC',
+};
+
+/** GET v2/items?sp=&q=&state=&album=&tag=&country=&ident=&sort=&page= */
+export function listItems(u, q) {
+  const s = ownSpace(u, q.sp);
+  const where = ['i.user_id=?', 'i.space_id=?', 'i.removed IS NULL'],
+    args = [u, s.id];
+  where.push('i.state=?');
+  args.push(q.state === 'wanted' ? 'wanted' : 'owned');
+  if (q.album === 'none') where.push('i.album_id IS NULL');
+  else if (q.album) (where.push('i.album_id=?'), args.push(id(q.album)));
+  if (q.tag) (where.push('EXISTS(SELECT 1 FROM item_tags t WHERE t.item_id=i.id AND t.tag=?)'), args.push(str(q.tag, 40)));
+  if (q.country) (where.push('i.country=?'), args.push(str(q.country, 60)));
+  if (q.ident) (where.push('i.ident=?'), args.push(pick(q.ident, ['unknown', 'identified', 'verified'])));
+  if (q.unpriced) where.push('i.est_amount IS NULL');
+  if (q.q) {
+    // Plain text: LIKE wildcards in the query are escaped (same rule as the card search).
+    const like = '%' + String(q.q).slice(0, 80).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    where.push(
+      `(i.title LIKE ? ESCAPE '\\' OR i.note LIKE ? ESCAPE '\\' OR i.country LIKE ? ESCAPE '\\' OR i.location LIKE ? ESCAPE '\\'
+        OR i.fields LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM item_tags t WHERE t.item_id=i.id AND t.tag LIKE ? ESCAPE '\\'))`,
+    );
+    args.push(like, like, like, like, like, like);
+  }
+  // Template fields of type select / bool filter as f_<key>=value.
+  for (const f of fieldsOf(s.id)) {
+    const val = q['f_' + f.key];
+    if (val == null || val === '' || !['select', 'bool'].includes(f.type)) continue;
+    where.push(`json_extract(i.fields,'$.' || ?) = ?`);
+    args.push(f.key, f.type === 'bool' ? (val === '1' || val === 'true' ? 1 : 0) : str(val, 60));
+  }
+  const page = Math.max(1, Math.min(10000, Number(q.page) || 1));
+  const total = one(`SELECT count(*) n FROM items i WHERE ${where.join(' AND ')}`, ...args).n;
+  const rows = all(
+    `SELECT i.id,i.title,i.qty,i.state,i.year_from,i.year_to,i.country,i.condition,i.est_amount,i.est_currency,
+       i.face_value,i.face_unit,i.ident,i.album_id,i.location,
+       (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.role<>'front',p.position,p.id LIMIT 1) photo
+     FROM items i WHERE ${where.join(' AND ')} ORDER BY ${SORTS[q.sort] || SORTS.new} LIMIT ? OFFSET ?`,
+    ...args,
+    PAGE,
+    (page - 1) * PAGE,
+  );
+  return { space: summary(u, s), items: rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE)) };
+}
+
+/** Everything the screens of one collection need besides its items: template, albums, filters. */
+export function spaceDetail(u, sp) {
+  const s = ownSpace(u, sp);
+  return {
+    space: summary(u, s),
+    fields: fieldsOf(s.id),
+    retired: fieldsOf(s.id, true).filter((f) => f.retired),
+    albums: albumsOf(u, s.id),
+    tags: all(
+      `SELECT t.tag,count(*) n FROM item_tags t JOIN items i ON i.id=t.item_id
+       WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL GROUP BY t.tag ORDER BY n DESC,t.tag LIMIT 50`,
+      s.id,
+      u,
+    ),
+    countries: all(
+      `SELECT country,count(*) n FROM items WHERE space_id=? AND user_id=? AND removed IS NULL AND country IS NOT NULL
+       GROUP BY country ORDER BY n DESC LIMIT 50`,
+      s.id,
+      u,
+    ),
+  };
+}
+
+/**
+ * Value of a collection: estimates × pieces converted to the shown currency. An item without an
+ * estimate does not count as zero; "priced 34 of 120" says how many are valued.
+ */
+export function spaceValue(u, sp, currency = 'CZK') {
+  const s = ownSpace(u, sp);
+  const cur = CURRENCIES.includes(currency) ? currency : 'CZK';
+  const rows = all(
+    `SELECT id,title,qty,est_amount,est_currency,paid_amount,paid_currency,album_id FROM items
+     WHERE space_id=? AND user_id=? AND removed IS NULL AND state='owned'`,
+    s.id,
+    u,
+  );
+  let amount = 0,
+    paid = 0,
+    priced = 0,
+    unconverted = 0;
+  const top = [];
+  for (const r of rows) {
+    if (r.paid_amount != null) paid += (convert(r.paid_amount, r.paid_currency, cur) ?? 0) * r.qty;
+    if (r.est_amount == null) continue;
+    const one_ = convert(r.est_amount, r.est_currency, cur);
+    if (one_ == null) {
+      unconverted++;
+      continue;
+    }
+    priced++;
+    amount += one_ * r.qty;
+    top.push({ id: r.id, title: r.title, qty: r.qty, amount: Math.round(one_ * r.qty * 100) / 100 });
+  }
+  top.sort((a, b) => b.amount - a.amount);
+  const round = (n) => Math.round(n * 100) / 100;
+  const history = all('SELECT day,amount,currency,priced,items FROM space_snapshots WHERE space_id=? ORDER BY day', s.id);
+  return { space: summary(u, s), currency: cur, amount: round(amount), paid: round(paid), priced, items: rows.length, unconverted, top: top.slice(0, 10), history };
+}
+
+/** One value snapshot per collection and day (called with the daily portfolio snapshot). */
+export function snapshotSpaces(dayIso = new Date().toISOString().slice(0, 10)) {
+  for (const s of all('SELECT id,user_id FROM spaces WHERE archived IS NULL')) {
+    const v = spaceValue(s.user_id, s.id, 'CZK');
+    run(
+      `INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,?,?,?,?,?)
+       ON CONFLICT(space_id,day) DO UPDATE SET amount=excluded.amount,priced=excluded.priced,items=excluded.items`,
+      s.id,
+      dayIso,
+      v.amount,
+      'CZK',
+      v.priced,
+      v.items,
+    );
+  }
+}
+
+/** Overview of a collection: totals, newest items, by album / tag / country / period. */
+export function spaceOverview(u, sp) {
+  const s = ownSpace(u, sp);
+  const base = 'FROM items WHERE space_id=? AND user_id=? AND removed IS NULL';
+  const value = spaceValue(u, s.id);
+  return {
+    space: summary(u, s),
+    value: { amount: value.amount, currency: value.currency, priced: value.priced, items: value.items },
+    unidentified: one(`SELECT count(*) n ${base} AND state='owned' AND ident='unknown'`, s.id, u).n,
+    newest: all(
+      `SELECT i.id,i.title,i.qty,i.year_from,i.country,i.est_amount,i.est_currency,
+         (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.role<>'front',p.position,p.id LIMIT 1) photo
+       FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' ORDER BY i.created DESC,i.id DESC LIMIT 8`,
+      s.id,
+      u,
+    ),
+    albums: albumsOf(u, s.id),
+    countries: all(`SELECT country,count(*) n ${base} AND state='owned' AND country IS NOT NULL GROUP BY country ORDER BY n DESC LIMIT 8`, s.id, u),
+    decades: all(
+      `SELECT (year_from/10)*10 decade,count(*) n ${base} AND state='owned' AND year_from IS NOT NULL GROUP BY decade ORDER BY decade`,
+      s.id,
+      u,
+    ),
+  };
+}
+
+/* ---------------- CSV export ---------------- */
+const csvCell = (v) => {
+  if (v == null) return '';
+  let s = typeof v === 'boolean' ? (v ? 'ano' : 'ne') : String(v);
+  // Formula injection: a cell starting with = + - @ is read as text by spreadsheets.
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+export function exportCsv(u, sp) {
+  const s = ownSpace(u, sp);
+  const fields = fieldsOf(s.id, true);
+  const head = [
+    'id', 'stav', 'název', 'počet', 'rok od', 'rok do', 'země', 'kondice', 'nominál', 'jednotka', 'odhad', 'měna odhadu',
+    'zdroj odhadu', 'datum odhadu', 'cena pořízení', 'měna pořízení', 'pořízeno', 'odkud', 'album', 'umístění', 'štítky',
+    'určení', 'poznámka', ...fields.map((f) => f.label + (f.unit ? ' (' + f.unit + ')' : '')),
+  ];
+  const rows = all(
+    `SELECT i.*,a.name album_name,(SELECT group_concat(tag,', ') FROM item_tags t WHERE t.item_id=i.id) tag_list
+     FROM items i LEFT JOIN space_albums a ON a.id=i.album_id
+     WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL ORDER BY i.id`,
+    s.id,
+    u,
+  );
+  const lines = [head.map(csvCell).join(',')];
+  for (const r of rows) {
+    const f = JSON.parse(r.fields);
+    lines.push(
+      [
+        r.id, r.state === 'wanted' ? 'hledám' : 'vlastním', r.title, r.qty, r.year_from, r.year_to, r.country, r.condition,
+        r.face_value, r.face_unit, r.est_amount, r.est_currency, r.est_source, r.est_date, r.paid_amount, r.paid_currency,
+        r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note, ...fields.map((x) => f[x.key]),
+      ]
+        .map(csvCell)
+        .join(','),
+    );
+  }
+  return { name: s.name, csv: '﻿' + lines.join('\r\n') + '\r\n' };
+}
+
+/* ---------------- Routes ---------------- */
+register({
+  'GET collections': { auth: 'user', fn: ({ u, q }) => ({ ...listSpaces(u, { archived: q.archived === '1' }), presets: presetList() }) },
+  'POST collections': { auth: 'user', fn: ({ u, b }) => saveSpace(u, b) },
+  'POST collections/remove': { auth: 'user', fn: ({ u, b }) => removeSpace(u, b) },
+  'POST collections/order': { auth: 'user', fn: ({ u, b }) => saveOrder(u, b) },
+  'GET collection': { auth: 'user', fn: ({ u, q }) => spaceDetail(u, q.sp) },
+  'GET collection/overview': { auth: 'user', fn: ({ u, q }) => spaceOverview(u, q.sp) },
+  'GET collection/value': { auth: 'user', fn: ({ u, q }) => spaceValue(u, q.sp, q.currency) },
+  'POST collection/field': { auth: 'user', fn: ({ u, b }) => saveField(u, b) },
+  'POST collection/field-retire': { auth: 'user', fn: ({ u, b }) => retireField(u, b) },
+  'POST collection/album': { auth: 'user', fn: ({ u, b }) => saveAlbum(u, b) },
+  'POST collection/album-remove': { auth: 'user', fn: ({ u, b }) => removeAlbum(u, b) },
+  'GET items': { auth: 'user', fn: ({ u, q }) => listItems(u, q) },
+  'GET item': { auth: 'user', fn: ({ u, q }) => itemView(u, q.id) },
+  'POST items': { auth: 'user', fn: ({ u, b }) => saveItem(u, b) },
+  'POST items/remove': { auth: 'user', fn: ({ u, b }) => removeItem(u, b) },
+  'POST items/split': { auth: 'user', fn: ({ u, b }) => splitItem(u, b) },
+  'GET collection/export': {
+    auth: 'user',
+    fn: ({ u, q, res }) => {
+      const { name, csv } = exportCsv(u, q.sp);
+      const file = (name.normalize('NFD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'sbirka') + '.csv';
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${file}"`,
+        'Cache-Control': 'no-store',
+      });
+      res.end(csv);
+    },
+  },
+});
+
+function presetList() {
+  return Object.entries(PRESETS).map(([key, p]) => ({ key, name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]) }));
+}

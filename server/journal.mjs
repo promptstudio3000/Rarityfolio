@@ -45,6 +45,21 @@ const TABLES = {
   external_allocations: { key: ['user_id', 'request_key'] },
   source_album_cards: { key: ['user_id', 'source_card', 'source_variant', 'source_lang'] },
   import_source_items: { key: ['user_id', 'source', 'source_key'] },
+  // Collections beyond Pokémon (server/collections.mjs, migration 21).
+  spaces: { key: ['id'] },
+  space_fields: {
+    key: ['space_id', 'key'],
+    owner: (p) => `coalesce((SELECT user_id FROM spaces WHERE id=${p}.space_id),journal_actor())`,
+  },
+  space_albums: {
+    key: ['id'],
+    owner: (p) => `coalesce((SELECT user_id FROM spaces WHERE id=${p}.space_id),journal_actor())`,
+  },
+  items: { key: ['id'] },
+  item_tags: {
+    key: ['item_id', 'tag'],
+    owner: (p) => `coalesce((SELECT user_id FROM items WHERE id=${p}.item_id),journal_actor())`,
+  },
 };
 // Restored first: the holdings triggers (copies_trim, copies_drop) then find the copies already in
 // their earlier state and change nothing.
