@@ -1,9 +1,12 @@
 // P8 · many-for-many trades: proposals, two-way matching, the trade composer, handover
 // confirmation by both sides, reviews, trading region, binder showcase and a counterfeit guide.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close } from './ui.js';
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
+// Report / block (App Store 1.2): the ⋯ menu; v2.js wires the re-exported actions with this module.
+import { safetyMenu, safetyError } from './v2-safety.js';
+export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
 const go = (name, q) => {
@@ -57,7 +60,8 @@ const errors = {
   tx_failed: ['Transakce na NEAR Testnetu skončila chybou.', 'Transaction failed on NEAR Testnet.'],
   near_rpc_unavailable: ['NEAR Testnet RPC je dočasně nedostupný, zkus to za chvilku.', 'NEAR Testnet RPC is temporarily unavailable; try again shortly.'],
 };
-const say = (err) => (errors[err?.message] ? t(...errors[err.message]) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : ''));
+const say = (err) =>
+  errors[err?.message] ? t(...errors[err.message]) : ['blocked', 'account_suspended'].includes(err?.message) ? safetyError(err) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : '');
 function trustChips(p) {
   if (!p) return '';
   return (
@@ -102,51 +106,72 @@ function memberGate() {
   );
 }
 
-/* ---------- Trades overview ---------- */
-// The one Trades page: many-for-many proposals and matches, plus own listings, public
-// collectors and older one-for-one proposals from features.js (routes #trade and #v2-trades).
-export async function tradesView(q) {
-  // The marketplace (offers) opens first: it is the Market tab of the phone's bottom bar.
-  const tab = ['proposals', 'matches', 'mine', 'people', 'settings'].includes(q.tab) ? q.tab : 'offers';
-  const head = pageHead({
-    title: t('Market', 'Market'),
-    hint: ['trades', t('Nabídni karty za karty, rozdíl dorovná doplatek. Karty se přesunou, až předání oba potvrdíte.', 'Offer cards for cards and settle the difference in cash. Cards move once you both confirm the handover.')],
-    actions: anchor('v2-fakes', {}, icon('eye', 18) + '<span>' + t('Padělky a bezpečí', 'Fakes & safety') + '</span>', 'btn btn-secondary'),
+/* ---------- Market: Nabídky and Výměny ---------- */
+// Market has four tabs in the section bar (app.js navSections): Nabídky (#trade), Výměny
+// (#v2-trades), Hlídám (#wishlist) and Obchody (#v2-shops). Nabídky and Výměny each have one
+// small segment inside; where you trade and the counterfeit guide are icons in the header.
+const OFFER_TABS = ['offers', 'mine', 'people', 'settings'];
+const TRADE_TABS = ['proposals', 'matches'];
+/** The Market header: the title and two icons, the counterfeit guide and where you trade. */
+function marketHead(me) {
+  const city = me ? levelName(me, me.city ? 'city' : me.area ? 'area' : 'country', state.lang) : '';
+  return pageHead({
+    title: 'Market',
+    actions:
+      // Where you trade: the city as a chip once set, otherwise a pin icon (the scope bar has no
+      // second "set where you trade" button).
+      anchor('trade', { tab: 'settings' }, icon('map', 18) + (city ? '<span>' + e(city) + '</span>' : ''), (city ? 'btn btn-sm btn-secondary' : 'icon-btn outlined') + ' v2-mkt-place', 'aria-label="' + e(t('Kde měníš', 'Where you trade') + (city ? ': ' + city : '')) + '"') +
+      anchor('v2-fakes', {}, icon('shield', 20), 'icon-btn outlined', 'aria-label="' + e(t('Padělky a bezpečí', 'Fakes & safety')) + '"'),
   });
-  const v1 = await tradePanels();
-  const tabs = segmented(
-    [
-      ['trade', {}, t('Nabídky', 'Offers'), tab === 'offers'],
-      ['trade', { tab: 'proposals' }, t('Návrhy', 'Proposals'), tab === 'proposals'],
-      ['trade', { tab: 'matches' }, t('Párování', 'Matches'), tab === 'matches'],
-      ['trade', { tab: 'mine' }, t('Moje nabídky', 'My listings'), tab === 'mine', v1.mine.length],
-      ['trade', { tab: 'people' }, t('Sběratelé', 'Collectors'), tab === 'people', v1.d.people.length],
-      ['trade', { tab: 'settings' }, t('Místo a vitrína', 'Place & showcase'), tab === 'settings'],
-    ],
-    t('Výměny', 'Trades'),
-  );
-  const hidden =
-    state.user?.member && !state.user.visible
-      ? '<div class="notice">' + icon('eyeoff', 18) + '<span>' + t('Tvůj profil je soukromý – ostatní tvoje nabídky nevidí.', 'Your profile is private – others cannot see your listings.') + '</span>' + anchor('profile', {}, t('Zveřejnit', 'Make public'), 'btn btn-sm btn-secondary') + '</div>'
-      : '';
-  let body = '';
-  if (tab === 'settings') body = await settingsPanel();
-  else if (tab === 'mine' || tab === 'people') body = '<section class="panel">' + v1.body[tab] + '</section>';
-  else if (tab === 'offers') body = await offersPanel(q);
-  else if (!state.user?.member) body = '';
-  else if (tab === 'matches') {
-    const sc = scopeOf(q);
-    const [list, me] = await Promise.all([api('v2/trade-matches?scope=' + sc), myPlace()]);
-    body = scopeBar('matches', me, sc) + matchesPanel(list);
+}
+const privateNote = () =>
+  state.user?.member && !state.user.visible
+    ? '<div class="notice">' + icon('eyeoff', 18) + '<span>' + t('Tvůj profil je soukromý – ostatní tvoje nabídky nevidí.', 'Your profile is private – others cannot see your listings.') + '</span>' + anchor('profile', {}, t('Zveřejnit', 'Make public'), 'btn btn-sm btn-secondary') + '</div>'
+    : '';
+/** #trade (Nabídky: everyone's offers or mine) and #v2-trades (Výměny: proposals or matches). */
+export async function tradesView(q, name = 'trade') {
+  // Old addresses: trade?tab=proposals|matches now live under Výměny.
+  if (name === 'trade' && TRADE_TABS.includes(q.tab)) return (location.replace(href('v2-trades', q)), '');
+  if (name === 'v2-trades' && !TRADE_TABS.includes(q.tab) && q.tab) return (location.replace(href('trade', q)), '');
+  const me = await myPlace();
+  const head = marketHead(me);
+  if (name === 'v2-trades') {
+    const tab = q.tab === 'matches' ? 'matches' : 'proposals';
+    const seg = segmented(
+      [
+        ['v2-trades', {}, t('Návrhy', 'Proposals'), tab === 'proposals'],
+        ['v2-trades', { tab: 'matches' }, t('Párování', 'Matches'), tab === 'matches'],
+      ],
+      t('Výměny', 'Trades'),
+    );
+    let body = '';
+    if (!state.user?.member) body = '';
+    else if (tab === 'matches') {
+      const sc = scopeOf(q);
+      body = scopeBar('matches', me, sc, null, {}, 'v2-trades') + matchesPanel(await api('v2/trade-matches?scope=' + sc));
+    } else {
+      const v1 = await tradePanels();
+      body =
+        proposalsPanel(await api('v2/trades')) +
+        (v1.legacy
+          ? '<section class="panel"><div class="panel-head"><h2>' + icon('trade', 18) + t('Starší návrhy 1 za 1', 'Earlier one-for-one proposals') + '</h2></div>' + v1.legacy + '</section>'
+          : '');
+    }
+    return head + memberGate() + privateNote() + '<div class="v2-filters">' + seg + '</div>' + body;
   }
-  else
-    body =
-      proposalsPanel(await api('v2/trades')) +
-      (v1.legacy
-        ? '<section class="panel"><div class="panel-head"><h2>' + icon('trade', 18) + t('Starší návrhy 1 za 1', 'Earlier one-for-one proposals') + '</h2></div>' + v1.legacy + '</section>'
-        : '');
-  // Browsing offers needs no account: the sign-up note belongs to the trading tabs.
-  return head + (tab === 'offers' ? '' : memberGate()) + hidden + '<div class="v2-filters">' + tabs + '</div>' + body;
+  const tab = OFFER_TABS.includes(q.tab) ? q.tab : 'offers';
+  if (tab === 'settings') return head + privateNote() + (await settingsPanel());
+  const v1 = await tradePanels();
+  const seg = segmented(
+    [
+      ['trade', {}, t('Všechny', 'All'), tab === 'offers'],
+      ['trade', { tab: 'mine' }, t('Moje', 'Mine'), tab === 'mine', v1.mine.length],
+    ],
+    t('Nabídky', 'Offers'),
+  );
+  // Browsing offers needs no account: the sign-up note belongs to own listings and collectors.
+  const body = tab === 'offers' ? await offersPanel(q, me) : memberGate() + '<section class="panel">' + v1.body[tab] + '</section>';
+  return head + privateNote() + '<div class="v2-filters">' + seg + '</div>' + body;
 }
 function proposalsPanel(list) {
   const row = (x) =>
@@ -264,7 +289,7 @@ const NEAR = () => ({
 });
 const nearChip = (near) => (NEAR()[near] ? ' <span class="chip' + (near === 'city' || near === 'area' ? ' ok' : '') + '">' + icon('map', 12) + e(NEAR()[near]) + '</span>' : '');
 /** Chips from the whole world down to the user's city; counts when known. */
-function scopeBar(tab, me, scope, counts = null, extra = {}) {
+function scopeBar(tab, me, scope, counts = null, extra = {}, route = 'trade') {
   const levels = scopesOf(me);
   const active = levels.includes(scope) ? scope : levels[levels.length - 1];
   return (
@@ -274,30 +299,34 @@ function scopeBar(tab, me, scope, counts = null, extra = {}) {
     levels
       .map((l) =>
         anchor(
-          'trade',
-          { tab, scope: l, ...extra },
+          route,
+          { tab: tab === 'offers' ? undefined : tab, scope: l, ...extra },
           (l === 'world' ? icon('globe', 14) : l === 'city' ? icon('map', 14) : '') + '<span>' + e(levelName(me, l, state.lang)) + '</span>' + (counts ? '<b>' + f(counts[l] || 0) + '</b>' : ''),
           'v2-scope' + (l === active ? ' is-active' : ''),
           l === active ? 'aria-current="true"' : '',
         ),
       )
       .join('') +
-    (!me?.city
-      ? anchor('trade', { tab: 'settings' }, icon('plus', 14) + '<span>' + e(me ? t('Přidat město', 'Add your city') : t('Nastavit, kde měníš', 'Set where you trade')) + '</span>', 'v2-scope is-add')
-      : '') +
     '</nav>'
   );
 }
-async function offersPanel(q) {
+/** Offer and shop filters from the address. */
+function shopFilters(q) {
+  return {
+    cont: String(q.cont || '').toUpperCase(),
+    channel: ['all', 'shops', 'p2p'].includes(String(q.channel || 'all')) ? String(q.channel || 'all') : 'all',
+    sort: ['deal', 'price_asc', 'price_desc', 'newest'].includes(String(q.sort || '')) ? String(q.sort) : 'deal',
+    cond: String(q.cond || '').toUpperCase(),
+    maxCzk: Number(q.maxCzk) > 0 ? String(Math.round(Number(q.maxCzk))) : '',
+  };
+}
+/** The parts of the market: collectors' offers and lots (Nabídky), shops and marketplaces (Obchody). */
+async function marketParts(q, withPeople) {
   const scope = scopeOf(q);
-  const cont = String(q.cont || '').toUpperCase();
-  const channel = ['all', 'shops', 'p2p'].includes(String(q.channel || 'all')) ? String(q.channel || 'all') : 'all';
-  const sort = ['deal', 'price_asc', 'price_desc', 'newest'].includes(String(q.sort || '')) ? String(q.sort) : 'deal';
-  const cond = String(q.cond || '').toUpperCase();
-  const maxCzk = Number(q.maxCzk) > 0 ? String(Math.round(Number(q.maxCzk))) : '';
+  const { cont, channel, sort, cond, maxCzk } = shopFilters(q);
 
   const [d, hub] = await Promise.all([
-    api('v2/market-offers?' + new URLSearchParams({ scope, q: q.q || '' })),
+    withPeople ? api('v2/market-offers?' + new URLSearchParams({ scope, q: q.q || '' })) : { q: q.q || '', people: [] },
     api(
       'v2/market-hub?' +
         new URLSearchParams({
@@ -310,58 +339,6 @@ async function offersPanel(q) {
         }),
     ).catch(() => null),
   ]);
-  const search =
-    '<form class="v2-offer-search v2-mkt-filterbar" data-form="v2-offer-search">' +
-    '<input type="hidden" name="scope" value="' +
-    e(scope) +
-    '"><input type="hidden" name="cont" value="' +
-    e(cont) +
-    '"><div class="v2-mkt-filter-top"><label class="searchbox">' +
-    icon('search', 18) +
-    '<input class="input" name="q" type="search" value="' +
-    e(d.q || '') +
-    '" placeholder="' +
-    e(t('Hledat kartu, kód edice nebo prodejce…', 'Search a card, set code or seller…')) +
-    '"></label><button class="btn btn-primary" type="submit">' +
-    e(t('Filtrovat', 'Filter')) +
-    '</button></div><div class="v2-mkt-filter-row">' +
-    '<select class="input" name="channel" aria-label="' +
-    e(t('Zdroj nabídek', 'Offer source')) +
-    '">' +
-    [
-      ['all', t('Všechny nabídky (E-shopy + P2P)', 'All offers (Shops + P2P)')],
-      ['shops', t('Jen e-shopy skladem', 'In-stock e-shops only')],
-      ['p2p', t('Jen sběratelé (P2P)', 'Collectors (P2P) only')],
-    ]
-      .map(([v, l]) => '<option value="' + v + '"' + (channel === v ? ' selected' : '') + '>' + e(l) + '</option>')
-      .join('') +
-    '</select>' +
-    '<select class="input" name="sort" aria-label="' +
-    e(t('Řazení', 'Sort by')) +
-    '">' +
-    [
-      ['deal', t('Řadit: Největší sleva vs. trh', 'Sort: Best deal vs. market')],
-      ['price_asc', t('Řadit: Nejlevnější', 'Sort: Price low → high')],
-      ['price_desc', t('Řadit: Nejdražší', 'Sort: Price high → low')],
-      ['newest', t('Řadit: Nejnovější', 'Sort: Newest')],
-    ]
-      .map(([v, l]) => '<option value="' + v + '"' + (sort === v ? ' selected' : '') + '>' + e(l) + '</option>')
-      .join('') +
-    '</select>' +
-    '<select class="input" name="cond" aria-label="' +
-    e(t('Stav karty', 'Condition')) +
-    '"><option value="">' +
-    e(t('Stav: Všechny', 'Condition: Any')) +
-    '</option>' +
-    ['MT', 'NM', 'EX', 'GD', 'LP', 'PL']
-      .map((c) => '<option value="' + c + '"' + (cond === c ? ' selected' : '') + '>' + c + '</option>')
-      .join('') +
-    '</select>' +
-    '<input class="input" type="number" name="maxCzk" min="0" step="50" value="' +
-    e(maxCzk) +
-    '" placeholder="' +
-    e(t('Max cena (Kč)', 'Max price (CZK)')) +
-    '"></div></form>';
 
   // 1. Live Marketplace & Bazaars strip (Cardmarket, TCGplayer, eBay, Vinted/Bazoš/Sbazar).
   const isEn = state.lang === 'en';
@@ -454,35 +431,6 @@ async function offersPanel(q) {
     : '';
 
   // 2. Unified sortable & filterable live offers (e-shops + P2P) + continental shop directory.
-  const contPills = hub
-    ? '<div class="v2-scopes v2-cont-pills">' +
-      [
-        ['', t('Všechny kontinenty', 'All continents')],
-        ['EU', t('Evropa', 'Europe')],
-        ['NA', t('Amerika', 'Americas')],
-        ['ASIA', t('Asie', 'Asia')],
-      ]
-        .map(([id, label]) =>
-          anchor(
-            'trade',
-            {
-              tab: 'offers',
-              scope,
-              q: d.q || undefined,
-              cont: id || undefined,
-              channel: channel !== 'all' ? channel : undefined,
-              sort: sort !== 'deal' ? sort : undefined,
-              cond: cond || undefined,
-              maxCzk: maxCzk || undefined,
-            },
-            '<span>' + e(label) + '</span>',
-            'v2-scope' + (cont === id ? ' is-active' : ''),
-          ),
-        )
-        .join('') +
-      '</div>'
-    : '';
-
   const liveList = hub?.offers || hub?.shopOffers || [];
   const offerItemCard = (o) => {
     const dealChip =
@@ -533,6 +481,7 @@ async function offersPanel(q) {
         ? '<small class="muted">' + e(t('Trh ≈ ', 'Market ≈ ') + czk(o.marketCzk)) + '</small>'
         : '<small class="muted">' + e(o.channel === 'p2p' ? t('P2P sběratel', 'P2P collector') : o.country || '') + '</small>') +
       cta +
+      (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, kind: 'offer', ref: o.printing_id, cls: 'icon-btn ghost btn-sm' }) : '') +
       '</div></div></article>'
     );
   };
@@ -547,7 +496,6 @@ async function offersPanel(q) {
       ')</small></h2>' +
       anchor('radar', {}, e(t('Všechny e-shopy', 'All shops')), 'btn btn-sm btn-ghost') +
       '</div>' +
-      contPills +
       (liveList.length
         ? '<div class="v2-shop-grid">' + liveList.slice(0, 36).map(offerItemCard).join('') + '</div>'
         : '<p class="fineprint">' +
@@ -633,11 +581,12 @@ async function offersPanel(q) {
       anchor('collector', { handle: p.trader.handle }, '@' + e(p.trader.handle)) +
       (isDemo ? ' <span class="chip accent">' + e(t('DEMO · interaktivní test', 'DEMO · interactive sandbox')) + '</span>' : '') +
       nearChip(p.near) +
-      '</h2>' +
+      '</h2><span class="safety-head">' +
       (state.user?.member
         ? anchor('v2-trade-new', { partner: p.trader.id }, icon('trade', 16) + '<span>' + t('Sestavit výměnu', 'Build a trade') + '</span>', 'btn btn-sm btn-primary')
         : anchor('register', {}, t('Přihlásit k výměně', 'Sign in to trade'), 'btn btn-sm btn-secondary')) +
-      '</div>' +
+      safetyMenu({ user: p.trader.id, handle: p.trader.handle }) +
+      '</span></div>' +
       (isDemo
         ? '<p class="fineprint">' +
           e(
@@ -663,28 +612,97 @@ async function offersPanel(q) {
         scope !== 'world'
           ? t('Zkus širší okruh, třeba celou zemi nebo celý svět.', 'Try a wider circle, e.g. the whole country or world.')
           : t('Nabídni svoje karty v detailu karty tlačítkem Výměna. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page with the Trade button; collectors nearby will see them.'),
-        scope !== 'world' ? anchor('trade', { tab: 'offers', scope: SCOPES[Math.max(0, SCOPES.indexOf(scope) - 1)], q: d.q || undefined, cont: cont || undefined }, t('Rozšířit okruh', 'Widen the circle'), 'btn btn-secondary') : '',
+        scope !== 'world' ? anchor('trade', { scope: SCOPES[Math.max(0, SCOPES.indexOf(scope) - 1)], q: d.q || undefined }, t('Rozšířit okruh', 'Widen the circle'), 'btn btn-secondary') : '',
         'trade',
       ) +
       '</section>';
-  return (
-    search +
-    marketplacesPanel +
-    shopOffersHtml +
-    lotsHtml +
-    (d.me
-      ? ''
-      : '<div class="notice">' +
-        icon('map', 18) +
-        '<span>' +
-        e(t('Nastav si, kde měníš, a uvidíš P2P nabídky sběratelů z okolí jako první.', 'Set where you trade to see nearby P2P collector offers first.')) +
-        '</span>' +
-        anchor('trade', { tab: 'settings' }, t('Nastavit', 'Set'), 'btn btn-sm btn-primary') +
-        '</div>') +
-    scopeBar('offers', d.me, scope, d.counts, { ...(d.q ? { q: d.q } : {}), ...(cont ? { cont } : {}) }) +
-    none +
-    d.people.map(person).join('')
-  );
+  return {
+    d,
+    scope,
+    hub,
+    marketplacesPanel,
+    shopOffersHtml,
+    lotsHtml,
+    people: scopeBar('offers', d.me, scope, d.counts, d.q ? { q: d.q } : {}) + none + d.people.map(person).join(''),
+  };
+}
+/** Nabídky: a search, how far to look, then collectors' offers and public lots. */
+async function offersPanel(q) {
+  const p = await marketParts(q, true);
+  const search =
+    '<form class="v2-offer-search v2-mkt-filterbar" data-form="v2-offer-search" role="search"><input type="hidden" name="scope" value="' +
+    e(p.scope) +
+    '"><label class="searchbox">' +
+    icon('search', 18) +
+    '<input class="input" name="q" type="search" enterkeyhint="search" value="' +
+    e(p.d.q || '') +
+    '" placeholder="' +
+    e(t('Hledat kartu, kód edice nebo sběratele…', 'Search a card, set code or collector…')) +
+    '" aria-label="' +
+    e(t('Hledat v nabídkách', 'Search offers')) +
+    '"></label></form>';
+  return search + p.people + p.lotsHtml;
+}
+const SHOP_LABELS = () => ({
+  channel: { shops: t('Jen e-shopy', 'Shops only'), p2p: t('Jen sběratelé', 'Collectors only') },
+  sort: { price_asc: t('Nejlevnější', 'Cheapest'), price_desc: t('Nejdražší', 'Most expensive'), newest: t('Nejnovější', 'Newest') },
+  cont: { EU: t('Evropa', 'Europe'), NA: t('Amerika', 'Americas'), ASIA: t('Asie', 'Asia') },
+});
+/** Obchody (#v2-shops): live shop offers with filters behind one icon, then marketplaces and bazaars. */
+export async function shopsView(q) {
+  const [p, me] = await Promise.all([marketParts(q, false), myPlace()]);
+  const fl = shopFilters(q);
+  const L = SHOP_LABELS();
+  const opt = (name, list, cur) =>
+    '<select class="input" name="' + name + '">' + list.map(([v, l]) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + e(l) + '</option>').join('') + '</select>';
+  const field = (text, control) => '<label class="field"><span class="field-label">' + e(text) + '</span>' + control + '</label>';
+  // Active filters as chips under the search; each chip removes its own filter.
+  const base = { q: q.q || undefined, cont: fl.cont || undefined, channel: fl.channel !== 'all' ? fl.channel : undefined, sort: fl.sort !== 'deal' ? fl.sort : undefined, cond: fl.cond || undefined, maxCzk: fl.maxCzk || undefined };
+  const active = [
+    fl.channel !== 'all' && ['channel', L.channel[fl.channel]],
+    fl.cont && ['cont', L.cont[fl.cont] || fl.cont],
+    fl.cond && ['cond', t('Stav ', 'Condition ') + fl.cond],
+    fl.maxCzk && ['maxCzk', t('do ', 'up to ') + czk(Number(fl.maxCzk))],
+    fl.sort !== 'deal' && ['sort', L.sort[fl.sort]],
+  ].filter(Boolean);
+  const chips = active.length
+    ? '<div class="v2-mkt-chips">' +
+      active.map(([k, text]) => anchor('v2-shops', { ...base, [k]: undefined }, '<span>' + e(text) + '</span>' + icon('x', 14), 'chip v2-mkt-chip', 'aria-label="' + e(t('Zrušit filtr ', 'Remove filter ') + text) + '"')).join('') +
+      '</div>'
+    : '';
+  const count = active.filter(([k]) => k !== 'sort').length;
+  const hidden = (k, v) => (v ? '<input type="hidden" name="' + k + '" value="' + e(v) + '">' : '');
+  // The search keeps the filters; the filter sheet (#dialog, ui.js modal) keeps the search text.
+  const form =
+    '<div class="v2-mkt-filterbar"><form class="searchbox" data-form="v2-shop-search" role="search">' +
+    icon('search', 18) +
+    '<input class="input" name="q" type="search" enterkeyhint="search" value="' +
+    e(q.q || '') +
+    '" placeholder="' +
+    e(t('Hledat kartu nebo kód edice…', 'Search a card or set code…')) +
+    '" aria-label="' +
+    e(t('Hledat v obchodech', 'Search shops')) +
+    '">' +
+    hidden('cont', fl.cont) +
+    hidden('channel', fl.channel !== 'all' && fl.channel) +
+    hidden('sort', fl.sort !== 'deal' && fl.sort) +
+    hidden('cond', fl.cond) +
+    hidden('maxCzk', fl.maxCzk) +
+    '</form>' +
+    action('v2-shop-filters', icon('sliders', 20) + (count ? '<b class="badge">' + f(count) + '</b>' : ''), 'icon-btn outlined v2-mkt-filter-btn', 'aria-haspopup="dialog" aria-label="' + e(t('Filtry', 'Filters') + (count ? ' (' + count + ')' : '')) + '"') +
+    '</div><template id="v2-shop-filters"><form class="v2-mkt-sheet-form" data-form="v2-shop-search">' +
+    hidden('q', q.q) +
+    field(t('Zdroj', 'Source'), opt('channel', [['all', t('E-shopy i sběratelé', 'Shops and collectors')], ['shops', L.channel.shops], ['p2p', L.channel.p2p]], fl.channel)) +
+    field(t('Kontinent', 'Continent'), opt('cont', [['', t('Všechny', 'All')], ...Object.entries(L.cont)], fl.cont)) +
+    field(t('Stav karty', 'Condition'), opt('cond', [['', t('Jakýkoli', 'Any')], ...['MT', 'NM', 'EX', 'GD', 'LP', 'PL'].map((c) => [c, c])], fl.cond)) +
+    field(t('Nejvyšší cena (Kč)', 'Max price (CZK)'), '<input class="input" type="number" name="maxCzk" min="0" step="50" inputmode="numeric" value="' + e(fl.maxCzk) + '">') +
+    field(t('Řazení', 'Sort by'), opt('sort', [['deal', t('Největší sleva vs. trh', 'Best deal vs. market')], ['price_asc', L.sort.price_asc], ['price_desc', L.sort.price_desc], ['newest', L.sort.newest]], fl.sort)) +
+    '<div class="v2-actions">' +
+    (count || fl.sort !== 'deal' ? action('v2-shop-clear', t('Zrušit filtry', 'Clear filters'), 'btn btn-ghost', 'data-q="' + e(q.q || '') + '"') : '') +
+    '<button class="btn btn-primary" type="submit">' +
+    e(t('Použít', 'Apply')) +
+    '</button></div></form></template>';
+  return marketHead(me) + form + chips + p.shopOffersHtml + p.marketplacesPanel;
 }
 /** Country (or just a continent), region and city of the settings form. */
 function placeFields(p) {
@@ -1327,7 +1345,9 @@ export async function tradeView(q) {
       eyebrow: '#' + d.id + ' · ' + date(String(d.created).slice(0, 10)),
       title: t('Výměna s @', 'Trade with @') + e(d.partner.handle),
       sub: stateChip(d.state) + ' ' + trustChips(d.partner),
-      actions: anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary'),
+      actions:
+        anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary') +
+        safetyMenu({ user: d.partner.id, handle: d.partner.handle, kind: 'trade', ref: d.id }),
     }) +
     '<section class="panel v2-trade-status"><p>' +
     e(status) +
@@ -1435,6 +1455,14 @@ export function fakesView() {
 
 /* ---------- Actions and forms ---------- */
 export const tradeActions = {
+  'v2-shop-clear': (btn) => {
+    close();
+    go('v2-shops', { q: btn.dataset.q || undefined });
+  },
+  'v2-shop-filters': () => {
+    const tpl = document.querySelector('#v2-shop-filters');
+    if (tpl) modal(tpl.innerHTML, { title: t('Filtry', 'Filters') });
+  },
   'v2-trade-act': async (btn, app) => {
     const act = btn.dataset.act;
     const confirmText = {
@@ -1593,19 +1621,20 @@ export const tradeForms = {
   },
   'v2-offer-search': async (_b, form) => {
     const fd = new FormData(form);
+    go('trade', { scope: fd.get('scope') || undefined, q: String(fd.get('q') || '').trim() || undefined });
+  },
+  'v2-shop-search': async (_b, form) => {
+    const fd = new FormData(form);
     const ch = String(fd.get('channel') || 'all');
     const srt = String(fd.get('sort') || 'deal');
-    const cnd = String(fd.get('cond') || '');
-    const mx = String(fd.get('maxCzk') || '').trim();
-    go('trade', {
-      tab: 'offers',
-      scope: fd.get('scope') || undefined,
-      cont: fd.get('cont') || undefined,
+    close();
+    go('v2-shops', {
       q: String(fd.get('q') || '').trim() || undefined,
+      cont: fd.get('cont') || undefined,
       channel: ch !== 'all' ? ch : undefined,
       sort: srt !== 'deal' ? srt : undefined,
-      cond: cnd || undefined,
-      maxCzk: mx || undefined,
+      cond: fd.get('cond') || undefined,
+      maxCzk: String(fd.get('maxCzk') || '').trim() || undefined,
     });
   },
   'v2-trade-settings': async (_b, form, app) => {
