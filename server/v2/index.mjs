@@ -31,6 +31,7 @@ import './grade-batch.mjs';
 import './safety.mjs';
 import '../collections.mjs';
 import '../coins-sets.mjs';
+import '../coins-scan.mjs';
 import '../collections-media.mjs';
 import { runPush } from './notify.mjs';
 

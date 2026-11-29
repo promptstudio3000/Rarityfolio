@@ -891,3 +891,12 @@ a.c-set:hover {
 .c-source {
   margin-top: var(--s-3);
 }
+.c-coin-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.c-coin-read {
+  margin: 0;
+}
