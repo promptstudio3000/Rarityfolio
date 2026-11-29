@@ -7,6 +7,7 @@
 import { all, one, str } from './db.mjs';
 import { norm, numberKey, nameScore } from './scan.mjs';
 import { ensureTables, ensurePrinting } from './mtg-catalogue.mjs';
+import { registerScanReader } from './scan-games.mjs';
 
 /** Language codes printed on the card → Scryfall languages. */
 export const PRINTED_LANGS = { EN: 'en', DE: 'de', FR: 'fr', IT: 'it', ES: 'es', PT: 'pt', JP: 'ja', JA: 'ja', RU: 'ru', KO: 'ko', CS: 'zhs', CT: 'zht' };
@@ -202,3 +203,5 @@ function candidate(c, s, printings) {
 export function scanMtgCandidates(raw, filter = {}) {
   return identifyMtg(raw, {}, filter).candidates.map((c) => ({ ...c, suggestion: c.printings.length === 1 ? c.printings[0] : null }));
 }
+// The image model and the AI reading know Pokémon only: the Magic scanner reads text on the device.
+registerScanReader('mtg', { identify: identifyMtg, candidates: scanMtgCandidates });
