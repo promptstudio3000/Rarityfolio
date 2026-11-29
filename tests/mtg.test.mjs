@@ -171,3 +171,10 @@ test('Radar, wishlist and the Pokémon scanner stay inside the active game', asy
   const found = identify('Lightning Bolt 161', {}, {});
   assert.equal(JSON.stringify(found).includes('mtg-'), false, 'the Pokémon text reader never answers a Magic card');
 });
+
+test('the card detail API carries the Magic block, Pokémon cards none', async () => {
+  const { cardDetail } = await import('../server/catalog.mjs');
+  const c = withLanguages(false, () => cardDetail(u, 'mtg-2x2-117'), 'mtg');
+  assert.equal(c.mtg.artist, 'Christopher Moeller');
+  assert.equal(cardDetail(u, 'e-1').mtg, null);
+});
