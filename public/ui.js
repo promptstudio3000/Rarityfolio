@@ -13,11 +13,18 @@ export function localStore(key, value) {
   return null;
 }
 
+/** Czech when the device lists Czech or Slovak among its languages, otherwise English. */
+export function systemLang() {
+  const list = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  return list.some((l) => /^(cs|sk)\b/i.test(l || '')) ? 'cs' : 'en';
+}
+
 export const state = {
   user: null,
   opts: { sets: [], albums: [], variants: [], rarities: [], distributions: [] },
-  // English unless this device picked another language (Settings, or the switch on the sign-in page).
-  lang: localStore('pokelandia-lang') || 'en',
+  // The language this device picked (Settings, or the switch on the sign-in page), else the
+  // system's: Czech for a Czech or Slovak phone, English for everyone else.
+  lang: localStore('pokelandia-lang') || systemLang(),
   art: {},
   featured: null,
 };

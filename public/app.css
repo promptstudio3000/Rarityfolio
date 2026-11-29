@@ -7539,3 +7539,16 @@ button.nav-label:hover {
   align-items: center;
   gap: var(--s-1, 4px);
 }
+
+/* ============ Phone menu without the tab bar's sections ============ */
+/* Menu holds what the tab bar does not (app.js ensureShell marks the rest data-in-tabbar), and a
+   header action the tab bar already offers (the scan button) is left out on a phone. */
+@media (max-width: 767px) {
+  body .sidebar .nav [data-in-tabbar],
+  body .not-phone {
+    display: none;
+  }
+  body .sidebar .nav .nav-group:not(:has(> :not([data-in-tabbar]))) {
+    display: none;
+  }
+}

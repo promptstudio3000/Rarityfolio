@@ -113,6 +113,8 @@ function navSections() {
           ['v2-copies', t('Kusy', 'Copies'), 'copies'],
           ['v2-binder', 'Binder', 'binder'],
           ['v2-import', t('Import', 'Import'), 'import'],
+          // Every edit of the collection and its undo; the toasts and ⌘Z undo the latest one.
+          ['changes', t('Historie změn', 'Change history'), 'owned'],
           u.externalProfile ? ['unidentified', t('K přiřazení', 'To assign'), 'owned'] : null,
         ]),
       },
@@ -255,10 +257,12 @@ function activeKey(name, q) {
     { sourceInventory: 'profile', login: 'profile', register: 'profile', portfolio: 'dashboard' }[name] || name
   );
 }
+/** Sections with their own place in the phone tab bar; the rest is reached through Menu. */
+const TABBAR = new Set(['dashboard', 'collection', 'scanner', 'market']);
 /** The phone tab that stands for a navigation entry: its section, or Menu for everything else. */
 function tabFor(key) {
   const sec = sectionOf(key)?.key;
-  return ['dashboard', 'collection', 'scanner', 'market'].includes(sec) ? sec : 'menu';
+  return TABBAR.has(sec) ? sec : 'menu';
 }
 
 function avatar(u, cls = '') {
@@ -284,6 +288,10 @@ function ensureShell() {
   document.documentElement.lang = state.lang;
   // No title tooltips: the names are always visible (in the rail as small captions under the icons).
   const count = state.wishCount;
+  // The phone menu lists only what the tab bar does not already hold (app.css hides the marked
+  // sections under 768 px). A collection with nothing else keeps its full list.
+  const rest = navSections().flat().some((s) => !TABBAR.has(s.key));
+  const inBar = (s) => (rest && TABBAR.has(s.key) ? ' data-in-tabbar' : '');
   const groups = navSections()
     .map(
       (sections) =>
@@ -299,12 +307,12 @@ function ensureShell() {
                 '</span>' +
                 (s.badge ? '<b class="badge" data-badge' + (count ? '' : ' hidden') + '>' + f(count) + '</b><i class="badge-dot" data-badge' + (count ? '' : ' hidden') + '></i>' : ''),
               'nav-item',
-              'data-nav="' + s.key + '"',
+              'data-nav="' + s.key + '"' + inBar(s),
             ) +
             // The section's screens right under it (full sidebar and the phone menu): one click to
             // any screen, and a desktop sidebar that is more than a few lonely icons.
             (screensOf(s).length > 1
-              ? '<div class="nav-sub">' + screensOf(s).map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
+              ? '<div class="nav-sub"' + inBar(s) + '>' + screensOf(s).map(([k, text]) => anchor(k, {}, '<span>' + e(text) + '</span>', 'nav-sub-item', 'data-sub="' + k + '"')).join('') + '</div>'
               : ''),
           )
           .join('') +
@@ -659,7 +667,7 @@ async function boot() {
   ext = (await import('./v2.js').catch(() => null))?.default || {};
   ext.init?.(appContext);
   try {
-    state.user = await api('start', { lang: localStore('pokelandia-lang') || 'en' });
+    state.user = await api('start', { lang: state.lang });
     state.lang = state.user.lang || state.lang;
     localStore('pokelandia-lang', state.lang);
     [state.opts, state.featured] = await Promise.all([
