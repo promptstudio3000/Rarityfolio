@@ -70,7 +70,7 @@ Demo account: reviewer / [heslo]   (předvyplněná sbírka, 2 nabídky a 1 rozp
 
 ## Checklist před odesláním
 
-- [ ] Apple Developer Program (fyzická osoba, nebo firma s D-U-N-S)
+- [ ] Apple Developer Program na firmu Promptstudio3000 s.r.o. (plánováno od ledna 2027; po založení firmy získat D-U-N-S číslo, vyřízení trvá až 2 týdny)
 - [ ] Bundle ID a certifikáty (vlákno B)
 - [ ] Produkční server na HTTPS `rarityfolio.promptstudio3000.com`
 - [ ] Stránky `/privacy`, `/terms`, `/support` online

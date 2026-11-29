@@ -7,7 +7,7 @@
 
 ## 1. Kdo údaje zpracovává
 
-Správcem je [jméno nebo firma, IČO, adresa] („my“). Kontakt pro otázky k ochraně údajů: [e-mail podpory].
+Správcem je Promptstudio3000 s.r.o., [IČO, adresa] („my“). Kontakt pro otázky k ochraně údajů: [e-mail podpory].
 
 ## 2. Jaké údaje zpracováváme a proč
 

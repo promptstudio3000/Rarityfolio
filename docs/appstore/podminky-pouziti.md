@@ -2,7 +2,7 @@
 
 > KONCEPT. Doplnit údaje v hranatých závorkách a nechat zkontrolovat.
 
-Účinnost od: [datum vydání]. Provozovatel: [jméno nebo firma, IČO, adresa], kontakt [e-mail podpory].
+Účinnost od: [datum vydání]. Provozovatel: Promptstudio3000 s.r.o., [IČO, adresa], kontakt [e-mail podpory].
 
 ## 1. Služba
 
