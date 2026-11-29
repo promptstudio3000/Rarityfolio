@@ -6,6 +6,7 @@
 import { all, one, str } from './db.mjs';
 import { norm, nameScore } from './scan.mjs';
 import { ensureTables } from './ygo-catalogue.mjs';
+import { registerScanReader } from './scan-games.mjs';
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'konami', 'effect', 'monster', 'card', 'spell', 'trap']);
 // OCR confusions: in the number part O→0, I/l/|→1, S→5, B→8, Z→2; in the set prefix also 0↔O.
@@ -150,3 +151,5 @@ function candidate(c, s, printings) {
 export function scanYgoCandidates(raw, filter = {}) {
   return identifyYgo(raw, {}, filter).candidates.map((c) => ({ ...c, suggestion: c.printings.length === 1 ? c.printings[0] : null }));
 }
+// The image model and the AI reading know Pokémon only: the Yu-Gi-Oh! scanner reads text on the device.
+registerScanReader('ygo', { identify: identifyYgo, candidates: scanYgoCandidates });

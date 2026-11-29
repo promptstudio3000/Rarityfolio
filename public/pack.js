@@ -2,6 +2,7 @@
 // see its price and add it to a binder or a list. Two modes on one screen: "Rozpoznat kartu"
 // (one card, then the result) and "Live view" (labels over every card on the table, live-scan.js).
 import { cameraStage } from './camera.js';
+import { can } from './collections.js';
 import { summaryPrice } from './price-view.js';
 import { scanPhoto, suggestPrinting, attachPhoto, scanConflict } from './scan-flow.js';
 import {
@@ -254,8 +255,9 @@ function modes(mode) {
     e(t('Režim skeneru', 'Scanner mode')) +
     '">' +
     tab(!mode, {}, 'scan', t('Rozpoznat', 'Identify') + '<span class="scan-mode-long">' + t(' kartu', ' a card') + '</span>') +
-    tab(mode === 'live', { mode: 'live' }, 'eye', 'Live<span class="scan-mode-long"> view</span>') +
-    tab(mode === 'lot', { mode: 'lot' }, 'layers', t('Hromada', 'Lot')) +
+    // Live view and Lot run on the image model, which knows only some games (caps.scanImage).
+    (can('scanImage') ? tab(mode === 'live', { mode: 'live' }, 'eye', 'Live<span class="scan-mode-long"> view</span>') : '') +
+    (can('scanImage') ? tab(mode === 'lot', { mode: 'lot' }, 'layers', t('Hromada', 'Lot')) : '') +
     tab(mode === 'grade', { mode: 'grade' }, 'award', 'Grading') +
     '</nav>'
   );
@@ -268,8 +270,8 @@ export async function scanner(q = {}) {
     state.card = state.scanCard = card;
     return result(card, q);
   }
-  const live = q.mode === 'live';
-  const lot = q.mode === 'lot';
+  const live = q.mode === 'live' && can('scanImage');
+  const lot = q.mode === 'lot' && can('scanImage');
   const mode = live ? 'live' : lot ? 'lot' : q.mode === 'grade' ? 'grade' : '';
   const top =
     '<h1 class="sr-only">' +
