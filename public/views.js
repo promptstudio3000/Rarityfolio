@@ -8,6 +8,7 @@ import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
 import { isOp, opCredit, opPrices } from './op-detail.js';
 import {
+  spaceLink,
   jpOn,
   localStore,
   approx,
@@ -105,7 +106,8 @@ export async function home() {
   const gallery = (feat.gallery || feat.cards || []).slice(0, 8);
   const recent = d.recent.slice(0, 8);
   await withQuotes([...recent, ...gallery]);
-  const fan = (feat.cards || [])
+  // The fan shows featured Pokémon cards; another card game shows the collector's own newest cards.
+  const fan = (spaceLink.sp ? recent.filter((c) => art(c)) : feat.cards || [])
     .slice(0, 3)
     .map((c) => '<img src="' + e(art(c)) + '" alt="" loading="lazy">')
     .join('');
