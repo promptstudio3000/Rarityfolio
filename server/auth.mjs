@@ -1,3 +1,4 @@
+import { env } from './env.mjs';
 import { randomBytes, scrypt as derive, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { one, run, transaction, str, fail, hash } from './db.mjs';
@@ -8,7 +9,7 @@ const cookie = (token, age) =>
   token +
   '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
   age +
-  (process.env.POKELANDIA_HTTPS === '1' ? '; Secure' : '');
+  (env('HTTPS') === '1' ? '; Secure' : '');
 export function current(req) {
   const match = /\bpoke_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '');
   return match
@@ -93,7 +94,7 @@ async function verifySecret(secret, stored) {
 }
 export function clientAddress(req) {
   const proxy =
-    process.env.POKELANDIA_HTTPS === '1' &&
+    env('HTTPS') === '1' &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
   const forwarded = String(req.headers['x-forwarded-for'] || '')
     .split(',')

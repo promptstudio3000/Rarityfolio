@@ -1,6 +1,6 @@
 // AI grading on the card detail: one clear "Grade this card" button and the attempts the user
 // already made for this card, each with the estimated grade, the chance of a 10, a rough slab
-// value and the proof video (v2-grade-video.js). These are Pokelandia estimates, no certificate:
+// value and the proof video (v2-grade-video.js). These are Rarityfolio estimates, no certificate:
 // certificates of grading companies stay in "Certifikát" (app.js grade-dialog).
 import { state, t, e, icon, api, anchor, href, money, date } from './ui.js';
 import { gradedValues, slabOutlook, soldSearchLinks } from './v2-grade-value.js';
@@ -92,10 +92,10 @@ function panel(card, data, cur, ebay) {
     '</div><p class="fineprint">' +
     e(
       g10
-        ? t('Odhad Pokelandie, ne certifikát. Ceny PSA slabů pocházejí z oficiálního eBay Browse API.', 'A Pokelandia estimate, not a certificate. PSA slab medians come from the official eBay Browse API.')
+        ? t('Odhad Rarityfolia, ne certifikát. Ceny PSA slabů pocházejí z oficiálního eBay Browse API.', 'A Rarityfolio estimate, not a certificate. PSA slab medians come from the official eBay Browse API.')
         : t(
-            'Odhad Pokelandie, ne certifikát. Ceny ve slabu jsou hrubý odhad z ceny bez gradingu. Oficiální známku dá jen grading firma.',
-            'A Pokelandia estimate, not a certificate. Slab values are rough estimates from the raw price. Only a grading company gives an official grade.',
+            'Odhad Rarityfolia, ne certifikát. Ceny ve slabu jsou hrubý odhad z ceny bez gradingu. Oficiální známku dá jen grading firma.',
+            'A Rarityfolio estimate, not a certificate. Slab values are rough estimates from the raw price. Only a grading company gives an official grade.',
           ),
     ) +
     '</p>'

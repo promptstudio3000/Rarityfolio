@@ -1,5 +1,6 @@
 // P6 · grading: PSA certificate lookup (public API, cached, with daily quotas), matching the
 // certificate to the catalogue, and the data for the "is grading worth it?" calculator.
+import { env } from '../env.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { one, all, run, str, fail, root, transaction } from '../db.mjs';
@@ -17,7 +18,7 @@ import {
 /* ---------- Price list ---------- */
 let prices = null;
 export function gradingPrices() {
-  const path = join(process.env.POKELANDIA_DATA || root + 'data', 'grading-prices.json');
+  const path = join(env('DATA') || root + 'data', 'grading-prices.json');
   const mtime = existsSync(path) ? statSync(path).mtimeMs : 0;
   if (prices?.path === path && prices.mtime === mtime) return prices.data;
   const data = mtime ? JSON.parse(readFileSync(path, 'utf8')) : { services: [] };

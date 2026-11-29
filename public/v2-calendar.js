@@ -14,7 +14,7 @@ const statusChip = (s) => {
     official: ['ok', t('Oficiálně', 'Official'), t('Potvrzeno na pokemon.com nebo pokemon-card.com', 'Confirmed on pokemon.com or pokemon-card.com')],
     announced: ['', t('Ohlášeno', 'Announced'), t('Shodují se přehledy, oficiální potvrzení chybí', 'Trackers agree, no official confirmation yet')],
     rumor: ['warn', t('Neověřeno', 'Unconfirmed'), t('Jediný zdroj, datum se může změnit', 'Single source, the date may change')],
-    catalog: ['', t('Katalog', 'Catalogue'), t('Datum vydání z katalogu Pokelandie', 'Release date from the Pokelandia catalogue')],
+    catalog: ['', t('Katalog', 'Catalogue'), t('Datum vydání z katalogu Rarityfolia', 'Release date from the Rarityfolio catalogue')],
   }[s] || ['', s, ''];
   return '<span class="chip ' + cls + '" title="' + e(hint) + '">' + e(text) + '</span>';
 };
@@ -98,7 +98,7 @@ function pushPanel(s) {
       '</li><li>' +
       e(t('Vyber „Přidat na plochu“ a potvrď.', 'Choose “Add to Home Screen” and confirm.')) +
       '</li><li>' +
-      e(t('Otevři Pokelandii z plochy a zapni upozornění tady v Kalendáři.', 'Open Pokelandia from the Home Screen and turn notifications on here in Calendar.')) +
+      e(t('Otevři Rarityfolio z plochy a zapni upozornění tady v Kalendáři.', 'Open Rarityfolio from the Home Screen and turn notifications on here in Calendar.')) +
       '</li></ol>';
   else if (!s.supported) body = '<p class="muted">' + e(t('Tento prohlížeč upozornění neumí. Zkus Chrome, Edge, Firefox nebo Safari.', 'This browser cannot show notifications. Try Chrome, Edge, Firefox or Safari.')) + '</p>';
   else if (s.permission === 'denied')
@@ -321,7 +321,7 @@ export const calendarActions = {
         t('Odebírat (iPhone, Mac, Outlook)', 'Subscribe (iPhone, Mac, Outlook)') +
         '</span></a><a class="btn btn-secondary" href="' +
         e(https) +
-        '" download="pokelandia.ics">' +
+        '" download="rarityfolio.ics">' +
         icon('download', 18) +
         '<span>' +
         t('Stáhnout .ics', 'Download .ics') +

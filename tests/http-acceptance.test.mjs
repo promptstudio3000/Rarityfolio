@@ -9,7 +9,7 @@ import { once } from 'node:events';
 
 test('guest collection carries over; another copy, printing and album survive re-login', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'poke-http-acceptance-'));
-  process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+  process.env.RARITYFOLIO_DB = join(dir, 'test.sqlite');
   const { db } = await import('../server/db.mjs');
   const { upsertSet, importRows } = await import('../server/importer.mjs');
   const source = 'https://example.test/fixture';
@@ -21,7 +21,7 @@ test('guest collection carries over; another copy, printing and album survive re
   ]);
   db.close();
   const child = spawn(process.execPath, ['server/main.mjs'], {
-    env: { ...process.env, PORT: '0', POKELANDIA_DATA: dir },
+    env: { ...process.env, PORT: '0', RARITYFOLIO_DATA: dir },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let err = '';

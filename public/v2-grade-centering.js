@@ -269,8 +269,8 @@ export async function centeringView(q) {
     '</h2></div><div data-gc-grades></div><p class="fineprint">' +
     e(
       t(
-        'Nejlepší známka podle tabulky centrování každé firmy. Rohy, hrany a povrch ji můžou snížit (AI grading výše). Odhad Pokelandie, ne známka grading firmy. S PSA, BGS, CGC, TAG, SGC, ACE ani PCA nejsme spojeni. Tabulky ověřeny ',
-        'The best grade each company’s centering table allows. Corners, edges and surface can lower it (AI grading above). A Pokelandia estimate, not a grade from a grading company. We are not affiliated with PSA, BGS, CGC, TAG, SGC, ACE or PCA. Tables checked ',
+        'Nejlepší známka podle tabulky centrování každé firmy. Rohy, hrany a povrch ji můžou snížit (AI grading výše). Odhad Rarityfolia, ne známka grading firmy. S PSA, BGS, CGC, TAG, SGC, ACE ani PCA nejsme spojeni. Tabulky ověřeny ',
+        'The best grade each company’s centering table allows. Corners, edges and surface can lower it (AI grading above). A Rarityfolio estimate, not a grade from a grading company. We are not affiliated with PSA, BGS, CGC, TAG, SGC, ACE or PCA. Tables checked ',
       ) +
         date(STANDARDS.checked) +
         '.',
@@ -912,7 +912,7 @@ function renderGrades() {
     '<div class="row gc-grade' +
     (own ? ' is-own' : '') +
     '"><span class="row-main"><span class="row-title">' +
-    e(own ? t('Pokelandia · centrování', 'Pokelandia · centering') : g.name) +
+    e(own ? t('Rarityfolio · centrování', 'Rarityfolio · centering') : g.name) +
     '</span><span class="row-sub">' +
     e(gradeNote(g)) +
     '</span></span><span class="row-end">' +
@@ -1724,7 +1724,7 @@ function renderAi() {
       ? '<p class="v2-alert">' + e(t('Předběžné skóre jen z centrování a bělení měřeného z pixelů. Rohy, hrany a povrch zhodnotí AI.', 'A preview from centering and pixel-measured whitening only. The AI grades corners, edges and surface.')) + '</p>'
       : '') +
     '<div class="gc-score"><div class="gc-score-big"><small>' +
-    t('Skóre Pokelandie', 'Pokelandia score') +
+    t('Skóre Rarityfolia', 'Rarityfolio score') +
     '</small><b>' +
     e(String(r.score).replace('.', state.lang === 'en' ? '.' : ',')) +
     '</b></div><div class="gc-subs">' +
@@ -1780,8 +1780,8 @@ function renderAi() {
     e(
       (quotaText ? quotaText + ' ' : '') +
         t(
-          'Model jen hlásí vady s jistotou, známky počítá Pokelandia podle tabulek firem. Pravděpodobnosti počítají s nejistotou měření i nálezů. Odhad, ne známka grading firmy.',
-          'The model only reports defects with a confidence; Pokelandia computes the grades from the companies’ tables. The odds include the uncertainty of the measurement and the findings. An estimate, not a grade from a grading company.',
+          'Model jen hlásí vady s jistotou, známky počítá Rarityfolio podle tabulek firem. Pravděpodobnosti počítají s nejistotou měření i nálezů. Odhad, ne známka grading firmy.',
+          'The model only reports defects with a confidence; Rarityfolio computes the grades from the companies’ tables. The odds include the uncertainty of the measurement and the findings. An estimate, not a grade from a grading company.',
         ) +
         (S.ai?.ai?.model ? ' · ' + S.ai.ai.model + (S.ai.ai.ms ? ' · ' + Math.round(S.ai.ai.ms / 1000) + ' s' : '') : ''),
     ) +
@@ -1937,8 +1937,8 @@ function planHtml() {
     '</div><p class="fineprint">' +
     e(
       t(
-        'Šance na 10 je pro firmu zvolené služby (odhad Pokelandie). Cenu v 10 doplň z prodaných aukcí; bez ní se zisk nepočítá. Ceník ověřen ',
-        'The chance of a 10 is for the company of the chosen service (a Pokelandia estimate). Add the value as a 10 from sold listings; without it no gain is computed. Price list checked ',
+        'Šance na 10 je pro firmu zvolené služby (odhad Rarityfolia). Cenu v 10 doplň z prodaných aukcí; bez ní se zisk nepočítá. Ceník ověřen ',
+        'The chance of a 10 is for the company of the chosen service (a Rarityfolio estimate). Add the value as a 10 from sold listings; without it no gain is computed. Price list checked ',
       ) + date(data.checked),
     ) +
     '.</p></div>'
@@ -2018,7 +2018,7 @@ function planCsv() {
   const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'pokelandia-grading-plan-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'rarityfolio-grading-plan-' + new Date().toISOString().slice(0, 10) + '.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -2250,7 +2250,7 @@ export async function centeringPanel() {
                   .join(' · '),
               ) +
               '</span></span><span class="row-end">' +
-              (r.score ? '<span class="chip accent" title="' + e(t('Skóre Pokelandie', 'Pokelandia score')) + '">' + e(String(r.score.score).replace('.', state.lang === 'en' ? '.' : ',')) + '</span>' : r.own ? '<span class="chip">' + e(r.own) + '</span>' : '') +
+              (r.score ? '<span class="chip accent" title="' + e(t('Skóre Rarityfolia', 'Rarityfolio score')) + '">' + e(String(r.score.score).replace('.', state.lang === 'en' ? '.' : ',')) + '</span>' : r.own ? '<span class="chip">' + e(r.own) + '</span>' : '') +
               action('gc-delete', icon('trash', 18), 'icon-btn sm', 'data-id="' + r.id + '" aria-label="' + e(t('Smazat měření', 'Delete measurement')) + '"') +
               '</span></div>',
           )
