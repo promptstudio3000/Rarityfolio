@@ -10,6 +10,7 @@ import { loadMapping, saveCardmarket, storeGuide } from './cardmarket.mjs';
 import { loadJpCatalogue, mergeJpHoldings, JP_LOADER } from './jp-catalogue.mjs';
 import { loadMtgCatalogue, saveMtgPrices, mtgEnabled, MTG_LOADER } from './mtg-catalogue.mjs';
 import { loadYgoCatalogue, saveYgoPrices, ygoEnabled, ygoLoaderVersion } from './ygo-catalogue.mjs';
+import { loadOpCatalogue, saveOpPrices, opEnabled, OP_LOADER } from './op-catalogue.mjs';
 export function priceRow(p) {
   const target = p.printing_id || p.product_id;
   if (
@@ -212,6 +213,13 @@ export function seed() {
           ['ygo-prices', saveYgoPrices],
         ]
       : []),
+    // One Piece (server/op-catalogue.mjs), only on a server with RARITYFOLIO_GAMES=…,op.
+    ...(opEnabled()
+      ? [
+          ['op-catalog', loadOpCatalogue],
+          ['op-prices', saveOpPrices],
+        ]
+      : []),
   ]) {
     const path = join(dataDirectory, name + '.json.gz');
     if (!existsSync(path)) continue;
@@ -242,6 +250,10 @@ export function seed() {
       version += '@' + ygoLoaderVersion();
     } else if (name === 'ygo-prices') {
       version += '@' + versionOf('ygo-catalog');
+    } else if (name === 'op-catalog') {
+      version += '@' + OP_LOADER;
+    } else if (name === 'op-prices') {
+      version += '@' + versionOf('op-catalog');
     } else if (name === 'card-images') {
       version = [version, versionOf('catalog'), versionOf('collector')].join('@');
     }
