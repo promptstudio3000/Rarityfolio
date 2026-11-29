@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'poke-history-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { historyPokemon } = await import('../server/history.mjs');
 const source = 'https://example.test/history';

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 const dir = mkdtempSync(join(tmpdir(), 'poke-catalog-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { run, one, all } = await import('../server/db.mjs');
 const { upsertSet, importRows, vocabulary } = await import('../server/importer.mjs');
 const { saveMarketObservations } = await import('../server/seed.mjs');

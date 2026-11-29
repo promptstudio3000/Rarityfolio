@@ -1,5 +1,5 @@
 // AI grading · rough value of a card in a slab, for the result of the grading wizard.
-// Pokelandia has no prices of sold slabs yet (design/GRADING-AI.md kap. 6.6 and 9), only the raw
+// Rarityfolio has no prices of sold slabs yet (design/GRADING-AI.md kap. 6.6 and 9), only the raw
 // price. The wizard therefore shows a ROUGH estimate from typical multiples of the raw price,
 // clearly marked as such; the exact value as a 10 is still entered in the calculator.
 // Multiples fall as cards get dearer (a cheap modern card in PSA 10 sells for several times its

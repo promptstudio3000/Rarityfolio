@@ -370,7 +370,7 @@ function marketHub(q) {
 
 /**
  * External VPS scraper / feed ingest API: POST /api/v2/ingest-offers
- * Auth: Admin session OR `Authorization: Bearer <POKELANDIA_INGEST_TOKEN>`.
+ * Auth: Admin session OR `Authorization: Bearer <RARITYFOLIO_INGEST_TOKEN>`.
  */
 export function ingestOffers(req, user, b) {
   const authHeader = String(req?.headers?.authorization || '');

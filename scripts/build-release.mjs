@@ -3,7 +3,7 @@
 // The archive holds server, the app (public), data, scripts, deploy and a
 // RELEASE.json manifest. Card art (public/assets/card-fronts, 1–2 GB) is left out; activate.sh
 // reuses it from the running release, or --with-fronts builds a separate artwork archive that
-// deploy/push-release.sh uploads as POKELANDIA_FRONTS_ARCHIVE (needed after catalogue changes).
+// deploy/push-release.sh uploads as RARITYFOLIO_FRONTS_ARCHIVE (needed after catalogue changes).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ const now = new Date();
 const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
 const id = `${stamp}-${digest.digest('hex').slice(0, 8)}`;
 
-const staging = mkdtempSync(join(tmpdir(), 'pokelandia-release-'));
+const staging = mkdtempSync(join(tmpdir(), 'rarityfolio-release-'));
 writeFileSync(
   join(staging, 'RELEASE.json'),
   JSON.stringify({ id, built: now.toISOString(), files: files.length, editions: ['one'] }, null, 2) + '\n',
@@ -57,7 +57,7 @@ writeFileSync(
 const manifest = join(staging, 'RELEASE.json');
 writeFileSync(join(staging, 'files.txt'), [...files, manifest].join('\n') + '\n');
 mkdirSync(outDir, { recursive: true });
-const archive = join(outDir, `pokelandia-${id}.tar.gz`);
+const archive = join(outDir, `rarityfolio-${id}.tar.gz`);
 execFileSync(
   'tar',
   ['--no-mac-metadata', '--no-xattrs', '-s', ',^.*/RELEASE\\.json$,RELEASE.json,', '-czf', archive, '-C', root, '-T', join(staging, 'files.txt')],
@@ -70,7 +70,7 @@ const sha256 = async (file) => {
   return h.digest('hex');
 };
 const sha = await sha256(archive);
-writeFileSync(archive + '.sha256', `${sha}  pokelandia-${id}.tar.gz\n`);
+writeFileSync(archive + '.sha256', `${sha}  rarityfolio-${id}.tar.gz\n`);
 let fronts = null;
 if (flag('--with-fronts')) {
   fronts = join(outDir, `card-fronts-${id}.tar`);

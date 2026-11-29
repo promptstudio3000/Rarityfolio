@@ -6,8 +6,8 @@ import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-import-sources-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
-process.env.POKELANDIA_DATA = dir;
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DATA = dir;
 const gz = (name, data) => writeFileSync(join(dir, name), gzipSync(JSON.stringify(data)));
 // One TCGplayer product for Normal and Reverse (as for 10k+ real products), one of its own for Poké Ball.
 gz('market-ids.json.gz', { pl2: [['pl2-100', 'Normal', 87365], ['pl2-100', 'Reverse', 87365]], sv: [['sv03.5-001', 'Poké Ball', 500001]] });
