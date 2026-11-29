@@ -23,7 +23,7 @@ function shareButton(p, cls = 'btn btn-glass') {
     'collector-share',
     label('upload', t('Sdílet', 'Share')),
     cls,
-    'data-url="' + e(p.url) + '" data-title="' + e('@' + p.handle + ' · Pokelandia') + '"',
+    'data-url="' + e(p.url) + '" data-title="' + e('@' + p.handle + ' · Rarityfolio') + '"',
   );
 }
 const chip = (ic, text, extra = '') => '<span class="cp-chip"' + extra + '>' + (ic ? icon(ic, 14) : '') + '<span>' + text + '</span></span>';
@@ -48,7 +48,7 @@ function eyebrow(p) {
     const n = new Date().getFullYear() - y;
     return t('Sbírá od ', 'Collecting since ') + y + (n > 0 ? ' · ' + n + ' ' + yearsWord(n) : '');
   }
-  return t('Sběratel na Pokelandii od ', 'Collector on Pokelandia since ') + longDate(p.joined);
+  return t('Sběratel na Rarityfoliu od ', 'Collector on Rarityfolio since ') + longDate(p.joined);
 }
 function heroStats(p) {
   const s = p.stats;

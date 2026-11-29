@@ -1,4 +1,4 @@
-"""Pokelandia scan service: the CardCorpus Scanner (ONNX, CPU) behind a small HTTP API on 127.0.0.1.
+"""Rarityfolio scan service: the CardCorpus Scanner (ONNX, CPU) behind a small HTTP API on 127.0.0.1.
 
 POST /match       body = JPEG/PNG/WebP bytes; header X-Crop: 1 when the image is already a straightened card.
 POST /detect      body = a camera frame of a table: every card in it, {"w", "h", "cards": [{"score", "quad"}]} (px).
@@ -13,7 +13,7 @@ the language model then picks between a card's English and Japanese print (ids "
 GET  /health      {"ok": true, "cards": <index size>}
 
 Models and the catalogue index live outside the releases (SCAN_MODELS); the catalogue data the decision
-uses (data/catalog.json.gz, data/set-totals.json) comes from the running release (POKELANDIA_ROOT).
+uses (data/catalog.json.gz, data/set-totals.json) comes from the running release (RARITYFOLIO_ROOT, formerly POKELANDIA_ROOT).
 The matcher is DINOv3-based: see LICENSES in the models folder ("Built with DINOv3").
 """
 import base64, io, json, os, sys, threading, time, warnings
@@ -25,8 +25,8 @@ from PIL import Image, ImageOps
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cc_onnx import OnnxScanner, languages_of, portrait_rolls, straighten  # noqa: E402
 
-MODELS = os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/pokelandia-scan/models")
-ROOT = os.environ.get("POKELANDIA_ROOT", "/opt/ps3000/apps/pokelandia/current")
+MODELS = os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/rarityfolio-scan/models")
+ROOT = os.environ.get("RARITYFOLIO_ROOT") or os.environ.get("POKELANDIA_ROOT") or "/opt/ps3000/apps/rarityfolio/current"
 PORT = int(os.environ.get("SCAN_PORT", "4389"))
 THREADS = int(os.environ.get("SCAN_THREADS", "3"))
 MAX_BYTES = 4_000_000

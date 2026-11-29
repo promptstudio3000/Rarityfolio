@@ -142,11 +142,11 @@ export const STANDARDS = {
       notes: { cs: 'PCA zveřejňuje centrování jen pro 10 a 10+.', en: 'PCA publishes centering for 10 and 10+ only.' },
     },
   ],
-  // Pokelandia's own centering subgrade (1–10 by halves). Not a grading company: 9.5 means the
+  // Rarityfolio's own centering subgrade (1–10 by halves). Not a grading company: 9.5 means the
   // card meets the Gem Mint 10 centering of PSA, CGC and TAG at once; 10 is close to perfect.
   own: {
     id: 'pokelandia',
-    name: 'Pokelandia',
+    name: 'Rarityfolio',
     rows: [
       { grade: 10, label: '10', front: 52, back: 60 },
       { grade: 9.5, label: '9,5', front: 55, back: 65 },
@@ -272,7 +272,7 @@ export function companyGrade(company, front, back) {
   };
 }
 
-/** companyGrade for every company plus Pokelandia's own centering subgrade. */
+/** companyGrade for every company plus Rarityfolio's own centering subgrade. */
 export function allGrades(front, back, standards = STANDARDS) {
   return {
     own: companyGrade(standards.own, front, back),

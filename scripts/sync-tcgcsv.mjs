@@ -1,4 +1,5 @@
 // https://tcgcsv.com/docs — one fetch per category/group and daily source build.
+import { env } from '../server/env.mjs';
 import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -15,7 +16,7 @@ const exact = existsSync(exactPath) ? read(exactPath) : {};
 // A changed mapping needs every group again, even within the same daily snapshot.
 const mappingVersion = createHash('sha256').update(JSON.stringify([mapping, exact])).digest('hex').slice(0, 16);
 const previous = existsSync(out) ? read(out) : { observations: [], products: [], completed: [] };
-const headers = { 'User-Agent': 'Pokelandia/1.0', Accept: 'application/json,text/plain' };
+const headers = { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json,text/plain' };
 async function get(url, attempts = 2) {
   for (let i = 0; i < attempts; i++) {
     try {
@@ -48,7 +49,7 @@ if (previous.mapping_version !== mappingVersion) completed.clear();
 if (previous.product_version !== productVersion) {
   for (const group of sealedByGroup.keys()) completed.delete(group);
 }
-const cache = process.env.POKELANDIA_PRICE_CACHE;
+const cache = env('PRICE_CACHE');
 const local = cache ? join(cache, observed.slice(0, 10)) : null;
 if (local) mkdirSync(local, { recursive: true });
 const observationKey = (p) => [p.printing_id || p.card_id, p.variant, p.observed, p.source].join('|');

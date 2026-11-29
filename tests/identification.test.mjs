@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-assignment-'));
-process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'test.sqlite');
 const { run, one, all, db } = await import('../server/db.mjs');
 const { unidentified, sourceItem, assignSource, reconcile } =
   await import('../server/identification.mjs');

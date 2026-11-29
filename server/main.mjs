@@ -161,7 +161,7 @@ async function api(req, res, path, q) {
     logout(req, res);
     return { ok: true };
   }
-  if (!post && path === 'health') return { app: 'Pokelandia', ok: one('SELECT 1 n').n === 1 };
+  if (!post && path === 'health') return { app: 'Rarityfolio', ok: one('SELECT 1 n').n === 1 };
   if (!post && path === 'sets')
     return setList(u, q.album ? albumFor(u, int(Number(q.album), 1, Number.MAX_SAFE_INTEGER)) : 0, { withHidden: q.ja === '1' });
   if (!post && path === 'cards') return cardList(u, q);
@@ -544,7 +544,7 @@ if (process.env.NODE_ENV === 'production') {
   setInterval(() => daily().catch(console.error), 6 * 3600000).unref();
 }
 server.listen(port, process.env.HOST || '127.0.0.1', () => {
-  console.log('Pokelandia http://' + server.address().address + ':' + server.address().port);
+  console.log('Rarityfolio http://' + server.address().address + ':' + server.address().port);
   // A large price archive is imported after start-up in batches.
   // Then the members' value series are prepared in the background (also batched).
   importHistoryFile()

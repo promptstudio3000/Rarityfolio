@@ -1,5 +1,6 @@
 // P5 · collector calendar: curated release dates with sources (data/calendar.json) merged with
 // catalogue sets, as JSON for the app and as an iCalendar feed (RFC 5545) for phone calendars.
+import { env } from '../env.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { all, root } from '../db.mjs';
@@ -56,7 +57,7 @@ function normalise(ev) {
 let cache = null;
 /** Curated events, re-read when the file changes. Invalid entries fail loudly (tests cover the file). */
 export function curated() {
-  const path = join(process.env.POKELANDIA_DATA || root + 'data', 'calendar.json');
+  const path = join(env('DATA') || root + 'data', 'calendar.json');
   const mtime = existsSync(path) ? statSync(path).mtimeMs : 0;
   if (cache?.path === path && cache.mtime === mtime) return cache.data;
   const raw = mtime ? JSON.parse(readFileSync(path, 'utf8')) : { events: [] };
@@ -147,7 +148,7 @@ const statusText = (s, lang) =>
     official: L(lang, 'Oficiálně potvrzeno', 'Officially confirmed'),
     announced: L(lang, 'Ohlášeno v přehledech, bez oficiálního potvrzení', 'Listed by trackers, not officially confirmed'),
     rumor: L(lang, 'Jediný zdroj, může se změnit', 'Single source, may change'),
-    catalog: L(lang, 'Podle katalogu Pokelandie', 'From the Pokelandia catalogue'),
+    catalog: L(lang, 'Podle katalogu Rarityfolia', 'From the Rarityfolio catalogue'),
   })[s];
 
 export function toIcs(events, { lang = 'cs', now = new Date(), name } = {}) {
@@ -155,10 +156,10 @@ export function toIcs(events, { lang = 'cs', now = new Date(), name } = {}) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Pokelandia//Collector calendar//' + (lang === 'en' ? 'EN' : 'CS'),
+    'PRODID:-//Rarityfolio//Collector calendar//' + (lang === 'en' ? 'EN' : 'CS'),
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:' + escapeText(name || L(lang, 'Pokelandia · kalendář sběratele', 'Pokelandia · collector calendar')),
+    'X-WR-CALNAME:' + escapeText(name || L(lang, 'Rarityfolio · kalendář sběratele', 'Rarityfolio · collector calendar')),
     'X-WR-TIMEZONE:Europe/Prague',
     'REFRESH-INTERVAL;VALUE=DURATION:PT12H',
     'X-PUBLISHED-TTL:PT12H',
@@ -229,7 +230,7 @@ register({
       const body = toIcs(calendarEvents(filters(q)), { lang });
       res.writeHead(200, {
         'Content-Type': 'text/calendar; charset=utf-8',
-        'Content-Disposition': 'inline; filename="pokelandia.ics"',
+        'Content-Disposition': 'inline; filename="rarityfolio.ics"',
         'Cache-Control': 'public, max-age=3600',
       });
       res.end(body);

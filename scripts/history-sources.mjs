@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const day = process.argv[2] || new Date().toISOString().slice(0, 10);
 const shipped = join(root, 'data/history/sources', day);
 const reference = join(root, 'runtime/history-sources', day);
-const headers = { 'User-Agent': 'PokelandiaHistoryBuilder/1.0 (one-off build fetch)' };
+const headers = { 'User-Agent': 'RarityfolioHistoryBuilder/1.0 (one-off build fetch)' };
 const manifests = new Map();
 const lastHit = new Map();
 
