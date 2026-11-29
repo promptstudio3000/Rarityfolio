@@ -50,6 +50,7 @@ const errors = {
   member_required: ['Pro výměny si založ účet.', 'Create an account to trade.'],
   trade_disputed: ['Výměna má otevřený spor. Dokončení je pozastaveno do vyřešení.', 'This trade has an open dispute. Completion is paused until resolved.'],
   demo_only: ['Simulátor funguje pouze pro ukázkový účet @demo-trader.', 'The simulator is only available for @demo-trader.'],
+  protection_unavailable: ['Tento způsob ochrany obchodu teď není dostupný. Zvol osobní předání nebo ochranu zásilky.', 'This trade protection is not available. Choose in-person or shipping protection.'],
   invalid_near_account: ['Zadej platný NEAR Testnet účet (např. jmeno.testnet).', 'Enter a valid NEAR Testnet account (e.g. name.testnet).'],
   invalid_tx_hash: ['Zadej platný Base58 hash transakce z NEAR Testnetu.', 'Enter a valid NEAR Testnet Base58 transaction hash.'],
   tx_not_found: ['Transakce se na NEAR Testnetu nenašla (zkontroluj hash a účet odesílatele).', 'Transaction was not found on NEAR Testnet (check hash and signer).'],
@@ -641,8 +642,8 @@ async function offersPanel(q) {
         ? '<p class="fineprint">' +
           e(
             t(
-              'Ukázkový sběratel pro otestování celého procesu: sestav návrh, zkus si ochranu zásilky (kód PK-XXXX) i nekustodiální escrow sandbox.',
-              'Sandbox collector to try the full trade flow: propose a swap, test shipping protection (PK-XXXX) and non-custodial escrow.',
+              'Ukázkový sběratel pro otestování celého procesu: sestav návrh a zkus si ochranu zásilky (kód PK-XXXX).',
+              'Sandbox collector to try the full trade flow: propose a swap and test shipping protection (PK-XXXX).',
             ),
           ) +
           '</p>'
@@ -904,7 +905,7 @@ function composer() {
     e(d.note || '') +
     '</textarea></label></div>' +
     '<div class="v2-prot-pick"><span class="field-label">' +
-    e(t('Ochrana obchodu / nekustodiální escrow', 'Trade protection / non-custodial escrow')) +
+    e((d.modes || []).includes('escrow_near') ? t('Ochrana obchodu / nekustodiální escrow', 'Trade protection / non-custodial escrow') : t('Ochrana obchodu', 'Trade protection')) +
     '</span><div class="v2-prot-options">' +
     [
       ['direct', t('Osobní předání / bez úschovy', 'In-person / direct'), t('Karty se převedou až po oboustranném potvrzení.', 'Cards move only once both sides confirm.')],
@@ -912,6 +913,7 @@ function composer() {
       ['escrow_near', t('Nekustodiální escrow · NEAR USDC', 'Non-custodial escrow · NEAR USDC'), t('Smart kontrakt + platba kartou / výplata na IBAN (EU partner). Rarityfolio peníze nedrží. [Sandbox]', 'Smart contract + card on-ramp / IBAN off-ramp (EU partner). Zero custody. [Sandbox]')],
       ['escrow_card', t('Licencovaný fiat escrow (karta)', 'Licensed fiat escrow (card)'), t('Platba kartou CZK/EUR s ochranou kupujícího přes partnera (Trustap rail). Rarityfolio peníze nedrží. [Sandbox]', 'Card payment with buyer protection via licensed partner rail. Zero custody. [Sandbox]')],
     ]
+      .filter(([val]) => !d.modes || d.modes.includes(val))
       .map(
         ([val, title, desc]) =>
           '<label class="v2-prot-opt"><input type="radio" name="protection" value="' +
@@ -954,7 +956,8 @@ export async function composeView(q) {
       want: new Map(c.offers.map((o) => [o.printing, { ...o, qty: c.prefill.want.find((w) => w.printing === o.printing)?.qty || 0 }])),
       cash: c.prefill.cash || 0,
       note: '',
-      protection: c.partner?.handle === 'demo-trader' ? 'escrow_near' : 'tracked',
+      modes: c.protectionModes || null,
+      protection: c.partner?.handle === 'demo-trader' && (c.protectionModes || []).includes('escrow_near') ? 'escrow_near' : 'tracked',
     };
     for (const w of c.prefill.want) if (!offers.has(w.printing)) draft.want.delete(w.printing);
     found = [];

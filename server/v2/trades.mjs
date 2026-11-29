@@ -10,7 +10,7 @@ import { trustOf, reviewsOf, tradeWarnings, REGIONS } from './trust.mjs';
 import { balance } from '../../public/v2-trade-math.js';
 import { nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { placeOf, parsePlace } from './market-geo.mjs';
-import { initProtection, getProtection, markProtectionReleased } from './trade-escrow.mjs';
+import { initProtection, getProtection, markProtectionReleased, activeModes } from './trade-escrow.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const CONDITIONS = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -364,7 +364,7 @@ function compose(u, q) {
     };
   }
   const mine = withInfo(prefill.give.map((g) => ({ ...g }))).map((g) => ({ ...g, free: free(u, g.printing), value: refValue(g.printing) }));
-  return { partner: trustOf(partner.id), offers, theirWants, mine, prefill, parent };
+  return { partner: trustOf(partner.id), offers, theirWants, mine, prefill, parent, protectionModes: activeModes() };
 }
 
 /** My cards that can still be traded, by name, number or set code. */

@@ -9,10 +9,20 @@
 import { randomBytes } from 'node:crypto';
 import { one, run, str, fail, transaction } from '../db.mjs';
 import { register } from './routes.mjs';
+import { env } from '../env.mjs';
 import { convert } from './value.mjs';
 import { actTrade, tradeDetail } from './trades.mjs';
 
 export const PROTECTION_MODES = ['direct', 'tracked', 'escrow_near', 'escrow_card'];
+const ESCROW_MODES = ['escrow_near', 'escrow_card'];
+
+// Escrow (NEAR USDC and the fiat card rail) is a sandbox and stays off unless RARITYFOLIO_ESCROW=1.
+// The App Store build ships without it (guidelines 3.1.1 and 3.1.5); see docs/appstore/plan-kodu.md.
+export const escrowEnabled = () => env('ESCROW') === '1';
+export const activeModes = () => (escrowEnabled() ? PROTECTION_MODES : PROTECTION_MODES.filter((m) => !ESCROW_MODES.includes(m)));
+const requireAvailable = (mode) => {
+  if (ESCROW_MODES.includes(mode) && !escrowEnabled()) fail('protection_unavailable', 409);
+};
 export const DISPUTE_REASONS = ['not_received', 'wrong_card', 'counterfeit', 'worse_condition', 'damaged', 'no_show'];
 export const CARRIERS = {
   zasilkovna: { name: 'Zásilkovna (Packeta)', track: (n) => 'https://tracking.packeta.com/cs/?id=' + encodeURIComponent(n) },
@@ -35,6 +45,7 @@ const addDaysIso = (days) => new Date(Date.now() + days * 86_400_000).toISOStrin
 
 /** Creates the initial protection record when a trade is proposed. */
 export function initProtection(tradeId, { mode = 'direct', cashCzk = 0, totalValueCzk = 0 } = {}) {
+  requireAvailable(mode);
   const cleanMode = PROTECTION_MODES.includes(mode) ? mode : 'direct';
   const amountCzk = Math.abs(Math.round(Number(cashCzk) || 0)) || Math.round(Number(totalValueCzk) || 0);
   const eur = amountCzk > 0 ? Math.round((convert(amountCzk, 'CZK', 'EUR') || amountCzk / 25) * 100) / 100 : 0;
@@ -86,6 +97,7 @@ export function getProtection(tradeId) {
     disputeNote: p.dispute_note,
     updated: p.updated,
     nonCustodial: p.mode === 'escrow_near' || p.mode === 'escrow_card',
+    modes: activeModes(),
   };
 }
 
@@ -109,6 +121,7 @@ export function updateProtection(u, b) {
         fail('invalid_trade', 409);
       }
       const mode = PROTECTION_MODES.includes(b.mode) ? b.mode : fail('invalid_choice');
+      requireAvailable(mode);
       const status = mode === 'escrow_near' || mode === 'escrow_card' ? 'awaiting_deposit' : 'none';
       const asset = mode === 'escrow_near' ? 'USDC' : mode === 'escrow_card' ? 'EUR' : 'CZK';
       run(
@@ -123,6 +136,7 @@ export function updateProtection(u, b) {
 
     if (act === 'fund') {
       if (t.state !== 'accepted' || !['escrow_near', 'escrow_card'].includes(p.mode)) fail('invalid_trade', 409);
+      requireAvailable(p.mode);
       if (p.status !== 'awaiting_deposit') fail('invalid_trade', 409);
       const ref = b.ref
         ? str(b.ref, 120)
