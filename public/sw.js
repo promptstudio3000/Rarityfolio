@@ -72,6 +72,7 @@ const shell = [
   '/v2-jp.js',
   '/v2-products.js',
   '/v2-profile.js',
+  '/v2-safety.js',
   '/assets/fonts/dm-sans.ttf',
   '/assets/offline-catalog.json.gz',
   '/assets/history.json.gz',

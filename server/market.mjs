@@ -12,6 +12,7 @@ import {
   gameVisible,
 } from './db.mjs';
 import { targetEstimates } from './pack-study.mjs';
+import { hiddenFor, assertCanContact } from './v2/safety.mjs';
 export function listings(user) {
   const people = all(
     'SELECT id,handle FROM users WHERE visible=1 AND password IS NOT NULL AND id!=? ORDER BY handle',
@@ -38,7 +39,9 @@ export function listings(user) {
     trade.give_price = latest(trade.give_id);
     trade.want_price = latest(trade.want_id);
   }
-  return { people, rows, trades };
+  // Blocked (either way) and suspended collectors are left out (server/v2/safety.mjs).
+  const hidden = hiddenFor(user);
+  return { people: people.filter((p) => !hidden.has(p.id)), rows: rows.filter((r) => !hidden.has(r.user_id)), trades };
 }
 // Cards promised in an accepted V2 trade (server/v2/trades.mjs) stay reserved until handover.
 const reservedV2 = (u, p) =>
@@ -78,6 +81,7 @@ export function propose(user, b) {
     w = int(b.want_qty, 1, 9999);
   if (who === user || give === want || !one('SELECT id FROM users WHERE id=? AND visible=1', who))
     fail('invalid_trade');
+  assertCanContact(user, who);
   if (
     available(user, give) < g ||
     !one(

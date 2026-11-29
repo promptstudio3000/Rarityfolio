@@ -7481,3 +7481,42 @@ button.nav-label:hover {
     display: block;
   }
 }
+
+/* ---------- Market safety: report sheet and moderation queue (public/v2-safety.js) ---------- */
+.safety-reasons .choice span {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+}
+.mod-snap {
+  margin: 0 0 var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-2, var(--surface));
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.mod-tags {
+  flex-wrap: wrap;
+  margin-bottom: var(--s-2);
+}
+.mod-tags .chip {
+  white-space: normal;
+  height: auto;
+}
+.safety-sheet .row {
+  width: 100%;
+  text-align: left;
+}
+.safety-head,
+.page-actions:has(.safety-more) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1, 4px);
+}
