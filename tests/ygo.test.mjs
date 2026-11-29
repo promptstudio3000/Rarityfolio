@@ -136,3 +136,28 @@ test('the Pokémon scanner never answers a Yu-Gi-Oh! card', async () => {
   const { identify } = await import('../server/scan.mjs');
   assert.equal(JSON.stringify(identify('Blue-Eyes White Dragon LOB-EN001', {}, {})).includes('ygo-'), false);
 });
+
+test('the Yu-Gi-Oh! reader: print code with OCR noise, name confirms, rarity left to pick', async () => {
+  const { identifyYgo, readYgoCodes, scanYgoCandidates } = await import('../server/ygo-scan.mjs');
+  assert.deepEqual(readYgoCodes('Blue-Eyes White Dragon  LOB-ENOO1  1st Edition'), ['LOB-EN001']);
+  assert.deepEqual(readYgoCodes('L0B – E N001'.replace(' N', 'N')), ['LOB-EN001'], 'zero for O in the prefix, a long dash');
+  assert.deepEqual(readYgoCodes('ATK/3000 DEF/2500'), []);
+  const r = identifyYgo('Blue-Eyes White Dragon\nThis legendary dragon...\nLOB-EN001');
+  assert.equal(r.certain.id, 'ygo-lob-en001');
+  assert.deepEqual(r.certain.printings.map((p) => p.variant), ['Ultra Rare'], 'one rarity: that is the printing');
+  const dm = identifyYgo('Dark Magician LOB-EN005');
+  assert.equal(dm.certain.id, 'ygo-lob-en005');
+  assert.equal(dm.certain.printings.length, 2, 'two rarities: the collector picks');
+  const byName = identifyYgo('Blue-Eyes White Dragon');
+  assert.equal(byName.certain, null, 'a name alone has several prints');
+  assert.ok(byName.twins >= 1);
+  assert.ok(scanYgoCandidates('lob-en001')[0].suggestion.id === 'ygo-lob-en001:UR:');
+});
+
+test('each game scans only inside itself: no Pokémon in Yu-Gi-Oh!, no Yu-Gi-Oh! in Pokémon', async () => {
+  const { identifyYgo } = await import('../server/ygo-scan.mjs');
+  const { identify } = await import('../server/scan.mjs');
+  assert.equal(JSON.stringify(identifyYgo('Pikachu ENG 1')).includes('"e-1"'), false);
+  assert.equal(identifyYgo('Pikachu 1').candidates.length, 0);
+  assert.equal(JSON.stringify(identify('Dark Magician LOB-EN005', {}, {})).includes('ygo-'), false);
+});

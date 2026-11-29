@@ -1,0 +1,152 @@
+// The scanner's text reader for Yu-Gi-Oh! (design/SBIRKY-VRSTVY.md kap. 12).
+// Every Yu-Gi-Oh! card prints its code under the artwork, right ("LOB-EN001", older "LOB-001" or
+// "LOB-E001"), and that code names exactly one card of our catalogue. The name at the top confirms
+// it. The rarity is not printed (it is the foil), so a code with one rarity is the printing, else
+// the collector picks it. A name without a readable code lists its prints, newest first.
+import { all, one, str } from './db.mjs';
+import { norm, nameScore } from './scan.mjs';
+import { ensureTables } from './ygo-catalogue.mjs';
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'konami', 'effect', 'monster', 'card', 'spell', 'trap']);
+// OCR confusions: in the number part O→0, I/l/|→1, S→5, B→8, Z→2; in the set prefix also 0↔O.
+const digits = (s) => s.replace(/[Oo]/g, '0').replace(/[IlL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+
+let index = null;
+function catalogue() {
+  ensureTables();
+  const stamp = one("SELECT count(*) n,max(rowid) m FROM cards WHERE id GLOB 'ygo-*'");
+  const key = stamp.n + ':' + stamp.m;
+  if (index && index.stamp === key) return index;
+  const sets = new Map(all("SELECT id,code,name,series,released FROM sets WHERE id GLOB 'ygo-*'").map((s) => [s.id, s]));
+  const byCode = new Map();
+  const byName = new Map();
+  for (const c of all("SELECT id,name,number,image,rarity,set_id FROM cards WHERE id GLOB 'ygo-*'")) {
+    const set = sets.get(c.set_id);
+    if (!set) continue;
+    const card = { ...c, set, code: set.code + '-' + c.number };
+    byCode.set(card.code, card);
+    const n = norm(c.name);
+    if (!byName.has(n)) byName.set(n, []);
+    byName.get(n).push(card);
+  }
+  const words = new Map();
+  for (const n of byName.keys())
+    for (const w of n.split(' '))
+      if (w.length > 2 && !STOP.has(w)) {
+        if (!words.has(w)) words.set(w, []);
+        words.get(w).push(n);
+      }
+  index = { stamp: key, byCode, byName, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
+  return index;
+}
+
+/**
+ * Print codes in OCR text that exist in the catalogue: "LOB-EN001", "LOB EN0O1", "L0B-E001", "lob-en001".
+ * The dash may come out as –, —, _, ~, a dot or a space.
+ */
+export function readYgoCodes(text, known = catalogue().byCode, prefixes = catalogue().prefixes) {
+  const out = [];
+  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{2,6})\s*[-–—_~.]?\s*([A-Za-z0-9|]{2,7})(?![0-9A-Za-z])/g;
+  for (const m of String(text ?? '').matchAll(re)) {
+    const raw = m[1].toUpperCase();
+    const tail = m[2].toUpperCase();
+    // The region is 0–3 letters, the rest the number; OCR turns 0 into O, so every split is tried ("ENOO1").
+    const suffixes = [];
+    for (let k = 0; k <= 3 && k < tail.length; k++) {
+      const region = tail.slice(0, k);
+      const num = digits(tail.slice(k));
+      if (/^[A-Z]*$/.test(region) && /^\d{2,4}$/.test(num)) suffixes.push(region + num);
+    }
+    for (const prefix of new Set([raw, raw.replace(/0/g, 'O'), raw.replace(/O/g, '0')])) {
+      if (!prefixes.has(prefix)) continue;
+      for (const suffix of suffixes) {
+        const code = prefix + '-' + suffix;
+        if (known.has(code) && !out.includes(code)) out.push(code);
+      }
+    }
+  }
+  return out;
+}
+
+const CERTAIN_NAME = 0.6;
+
+/** Like identify() in scan.mjs, for Yu-Gi-Oh!: { certain, twins, candidates, read }. */
+export function identifyYgo(text, hints = {}, filter = {}) {
+  const { byCode, byName, words } = catalogue();
+  const raw = str(String(text ?? ''), 16000, false);
+  const codes = readYgoCodes([hints.code, raw].filter(Boolean).join(' '));
+  const nameText = [hints.name, raw].filter(Boolean).join(' ');
+  const pool = new Map();
+  const consider = (c) => {
+    if (filter.set && c.set_id !== filter.set) return;
+    pool.set(c.id, c);
+  };
+  for (const code of codes) consider(byCode.get(code));
+  const textWords = new Set(norm(nameText).split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
+  const names = new Set();
+  for (const w of textWords) for (const n of words.get(w) || []) names.add(n);
+  const named = [...names]
+    .map((n) => ({ n, s: nameScore(n, nameText) }))
+    .filter((x) => x.s >= 0.6)
+    .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
+    .slice(0, 4);
+  for (const { n } of named) for (const c of byName.get(n)) consider(c);
+
+  const scored = [...pool.values()].map((c) => {
+    const code = codes.includes(c.code);
+    const name = nameScore(c.name, nameText);
+    return { c, code, name, score: (code ? 70 : 0) + name * 30 };
+  });
+  scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
+  // Certain: one code read that fits the name; a code typed or read alone, when it is the only one, too.
+  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || codes.length === 1));
+  const sure = located.length === 1 ? located[0] : null;
+  const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
+  const top = scored.slice(0, 8);
+  if (sure && !top.includes(sure)) top.unshift(sure);
+  const prints = printingsOf(top.map((s) => s.c));
+  const candidates = top.map((s) => candidate(s.c, s, prints.get(s.c.id) || []));
+  return {
+    certain: sure ? candidates.find((c) => c.id === sure.c.id) : null,
+    twins,
+    candidates,
+    read: { numbers: [], codes, lang: 'en' },
+  };
+}
+
+function printingsOf(cards) {
+  const out = new Map();
+  if (!cards.length) return out;
+  for (const p of all(
+    'SELECT id,card_id,variant,edition,lang FROM printings WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
+    JSON.stringify(cards.map((c) => c.id)),
+  )) {
+    if (!out.has(p.card_id)) out.set(p.card_id, []);
+    out.get(p.card_id).push({ id: p.id, variant: p.variant, edition: p.edition, lang: p.lang });
+  }
+  return out;
+}
+
+function candidate(c, s, printings) {
+  return {
+    id: c.id,
+    name: c.name,
+    number: c.number,
+    image: c.image,
+    rarity: c.rarity,
+    set_id: c.set_id,
+    set_name: c.set.name,
+    code: c.set.code,
+    print_code: c.code,
+    released: c.set.released,
+    total: null,
+    score: Math.round(s.score),
+    evidence: { number: s.code, total: null, code: s.code, name: Math.round(s.name * 100) / 100 },
+    printings,
+  };
+}
+
+/** The manual search box's list (scanCandidates in scan.mjs). */
+export function scanYgoCandidates(raw, filter = {}) {
+  return identifyYgo(raw, {}, filter).candidates.map((c) => ({ ...c, suggestion: c.printings.length === 1 ? c.printings[0] : null }));
+}
