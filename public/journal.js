@@ -115,6 +115,10 @@ function line(i) {
       return (i.kind === 'want' ? t('Hledám', 'Wanted') : t('Nabídka k výměně', 'Offered for trade')) + ': ' + cardRef(i.card) + ' <span class="journal-was">' + f(i.before) + ' → ' + f(i.after) + '</span>';
     case 'assign':
       return t('Přiřazeno z importu: ', 'Assigned from import: ') + f(i.n);
+    case 'space':
+      return t('Sbírka ', 'Collection ') + quote(i.name) + ' · ' + { add: t('založena', 'created'), remove: t('smazána', 'deleted'), edit: t('upravena', 'edited') }[i.op];
+    case 'item':
+      return quote(i.name) + ' · ' + { add: t('přidáno', 'added'), remove: t('smazáno', 'deleted'), edit: t('upraveno', 'edited') }[i.op];
     default:
       return '';
   }
@@ -144,6 +148,15 @@ const KIND = {
   'v2/goal': ['Cíl sbírky', 'Collection goal'],
   'v2/goal-remove': ['Cíl sbírky', 'Collection goal'],
   'v2/trade-action': ['Výměna', 'Trade'],
+  'v2/collections': ['Vlastní sbírka', 'Own collection'],
+  'v2/collections/remove': ['Vlastní sbírka', 'Own collection'],
+  'v2/items': ['Předmět ve sbírce', 'Collection item'],
+  'v2/items/remove': ['Předmět smazán', 'Item deleted'],
+  'v2/items/split': ['Předmět rozdělen', 'Item split'],
+  'v2/items/photo': ['Fotka předmětu', 'Item photo'],
+  'v2/items/photo-edit': ['Fotka předmětu', 'Item photo'],
+  'v2/collection/field': ['Pole sbírky', 'Collection field'],
+  'v2/collection/album': ['Album sbírky', 'Collection album'],
 };
 /** Headline of a change: what kind of step it was. */
 export function changeTitle(c) {
@@ -158,7 +171,7 @@ export function changeTitle(c) {
   if (KIND[c.kind]) return t(...KIND[c.kind]);
   return t('Úprava sbírky', 'Collection edit');
 }
-const ICON = { album: 'binder', note: 'note', grade: 'award', sealed: 'box', wish: 'heart', listing: 'trade', goal: 'star', photo: 'image', assign: 'sparkles' };
+const ICON = { space: 'box', item: 'box', album: 'binder', note: 'note', grade: 'award', sealed: 'box', wish: 'heart', listing: 'trade', goal: 'star', photo: 'image', assign: 'sparkles' };
 function thumb(c) {
   const card = c.items.find((i) => i.card?.image)?.card;
   if (card) return '<span class="row-thumb">' + photo(card) + '</span>';
