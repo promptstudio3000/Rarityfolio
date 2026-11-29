@@ -17,7 +17,9 @@ Environment=RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite
 Environment=RARITYFOLIO_GAMES=mtg
 # Scanner service of this install (deploy/scan-service, SCAN_PORT=4399), apart from the old Pokelandia one on 4389.
 Environment=RARITYFOLIO_SCAN_SERVICE=http://127.0.0.1:4399
-# Secrets kept outside releases (root-owned, mode 600), e.g. OLLAMA_API_KEY for the scanner AI.
+# Secrets kept outside releases (root-owned, mode 600), e.g. OLLAMA_API_KEY for the scanner AI and
+# RARITYFOLIO_NUMISTA_KEY for coin details (server/numista.mjs; optional RARITYFOLIO_NUMISTA_MONTHLY,
+# RARITYFOLIO_NUMISTA_ACCESS=all|admin|off, RARITYFOLIO_NUMISTA_IMAGES=on).
 EnvironmentFile=-/etc/rarityfolio/secrets.env
 ExecStart=/usr/local/bin/node server/main.mjs
 Restart=on-failure
