@@ -1,0 +1,162 @@
+// Coin scanner of a Coins collection (design/SBIRKY-VRSTVY.md, kap. 9): one or two photos (obverse,
+// reverse) → the vision model reads country, face value, year, mint mark, legend and motif → the
+// offline coin catalogue (coins-catalogue.mjs) offers the matching types. Nothing is saved here: the
+// client fills the item form and the collector confirms (rule 1). Fields the model is unsure of stay
+// empty with a note (rule 2).
+//
+// Separate from the card scanner on purpose (Lubos, 29. 11. 2026): it runs only for a collection of
+// kind 'coins', has its own route and prompt and never looks at the card catalogues, and the card
+// scanner (scan-games.mjs) never sees coins. A photo of a card here gets "not a coin", not a card.
+import { fail, str } from './db.mjs';
+import { register } from './v2/routes.mjs';
+import { ownSpace } from './collections.mjs';
+import { photoOf, aiEnabled } from './scan-ai.mjs';
+import { ollamaJson } from './ollama.mjs';
+import { catalogue, coinView, COUNTRY } from './coins-catalogue.mjs';
+
+const model = () => process.env.OLLAMA_COIN_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
+const SURE = 0.6;
+
+export const COIN_SYSTEM = 'You are a careful numismatist. You only report what is visible on the coin. Reply with one JSON object and nothing else.';
+export const COIN_PROMPT = `These photos show one physical coin (obverse and, if there are two photos, reverse). Return this JSON object:
+{
+  "is_coin": true,                 // false when the photo shows no coin (a card, a stamp, a banknote, nothing)
+  "what_else": "",                 // when is_coin is false: "card", "stamp", "banknote", "medal" or "other"
+  "country": "",                   // issuing country in English as written or implied by the legend ("Czech Republic", "Czechoslovakia", "Slovakia", "Germany")
+  "country_code": "",              // ISO 3166 alpha-2; "CS" for Czechoslovakia (ČSR, ČSSR, ČSFR)
+  "denomination": null,            // the number on the coin (50 for "50 haléřů", 2 for "2 EURO")
+  "unit": "",                      // as written: "Kč", "Kčs", "haléřů", "Sk", "EURO", "cent", "Mark"…
+  "year": null,                    // the year struck on the coin; null if not readable
+  "mint_mark": "",                 // mint mark or mint master initials if visible
+  "legend": "",                    // the text around the rim, exactly as written
+  "motif": "",                     // short description of the design in English
+  "material": "",                  // best guess: silver, gold, copper, brass, bronze, nickel, steel, aluminium, bimetal
+  "commemorative": false,          // a commemorative issue rather than a circulation coin
+  "confidence": { "country": 0, "denomination": 0, "year": 0 },   // 0..1 each
+  "notes": ""                      // what was hard to read, e.g. "year worn, maybe 196?"
+}
+Rules: never guess. If a value is not clearly readable, use null or "" and say so in notes.`;
+
+// At most 60 coin readings per collector in 10 minutes.
+const recent = new Map();
+function limit(user) {
+  const now = Date.now();
+  const list = (recent.get(user) || []).filter((t) => t > now - 600000);
+  if (list.length >= 60) fail('try_later', 429);
+  list.push(now);
+  recent.set(user, list);
+}
+
+const MINOR = /hal[eé]ř|halier|cent/i;
+const MATERIAL = { silver: 'stříbro', gold: 'zlato', copper: 'měď', brass: 'mosaz', bronze: 'bronz', nickel: 'nikl', steel: 'ocel', aluminium: 'hliník', aluminum: 'hliník', bimetal: 'bimetal', bimetallic: 'bimetal' };
+const UNITS = { CZ: ['CZK', 'Kč'], CS: ['CSK', 'Kčs'], SK: ['SKK', 'Sk'] };
+const EURO = new Set(Object.keys(COUNTRY).filter((c) => !['CZ', 'CS', 'SK', 'EU'].includes(c)));
+const fold = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+/** What the model wrote, tidied: unsure fields become null, the value goes to the main unit. */
+export function tidyCoin(r) {
+  if (!r || typeof r !== 'object') return null;
+  const conf = r.confidence || {};
+  const sure = (k) => Number(conf[k] ?? 0) >= SURE;
+  const unit = String(r.unit || '').slice(0, 20);
+  let value = Number(r.denomination);
+  value = Number.isFinite(value) && value > 0 && sure('denomination') ? value : null;
+  const code = String(r.country_code || '').toUpperCase().slice(0, 2);
+  const euro = /euro/i.test(unit) || /cent/i.test(unit) && EURO.has(code);
+  if (value != null && MINOR.test(unit)) value = Math.round(value) / 100;
+  const year = Number(r.year);
+  return {
+    is_coin: r.is_coin !== false,
+    what_else: r.is_coin === false ? String(r.what_else || 'other').slice(0, 20) : null,
+    country: sure('country') ? String(r.country || '').slice(0, 60) || null : null,
+    code: sure('country') && /^[A-Z]{2}$/.test(code) ? code : null,
+    value,
+    unit,
+    currency: euro ? 'EUR' : UNITS[code]?.[0] || null,
+    year: Number.isInteger(year) && year > 0 && year <= new Date().getFullYear() + 1 && sure('year') ? year : null,
+    mint: String(r.mint_mark || '').slice(0, 40) || null,
+    legend: String(r.legend || '').slice(0, 300) || null,
+    motif: String(r.motif || '').slice(0, 300) || null,
+    material: MATERIAL[fold(r.material).trim()] || null,
+    commemorative: !!r.commemorative,
+    notes: String(r.notes || '').slice(0, 300) || null,
+    confidence: { country: Number(conf.country) || 0, denomination: Number(conf.denomination) || 0, year: Number(conf.year) || 0 },
+  };
+}
+
+/**
+ * Catalogue coins that fit what was read: same country (a €2 commemorative by its issuing country),
+ * same face value, and the year when the coin carries one; the words of motif and legend rank them.
+ */
+export function matchCoins(read, limit_ = 6) {
+  if (!read?.is_coin) return [];
+  const words = new Set(fold([read.motif, read.legend].join(' ')).split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+  const out = [];
+  for (const c of catalogue().types) {
+    if (read.code && c.country !== read.code) continue;
+    if (!read.code && read.currency && c.currency !== read.currency) continue;
+    if (read.value != null && c.value !== read.value) continue;
+    if (read.year != null && c.year != null && c.year !== read.year) continue;
+    if (read.value == null && read.year == null) continue;
+    const title = fold(c.title);
+    let score = (read.year != null && c.year === read.year ? 3 : 0) + (read.commemorative === (c.kind === 'commemorative') ? 1 : 0);
+    for (const w of words) if (title.includes(w)) score += 2;
+    out.push([score, c]);
+  }
+  out.sort((a, b) => b[0] - a[0]);
+  return out.slice(0, limit_).map(([, c]) => c);
+}
+
+/** The item form's fields from what was read (only the sure ones). */
+export function formFrom(read, lang = 'cs') {
+  if (!read?.is_coin) return {};
+  const i = lang === 'en' ? 1 : 0;
+  const unit = read.currency === 'EUR' ? '€' : UNITS[read.code]?.[1] || read.unit || '';
+  const value = read.value != null ? read.value.toLocaleString('cs-CZ') + (unit ? ' ' + unit : '') : '';
+  return {
+    title: [value, read.year, read.motif && read.commemorative ? '· ' + read.motif : ''].filter(Boolean).join(' ').slice(0, 200) || null,
+    country: COUNTRY[read.code]?.[i] || read.country,
+    face_value: read.value,
+    face_unit: read.value != null ? unit || null : null,
+    year_from: read.year,
+    year_to: read.year,
+    f_mint: read.mint,
+    f_material: read.material,
+    note: [read.legend ? (lang === 'en' ? 'Legend: ' : 'Opis: ') + read.legend : '', read.notes ? '✦ ' + read.notes : ''].filter(Boolean).join('\n') || null,
+  };
+}
+
+export async function scanCoin(u, b, { fetchImpl = fetch } = {}) {
+  const s = ownSpace(u, b.space);
+  if (s.kind !== 'coins') fail('not_a_coin_collection', 409);
+  if (!aiEnabled()) fail('ai_unavailable', 503);
+  const images = [photoOf(b.front), ...(b.back ? [photoOf(b.back)] : [])];
+  limit(u);
+  const started = Date.now();
+  let read = null;
+  try {
+    read = tidyCoin(
+      await ollamaJson(model(), [
+        { role: 'system', content: COIN_SYSTEM },
+        { role: 'user', content: COIN_PROMPT, images },
+      ], { fetchImpl, timeout: 40000 }),
+    );
+  } catch (err) {
+    console.error('coin-scan', err.message);
+  }
+  const lang = b.lang === 'en' ? 'en' : 'cs';
+  const ms = Date.now() - started;
+  console.log('coin-scan ' + JSON.stringify({ ok: !!read, coin: read?.is_coin ?? null, code: read?.code ?? null, value: read?.value ?? null, year: read?.year ?? null, ms }));
+  if (!read) return { status: 'failed', read: null, form: {}, candidates: [], ms };
+  if (!read.is_coin) return { status: 'not_coin', read, form: {}, candidates: [], ms };
+  const candidates = matchCoins(read).map((c) => coinView(c, lang));
+  return { status: candidates.length ? 'choose' : 'read', read, form: formFrom(read, lang), candidates, ms };
+}
+
+register({
+  'POST coins/scan': { auth: 'user', fn: ({ u, b }) => scanCoin(u, { ...b, lang: str(String(b.lang || 'cs'), 2) }) },
+});

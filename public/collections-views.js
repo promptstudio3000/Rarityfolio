@@ -360,6 +360,10 @@ function coinFinder(it) {
     '<section class="c-coin-find" data-c-coin>' +
     field(t('Najít v katalogu', 'Find in the catalogue'),
       '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 200 Kč Holub · 2 € 2024 Litva · 5 Kčs', 'e.g. 200 Kč Holub · €2 2024 Lithuania · 5 Kčs')) + '">') +
+    '<div class="c-coin-scan">' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotky ✦', 'Recognise from a photo ✦') + '</span>' +
+    '<input type="file" accept="image/*" multiple data-c-coin-scan hidden></label>' +
+    '<small class="muted">' + t('Líc, případně i rub (2 fotky). Rozptýlené světlo, ne blesk.', 'Obverse, optionally reverse (2 photos). Diffuse light, no flash.') + '</small></div>' +
     '<input type="hidden" name="catalog_ref" value="' + e(it.catalog_ref || '') + '">' +
     '<div class="c-coin-results" aria-live="polite"></div>' +
     '<p class="c-coin-ref muted">' + (it.catalog_ref ? e(t('Napojeno na katalog: ', 'Linked to the catalogue: ') + it.catalog_ref) : '') + '</p>' +
@@ -374,19 +378,74 @@ async function findCoins(el) {
   if (q.length < 2) return (box.innerHTML = '');
   const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + t('cs', 'en'));
   if (el.value.trim() !== q) return; // a newer search is on its way
-  coinHits = r.coins;
-  box.innerHTML = r.coins.length
+  box.innerHTML = hitList(r.coins, r.total);
+}
+function hitList(coins, total = coins.length, none = '') {
+  coinHits = coins;
+  return coins.length
     ? '<ul class="c-coin-list">' +
-      r.coins
+      coins
         .map((c, i) =>
           '<li><button type="button" class="c-coin-hit" data-c-coin-pick="' + i + '"><b>' + e(c.title) + '</b><small>' +
           (c.ref.startsWith('ecb:') ? e(c.name) + '<br>' : '') +
           e([c.country, c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
           '</small></button></li>')
         .join('') +
-      '</ul>' + (r.total > r.coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + r.coins.length + t(' z ', ' of ') + f(r.total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
-    : '<p class="muted">' + t('V katalogu nic. Minci vyplň ručně, katalog zatím pokrývá Česko, Československo, Slovensko a 2 € pamětní.', 'Nothing in the catalogue. Fill the coin in by hand; the catalogue covers Czechia, Czechoslovakia, Slovakia and €2 commemoratives so far.') + '</p>';
+      '</ul>' + (total > coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + coins.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
+    : none || '<p class="muted">' + t('V katalogu nic. Minci vyplň ručně, katalog zatím pokrývá Česko, Československo, Slovensko a 2 € pamětní.', 'Nothing in the catalogue. Fill the coin in by hand; the catalogue covers Czechia, Czechoslovakia, Slovakia and €2 commemoratives so far.') + '</p>';
 }
+/* Coin scanner (server/coins-scan.mjs): only in a coin collection, never the card scanner. */
+let coinRead = null;
+/** A photo as a JPEG data URL of at most 1280 px on the long side (the server takes ≤ 1.6 MB). */
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+async function scanCoin(input) {
+  const form = input.closest('form');
+  const box = form.querySelector('.c-coin-results');
+  const files = [...input.files].slice(0, 2);
+  if (!files.length) return;
+  box.innerHTML = '<p class="muted">' + t('Čtu minci…', 'Reading the coin…') + '</p>';
+  // The photos also go to the item (new items: they upload on Save).
+  const keep = form.querySelector('[data-c-photo=""]');
+  if (keep) {
+    const dt = new DataTransfer();
+    for (const x of [...keep.files, ...files]) dt.items.add(x);
+    keep.files = dt.files;
+    const out = form.querySelector('.c-picked');
+    if (out) out.textContent = keep.files.length + ' ' + t('vybráno', 'selected');
+  }
+  const [front, back] = await Promise.all(files.map(shrink));
+  const r = await api('v2/coins/scan', { space: sp(), front, back, lang: t('cs', 'en') });
+  input.value = '';
+  coinRead = r.form;
+  if (r.status === 'not_coin')
+    return (box.innerHTML = '<p class="form-error">' + e(r.read.what_else === 'card'
+      ? t('Tohle vypadá na kartu, ne na minci. Karty skenuj ve sbírce karet.', 'This looks like a card, not a coin. Scan cards in a card collection.')
+      : t('Na fotce nevidím minci. Zkus ji vyfotit zblízka a ostře.', 'No coin in the photo. Try closer and sharper.')) + '</p>');
+  if (r.status === 'failed') return (box.innerHTML = '<p class="form-error">' + t('Čtení se nepovedlo, zkus to znovu nebo vyplň ručně.', 'Reading failed; try again or fill in by hand.') + '</p>');
+  const d = r.read;
+  const said = [d.country, d.value != null ? f(d.value) + ' ' + (d.unit || '') : '', d.year, d.mint].filter(Boolean).join(' · ');
+  box.innerHTML =
+    '<p class="c-coin-read">✦ ' + e(t('Přečteno: ', 'Read: ') + (said || t('nic jistého', 'nothing certain'))) + (d.notes ? '<br><small class="muted">' + e(d.notes) + '</small>' : '') + '</p>' +
+    hitList(r.candidates, r.candidates.length, '<p class="muted">' + t('V katalogu jsem ji nenašel.', 'Not found in the catalogue.') + '</p>') +
+    '<button type="button" class="btn btn-ghost sm" data-c-coin-use>' + icon('check', 16) + '<span>' + t('Použít přečtené údaje', 'Use what was read') + '</span></button>';
+}
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-coin-scan]')) return;
+  ev.stopImmediatePropagation();
+  scanCoin(el).catch((err) => {
+    el.closest('form').querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>';
+  });
+}, true);
+
 /** Fills the form from a catalogue coin; only empty fields, so the collector's own entries stay. */
 function pickCoin(form, c) {
   const set = (name, v, always = false) => {
@@ -430,6 +489,20 @@ document.addEventListener('keydown', (ev) => {
 document.addEventListener('click', (ev) => {
   const pick = ev.target.closest('[data-c-coin-pick]');
   if (pick) return pickCoin(pick.form || pick.closest('form'), coinHits[Number(pick.dataset.cCoinPick)]);
+  const use = ev.target.closest('[data-c-coin-use]');
+  if (use && coinRead) {
+    const form = use.closest('form');
+    for (const [k, v] of Object.entries(coinRead)) {
+      const el = form.elements[k];
+      if (!el || v == null || v === '') continue;
+      // Selects only take one of their options (Materiál); the rest are text and number inputs.
+      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(v))) continue;
+      el.value = v;
+    }
+    for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=note]')) d.open = true;
+    use.remove();
+    return;
+  }
   const un = ev.target.closest('[data-c-coin-unlink]');
   if (un) {
     const form = un.closest('form');
