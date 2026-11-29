@@ -14,7 +14,7 @@ Environment=PORT=4397
 Environment=RARITYFOLIO_HTTPS=1
 Environment=RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite
 # Card games besides Pokémon loaded on this server (server/mtg-catalogue.mjs).
-Environment=RARITYFOLIO_GAMES=mtg
+Environment=RARITYFOLIO_GAMES=mtg,ygo
 # Scanner service of this install (deploy/scan-service, SCAN_PORT=4399), apart from the old Pokelandia one on 4389.
 Environment=RARITYFOLIO_SCAN_SERVICE=http://127.0.0.1:4399
 # Secrets kept outside releases (root-owned, mode 600), e.g. OLLAMA_API_KEY for the scanner AI.
