@@ -1,0 +1,26 @@
+[Unit]
+Description=Rarityfolio card scanner (CardCorpus Scanner, ONNX on CPU)
+After=network-online.target
+
+[Service]
+User=rarityfolio
+Group=rarityfolio
+WorkingDirectory=/opt/ps3000/apps/rarityfolio/current/deploy/scan-service
+Environment=SCAN_MODELS=/opt/ps3000/apps/rarityfolio-scan/models
+Environment=RARITYFOLIO_ROOT=/opt/ps3000/apps/rarityfolio/current
+Environment=SCAN_PORT=4399
+Environment=SCAN_THREADS=3
+Environment=OMP_NUM_THREADS=3
+ExecStart=/opt/ps3000/apps/rarityfolio-scan/venv/bin/python /opt/ps3000/apps/rarityfolio/current/deploy/scan-service/server.py
+Restart=on-failure
+RestartSec=5
+MemoryMax=1500M
+CPUQuota=300%
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API = 'https://api.tcgdex.net/v2/en/';
 const get = async (path) => {
-  const res = await fetch(API + path, { headers: { Accept: 'application/json', 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(60000) });
+  const res = await fetch(API + path, { headers: { Accept: 'application/json', 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(path + ': ' + res.status);
   await new Promise((r) => setTimeout(r, 200));
   return res.json();

@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1] || fallback;
 const details = new Set(arg('details', 'SV,M').split(',').filter(Boolean));
-const cacheDir = resolve(arg('cache', join(tmpdir(), 'pokelandia-jp-cache')));
+const cacheDir = resolve(arg('cache', join(tmpdir(), 'rarityfolio-jp-cache')));
 const out = resolve(arg('out', join(root, 'data', 'jp-catalog.json.gz')));
 const refreshPrices = process.argv.includes('--refresh-prices');
 const probe = !process.argv.includes('--no-probe');
@@ -34,7 +34,7 @@ async function get(path, { fresh = false } = {}) {
   if (!fresh && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
   for (let attempt = 0; attempt < 5; attempt++) {
     requests++;
-    const res = await fetch(API + path, { headers: { Accept: 'application/json', 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    const res = await fetch(API + path, { headers: { Accept: 'application/json', 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(20000) }).catch(() => null);
     if (res?.status === 404) return null;
     if (res?.ok) {
       const json = await res.json();
@@ -75,7 +75,7 @@ async function probeImages(cards, setSeries) {
     if (!(url in known)) {
       for (let attempt = 0; attempt < 4 && !(url in known); attempt++) {
         asked++;
-        const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+        const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
         if (res && (res.status === 200 || res.status === 404)) known[url] = res.status === 200;
         else await sleep(1000 * 2 ** attempt);
       }
@@ -107,7 +107,7 @@ async function probeEmptySets(sets, cards) {
     if (!url) return;
     for (let attempt = 0; attempt < 4 && !(url in known); attempt++) {
       asked++;
-      const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
       if (res && (res.status === 200 || res.status === 404)) known[url] = res.status === 200;
       else await sleep(1000 * 2 ** attempt);
     }
@@ -121,7 +121,7 @@ async function probeEmptySets(sets, cards) {
       const url = image(ASSETS + set.series + '/' + set.id + '/' + number);
       for (let attempt = 0; attempt < 4 && !(url in known); attempt++) {
         asked++;
-        const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+        const res = await fetch(url + '/low.webp', { method: 'HEAD', headers: { 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
         if (res && (res.status === 200 || res.status === 404)) known[url] = res.status === 200;
         else await sleep(1000 * 2 ** attempt);
         await sleep(60);

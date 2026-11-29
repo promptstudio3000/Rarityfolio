@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'poke-wish-'));
-process.env.POKELANDIA_DB = join(dir, 'db');
+process.env.RARITYFOLIO_DB = join(dir, 'db');
 const { db, run, one } = await import('../server/db.mjs');
 const { wishlist, decide, evaluateWishes } = await import('../server/wishlist.mjs');
 const { applyOffers } = await import('../server/market-data.mjs');

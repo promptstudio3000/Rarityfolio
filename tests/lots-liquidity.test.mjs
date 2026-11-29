@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const dir = mkdtempSync(join(tmpdir(), 'pokelandia-lots-liq-'));
-process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+const dir = mkdtempSync(join(tmpdir(), 'rarityfolio-lots-liq-'));
+process.env.RARITYFOLIO_DB = join(dir, 'test.sqlite');
 
 const { run, one } = await import('../server/db.mjs');
 const { guest } = await import('../server/auth.mjs');
@@ -14,7 +14,7 @@ const { createLot, getLot, userLots, deleteLot, lotPage } = await import('../ser
 const { gradedValues, eraInfo, soldSearchLinks } = await import('../public/v2-grade-value.js');
 
 const fakeReq = (cookie = '') => ({
-  headers: { cookie, host: 'pokelandia.promptstudio3000.com' },
+  headers: { cookie, host: 'rarityfolio.promptstudio3000.com' },
   socket: { remoteAddress: '127.0.0.1' },
 });
 const fakeRes = () => {

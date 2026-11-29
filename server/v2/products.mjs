@@ -2,6 +2,7 @@
 // contents lists) merged with the curated contents in products.details, linked to the catalogue:
 // booster packs → their sets (collection progress, chase cards, pull odds), promo cards and
 // theme-deck lists → catalogue cards, plus related products of the same set.
+import { env } from '../env.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { one, all, str, fail, root } from '../db.mjs';
@@ -12,7 +13,7 @@ import { setStats } from './packstats.mjs';
 
 let cache = null;
 export function productExtra() {
-  const path = join(process.env.POKELANDIA_DATA || root + 'data', 'product-extra.json.gz');
+  const path = join(env('DATA') || root + 'data', 'product-extra.json.gz');
   const mtime = existsSync(path) ? statSync(path).mtimeMs : 0;
   if (cache?.path === path && cache.mtime === mtime) return cache.data;
   cache = { path, mtime, data: mtime ? readData(path) : { products: {} } };

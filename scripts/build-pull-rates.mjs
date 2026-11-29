@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1] || fallback;
-const cache = resolve(arg('cache', join(tmpdir(), 'pokelandia-pull-rates')));
+const cache = resolve(arg('cache', join(tmpdir(), 'rarityfolio-pull-rates')));
 mkdirSync(cache, { recursive: true });
 
 // Catalogue set id → poke-life slug.
@@ -63,7 +63,7 @@ for (const [set, slug] of Object.entries(SETS)) {
   const url = 'https://www.poke-life.com/sets/' + slug + '/';
   const file = join(cache, slug + '.html');
   if (!existsSync(file)) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(30000) });
+    const res = await fetch(url, { headers: { 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(30000) });
     if (!res.ok) {
       console.error('skip', slug, res.status);
       continue;

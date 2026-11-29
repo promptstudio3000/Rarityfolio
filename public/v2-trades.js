@@ -909,8 +909,8 @@ function composer() {
     [
       ['direct', t('Osobní předání / bez úschovy', 'In-person / direct'), t('Karty se převedou až po oboustranném potvrzení.', 'Cards move only once both sides confirm.')],
       ['tracked', t('Ochrana zásilky (kód PK-XXXX)', 'Shipping protection (PK-XXXX)'), t('Kód do videa balení, sledování dopravce, lhůty 5 + 17 dní a spor.', 'Packing code, carrier tracking, 5+17d deadlines & disputes.')],
-      ['escrow_near', t('Nekustodiální escrow · NEAR USDC', 'Non-custodial escrow · NEAR USDC'), t('Smart kontrakt + platba kartou / výplata na IBAN (EU partner). Pokelandia peníze nedrží. [Sandbox]', 'Smart contract + card on-ramp / IBAN off-ramp (EU partner). Zero custody. [Sandbox]')],
-      ['escrow_card', t('Licencovaný fiat escrow (karta)', 'Licensed fiat escrow (card)'), t('Platba kartou CZK/EUR s ochranou kupujícího přes partnera (Trustap rail). Pokelandia peníze nedrží. [Sandbox]', 'Card payment with buyer protection via licensed partner rail. Zero custody. [Sandbox]')],
+      ['escrow_near', t('Nekustodiální escrow · NEAR USDC', 'Non-custodial escrow · NEAR USDC'), t('Smart kontrakt + platba kartou / výplata na IBAN (EU partner). Rarityfolio peníze nedrží. [Sandbox]', 'Smart contract + card on-ramp / IBAN off-ramp (EU partner). Zero custody. [Sandbox]')],
+      ['escrow_card', t('Licencovaný fiat escrow (karta)', 'Licensed fiat escrow (card)'), t('Platba kartou CZK/EUR s ochranou kupujícího přes partnera (Trustap rail). Rarityfolio peníze nedrží. [Sandbox]', 'Card payment with buyer protection via licensed partner rail. Zero custody. [Sandbox]')],
     ]
       .map(
         ([val, title, desc]) =>
@@ -1026,11 +1026,11 @@ function protectionPanel(d, near = null) {
     tracked: [t('Ochrana zásilky (fáze E1)', 'Shipping protection (Phase E1)'), t('Unikátní kód balení, sledování dopravce, lhůty 5 + 17 dní a otevření sporu.', 'Unique packing code, carrier tracking, 5+17d deadlines & dispute lock.')],
     escrow_near: [
       t('NEAR Testnet Escrow (živý test)', 'NEAR Testnet Escrow (live test)'),
-      t('Nekustodiální smart kontrakt na NEAR (passkey bez seed fráze). V ostrém provozu platba kartou → USDC → výplata na IBAN. Pokelandia nikdy nedrží peníze.', 'Non-custodial NEAR smart contract (passkey, no seed). In production: card → USDC → IBAN payout. Pokelandia never holds funds.'),
+      t('Nekustodiální smart kontrakt na NEAR (passkey bez seed fráze). V ostrém provozu platba kartou → USDC → výplata na IBAN. Rarityfolio nikdy nedrží peníze.', 'Non-custodial NEAR smart contract (passkey, no seed). In production: card → USDC → IBAN payout. Rarityfolio never holds funds.'),
     ],
     escrow_card: [
       t('Licencovaný fiat escrow (karta CZK/EUR)', 'Licensed fiat escrow (CZK/EUR card)'),
-      t('Platba kartou s ochranou kupujícího přes licencovaného escrow partnera (Trustap rail). Pokelandia peníze nedrží.', 'Card payment with buyer protection via licensed escrow partner rail. Pokelandia never holds funds.'),
+      t('Platba kartou s ochranou kupujícího přes licencovaného escrow partnera (Trustap rail). Rarityfolio peníze nedrží.', 'Card payment with buyer protection via licensed escrow partner rail. Rarityfolio never holds funds.'),
     ],
   }[p.mode] || [p.mode, ''];
 
@@ -1271,7 +1271,7 @@ function protectionPanel(d, near = null) {
     '</h2><span class="v2-tags"><span class="chip accent">' +
     e(t('Kód balení: ', 'Code: ') + p.tradeCode) +
     '</span>' +
-    (p.nonCustodial ? '<span class="chip ok">' + e(t('0 % úschovy u Pokelandie', 'Non-custodial')) + '</span>' : '') +
+    (p.nonCustodial ? '<span class="chip ok">' + e(t('0 % úschovy u Rarityfolia', 'Non-custodial')) + '</span>' : '') +
     '</span></div>' +
     '<p class="fineprint">' +
     e(modeMeta[1]) +

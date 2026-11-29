@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'poke-mkt-escrow-'));
-process.env.POKELANDIA_DB = join(dir, 'db.sqlite');
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 
 const { db, run, changeQuantity, quantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');

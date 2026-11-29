@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const dir = mkdtempSync(join(tmpdir(), 'pokelandia-ebay-shops-'));
-process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+const dir = mkdtempSync(join(tmpdir(), 'rarityfolio-ebay-shops-'));
+process.env.RARITYFOLIO_DB = join(dir, 'test.sqlite');
 delete process.env.EBAY_CLIENT_ID;
 delete process.env.EBAY_CLIENT_SECRET;
 
@@ -88,7 +88,7 @@ test('eBay fetchGradedMarket handles disabled credentials gracefully, then fetch
 
   // Admin saves credentials into meta (validation rejects short/whitespace keys).
   assert.throws(() => saveEbayCreds({ clientId: 'short', clientSecret: 'bad' }), /invalid_ebay_creds/);
-  saveEbayCreds({ clientId: 'PokelandiaTestClientId1234', clientSecret: 'PokelandiaTestSecret9876', env: 'production' });
+  saveEbayCreds({ clientId: 'RarityfolioTestClientId1234', clientSecret: 'RarityfolioTestSecret9876', env: 'production' });
   assert.equal(ebayEnabled(), true);
   const stAdmin = ebayStatus(1, true);
   assert.equal(stAdmin.enabled, true);

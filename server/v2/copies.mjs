@@ -324,7 +324,7 @@ register({
       if (q.format === 'json') {
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': `attachment; filename="pokelandia-sbirka-${day}.json"`,
+          'Content-Disposition': `attachment; filename="rarityfolio-sbirka-${day}.json"`,
           'Cache-Control': 'no-store',
         });
         res.end(JSON.stringify({ exported: new Date().toISOString(), copies: rows }, null, 1));
@@ -332,7 +332,7 @@ register({
       }
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="pokelandia-sbirka-${day}.csv"`,
+        'Content-Disposition': `attachment; filename="rarityfolio-sbirka-${day}.csv"`,
         'Cache-Control': 'no-store',
       });
       res.end(toCsv(rows));
