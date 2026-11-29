@@ -28,7 +28,7 @@ if (problems.length) {
 }
 if (!flag('--skip-tests')) execFileSync(process.execPath, ['--test', ...readdirSync(join(root, 'tests')).filter((f) => f.endsWith('.test.mjs')).map((f) => join('tests', f))], { cwd: root, stdio: 'inherit' });
 
-const include = ['server', 'public', 'data', 'scripts', 'deploy', 'package.json', 'README.md', 'ZDROJE.md'];
+const include = ['server', 'public', 'screenreview', 'data', 'scripts', 'deploy', 'package.json', 'README.md', 'ZDROJE.md'];
 const skip = (rel) =>
   rel.startsWith('public/assets/card-fronts') || /(^|\/)\.DS_Store$/.test(rel) || /(^|\/)__pycache__(\/|$)/.test(rel);
 const files = [];

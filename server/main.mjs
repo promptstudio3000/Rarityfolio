@@ -61,6 +61,7 @@ import { installJournal, journaled, journalApi } from './journal.mjs';
 import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
+import { screenreview } from './screenreview.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -505,6 +506,8 @@ const server = createServer(async (req, res) => {
   );
   try {
     const uri = new URL(req.url, 'http://localhost');
+    // Admin-only screenshot review (server/screenreview.mjs, docs/screenreview.md).
+    if (await screenreview(req, res, uri)) return;
     if (uri.pathname.startsWith('/api/')) {
       const path = uri.pathname.slice(5);
       // A collector's POST is one change of the history (Historie změn).
