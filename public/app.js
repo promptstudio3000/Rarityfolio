@@ -598,9 +598,11 @@ async function render(soft = false) {
         history.replaceState(null, '', href('scanner', { ...q, detector: undefined }));
         if (changed) return void location.reload();
       }
-      if (!q.pick && q.mode !== 'lot' && q.mode !== 'grade') openCamera();
-      if (!q.pick && q.mode === 'live') startLive(main);
-      if (!q.pick && q.mode === 'lot') startLot(main, { mode: q.lotMode });
+      // Live view and Lot only where the image model knows the game (caps.scanImage, pack.js modes()).
+      const imageModes = can('scanImage');
+      if (!q.pick && (q.mode !== 'lot' || !imageModes) && q.mode !== 'grade') openCamera();
+      if (!q.pick && q.mode === 'live' && imageModes) startLive(main);
+      if (!q.pick && q.mode === 'lot' && imageModes) startLot(main, { mode: q.lotMode });
       if (q.find) main.querySelector('[data-form=scan-text] [name=text]')?.focus();
     }
     if (name === 'lot') lotViewMod?.mountLotView(main);

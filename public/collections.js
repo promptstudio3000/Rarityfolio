@@ -18,8 +18,8 @@ const STORE = 'rf-space';
 const POKEMON_CAPS = {
   // Sbírka
   owned: true, missing: true, goals: true, value: true, copies: true, binder: true, import: true,
-  // Skener, Grading
-  scan: true, grading: true,
+  // Skener (scanImage: the image model with Live view and Lot, which knows Pokémon only), Grading
+  scan: true, scanImage: true, grading: true,
   // Market
   market: true, trades: true, wishlist: true, radar: true, products: true, packs: true,
   // Katalog

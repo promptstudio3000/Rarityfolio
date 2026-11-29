@@ -34,8 +34,9 @@ import { importRows, resolveReview } from './importer.mjs';
 import { wishlist, decide, checkWishes } from './wishlist.mjs';
 import { packView, packAction } from './packs.mjs';
 import { unidentified, assignSource, sourceItem } from './identification.mjs';
-import { scanCandidates, identify, scanCard } from './scan.mjs';
-import { identifyMtg, scanMtgCandidates } from './mtg-scan.mjs';
+import { scanCard } from './scan.mjs';
+import './mtg-scan.mjs';
+import { scanReader, keepGame, emptyIdentify } from './scan-games.mjs';
 import { aiScan, aiPrinting, aiEnabled } from './scan-ai.mjs';
 import { scanMatch, scanFrame, matchHealthy } from './scan-match.mjs';
 import { historyPokemon } from './history.mjs';
@@ -251,33 +252,37 @@ async function api(req, res, path, q) {
       cached: !!market.value?.cached && !retail.value,
     };
   }
-  // Magic has a text reader of its own (server/mtg-scan.mjs); the image model and the AI
-  // reading know Pokémon only, so in Magic they report unavailable and the scanner reads text.
-  const magic = activeGame() === 'mtg';
-  if (post && path === 'scan') return (magic ? scanMtgCandidates : scanCandidates)(b.text, { set: b.set, series: b.series });
+  // One reader per game (server/scan-games.mjs): the request's game picks it, a game without one
+  // gets no result, and keepGame() drops any card of another game from every answer, so scanning
+  // in one collection never detects a card of another.
+  const game = activeGame();
+  const reader = scanReader(game, String(req.headers['x-collector-game'] || 'pokemon'));
+  if (post && path === 'scan') return reader ? keepGame(reader.candidates(b.text, { set: b.set, series: b.series }), game) : [];
   // Device OCR result → { certain, candidates, read }; the AI routes are for members only.
-  if (post && path === 'identify') return (magic ? identifyMtg : identify)(b.text, {}, { set: b.set || '', series: b.series || '' });
-  if (magic && path === 'scan-match') return post ? fail('scan_model_unavailable', 503) : { enabled: false };
-  if (magic && (path === 'scan-ai' || path === 'scan-printing')) return post ? fail('scan_ai_unavailable', 503) : { enabled: false, consent: hasAiConsent(u) };
+  if (post && path === 'identify')
+    return reader ? keepGame(reader.identify(b.text, {}, { set: b.set || '', series: b.series || '' }), game) : emptyIdentify();
+  // The image model and the AI reading know only the games whose reader says so (Pokémon).
+  if (!reader?.image && (path === 'scan-match' || path === 'scan-frame')) return post ? fail('scan_model_unavailable', 503) : { enabled: false };
+  if (!reader?.ai && (path === 'scan-ai' || path === 'scan-printing')) return post ? fail('scan_ai_unavailable', 503) : { enabled: false, consent: hasAiConsent(u) };
   // AI recognition needs the member's consent (account/ai-consent); without it the scanner uses OCR only.
   if (!post && path === 'scan-ai') return { enabled: aiEnabled() && !!user.password && hasAiConsent(u), consent: hasAiConsent(u) };
   // The visual model (deploy/scan-service): every signed-in session; guests are rate-limited by IP.
   const scanActor = user.password ? u : 'ip:' + clientAddress(req);
   if (!post && path === 'scan-match') return { enabled: await matchHealthy() };
-  if (post && path === 'scan-match') return scanMatch(u, b, { rateKey: scanActor });
+  if (post && path === 'scan-match') return keepGame(await scanMatch(u, b, { rateKey: scanActor }), game);
   // Live view: every card in a camera frame (corners only; scan-match with crops/quads identifies them).
   if (post && path === 'scan-frame') return scanFrame(u, b, { rateKey: scanActor });
   if (post && path === 'scan-ai') {
     if (!user.password) fail('member_required', 403);
     requireAiConsent(u);
-    return aiScan(u, b);
+    return keepGame(await aiScan(u, b), game);
   }
   if (post && path === 'scan-printing') {
     if (!user.password) fail('member_required', 403);
     requireAiConsent(u);
     const card = scanCard(str(b.card || '', 200));
     if (!card) fail('card_not_found', 404);
-    return aiPrinting(u, b, card);
+    return keepGame(await aiPrinting(u, b, card), game);
   }
   if (!post && path === 'profile') return profile(user);
   if (!post && path === 'wishlist') return wishlist(u, q);
