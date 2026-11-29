@@ -8,10 +8,11 @@
 import { one, all, run, str, int, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
+import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
-export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
 export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool'];
@@ -24,6 +25,23 @@ const PAGE = 60;
  * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
  */
 export const PRESETS = {
+  // Coins (design §5, §8): its own kind, so the catalogue, "Chybí mi" and the coin scanner find it.
+  coins: {
+    kind: 'coins',
+    name: ['Mince', 'Coins'],
+    palette: 'gold',
+    mark: 'coin',
+    noun: { cs: ['mince', 'mince', 'mincí'], en: ['coin', 'coins'] },
+    fields: [
+      ['quality', 'Kvalita ražby', 'select', null, ['oběžná', 'běžná (b.k.)', 'špičková (proof)']],
+      ['grade', 'Zachovalost', 'select', null, ['0 (UNC)', '0/1', '1 (aUNC)', '1/2', '2 (XF)', '2/3', '3 (VF)', '3/4', '4 (F)', '5']],
+      ['mint', 'Mincovna / značka', 'text'],
+      ['material', 'Materiál', 'select', null, ['stříbro', 'zlato', 'měď', 'mosaz', 'bronz', 'nikl', 'ocel', 'hliník', 'bimetal', 'jiný']],
+      ['diameter', 'Průměr', 'number', 'mm'],
+      ['weight', 'Hmotnost', 'number', 'g'],
+      ['mintage', 'Náklad', 'number', 'ks'],
+    ],
+  },
   blank: { name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
   pins: {
     name: ['Odznaky', 'Pins'],
@@ -185,8 +203,9 @@ export function saveSpace(u, b) {
       );
       return summary(u, ownSpace(u, s.id));
     }
-    const kind = pick(b.kind, KINDS) || 'custom';
     const preset = b.preset ? (PRESETS[b.preset] ? b.preset : fail('invalid_choice')) : 'blank';
+    // A preset of its own kind (coins) decides the kind; the other presets are custom collections.
+    const kind = PRESETS[preset].kind || pick(b.kind, KINDS) || 'custom';
     if (one('SELECT count(*) n FROM spaces WHERE user_id=? AND archived IS NULL', u).n >= MAX_SPACES)
       fail('too_many_collections', 409);
     const p = PRESETS[preset];
@@ -442,6 +461,7 @@ export function saveItem(u, b) {
     origin: v('origin', (x) => pick(x, ORIGINS), null),
     location: v('location', (x) => opt(x, 120), null),
     note: v('note', (x) => opt(x, 4000), null),
+    catalog_ref: v('catalog_ref', (x) => (x == null || x === '' ? null : CATALOG_REF.test(String(x)) ? String(x) : fail('invalid_catalog_ref')), null),
     ident: has('ident') && b.ident ? pick(b.ident, ['unknown', 'identified', 'verified']) : before?.ident ?? 'unknown',
   };
   if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
@@ -738,5 +758,5 @@ register({
 });
 
 function presetList() {
-  return Object.entries(PRESETS).map(([key, p]) => ({ key, name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]) }));
+  return Object.entries(PRESETS).map(([key, p]) => ({ key, kind: p.kind || 'custom', name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]) }));
 }
