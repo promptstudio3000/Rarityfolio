@@ -41,6 +41,7 @@ test('web build leaves out card images and browser-only files', () => {
     assert.ok(existsSync(join(out.dst, 'app.js')));
     assert.ok(existsSync(join(out.dst, 'assets', 'sets', 'base1.png')));
     assert.ok(existsSync(join(out.dst, 'rarityfolio-native.js')));
+    assert.ok(existsSync(join(out.dst, 'rarityfolio-offline.js')));
     assert.ok(!existsSync(join(out.dst, 'assets', 'card-fronts')));
     assert.ok(!existsSync(join(out.dst, 'sw.js')));
     assert.match(readFileSync(join(out.dst, 'index.html'), 'utf8'), /RARITYFOLIO_API_BASE/);
