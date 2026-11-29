@@ -1,6 +1,7 @@
 // Outbound affiliate link decorator & configuration (eBay EPN, TCGplayer Impact/Partnerize,
 // CZ/EU e-shop networks like Dognet / eHub / CJ / VivNetworks, plus direct referral params).
 // Zero npm dependencies; safe no-op when unconfigured.
+import { env } from './env.mjs';
 import { randomBytes } from 'node:crypto';
 import { one, run } from './db.mjs';
 import { register } from './v2/routes.mjs';
@@ -16,10 +17,10 @@ export function getAffiliateConfig() {
   } catch {}
   return {
     ebayCampId: String(saved.ebayCampId || process.env.EBAY_EPN_CAMPID || '').trim(),
-    ebayCustomId: String(saved.ebayCustomId || process.env.EBAY_EPN_CUSTOMID || 'pokelandia').trim(),
+    ebayCustomId: String(saved.ebayCustomId || process.env.EBAY_EPN_CUSTOMID || 'rarityfolio').trim(),
     tcgplayerPrefix: String(saved.tcgplayerPrefix || process.env.TCGPLAYER_AFFILIATE_PREFIX || '').trim(),
     amazonTag: String(saved.amazonTag || process.env.AMAZON_AFFILIATE_TAG || '').trim(),
-    utmSource: String(saved.utmSource || 'pokelandia').trim(),
+    utmSource: String(saved.utmSource || 'rarityfolio').trim(),
     shopParams: saved.shopParams && typeof saved.shopParams === 'object' ? saved.shopParams : {},
   };
 }
@@ -28,10 +29,10 @@ export function saveAffiliateConfig(patch = {}) {
   const cur = getAffiliateConfig();
   const next = {
     ebayCampId: patch.ebayCampId !== undefined ? String(patch.ebayCampId || '').trim().slice(0, 40) : cur.ebayCampId,
-    ebayCustomId: patch.ebayCustomId !== undefined ? String(patch.ebayCustomId || 'pokelandia').trim().slice(0, 40) : cur.ebayCustomId,
+    ebayCustomId: patch.ebayCustomId !== undefined ? String(patch.ebayCustomId || 'rarityfolio').trim().slice(0, 40) : cur.ebayCustomId,
     tcgplayerPrefix: patch.tcgplayerPrefix !== undefined ? String(patch.tcgplayerPrefix || '').trim().slice(0, 300) : cur.tcgplayerPrefix,
     amazonTag: patch.amazonTag !== undefined ? String(patch.amazonTag || '').trim().slice(0, 40) : cur.amazonTag,
-    utmSource: patch.utmSource !== undefined ? String(patch.utmSource || 'pokelandia').trim().slice(0, 40) : cur.utmSource,
+    utmSource: patch.utmSource !== undefined ? String(patch.utmSource || 'rarityfolio').trim().slice(0, 40) : cur.utmSource,
     shopParams: patch.shopParams && typeof patch.shopParams === 'object' ? patch.shopParams : cur.shopParams,
   };
   run(
@@ -43,7 +44,7 @@ export function saveAffiliateConfig(patch = {}) {
 }
 
 export function getIngestToken() {
-  const envTok = String(process.env.POKELANDIA_INGEST_TOKEN || '').trim();
+  const envTok = String(env('INGEST_TOKEN') || '').trim();
   if (envTok) return envTok;
   return one('SELECT value FROM meta WHERE key=?', INGEST_KEY)?.value || '';
 }
@@ -78,7 +79,7 @@ export function decorateOutboundUrl(rawUrl, { platform = '', shopId = '' } = {})
       u.searchParams.set('mkrid', host.endsWith('ebay.de') ? '707-53477-19255-0' : '711-53200-19255-0');
       u.searchParams.set('siteid', '0');
       u.searchParams.set('campid', cfg.ebayCampId);
-      u.searchParams.set('customid', cfg.ebayCustomId || 'pokelandia');
+      u.searchParams.set('customid', cfg.ebayCustomId || 'rarityfolio');
       u.searchParams.set('toolid', '10001');
       u.searchParams.set('mkevt', '1');
       return u.toString();

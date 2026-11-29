@@ -57,14 +57,14 @@ test('VAPID header carries a valid ES256 token for the push service origin', () 
   const keys = generateVapid();
   assert.equal(b64u.dec(keys.publicKey).length, 65);
   const now = Date.UTC(2026, 10, 22, 12);
-  const header = vapidAuthorization('https://fcm.googleapis.com/fcm/send/abc', keys, 'https://pokelandia.test', now);
+  const header = vapidAuthorization('https://fcm.googleapis.com/fcm/send/abc', keys, 'https://rarityfolio.test', now);
   const [, token, k] = header.match(/^vapid t=([^,]+), k=(.+)$/);
   assert.equal(k, keys.publicKey);
   const [h, c, s] = token.split('.');
   assert.deepEqual(JSON.parse(b64u.dec(h)), { typ: 'JWT', alg: 'ES256' });
   const claims = JSON.parse(b64u.dec(c));
   assert.equal(claims.aud, 'https://fcm.googleapis.com');
-  assert.equal(claims.sub, 'https://pokelandia.test');
+  assert.equal(claims.sub, 'https://rarityfolio.test');
   assert.ok(claims.exp > now / 1000 && claims.exp <= now / 1000 + 24 * 3600);
   const { d, ...pub } = keys.jwk;
   assert.ok(d);
@@ -97,7 +97,7 @@ test('only real push services are accepted as endpoints', () => {
 test('delivery posts an encrypted body with Web Push headers and reports gone subscriptions', async () => {
   const keys = generateVapid();
   const b = browserKeys();
-  const sub = { endpoint: 'https://web.push.apple.com/QGx1', subject: 'https://pokelandia.test', ...b.sub };
+  const sub = { endpoint: 'https://web.push.apple.com/QGx1', subject: 'https://rarityfolio.test', ...b.sub };
   const calls = [];
   const fake = (status) => async (url, init) => {
     calls.push({ url, init });

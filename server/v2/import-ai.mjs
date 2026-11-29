@@ -1,13 +1,14 @@
 // Import from screenshots of other apps (Pokellector, Pokécardex, Collectr without Pro…): a vision
 // model lists the cards it can read, the importer matches them like CSV rows, and every row waits
 // for the collector's confirmation in the preview. Screenshots are not stored.
+import { env } from '../env.mjs';
 import { fail, str } from '../db.mjs';
 import { ollamaChat, extractJson } from '../ollama.mjs';
 import { register } from './routes.mjs';
 import { aiEnabled, photoOf } from '../scan-ai.mjs';
 import { addImportRows } from './imports.mjs';
 
-const model = () => process.env.POKELANDIA_IMPORT_VISION_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
+const model = () => env('IMPORT_VISION_MODEL') || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 
 export const SCREENSHOT_PROMPT = `You read a screenshot of a Pokémon TCG collection app (for example Collectr, Pokellector, Pokécardex, Dex, TCGplayer), a set checklist or a binder page.
 List every Pokémon card that the screenshot shows as part of the user's collection.

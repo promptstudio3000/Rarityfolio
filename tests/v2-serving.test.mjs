@@ -14,7 +14,7 @@ async function start(env = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'poke-v2-'));
   const child = spawn(process.execPath, ['server/main.mjs'], {
     cwd: root,
-    env: { ...process.env, PORT: '0', POKELANDIA_DB: join(dir, 'test.sqlite'), POKELANDIA_DATA: dir, ...env },
+    env: { ...process.env, PORT: '0', RARITYFOLIO_DB: join(dir, 'test.sqlite'), RARITYFOLIO_DATA: dir, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let err = '';

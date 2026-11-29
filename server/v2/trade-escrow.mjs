@@ -1,5 +1,5 @@
 // Non-custodial trade protection & escrow engine (Phase E1 + NEAR USDC / licensed card-escrow rail).
-// Pokelandia NEVER holds fiat or crypto funds:
+// Rarityfolio NEVER holds fiat or crypto funds:
 //   - 'direct'      : classic P2P swap / meetup (cards move after both confirm)
 //   - 'tracked'     : shipping protection with unique verification code (PK-XXXX), carrier tracking, deadlines & disputes
 //   - 'escrow_near' : non-custodial NEAR Protocol USDC smart-contract escrow (with card on-ramp / IBAN off-ramp via CASP partner)

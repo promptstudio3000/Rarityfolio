@@ -69,7 +69,7 @@ def fetch(feed_dir):
     for group in GROUPS:
         for endpoint, filename in [('products', f'{group}.json'), ('prices', f'{group}.prices.json')]:
             url = f'https://tcgcsv.com/tcgplayer/3/{group}/{endpoint}'
-            with urlopen(Request(url, headers={'User-Agent': 'Pokelandia-catalog/1.0'}), timeout=30) as response:
+            with urlopen(Request(url, headers={'User-Agent': 'Rarityfolio-catalog/1.0'}), timeout=30) as response:
                 body = response.read()
             parsed = json.loads(body)
             if not isinstance(parsed.get('results'), list):

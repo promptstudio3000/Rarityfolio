@@ -467,7 +467,7 @@ const urlForm = (welcome = false) =>
 function welcomeView() {
   return (
     pageHead({
-      eyebrow: e(t('Vítej v Pokelandii', 'Welcome to Pokelandia')),
+      eyebrow: e(t('Vítej v Rarityfoliu', 'Welcome to Rarityfolio')),
       title: t('Jak chceš naplnit svou sbírku?', 'How do you want to start your collection?'),
       sub: e(
         t(
