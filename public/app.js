@@ -116,13 +116,13 @@ function navSections() {
         name: 'Market',
         badge: true,
         cap: 'market',
+        // Four views of the market (Nabídky, Výměny, Hlídám, Obchody). Products and pull rates
+        // are catalogue screens, the own public profile lives under Profile.
         tabs: tabs([
-          ['trade', t('Nabídky a výměny', 'Offers & trades'), 'trades'],
-          ['wishlist', 'Wishlist', 'wishlist'],
-          ['radar', 'Radar', 'radar'],
-          ['products', t('Produkty', 'Products'), 'products'],
-          ['v2-packs', t('Balíčky', 'Pull rates'), 'packs'],
-          u.member ? ['collector', t('Můj profil', 'My profile')] : null,
+          ['trade', t('Nabídky', 'Offers'), 'trades'],
+          ['v2-trades', t('Výměny', 'Trades'), 'trades'],
+          ['wishlist', t('Hlídám', 'Watching'), 'wishlist'],
+          ['v2-shops', t('Obchody', 'Shops'), 'market'],
         ]),
       }),
     ].filter(Boolean),
@@ -135,6 +135,8 @@ function navSections() {
         tabs: tabs([
           ['sets', t('Edice', 'Expansions')],
           ['cards', t('Karty', 'Cards')],
+          ['products', t('Produkty', 'Products'), 'products'],
+          ['v2-packs', t('Balíčky', 'Pull rates'), 'packs'],
           ['v2-dex', 'Pokédex', 'pokedex'],
           // Japanese cards appear only once switched on in Profile → Settings (ui.js jpOn).
           jpOn() ? ['v2-jp', t('Japonské', 'Japanese'), 'jp'] : null,
@@ -163,7 +165,7 @@ const ROUTE_NEEDS = {
   'v2-dex': 'pokedex', 'v2-species': 'pokedex', 'v2-jp': 'jp', 'v2-jp-set': 'jp', history: 'timeline',
   'v2-calendar': 'calendar', 'v2-artists': 'artists', 'v2-artist': 'artists', 'v2-search': 'languages',
   'v2-packs': 'packs', radar: 'radar', products: 'products', 'v2-goals': 'goals', 'v2-goal': 'goals',
-  grades: 'grading', scanner: 'scan', trade: 'trades', wishlist: 'wishlist', 'v2-binder': 'binder',
+  grades: 'grading', scanner: 'scan', trade: 'trades', 'v2-trades': 'trades', 'v2-shops': 'market', wishlist: 'wishlist', 'v2-binder': 'binder',
   'v2-copies': 'copies', 'v2-value': 'value', 'v2-import': 'import', missing: 'missing', collection: 'owned',
   sets: 'catalog', cards: 'catalog',
 };
