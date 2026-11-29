@@ -155,3 +155,10 @@ test('the daily refresh reads the Cardmarket guide, keeps linked products, skips
   assert.equal(one('SELECT count(*) n FROM mtg_guide WHERE product_id=999').n, 0);
   assert.deepEqual(await mtg.refreshMtgPrices({ fetchImpl }), { skipped: 'current' });
 });
+
+test('the card detail API carries the Magic block, Pokémon cards none', async () => {
+  const { cardDetail } = await import('../server/catalog.mjs');
+  const c = withLanguages(false, () => cardDetail(u, 'mtg-2x2-117'), 'mtg');
+  assert.equal(c.mtg.artist, 'Christopher Moeller');
+  assert.equal(cardDetail(u, 'e-1').mtg, null);
+});
