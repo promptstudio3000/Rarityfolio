@@ -1,0 +1,195 @@
+/* Skins of the collections (public/collections-skins.js): hero pattern, tile frame and a
+   typographic touch per hobby. Layout, spacing and controls stay the same everywhere; colours
+   come from the palette (collections-palettes.js). Abstract motifs only, no game logos or
+   card frames. Patterns live in /assets/skins/ (scripts/skin-patterns.mjs). */
+
+:root {
+  --font-serif: ui-serif, 'New York', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --skin-pattern: none;
+  --skin-pattern-size: auto;
+  --skin-pattern-pos: center;
+  --skin-pattern-repeat: no-repeat;
+}
+
+/* ---------- Shared: the pattern on every dark hero, glows in the collection's colours ---------- */
+:root[data-skin] :is(.night, .c-hero) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: var(--skin-pattern), var(--night);
+  /* --night has three layers (two glows and the base), hence three trailing values. */
+  background-size: var(--skin-pattern-size), auto, auto, auto;
+  background-position: var(--skin-pattern-pos), 0 0, 0 0, 0 0;
+  background-repeat: var(--skin-pattern-repeat), no-repeat, no-repeat, no-repeat;
+}
+/* The drifting glows used fixed violet and pink; in other collections they follow the palette. */
+:root[data-palette] .night::before {
+  background: radial-gradient(circle, var(--grad-c), transparent 65%);
+}
+:root[data-palette] .night::after {
+  background: radial-gradient(circle, var(--grad-a), transparent 65%);
+}
+
+/* The shared SVG gradient of rings and icons (index.html #g-accent) follows the palette too. */
+:root[data-palette] #g-accent stop:nth-child(1) {
+  stop-color: var(--grad-a);
+}
+:root[data-palette] #g-accent stop:nth-child(2) {
+  stop-color: var(--grad-b);
+}
+:root[data-palette] #g-accent stop:nth-child(3) {
+  stop-color: var(--grad-c);
+}
+/* The page background takes a breath of the collection's colour instead of Pokémon's lavender. */
+:root[data-palette] {
+  --bg: color-mix(in srgb, var(--accent) 5%, #f6f6f3);
+}
+:root[data-palette][data-theme='dark'] {
+  --bg: color-mix(in srgb, var(--accent) 5%, #0b0b0e);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette]:not([data-theme='light']) {
+    --bg: color-mix(in srgb, var(--accent) 5%, #0b0b0e);
+  }
+}
+
+/* ---------- spark · Pokémon ---------- */
+:root[data-skin='spark'] {
+  --skin-pattern: url('/assets/skins/spark.svg');
+  --skin-pattern-size: 240px;
+  --skin-pattern-repeat: repeat;
+}
+@media (hover: hover) {
+  :root[data-skin='spark'] .tile:not([data-tier='secret']):hover {
+    border-color: transparent;
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      var(--holo) border-box;
+  }
+}
+
+/* ---------- arcane · Magic and fantasy card games ---------- */
+:root[data-skin='arcane'] {
+  --skin-pattern: url('/assets/skins/arcane.svg');
+  --skin-pattern-size: min(520px, 90%) auto;
+  --skin-pattern-pos: 108% 40%;
+}
+:root[data-skin='arcane'] :is(h1, .section-head h2, .panel-head h2, .tile-name, .c-tile-body b) {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root[data-skin='arcane'] .tile {
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface) 60%);
+}
+:root[data-skin='arcane'] .tile-art {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 0 3px var(--surface),
+    0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+:root[data-skin='arcane'] .tile-meta {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- duel · Yu-Gi-Oh! and duel card games ---------- */
+:root[data-skin='duel'] {
+  --skin-pattern: url('/assets/skins/duel.svg');
+  --skin-pattern-size: 56px 98px;
+  --skin-pattern-repeat: repeat;
+}
+:root[data-skin='duel'] :is(.night, .c-hero) {
+  background-image:
+    linear-gradient(115deg, transparent 58%, rgba(165, 180, 252, 0.12) 58.2%, transparent 74%),
+    url('/assets/skins/duel.svg'),
+    var(--night);
+  background-size: auto, 56px 98px, auto, auto, auto;
+  background-position: 0 0, center, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat;
+}
+:root[data-skin='duel'] :is(.hero h1, .c-hero h1, .set-hero h1) {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-style: italic;
+}
+:root[data-skin='duel'] .tile {
+  border-radius: 6px;
+  border-top: 2px solid var(--accent);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+}
+:root[data-skin='duel'] .tile-art {
+  border-radius: 3px;
+}
+:root[data-skin='duel'] .tile-meta {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- mint · coins ---------- */
+:root[data-skin='mint'] {
+  --skin-pattern: url('/assets/skins/mint.svg');
+  --skin-pattern-size: 420px 420px;
+  --skin-pattern-pos: calc(100% + 120px) 50%;
+}
+:root[data-skin='mint'] :is(h1, .section-head h2, .panel-head h2, .c-tile-body b, .stat-value) {
+  font-family: var(--font-serif);
+  letter-spacing: 0;
+}
+:root[data-skin='mint'] .c-thumb-tile {
+  margin: 16px 18px 6px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 18%, var(--surface)), var(--surface-2) 70%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--surface),
+    0 0 0 5px color-mix(in srgb, var(--accent) 55%, #d6c08a),
+    0 8px 18px -8px rgba(var(--glow-rgb, 120, 80, 10), 0.55);
+}
+:root[data-skin='mint'] .c-thumb-tile img {
+  border-radius: 50%;
+}
+:root[data-skin='mint'] .c-tile {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 55%);
+}
+
+/* ---------- post · stamps ---------- */
+:root[data-skin='post'] {
+  --skin-pattern: url('/assets/skins/post.svg');
+  --skin-pattern-size: min(640px, 110%) auto;
+  --skin-pattern-pos: 100% 50%;
+}
+:root[data-skin='post'] .c-thumb-tile {
+  border-radius: 2px;
+  -webkit-mask: radial-gradient(circle at 5px 5px, transparent 2.6px, #000 3px) -5px -5px / 10px 10px;
+  mask: radial-gradient(circle at 5px 5px, transparent 2.6px, #000 3px) -5px -5px / 10px 10px;
+}
+
+/* ---------- plain · custom collections ---------- */
+:root[data-skin='plain'] {
+  --skin-pattern: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.6px);
+  --skin-pattern-size: 18px 18px;
+  --skin-pattern-repeat: repeat;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-skin] :is(.night, .c-hero) {
+    background-image: var(--night);
+  }
+}
+
+/* Phones: the hero is narrow, so the large motifs move further out of the text. */
+@media (max-width: 600px) {
+  :root[data-skin='arcane'] {
+    --skin-pattern-size: 340px 340px;
+    --skin-pattern-pos: calc(100% + 150px) 30%;
+  }
+  :root[data-skin='mint'] {
+    --skin-pattern-size: 300px 300px;
+    --skin-pattern-pos: calc(100% + 150px) 50%;
+  }
+}

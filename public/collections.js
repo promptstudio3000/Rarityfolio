@@ -11,6 +11,7 @@
 
 import { state, localStore, t, e, icon, spaceLink, api, plural } from './ui.js';
 import { PALETTES, paletteCss } from './collections-palettes.js';
+import { skinOf } from './collections-skins.js';
 
 const STORE = 'rf-space';
 
@@ -199,6 +200,7 @@ export function syncSpace(q) {
   // The picture of an empty list (ui.js empty()): Poké Ball only in Pokémon.
   spaceLink.icon = next.key === 'pokemon' ? 'pokeball' : next.kind === 'tcg' ? 'cards' : next.kind === 'coins' ? 'coin' : 'box';
   document.documentElement.dataset.space = next.key;
+  document.documentElement.dataset.skin = skinOf(next);
   if (next.palette) document.documentElement.dataset.palette = next.palette;
   else delete document.documentElement.dataset.palette;
   if (changed || !document.querySelector('link[rel=icon][data-space]')) setFavicon(next);
@@ -264,6 +266,10 @@ function setFavicon(s) {
   css.rel = 'stylesheet';
   css.href = '/collections.css';
   document.head.append(css);
+  const skins = document.createElement('link');
+  skins.rel = 'stylesheet';
+  skins.href = '/skins.css';
+  document.head.append(skins);
   const style = document.createElement('style');
   style.id = 'collection-palettes';
   // Palette marks in the switcher show their own colours whatever collection is active.
