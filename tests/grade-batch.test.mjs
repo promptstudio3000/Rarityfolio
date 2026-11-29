@@ -1,6 +1,7 @@
 // AI grading G6 + G7 · batches of cards, waiting for the AI limit, calibration pairs
 // (server/v2/grade-batch.mjs, server/v2/grade-ai.mjs).
 import { test, before, after } from 'node:test';
+import './fx-clock.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

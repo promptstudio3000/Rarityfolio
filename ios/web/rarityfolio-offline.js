@@ -1,0 +1,687 @@
+/*
+ * Rarityfolio in the iOS app: the collection keeps working offline.
+ * Loaded after rarityfolio-native.js, before the app (ios/scripts/build-web.mjs).
+ *
+ * - Every successful read of the API (GET /api/..., plus POST /api/start that opens the session)
+ *   is saved on the phone (IndexedDB). Without a connection, or when the server does not answer
+ *   in time, the saved copy is served and a banner says since when it is.
+ * - Market, trades and live services (scanner, AI, eBay, PSA, push) are never served from the
+ *   phone: they always need the server.
+ * - Screens used recently are refreshed in the background after each start, so the saved copy
+ *   stays current even for screens not opened today.
+ * - Card images that were shown are saved too, and used when the server cannot be reached.
+ * - Changes to the collection made offline (quantities, copies and their photos, notes) wait in a
+ *   queue on the phone, show at once on the saved card, and are sent in order once the server
+ *   answers. A change the server refuses is dropped and reported; nothing is sent twice.
+ * - Signing in, out or as someone else wipes the saved data and the queue.
+ */
+(function () {
+  'use strict';
+  var N = window.RarityfolioNative;
+  if (!N || !window.indexedDB) return;
+
+  var ONLINE_ONLY =
+    /^(v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password)/;
+  var SESSION_CHANGE = /^(login|register|logout|reset-password)$/;
+  var MAX_RESPONSES = 600;
+  var MAX_IMAGES = 4000;
+  var REFRESH_RECENT = 40;
+  var SLOW_MS = 6000;
+
+  /* ---------- IndexedDB ---------- */
+  var dbp = null;
+  function db() {
+    if (!dbp)
+      dbp = new Promise(function (ok, fail) {
+        var r = indexedDB.open('rarityfolio-offline', 2);
+        r.onupgradeneeded = function () {
+          var d = r.result;
+          if (!d.objectStoreNames.contains('responses'))
+            d.createObjectStore('responses', { keyPath: 'key' }).createIndex('used', 'used');
+          if (!d.objectStoreNames.contains('images'))
+            d.createObjectStore('images', { keyPath: 'url' }).createIndex('used', 'used');
+          if (!d.objectStoreNames.contains('queue')) d.createObjectStore('queue', { keyPath: 'seq', autoIncrement: true });
+        };
+        r.onsuccess = function () {
+          ok(r.result);
+        };
+        r.onerror = function () {
+          fail(r.error);
+        };
+      });
+    return dbp;
+  }
+  function tx(store, mode, work) {
+    return db().then(function (d) {
+      return new Promise(function (ok, fail) {
+        var t = d.transaction(store, mode);
+        var out = work(t.objectStore(store));
+        t.oncomplete = function () {
+          ok(out && 'result' in out ? out.result : undefined);
+        };
+        t.onerror = t.onabort = function () {
+          fail(t.error);
+        };
+      });
+    });
+  }
+  var get = function (store, key) {
+    return tx(store, 'readonly', function (s) {
+      return s.get(key);
+    }).catch(function () {
+      return undefined;
+    });
+  };
+  var put = function (store, value) {
+    return tx(store, 'readwrite', function (s) {
+      s.put(value);
+    }).catch(function () {});
+  };
+  function trim(store, max) {
+    return tx(store, 'readwrite', function (s) {
+      var count = s.count();
+      count.onsuccess = function () {
+        var extra = count.result - max;
+        if (extra <= 0) return;
+        s.index('used').openCursor().onsuccess = function (ev) {
+          var c = ev.target.result;
+          if (!c || extra-- <= 0) return;
+          c.delete();
+          c.continue();
+        };
+      };
+    }).catch(function () {});
+  }
+  function clearResponses() {
+    return Promise.all(
+      ['responses', 'queue'].map(function (store) {
+        return tx(store, 'readwrite', function (s) {
+          s.clear();
+        }).catch(function () {});
+      }),
+    ).then(function () {
+      pending = 0;
+    });
+  }
+  var all = function (store) {
+    return tx(store, 'readonly', function (s) {
+      return s.getAll();
+    }).catch(function () {
+      return [];
+    });
+  };
+  var del = function (store, key) {
+    return tx(store, 'readwrite', function (s) {
+      s.delete(key);
+    }).catch(function () {});
+  };
+
+  /* ---------- Banner ---------- */
+  var cs = function () {
+    try {
+      return (localStorage.getItem('pokelandia-lang') || 'en') !== 'en';
+    } catch (err) {
+      return false;
+    }
+  };
+  var banner = null;
+  var pending = 0;
+  var offlineSince = null;
+  var note = null;
+  var noteTimer = null;
+  var changes = function (n) {
+    return cs()
+      ? n + (n === 1 ? ' změna čeká' : n < 5 ? ' změny čekají' : ' změn čeká')
+      : n + (n === 1 ? ' change waiting' : ' changes waiting');
+  };
+  /** A short message in the pill for a few seconds (sync result). */
+  function flash(text, ms) {
+    note = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () {
+      note = null;
+      paint();
+    }, ms || 4000);
+    paint();
+  }
+  function paint() {
+    var text = note;
+    if (!text && offlineSince) {
+      var time = new Date(offlineSince).toLocaleString(cs() ? 'cs-CZ' : 'en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      text = (cs() ? 'Offline · uložená sbírka z ' : 'Offline · saved collection from ') + time;
+      if (pending) text += ' · ' + changes(pending);
+    }
+    if (!text && pending) text = changes(pending);
+    if (!text && !banner) return;
+    if (!ensureBanner()) return document.addEventListener('DOMContentLoaded', paint, { once: true });
+    banner.textContent = text || '';
+    banner.hidden = !text;
+  }
+  function ensureBanner() {
+    if (!banner && document.body) {
+      banner = document.createElement('div');
+      banner.className = 'rf-offline';
+      banner.setAttribute('role', 'status');
+      var css = document.createElement('style');
+      css.textContent =
+        '.rf-offline{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:2147483000;' +
+        'background:#2a2340;color:#f1e9ff;font:600 12px/1.2 system-ui,sans-serif;padding:6px 12px;border-radius:999px;' +
+        'box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none;max-width:calc(100% - 32px);text-align:center}';
+      document.head.appendChild(css);
+      document.body.appendChild(banner);
+    }
+    return banner;
+  }
+  function showOffline(savedAt) {
+    offlineSince = savedAt;
+    paint();
+  }
+  function showOnline() {
+    offlineSince = null;
+    paint();
+    if (pending) replay();
+  }
+
+  /* ---------- API reads and writes ---------- */
+  function apiPath(input) {
+    var url = typeof input === 'string' ? input : input instanceof URL ? input.href : input instanceof Request ? input.url : '';
+    if (url.indexOf(location.origin + '/') === 0) url = url.slice(location.origin.length);
+    if (url.indexOf(N.base + '/') === 0) url = url.slice(N.base.length);
+    return url.indexOf('/api/') === 0 ? url.slice(5) : null;
+  }
+  function headerOf(init, name) {
+    var h = init && init.headers;
+    if (!h) return null;
+    if (h instanceof Headers) return h.get(name);
+    for (var k in h) if (k.toLowerCase() === name.toLowerCase()) return h[k];
+    return null;
+  }
+  function fromSaved(entry) {
+    showOffline(entry.saved);
+    put('responses', Object.assign({}, entry, { used: Date.now() }));
+    return new Response(entry.body, {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'X-Rarityfolio-Offline': String(entry.saved) },
+    });
+  }
+  function offlineError() {
+    return new Response(JSON.stringify({ error: 'offline' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  }
+  function save(key, res) {
+    return res
+      .clone()
+      .text()
+      .then(function (body) {
+        var now = Date.now();
+        return put('responses', { key: key, body: body, saved: now, used: now });
+      })
+      .then(function () {
+        return trim('responses', MAX_RESPONSES);
+      });
+  }
+
+  var upstream = window.fetch;
+  var refreshed = Object.create(null);
+  window.fetch = function (input, init) {
+    var path = apiPath(input);
+    if (path === null) return upstream(input, init);
+    var method = ((init && init.method) || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    var name = path.split('?')[0];
+    var readable = method === 'GET' || (method === 'POST' && name === 'start');
+    if (!readable) {
+      var rule = QUEUE[name];
+      var body = init && typeof init.body === 'string' ? init.body : null;
+      var jpw = headerOf(init, 'X-Pokelandia-Jp') === '1';
+      var queueIt = function () {
+        return enqueue(name, body, jpw).then(function (answer) {
+          if (navigator.onLine !== false && !offlineSince) setTimeout(replay, 1500);
+          return new Response(JSON.stringify(answer), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'X-Rarityfolio-Queued': '1' },
+          });
+        });
+      };
+      var canQueue = rule && body !== null;
+      // Changes wait behind changes still queued, so the server gets them in order.
+      if (canQueue && (pending || navigator.onLine === false)) return queueIt();
+      if (navigator.onLine === false) return Promise.resolve(offlineError());
+      return upstream(input, init).then(
+        function (res) {
+          if (res.ok && SESSION_CHANGE.test(name)) clearResponses();
+          else if (res.ok) refreshSoon();
+          if (canQueue && res.status >= 502 && res.status <= 504 && rule.safe(parse(body))) return queueIt();
+          return res;
+        },
+        function () {
+          // The request may have reached the server: queue it only if sending it again is harmless.
+          return canQueue && rule.safe(parse(body)) ? queueIt() : offlineError();
+        },
+      );
+    }
+    if (syncing && name !== 'start') {
+      var self = this;
+      return syncing.then(function () {
+        return window.fetch.call(self, input, init);
+      });
+    }
+    if (ONLINE_ONLY.test(name)) return upstream(input, init);
+    var key = (headerOf(init, 'X-Pokelandia-Jp') === '1' ? 'jp:' : '') + (name === 'start' ? 'start' : path);
+    refreshed[key] = true;
+    return get('responses', key).then(function (saved) {
+      var network = upstream(input, init).then(function (res) {
+        if (res.ok) {
+          showOnline();
+          save(key, res);
+          if (name === 'start') setTimeout(refreshRecent, 4000);
+        }
+        return res;
+      });
+      if (!saved) return network;
+      if (navigator.onLine === false) {
+        network.catch(function () {});
+        return fromSaved(saved);
+      }
+      return new Promise(function (ok) {
+        var done = false;
+        var slow = setTimeout(function () {
+          done = true;
+          ok(fromSaved(saved));
+        }, SLOW_MS);
+        network.then(
+          function (res) {
+            if (done) return;
+            done = true;
+            clearTimeout(slow);
+            ok(res.status >= 502 && res.status <= 504 ? fromSaved(saved) : res);
+          },
+          function () {
+            if (done) return;
+            done = true;
+            clearTimeout(slow);
+            ok(fromSaved(saved));
+          },
+        );
+      });
+    });
+  };
+
+  /* ---------- Offline changes ---------- */
+  function parse(body) {
+    try {
+      return JSON.parse(body) || {};
+    } catch (err) {
+      return {};
+    }
+  }
+  var cardOf = function (printing) {
+    return String(printing || '').split(':')[0];
+  };
+  /** Changes the saved copies of the screens a change touches, so it shows before it is sent. */
+  function patchSaved(match, change) {
+    return all('responses').then(function (rows) {
+      return Promise.all(
+        rows
+          .filter(function (r) {
+            return match(r.key.replace(/^jp:/, ''));
+          })
+          .map(function (r) {
+            var data;
+            try {
+              data = JSON.parse(r.body);
+            } catch (err) {
+              return null;
+            }
+            if (change(data) === false) return null;
+            return put('responses', Object.assign({}, r, { body: JSON.stringify(data) }));
+          }),
+      );
+    });
+  }
+  var cardScreen = function (card) {
+    return function (key) {
+      return new RegExp('^card\\?(.*&)?id=' + encodeURIComponent(card).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(&|$)').test(key);
+    };
+  };
+  /** What may wait offline. safe(b): sending it twice does no harm (so it may be queued after an
+   *  uncertain failure). apply(b): show it on the saved screens. answer(b): the reply the app gets. */
+  var QUEUE = {
+    holding: {
+      safe: function (b) {
+        return !!b.key; // the server ignores a repeated key (ops table)
+      },
+      apply: function (b) {
+        var card = cardOf(b.printing);
+        var delta = Number(b.delta) || 0;
+        return Promise.all([
+          patchSaved(cardScreen(card), function (d) {
+            (d.printings || []).forEach(function (p) {
+              if (p.id === b.printing) p.qty = Math.max(0, (Number(p.qty) || 0) + delta);
+            });
+            var list = d.holdings || (d.holdings = []);
+            var h = list.filter(function (x) {
+              return x.printing_id === b.printing && (!b.album || x.album_id === b.album);
+            })[0];
+            if (h) h.qty = Math.max(0, (Number(h.qty) || 0) + delta);
+            else if (delta > 0) list.push({ printing_id: b.printing, album_id: b.album || null, qty: delta, updated: new Date().toISOString() });
+            d.holdings = list.filter(function (x) {
+              return x.qty > 0;
+            });
+          }),
+          patchSaved(
+            function (key) {
+              return new RegExp('^v2/copies\\?(.*&)?card=' + encodeURIComponent(card).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(&|$)').test(key);
+            },
+            function (d) {
+              var list = d.holdings || [];
+              var h = list.filter(function (x) {
+                return x.printing_id === b.printing && (!b.album || x.album_id === b.album);
+              })[0];
+              if (!h) return false;
+              h.qty = Math.max(0, (Number(h.qty) || 0) + delta);
+              if (typeof h.without === 'number') h.without = Math.max(0, h.without + delta);
+            },
+          ),
+          patchSaved(
+            function (key) {
+              return /^dashboard(\?|$)/.test(key);
+            },
+            function (d) {
+              if (d.totals && typeof d.totals.copies === 'number') d.totals.copies = Math.max(0, d.totals.copies + delta);
+              if (d.portfolio && typeof d.portfolio.copies === 'number') d.portfolio.copies = Math.max(0, d.portfolio.copies + delta);
+            },
+          ),
+          patchSaved(
+            function (key) {
+              return /^cards\?/.test(key);
+            },
+            function (d) {
+              var hit = false;
+              (d.rows || []).forEach(function (r) {
+                if (r.id === card && typeof r.copies === 'number') {
+                  r.copies = Math.max(0, r.copies + delta);
+                  hit = true;
+                }
+              });
+              return hit;
+            },
+          ),
+        ]);
+      },
+    },
+    note: {
+      safe: function () {
+        return true; // the note is replaced, not added
+      },
+      apply: function (b) {
+        return patchSaved(cardScreen(b.card), function (d) {
+          d.note = b.note;
+        });
+      },
+    },
+    'v2/copy': {
+      safe: function (b) {
+        return !!b.id && Number(b.id) > 0; // editing an existing copy; adding one is not repeatable
+      },
+      answer: function (b, temp) {
+        return { id: b.id || temp };
+      },
+    },
+    'v2/copy-remove': {
+      safe: function () {
+        return false;
+      },
+    },
+    'v2/copy-photo': {
+      safe: function () {
+        return true; // the photo of a copy is replaced
+      },
+    },
+  };
+  var tempIds = -1;
+  function enqueue(name, body, jp) {
+    var b = parse(body);
+    var rule = QUEUE[name];
+    var temp = !b.id && name === 'v2/copy' ? -(Date.now() % 1e9) - tempIds-- : null;
+    return tx('queue', 'readwrite', function (s) {
+      s.add({ path: name, body: body, jp: jp, temp: temp, at: Date.now() });
+    })
+      .then(function () {
+        pending++;
+        paint();
+        return rule.apply ? rule.apply(b).catch(function () {}) : null;
+      })
+      .then(function () {
+        return rule.answer ? rule.answer(b, temp) : { ok: true };
+      });
+  }
+  var syncing = null;
+  /** Sends the waiting changes in order. Stops (and tries later) while the server cannot be reached. */
+  function replay() {
+    if (syncing) return syncing;
+    syncing = all('queue')
+      .then(function (items) {
+        pending = items.length;
+        if (!items.length) return;
+        items.sort(function (a, b) {
+          return a.seq - b.seq;
+        });
+        var ids = {};
+        var sent = 0;
+        var failed = [];
+        var stop = false;
+        var step = function () {
+          var item = items.shift();
+          if (!item || stop) return;
+          var b = parse(item.body);
+          if (b.id && Number(b.id) < 0) {
+            if (!ids[b.id]) {
+              failed.push(item.path);
+              return del('queue', item.seq).then(step);
+            }
+            b.id = ids[b.id];
+          }
+          var headers = { 'Content-Type': 'application/json' };
+          if (item.jp) headers['X-Pokelandia-Jp'] = '1';
+          return upstream('/api/' + item.path, { method: 'POST', headers: headers, body: JSON.stringify(b), cache: 'no-store' }).then(
+            function (res) {
+              if ((res.status >= 502 && res.status <= 504) || res.status === 401) {
+                stop = true;
+                return;
+              }
+              return res
+                .json()
+                .catch(function () {
+                  return {};
+                })
+                .then(function (json) {
+                  if (res.ok) {
+                    sent++;
+                    if (item.temp && json && json.id) ids[item.temp] = json.id;
+                  } else failed.push(item.path + ' (' + ((json && json.error) || res.status) + ')');
+                  return del('queue', item.seq);
+                })
+                .then(function () {
+                  pending = Math.max(0, pending - 1);
+                  paint();
+                  return step();
+                });
+            },
+            function () {
+              stop = true;
+            },
+          );
+        };
+        return Promise.resolve(step()).then(function () {
+          if (sent) refreshSoon();
+          if (failed.length)
+            flash(
+              (cs() ? 'Nepodařilo se uložit: ' : 'Could not save: ') + failed.join(', '),
+              8000,
+            );
+          else if (sent) flash(cs() ? 'Změny odeslány (' + sent + ')' : 'Changes sent (' + sent + ')', 3000);
+        });
+      })
+      .catch(function () {})
+      .then(function () {
+        syncing = null;
+      });
+    return syncing;
+  }
+  window.addEventListener('online', function () {
+    replay();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && pending && navigator.onLine !== false) replay();
+  });
+  setInterval(function () {
+    if (pending && navigator.onLine !== false && !offlineSince) replay();
+  }, 30000);
+  all('queue').then(function (items) {
+    pending = items.length;
+    paint();
+  });
+
+  /** After a change reached the server: refresh the saved overview screens in the background,
+   *  so the copy used offline does not lag behind (the screen in view refreshes itself). */
+  var OVERVIEW = /^(jp:)?(dashboard|portfolio|cards\?|sets|v2\/value|v2\/goals|wish-count)/;
+  var refreshTimer = null;
+  function refreshSoon() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      all('responses').then(function (rows) {
+        var keys = rows
+          .filter(function (r) {
+            return OVERVIEW.test(r.key);
+          })
+          .sort(function (a, b) {
+            return b.used - a.used;
+          })
+          .slice(0, 15)
+          .map(function (r) {
+            return r.key;
+          });
+        var next = function () {
+          var key = keys.shift();
+          if (!key || navigator.onLine === false || pending) return;
+          var jp = key.indexOf('jp:') === 0;
+          upstream('/api/' + (jp ? key.slice(3) : key), { headers: jp ? { 'X-Pokelandia-Jp': '1' } : {}, cache: 'no-store' })
+            .then(function (res) {
+              return res.ok ? save(key, res) : null;
+            })
+            .catch(function () {})
+            .then(function () {
+              setTimeout(next, 200);
+            });
+        };
+        next();
+      });
+    }, 2500);
+  }
+
+  /** Keeps the saved copy of recently used screens current (in the background, one at a time). */
+  function refreshRecent() {
+    tx('responses', 'readonly', function (s) {
+      return s.getAll();
+    })
+      .then(function (all) {
+        var keys = (all || [])
+          .filter(function (r) {
+            return r.key !== 'start' && !refreshed[r.key];
+          })
+          .sort(function (a, b) {
+            return b.used - a.used;
+          })
+          .slice(0, REFRESH_RECENT)
+          .map(function (r) {
+            return r.key;
+          });
+        var next = function () {
+          var key = keys.shift();
+          if (!key || navigator.onLine === false) return;
+          refreshed[key] = true;
+          var jp = key.indexOf('jp:') === 0;
+          var path = jp ? key.slice(3) : key;
+          upstream('/api/' + path, { headers: jp ? { 'X-Pokelandia-Jp': '1' } : {}, cache: 'no-store' })
+            .then(function (res) {
+              return res.ok ? save(key, res) : null;
+            })
+            .catch(function () {})
+            .then(function () {
+              setTimeout(next, 300);
+            });
+        };
+        next();
+      })
+      .catch(function () {});
+  }
+
+  /* ---------- Card images ---------- */
+  var cardImages = N.base + '/assets/card-fronts/';
+  /** Saved images are keyed by path, so they survive a change of server address. */
+  var imageKey = function (url) {
+    var at = url.indexOf('/assets/card-fronts/');
+    return at < 0 ? url : url.slice(at);
+  };
+  var queue = [];
+  var running = 0;
+  function pump() {
+    while (running < 2 && queue.length) {
+      var url = queue.shift();
+      running++;
+      upstream(url)
+        .then(function (res) {
+          return res.ok ? res.blob() : null;
+        })
+        .then(
+          function (url) {
+            return function (blob) {
+              if (blob && blob.size) {
+                var now = Date.now();
+                return put('images', { url: imageKey(url), blob: blob, used: now }).then(function () {
+                  return trim('images', MAX_IMAGES);
+                });
+              }
+            };
+          }(url),
+        )
+        .catch(function () {})
+        .then(function () {
+          running--;
+          pump();
+        });
+    }
+  }
+  var seen = Object.create(null);
+  /** An image from the server was shown: keep a copy on the phone (once per run). */
+  document.addEventListener(
+    'load',
+    function (ev) {
+      var img = ev.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      var src = img.currentSrc || img.src;
+      if (src.indexOf(cardImages) !== 0 || seen[src]) return;
+      seen[src] = true;
+      get('images', imageKey(src)).then(function (have) {
+        if (have) put('images', { url: have.url, blob: have.blob, used: Date.now() });
+        else if (queue.length < 200) {
+          queue.push(src);
+          pump();
+        }
+      });
+    },
+    true,
+  );
+  /** For rarityfolio-native.js: a blob URL of the saved image (or of its full-size twin), or null. */
+  N.savedImage = function (url) {
+    url = imageKey(url);
+    var full = url.replace(/\.thumb\.webp$/, '.webp');
+    var thumb = /\.thumb\.webp$/.test(url) ? url : url.replace(/\.webp$/, '.thumb.webp');
+    return get('images', url)
+      .then(function (hit) {
+        return hit || (full !== url ? get('images', full) : get('images', thumb));
+      })
+      .then(function (hit) {
+        return hit ? URL.createObjectURL(hit.blob) : null;
+      });
+  };
+})();

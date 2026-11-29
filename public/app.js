@@ -68,7 +68,9 @@ import {
   adminView,
 } from './features.js';
 
-import { activeSpace, can, syncSpace, restoreSpace, switcherButton } from './collections.js';
+import {
+  activeSpace, can, syncSpace, restoreSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
+} from './collections.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const desktop = () => matchMedia('(min-width: 1100px)').matches;
@@ -86,6 +88,9 @@ let ext = {};
 // the active collection shows only what it can do. Pokémon can do everything, so its navigation is
 // exactly what it was.
 function navSections() {
+  // An own collection (odznaky, pohlednice…) has its own short navigation (collections.js).
+  const own = spaceSections();
+  if (own) return own;
   const u = state.user || {};
   const tabs = (list) => list.filter((x) => x && (!x[2] || can(x[2]))).map(([k, text]) => [k, text]);
   const sec = (s) => (s && (!s.cap || can(s.cap)) && s.tabs.length ? s : null);
@@ -154,6 +159,7 @@ function navSections() {
             tabs: [
               ['admin', t('Katalog', 'Catalogue')],
               ['v2-requests', t('Návrhy tisků', 'Printing reports')],
+              ['v2-moderation', t('Moderace', 'Moderation')],
             ],
           }
         : null,
@@ -209,7 +215,7 @@ function sectionTabs(route_) {
 }
 /** Which navigation entry represents the current route. */
 function activeKey(name, q) {
-  const own = ext.activeKey?.(name, q);
+  const own = spaceActiveKey(name) || ext.activeKey?.(name, q);
   if (own) return own;
   if (name === 'cards' && q.set) return 'sets';
   if (name === 'card') return state.lastNav || 'cards';
@@ -306,7 +312,7 @@ function ensureShell() {
     '<button type="button" class="search-trigger" data-action="search" aria-haspopup="dialog">' +
     icon('search', 18) +
     '<span>' +
-    t('Hledat kartu, číslo nebo edici', 'Search card, number or set') +
+    (isOwn() ? t('Hledat ve sbírce', 'Search the collection') : t('Hledat kartu, číslo nebo edici', 'Search card, number or set')) +
     '</span><kbd>/</kbd></button><div class="topbar-actions">' +
     action('language', icon('globe', 18) + (state.lang === 'en' ? 'EN' : 'CS'), 'icon-btn lang', 'aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
     iconAction('theme', themeIcon(), themeName(), 'theme') +
@@ -316,12 +322,14 @@ function ensureShell() {
     '">' +
     tab('dashboard', 'home', t('Přehled', 'Home')) +
     tab('collection', 'binder', t('Sbírka', 'Collection')) +
-    anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"') +
+    (isOwn()
+      ? anchor('c-edit', {}, '<span class="fab">' + icon('plus', 26) + '</span><span>' + t('Přidat', 'Add') + '</span>', 'tab-fab', 'data-tab="scanner"')
+      : anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
     // Always five places: the fourth is Market where the collection has one, else its wanted list
     // (F1b), so the bar never changes shape.
     (can('market')
       ? anchor('trade', {}, icon('trade', 22) + '<span>Market</span>', 'tab', 'data-tab="market"')
-      : anchor('dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
+      : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
     '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
     icon('menu', 22) +
     '<span>' +
@@ -476,7 +484,9 @@ async function render(soft = false) {
     shellKey = '';
     $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
     document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Rarityfolio';
-    setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
+    // Focus the first field only with a mouse or trackpad: on a phone the keyboard would open by
+    // itself and cover "Continue without an account".
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
     return;
   }
   if (u.member && (name === 'login' || name === 'register')) {
@@ -485,7 +495,7 @@ async function render(soft = false) {
   }
   syncSpace(q);
   // A screen the collection does not have (an old link, Pokédex in Magic…) opens its overview.
-  if (ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) {
+  if ((ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) || misplaced(name)) {
     history.replaceState(history.state, '', href('dashboard'));
     return render(soft);
   }
@@ -526,6 +536,7 @@ async function render(soft = false) {
     sourceInventory: () => sourceInventoryView(q),
     admin: adminView,
     ...(ext.views?.(q) || {}),
+    ...spaceViews(q),
   };
   try {
     const html = await (views[name] || home)();
@@ -627,7 +638,10 @@ async function boot() {
     state.wishCount = (await api('wish-count')).unread;
     if (!state.user.member && !localStore('poke-guest') && !location.hash)
       history.replaceState(null, '', '#login');
-    else restoreSpace();
+    else {
+      await loadSpaces();
+      restoreSpace();
+    }
     await render();
   } catch {
     document.body.classList.add('auth-page');
@@ -663,6 +677,12 @@ function remember(q) {
   localStore('poke-recent', JSON.stringify([q, ...recent().filter((x) => x !== q)].slice(0, 6)));
 }
 function openSearch() {
+  // An own collection searches its items on its Items screen.
+  if (isOwn()) {
+    if (route().name !== 'c-items') location.hash = href('c-items');
+    setTimeout(() => document.querySelector('.c-filters [name=q]')?.focus(), route().name === 'c-items' ? 0 : 400);
+    return;
+  }
   const d = $('#search');
   d.setAttribute('aria-label', t('Hledat', 'Search'));
   d.innerHTML =

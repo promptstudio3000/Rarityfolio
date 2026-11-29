@@ -1,0 +1,157 @@
+// Custom collections (server/collections.mjs, migration 21): collections, template fields,
+// albums, items, value, CSV export, privacy between users and Undo through the change history.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const dir = mkdtempSync(join(tmpdir(), 'rf-collections-'));
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+const { db, run, one } = await import('../server/db.mjs');
+const { routes } = await import('../server/v2/routes.mjs');
+await import('../server/v2/index.mjs');
+const { installJournal, asChange, undoLast } = await import('../server/journal.mjs');
+
+const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
+let ann, ben;
+before(() => {
+  installJournal();
+  const user = (h) => Number(run("INSERT INTO users(handle,password,visible) VALUES(?,'x',1)", h).lastInsertRowid);
+  ann = user('ann');
+  ben = user('ben');
+});
+after(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('a preset collection starts with its fields; the list counts items and keeps the order', () => {
+  const pins = call('POST collections', ann, { name: 'Odznaky', preset: 'pins', palette: 'ruby', mark: 'award' });
+  assert.equal(pins.kind, 'custom');
+  assert.deepEqual(pins.noun.cs, ['odznak', 'odznaky', 'odznaků']);
+  const detail = call('GET collection', ann, {}, { sp: pins.id });
+  assert.deepEqual(detail.fields.map((f) => f.key), ['material', 'fastening', 'size', 'theme']);
+  const sports = call('POST collections', ann, { name: 'Hokej', preset: 'sports' });
+  assert.equal(sports.palette, 'indigo', 'an unchosen palette falls back to the default');
+  assert.ok(call('GET collection', ann, {}, { sp: sports.id }).fields.some((f) => f.key === 'player'));
+  const list = call('GET collections', ann);
+  assert.deepEqual(list.spaces.map((s) => s.name), ['Odznaky', 'Hokej']);
+  assert.ok(list.presets.some((p) => p.key === 'stickers'));
+  assert.throws(() => call('POST collections', ann, { name: '' }), /invalid_text/);
+  assert.throws(() => call('POST collections', ann, { name: 'X', palette: 'pink' }), /invalid_choice/);
+  const order = call('POST collections/order', ann, { order: [String(sports.id), 'pokemon', String(pins.id), '999'], hidden: ['mtg'] });
+  assert.deepEqual(order.order, [String(sports.id), 'pokemon', String(pins.id)], "another user's or unknown id is dropped");
+  assert.deepEqual(call('GET collections', ann).spaces.map((s) => s.name), ['Hokej', 'Odznaky']);
+});
+
+test('items: common fields, template fields, tags, filters, wanted list and validation', () => {
+  const sp = call('POST collections', ann, { name: 'Pohledy', preset: 'postcards' }).id;
+  const album = call('POST collection/album', ann, { space: sp, name: 'Krabice A' }).albums[0].id;
+  const a = call('POST items', ann, {
+    space: sp, title: 'Praha, Karlův most', qty: 2, year_from: 1925, country: 'ČSR', album,
+    est_amount: 150, est_currency: 'CZK', f_place: 'Praha', f_sent: 'on', tags: 'Praha, most, praha',
+  });
+  assert.equal(a.qty, 2);
+  assert.equal(a.ident, 'identified', 'country and year make it identified');
+  assert.deepEqual(a.fields, { place: 'Praha', sent: true });
+  assert.deepEqual(a.tags, ['most', 'praha']);
+  assert.equal(a.album, 'Krabice A');
+  call('POST items', ann, { space: sp, title: 'Brno 100% _test_', est_amount: 5, est_currency: 'EUR' });
+  call('POST items', ann, { space: sp, title: 'Hledaná Olomouc', state: 'wanted' });
+  const owned = call('GET items', ann, {}, { sp });
+  assert.equal(owned.total, 2);
+  assert.equal(call('GET items', ann, {}, { sp, state: 'wanted' }).total, 1);
+  assert.equal(call('GET items', ann, {}, { sp, q: '100%' }).total, 1, 'LIKE wildcards are plain text');
+  assert.equal(call('GET items', ann, {}, { sp, q: 'most' }).total, 1, 'tags are searched');
+  assert.equal(call('GET items', ann, {}, { sp, f_sent: '1' }).total, 1);
+  assert.equal(call('GET items', ann, {}, { sp, album }).total, 1);
+  assert.equal(call('GET items', ann, {}, { sp, unpriced: '1' }).total, 0);
+  // Partial update keeps the rest.
+  const b = call('POST items', ann, { id: a.id, note: 'Prošlá poštou 1926' });
+  assert.equal(b.title, 'Praha, Karlův most');
+  assert.equal(b.fields.place, 'Praha');
+  assert.equal(b.note, 'Prošlá poštou 1926');
+  assert.throws(() => call('POST items', ann, { space: sp, title: 'X', year_from: 1950, year_to: 1940 }), /invalid_years/);
+  assert.throws(() => call('POST items', ann, { space: sp, title: 'X', f_place: 'x'.repeat(600) }), /invalid_text/);
+  assert.throws(() => call('POST items', ann, { space: sp, title: 'X', est_currency: 'GBP', est_amount: 1 }), /invalid_choice/);
+  // Split: one piece gets its own record with the same data.
+  const split = call('POST items/split', ann, { id: a.id, qty: 1 });
+  assert.equal(split.from.qty, 1);
+  assert.equal(split.item.qty, 1);
+  assert.deepEqual(split.item.tags, ['most', 'praha']);
+  assert.throws(() => call('POST items/split', ann, { id: a.id, qty: 1 }), /nothing_to_split|invalid_number/);
+});
+
+test("another collector's collection and items stay private", () => {
+  const sp = call('POST collections', ann, { name: 'Tajné' }).id;
+  const it = call('POST items', ann, { space: sp, title: 'Moje' });
+  assert.throws(() => call('GET items', ben, {}, { sp }), /collection_not_found/);
+  assert.throws(() => call('GET item', ben, {}, { id: it.id }), /item_not_found/);
+  assert.throws(() => call('POST items', ben, { id: it.id, title: 'Cizí' }), /item_not_found/);
+  assert.throws(() => call('POST items', ben, { space: sp, title: 'Cizí' }), /collection_not_found/);
+  assert.equal(call('GET collections', ben).spaces.length, 0);
+});
+
+test('fields: a similar field is offered instead of a second one; a used field keeps its type', () => {
+  const sp = call('POST collections', ann, { name: 'Figurky', preset: 'figures' }).id;
+  assert.throws(() => call('POST collection/field', ann, { space: sp, label: 'Série', type: 'text' }), /field_exists/);
+  const added = call('POST collection/field', ann, { space: sp, label: 'Rok výroby', type: 'number' });
+  assert.equal(added.key, 'rok_vyroby');
+  call('POST items', ann, { space: sp, title: 'Rytíř', f_rok_vyroby: '1999' });
+  assert.throws(() => call('POST collection/field', ann, { space: sp, key: 'rok_vyroby', label: 'Rok', type: 'text' }), /field_type_locked/);
+  const renamed = call('POST collection/field', ann, { space: sp, key: 'rok_vyroby', label: 'Rok', type: 'number' });
+  assert.equal(renamed.fields.find((f) => f.key === 'rok_vyroby').label, 'Rok');
+  const retired = call('POST collection/field-retire', ann, { space: sp, key: 'rok_vyroby' });
+  assert.ok(retired.fields.find((f) => f.key === 'rok_vyroby').retired);
+  assert.ok(!call('GET collection', ann, {}, { sp }).fields.some((f) => f.key === 'rok_vyroby'));
+  const item = one('SELECT fields FROM items WHERE space_id=?', sp);
+  assert.equal(JSON.parse(item.fields).rok_vyroby, 1999, 'data of a retired field stays');
+  assert.throws(() => call('POST collection/field', ann, { space: sp, label: 'Stav', type: 'select', options: '' }), /options_required/);
+});
+
+test('value counts only priced items, converts currencies and reports how many are priced', () => {
+  const sp = call('POST collections', ann, { name: 'Hodnota' }).id;
+  call('POST items', ann, { space: sp, title: 'A', qty: 3, est_amount: 100, est_currency: 'CZK', paid_amount: 50, paid_currency: 'CZK' });
+  call('POST items', ann, { space: sp, title: 'B', est_amount: 200, est_currency: 'CZK' });
+  call('POST items', ann, { space: sp, title: 'C' });
+  call('POST items', ann, { space: sp, title: 'Hledám', state: 'wanted', est_amount: 999, est_currency: 'CZK' });
+  const v = call('GET collection/value', ann, {}, { sp });
+  assert.equal(v.amount, 500);
+  assert.equal(v.paid, 150);
+  assert.equal(v.priced, 2);
+  assert.equal(v.items, 3);
+  assert.equal(v.top[0].title, 'A');
+  const o = call('GET collection/overview', ann, {}, { sp });
+  assert.equal(o.space.pieces, 5);
+  assert.equal(o.space.wanted, 1);
+  assert.equal(o.unidentified, 3);
+});
+
+test('CSV export: template columns, quoting and no formula injection', () => {
+  const sp = call('POST collections', ann, { name: 'Export', preset: 'coasters' }).id;
+  call('POST items', ann, { space: sp, title: '=HYPERLINK("x")', f_brewery: 'Plzeň, "Prazdroj"', note: 'řádek\nnový' });
+  const res = { head: null, body: '', writeHead(s, h) { this.head = [s, h]; }, end(b) { this.body = b; } };
+  routes.get('GET collection/export').fn({ u: ann, q: { sp }, res });
+  assert.equal(res.head[0], 200);
+  assert.match(res.head[1]['Content-Disposition'], /Export\.csv/);
+  const lines = res.body.replace(/^﻿/, '').split('\r\n');
+  assert.ok(lines[0].includes('Pivovar'));
+  assert.ok(res.body.includes(`"'=HYPERLINK(""x"")"`));
+  assert.ok(res.body.includes('"Plzeň, ""Prazdroj"""'));
+  assert.throws(() => routes.get('GET collection/export').fn({ u: ben, q: { sp }, res }), /collection_not_found/);
+});
+
+test('changes go to the history and Undo restores a deleted item and collection', () => {
+  const sp = asChange(ann, 'collection-new', () => call('POST collections', ann, { name: 'Zpět' })).id;
+  const it = asChange(ann, 'item-new', () => call('POST items', ann, { space: sp, title: 'Vrať mě' }));
+  asChange(ann, 'item-remove', () => call('POST items/remove', ann, { id: it.id }));
+  assert.throws(() => call('GET item', ann, {}, { id: it.id }), /item_not_found/);
+  undoLast(ann);
+  assert.equal(call('GET item', ann, {}, { id: it.id }).title, 'Vrať mě');
+  assert.throws(() => asChange(ann, 'collection-remove', () => call('POST collections/remove', ann, { id: sp, confirm: 'špatně' })), /confirm_name/);
+  asChange(ann, 'collection-remove', () => call('POST collections/remove', ann, { id: sp, confirm: 'Zpět' }));
+  assert.equal(one('SELECT count(*) n FROM items WHERE space_id=?', sp).n, 0);
+  undoLast(ann);
+  assert.equal(one('SELECT name FROM spaces WHERE id=?', sp).name, 'Zpět');
+  assert.equal(call('GET item', ann, {}, { id: it.id }).title, 'Vrať mě');
+});

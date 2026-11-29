@@ -9,7 +9,7 @@
 // app is in Pokémon, so every existing link, bookmark and shared address keeps working.
 // href() in ui.js adds sp by itself while another collection is active (spaceLink below).
 
-import { state, localStore, t, e, icon, spaceLink } from './ui.js';
+import { state, localStore, t, e, icon, spaceLink, api, plural } from './ui.js';
 import { PALETTES, paletteCss } from './collections-palettes.js';
 
 const STORE = 'rf-space';
@@ -75,7 +75,81 @@ registerSpace({
   ready: false,
 });
 
-export const spaceList = () => [...spaces.values()].sort((a, b) => a.position - b.position);
+/** What a custom collection can do (F1b); scanning and photos arrive with F1c. */
+const CUSTOM_CAPS = { items: true, wanted: true, value: true, albums: true, settings: true };
+
+let order = null;
+/** The switcher order: the collector's own (users.space_order), else built-in first. */
+export const spaceList = () => {
+  const list = [...spaces.values()].filter((s) => !order?.hidden?.includes(s.key) || s === active);
+  if (!order?.order?.length) return list.sort((a, b) => a.position - b.position);
+  const at = (s) => {
+    const i = order.order.indexOf(s.key);
+    return i < 0 ? 1000 + s.position : i;
+  };
+  return list.sort((a, b) => at(a) - at(b));
+};
+
+/**
+ * Loads the collector's own collections (server/collections.mjs) into the switcher. Called on
+ * boot and after a collection is created, changed, hidden or deleted.
+ */
+export async function loadSpaces() {
+  let r;
+  try {
+    r = await api('v2/collections');
+  } catch {
+    return;
+  }
+  for (const [k, s] of spaces) if (s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps') spaces.delete(k);
+  order = r.order;
+  r.spaces.forEach((x, i) =>
+    registerSpace({
+      key: String(x.id),
+      id: x.id,
+      kind: x.kind,
+      name: [x.name, x.name],
+      palette: x.palette,
+      mark: x.mark,
+      noun: x.noun ? { cs: x.noun.cs, en: x.noun.en || ['item', 'items'] } : null,
+      caps: CUSTOM_CAPS,
+      stats: x,
+      position: 100 + i,
+    }),
+  );
+}
+/** The collection's word for n things: plural(5) → "odznaků"; without its own word "předmětů". */
+export function nounOf(s, n) {
+  const w = s.noun || { cs: ['předmět', 'předměty', 'předmětů'], en: ['item', 'items'] };
+  return plural(n, w.cs, w.en || ['item', 'items']);
+}
+/** Is the active collection one of the collector's own (custom screens instead of the Pokémon ones)? */
+export const isOwn = (s = active) => s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps';
+
+/**
+ * Navigation of an own collection (design §4): Přehled · Sbírka (Předměty, Hledám, Hodnota, Alba,
+ * Nastavení). The same sections as Pokémon, only those it has; null for card games.
+ */
+export function spaceSections() {
+  if (!isOwn()) return null;
+  return [
+    [
+      { key: 'dashboard', icon: 'home', name: t('Přehled', 'Overview'), tabs: [['dashboard']] },
+      {
+        key: 'collection',
+        icon: 'binder',
+        name: t('Sbírka', 'Collection'),
+        tabs: [
+          ['c-items', t('Předměty', 'Items')],
+          ['c-wanted', t('Hledám', 'Wanted')],
+          ['c-value', t('Hodnota', 'Value')],
+          ['c-albums', t('Alba', 'Albums')],
+          ['c-settings', t('Nastavení', 'Settings')],
+        ],
+      },
+    ],
+  ];
+}
 export const getSpace = (key) => spaces.get(key) || spaces.get('pokemon');
 
 let active = spaces.get('pokemon');
@@ -89,6 +163,7 @@ export const spaceName = (s = active, short = false) => t(...((short && s.short)
  * Returns true when it changed (the shell is then built anew).
  */
 export function syncSpace(q) {
+  // c-new (a new collection) is opened from any collection and keeps the current one.
   const next = spaces.get(q.sp) || spaces.get('pokemon');
   const changed = next !== active;
   active = next;
@@ -112,6 +187,23 @@ export function restoreSpace() {
   if (!last || !spaces.has(last) || (name && name !== 'dashboard') || qs) return;
   history.replaceState(history.state, '', '#dashboard?sp=' + encodeURIComponent(last));
 }
+
+/* ---------------- Screens of own collections (collections-views.js, loaded on demand) ---------------- */
+const OWN_ROUTES = {
+  dashboard: 'homeView', 'c-items': 'itemsView', 'c-wanted': 'wantedView', 'c-item': 'itemView', 'c-edit': 'editView',
+  'c-value': 'valueView', 'c-albums': 'albumsView', 'c-settings': 'settingsView',
+};
+/** Views app.js adds to its route table: "+ New collection" always, the rest in an own collection. */
+export function spaceViews(q) {
+  const lazy = (fn) => () => import('./collections-views.js').then((m) => m[fn](q));
+  const out = state.user ? { 'c-new': lazy('newView') } : {};
+  if (isOwn()) for (const [route, fn] of Object.entries(OWN_ROUTES)) out[route] = lazy(fn);
+  return out;
+}
+/** A c-… screen outside an own collection (an old link) has nothing to show. */
+export const misplaced = (name) => /^c-/.test(name) && name !== 'c-new' && !isOwn();
+/** Navigation entry of the own screens that are not tabs. */
+export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-new': 'dashboard' })[name] || null;
 
 /* ---------------- Mark, favicon, palette CSS ---------------- */
 const isImage = (mark) => mark.includes('/');
@@ -193,16 +285,18 @@ function menuHtml() {
     '<button type="button" class="icon-btn sm" data-space-close aria-label="' + e(t('Zavřít', 'Close')) + '">' + icon('x') + '</button></div>' +
     '<div class="space-list" role="menu" aria-label="' + e(t('Sbírky', 'Collections')) + '">' + rows + '</div>' +
     '<div class="space-menu-foot">' +
-    // Custom collections arrive with F1b (server/collections*.mjs); the entry already shows the way.
-    '<span class="space-row is-soon" role="menuitem" aria-disabled="true" tabindex="-1">' +
-    '<span class="space-mark space-mark-add">' + icon('plus', 20) + '</span>' +
-    '<span class="space-row-text"><b>' + t('Nová sbírka', 'New collection') + '</b><small>' +
-    t('Mince, známky, odznaky… připravujeme', 'Coins, stamps, pins… coming soon') + '</small></span></span>' +
+    (state.user
+      ? '<a class="space-row" role="menuitem" tabindex="-1" href="#c-new' + (spaceLink.sp ? '?sp=' + encodeURIComponent(spaceLink.sp) : '') + '">' +
+        '<span class="space-mark space-mark-add">' + icon('plus', 20) + '</span>' +
+        '<span class="space-row-text"><b>' + t('Nová sbírka', 'New collection') + '</b><small>' +
+        t('Odznaky, pohlednice, sportovní karty, vlastní…', 'Pins, postcards, sports cards, your own…') + '</small></span></a>'
+      : '') +
     '</div>'
   );
 }
 /** One line of numbers under a collection's name; Pokémon shows its card count when known. */
 function rowLine(s) {
+  if (s.stats) return s.stats.pieces + ' ' + nounOf(s, s.stats.pieces) + (s.stats.wanted ? ' · ' + t('hledám ', 'wanted ') + s.stats.wanted : '');
   if (s.kind === 'pokemon' && state.user?.member && state.user.cards != null)
     return state.user.cards + ' ' + t('karet', 'cards');
   return { pokemon: t('Karetní hra', 'Trading card game'), tcg: t('Karetní hra', 'Trading card game') }[s.kind] || '';
@@ -211,7 +305,8 @@ function rowLine(s) {
 export function spaceHref(s) {
   const [name] = location.hash.slice(1).split('?');
   const keep = ['dashboard', 'collection', 'missing', 'v2-value', 'v2-copies', 'v2-binder', 'v2-import', 'scanner', 'grades', 'trade', 'wishlist', 'sets', 'cards'];
-  const to = keep.includes(name) && sameCaps(name, s) ? name : 'dashboard';
+  const own = ['c-items', 'c-wanted', 'c-value', 'c-albums', 'c-settings'];
+  const to = isOwn(s) ? (own.includes(name) && isOwn() ? name : 'dashboard') : keep.includes(name) && sameCaps(name, s) && !isOwn() ? name : 'dashboard';
   return '#' + to + (s.key === 'pokemon' ? '' : '?sp=' + encodeURIComponent(s.key));
 }
 const ROUTE_CAP = {
@@ -247,6 +342,15 @@ function openMenu(btn) {
     menu.style.left = (rail ? r.right + 10 : Math.max(8, r.left)) + 'px';
   }
   btn.setAttribute('aria-expanded', 'true');
+  // Fresh numbers under the names (items added since the last load).
+  if (state.user)
+    loadSpaces().then(() => {
+      const list = menu?.querySelector('.space-list');
+      if (!list) return;
+      const focused = document.activeElement?.dataset?.spaceKey;
+      list.outerHTML = new DOMParser().parseFromString('<div>' + menuHtml() + '</div>', 'text/html').querySelector('.space-list').outerHTML;
+      if (focused) menu.querySelector('[data-space-key="' + CSS.escape(focused) + '"]')?.focus();
+    });
   requestAnimationFrame(() => {
     menu?.classList.add('is-open');
     (menu?.querySelector('.space-row.is-active') || menu?.querySelector('.space-row'))?.focus();
