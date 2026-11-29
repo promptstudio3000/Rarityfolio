@@ -26,7 +26,7 @@ function load(path) {
 }
 
 const ownHandle = (handle) => !!state.user?.member && String(handle || '').toLowerCase() === String(state.user.handle || '').toLowerCase();
-const profileKey = (q) => (!q.handle || ownHandle(q.handle) ? 'collector' : 'trade');
+const profileKey = (q) => (!q.handle || ownHandle(q.handle) ? 'profile' : 'trade');
 
 export default {
   init() {
@@ -48,7 +48,7 @@ export default {
         location.replace('#dashboard');
         return '';
       },
-      trade: () => load('./v2-trades.js').then((m) => m.tradesView(q)),
+      trade: () => load('./v2-trades.js').then((m) => m.tradesView(q, 'trade')),
       grades: () => load('./v2-grading.js').then((m) => m.gradingView(q)),
       'v2-copies': () => load('./v2-copies.js').then((m) => m.copiesView(q)),
       'v2-requests': () => load('./v2-copies.js').then((m) => m.requestsView(q)),
@@ -64,13 +64,16 @@ export default {
       'v2-binder': () => load('./v2-dex.js').then((m) => m.binderView(q)),
       'v2-calendar': () => load('./v2-calendar.js').then((m) => m.calendarView(q)),
       'v2-grading': () => load('./v2-grading.js').then((m) => m.gradingView(q)),
-      'v2-trades': () => load('./v2-trades.js').then((m) => m.tradesView(q)),
+      'v2-trades': () => load('./v2-trades.js').then((m) => m.tradesView(q, 'v2-trades')),
+      'v2-shops': () => load('./v2-trades.js').then((m) => m.shopsView(q)),
       'v2-trade-new': () => load('./v2-trades.js').then((m) => m.composeView(q)),
       'v2-trade': () => load('./v2-trades.js').then((m) => m.tradeView(q)),
       collector: () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       'v2-trader': () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       profile: async () => profileView({ publicPanel: await load('./v2-profile.js').then((m) => m.publicProfilePanel()) }),
       'v2-fakes': () => load('./v2-trades.js').then((m) => m.fakesView(q)),
+      'v2-moderation': () => load('./v2-safety.js').then((m) => m.moderationView(q)),
+      'v2-blocked': () => load('./v2-safety.js').then((m) => m.blockedView(q)),
       'v2-jp': () => (jpOn() ? moved('sets', { lang: 'ja' }) : load('./v2-jp.js').then((m) => m.jpOffView())),
       'v2-jp-set': () => moved('cards', { set: 'ja-' + (q.id || '') }),
       'v2-search': () => load('./v2-jp.js').then((m) => m.searchView(q)),
@@ -90,10 +93,12 @@ export default {
       'v2-sealed': 'v2-value',
       'v2-species': 'v2-dex',
       'v2-artist': 'v2-artists',
-      'v2-trades': 'trade',
-      'v2-trade': 'trade',
-      'v2-trade-new': 'trade',
+      // Market tabs: a trade and its composer belong to Výměny, the price radar to Hlídám.
+      'v2-trade': 'v2-trades',
+      'v2-trade-new': 'v2-trades',
       'v2-fakes': 'trade',
+      radar: 'wishlist',
+      'v2-blocked': 'profile',
       'v2-grading': 'grades',
       centering: 'grades',
       'grade-batch': 'grades',
@@ -111,8 +116,10 @@ export default {
     }
     if (name === 'v2-grading' || name === 'grades')
       load('./v2-grading.js').then((m) => main.isConnected && m.mountGrading(main)).catch(console.error);
-    if (['trade', 'v2-trades', 'v2-trade-new', 'v2-trade', 'v2-fakes'].includes(name))
+    if (['trade', 'v2-trades', 'v2-shops', 'v2-trade-new', 'v2-trade', 'v2-fakes'].includes(name))
       load('./v2-trades.js').then((m) => main.isConnected && m.mountTrades(name, main)).catch(console.error);
+    // Report / block on a public lot (lot-view.js renders the ⋯ button, v2-safety.js handles it).
+    if (name === 'lot') load('./v2-safety.js').catch(console.error);
     if (name === 'products')
       load('./v2-products.js').then((m) => main.isConnected && m.mountProduct(main, route().q)).catch(console.error);
     if (name === 'centering') {

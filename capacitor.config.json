@@ -1,0 +1,23 @@
+{
+  "appId": "com.promptstudio3000.rarityfolio",
+  "appName": "Rarityfolio",
+  "webDir": "ios/www",
+  "server": {
+    "iosScheme": "capacitor",
+    "hostname": "localhost"
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "App",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
+  },
+  "backgroundColor": "#0c0a16"
+}

@@ -2,6 +2,9 @@
 // in Profile. Server: server/v2/profile.mjs. #v2-trader?handle=… opens the same page.
 import { state, t, e, f, icon, api, action, anchor, href, label, toggle, field, empty, toast, money, photo, art, date, tier, plural, cardsWord, message, modal } from './ui.js';
 import { REGION } from './v2-trades.js';
+// Report / block (App Store 1.2); v2.js wires the re-exported actions with this module.
+import { safetyMenu, blockedNotice } from './v2-safety.js';
+export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '' : money(n, 'CZK', 0));
 const variantOf = (i) => [i.variant, i.edition].filter(Boolean).join(' · ');
@@ -75,6 +78,7 @@ function heroActions(p) {
     );
   else if (p.public) out.push(anchor('register', {}, label('sparkles', t('Založit účet a měnit', 'Sign up to trade')), 'btn btn-primary'));
   out.push(shareButton(p));
+  if (!p.self) out.push(safetyMenu({ user: p.id, handle: p.handle, cls: 'btn btn-glass' }));
   return '<div class="cp-actions">' + out.join('') + '</div>';
 }
 function hero(p) {
@@ -284,7 +288,9 @@ function reviewsPanel(p) {
               anchor('collector', { handle: r.author || '' }, '@' + e(r.author || '?')) +
               '</span><span class="row-sub">' +
               e([r.comment, date(String(r.created).slice(0, 10))].filter(Boolean).join(' · ')) +
-              '</span></span></div>',
+              '</span></span>' +
+              (r.comment && r.trade_id ? '<span class="row-end">' + safetyMenu({ user: r.author_id, handle: r.author, kind: 'review', ref: r.trade_id + ':' + r.author_id }) + '</span>' : '') +
+              '</div>',
           )
           .join('') +
         '</div>'
@@ -322,6 +328,7 @@ export async function collectorView(q) {
       '</section>'
     );
   }
+  if (p.blocked) return blockedNotice(p);
   const privateNote = p.self && !p.public
     ? '<div class="notice">' +
       icon('eyeoff', 18) +

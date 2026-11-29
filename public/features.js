@@ -30,6 +30,7 @@ import {
   byShownValue, shownCurrencies, shownCurrency,
 } from './ui.js';
 import { historyLinks } from './history.js';
+import { watchTabs } from './wishlist.js';
 
 /* ================= Scanner ================= */
 // The scanner flow (OCR, catalogue match, AI fallback, photo) lives in scan-flow.js.
@@ -308,7 +309,10 @@ export async function radarView() {
         '</div></section>'
       : '';
   return (
-    pageHead({ title: 'Radar', hint: ['radar', t('Ceny, které hlídáš, nejžádanější karty a novinky na jednom místě.', 'Prices you watch, chase cards and what’s new, in one place.')] }) +
+    pageHead({ title: t('Hlídám', 'Watching') }) +
+    '<div style="margin-bottom:16px">' +
+    watchTabs('radar') +
+    '</div>' +
     '<div class="split"><section class="panel">' +
     section(t('Sledované', 'Watchlist') + ' <span class="muted">' + f(d.watched.length) + '</span>') +
     watched +
@@ -485,7 +489,9 @@ export function profileView(opts = {}) {
     link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
     link('trade', 'trade', t('Výměny', 'Trades'), t('Nabídky, sběratelé a návrhy', 'Listings, collectors and proposals')) +
     (u.externalProfile ? link('sourceInventory', 'upload', t('Převod sbírky', 'Collection import'), e(u.externalProfile.provider)) + link('unidentified', 'sparkles', t('K přiřazení', 'To assign'), t('Kusy čekající na určení tisku', 'Copies awaiting a printing')) : '') +
+    (u.member ? link('v2-blocked', 'eyeoff', t('Blokovaní sběratelé', 'Blocked collectors'), t('Koho jsi v Marketu zablokoval', 'Who you blocked in the Market')) : '') +
     (u.admin ? link('admin', 'settings', t('Správa katalogu', 'Catalogue admin'), t('Importy a ruční kontrola', 'Imports and manual review')) : '') +
+    (u.admin ? link('v2-moderation', 'lock', t('Moderace Marketu', 'Market moderation'), t('Nahlášené profily, nabídky a hodnocení', 'Reported profiles, offers and reviews')) : '') +
     '</section>' +
     (u.member ? '<div style="margin-top:16px">' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger btn-block') + '</div>' : '')
   );

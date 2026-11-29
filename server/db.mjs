@@ -44,6 +44,8 @@ db.function('active_game', { deterministic: false }, () => activeGame());
  * slower than a scan when a whole game matches. The SQL text differs per game and switch, so each
  * variant is its own cached statement.
  */
+/** Only the active game's rows of an id column, as plain SQL (Japanese cards are not touched). */
+export const gameVisible = (col) => (activeGame() === 'mtg' ? `+${col} GLOB 'mtg-*'` : `+${col} NOT GLOB 'mtg-*'`);
 export const catalogVisible = (col) =>
   activeGame() === 'mtg'
     ? `+${col} GLOB 'mtg-*'`
