@@ -485,6 +485,25 @@ export function profileView(opts = {}) {
         action('recovery-rotate', u.hasRecovery ? t('Nový kód', 'Rotate code') : t('Vytvořit kód', 'Generate code'), 'btn btn-sm btn-secondary') +
         '</span></div>'
       : '') +
+    // AI consent (App Store 5.1.2): card photos go to the AI provider only after the collector agrees.
+    ('<div class="row">' +
+        toggle(
+          'ai-consent',
+          t('AI rozpoznání fotek', 'AI photo recognition'),
+          u.aiConsent,
+          t(
+            'Fotky karet a snímky obrazovky při importu se posílají k rozpoznání a hodnocení stavu službě Ollama. Bez souhlasu skener použije jen rozpoznání textu v telefonu.',
+            'Card photos and import screenshots are sent to Ollama for recognition and condition grading. Without consent the scanner only reads text on your device.',
+          ),
+        ).replace('class="switch-row"', 'class="switch-row" style="flex:1"') +
+        '</div>') +
+    '<div class="row"><span class="row-main"><span class="row-title">' +
+    t('Soukromí a podmínky', 'Privacy and terms') +
+    '</span><span class="row-sub"><a href="/privacy" target="_blank" rel="noopener">' +
+    t('Zásady ochrany soukromí', 'Privacy Policy') +
+    '</a> · <a href="/terms" target="_blank" rel="noopener">' +
+    t('Podmínky použití', 'Terms of Use') +
+    '</a></span></span></div>' +
     '</section><section class="panel section list" style="margin-top:16px">' +
     link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
     link('trade', 'trade', t('Výměny', 'Trades'), t('Nabídky, sběratelé a návrhy', 'Listings, collectors and proposals')) +
@@ -493,7 +512,11 @@ export function profileView(opts = {}) {
     (u.admin ? link('admin', 'settings', t('Správa katalogu', 'Catalogue admin'), t('Importy a ruční kontrola', 'Imports and manual review')) : '') +
     (u.admin ? link('v2-moderation', 'lock', t('Moderace Marketu', 'Market moderation'), t('Nahlášené profily, nabídky a hodnocení', 'Reported profiles, offers and reviews')) : '') +
     '</section>' +
-    (u.member ? '<div style="margin-top:16px">' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger btn-block') + '</div>' : '')
+    (u.member ? '<div style="margin-top:16px">' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger btn-block') + '</div>' : '') +
+    // Account deletion in the app (App Store 5.1.1(v)); guests can delete their collection too.
+    '<div style="margin-top:12px;text-align:center">' +
+    action('account-delete', t('Smazat účet a všechna data', 'Delete account and all data'), 'btn btn-ghost btn-sm') +
+    '</div>'
   );
 }
 

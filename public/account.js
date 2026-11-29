@@ -47,7 +47,8 @@ export function checkAuthForm(b, register) {
   const pass = String(b.password || '');
   if (!pass) throw new Error('password_required');
   if (register && pass.length < MIN_PASSWORD) throw new Error('invalid_password');
-  return { ...b, handle };
+  if (register && !b.terms) throw new Error('terms_required');
+  return register ? { ...b, handle, terms: true } : { handle, password: pass };
 }
 
 export function authView(register) {
@@ -97,7 +98,14 @@ export function authView(register) {
         '</li><li>' +
         icon('check', 16) +
         t('Sbírka je soukromá, výměny zapneš sám', 'Private by default, trading is opt-in') +
-        '</li></ul>'
+        '</li></ul>' +
+        // App Store guideline 1.2: the Terms (zero tolerance for objectionable content) are accepted here.
+        '<label class="check-row" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="terms" required style="margin-top:4px"><span>' +
+        t(
+          'Souhlasím s <a href="/terms" target="_blank" rel="noopener">podmínkami použití</a> a beru na vědomí <a href="/privacy" target="_blank" rel="noopener">zásady ochrany soukromí</a>. V Marketu platí nulová tolerance k podvodům a nevhodnému obsahu.',
+          'I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. The Market has zero tolerance for scams and objectionable content.',
+        ) +
+        '</span></label>'
       : '') +
     '<p class="form-error" role="alert"></p><button class="btn btn-primary btn-lg btn-block">' +
     (register ? t('Vytvořit účet', 'Create account') : t('Přihlásit se', 'Sign in')) +

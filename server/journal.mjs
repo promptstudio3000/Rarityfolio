@@ -22,7 +22,7 @@ const KEEP_DAYS = 365;
 const UNDO = 'journal/undo',
   REDO = 'journal/redo';
 // Paths that never become a change of their own.
-const UNJOURNALED = new Set(['start', 'login', 'register', 'logout']);
+const UNJOURNALED = new Set(['start', 'login', 'register', 'logout', 'account/delete', 'account/ai-consent']);
 // Changes that involve someone else (trades) or the catalogue cannot be reverted one-sidedly.
 const LOCKED = ['settle', 'propose', 'v2/trade', 'admin/'];
 

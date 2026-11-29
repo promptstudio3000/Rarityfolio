@@ -8,6 +8,7 @@ import { all, one, run, str, int, fail, root, databaseFile } from './db.mjs';
 import { clientAddress } from './auth.mjs';
 import { fxRates } from './portfolio.mjs';
 import { liquidityForCards } from './liquidity.mjs';
+import { cleanText } from './text-filter.mjs';
 
 const SLUG_ABC = '23456789abcdefghjkmnpqrstuvwxyz';
 const MAX_PHOTO = 1_600_000;
@@ -112,7 +113,7 @@ export function createLot(req, user, b) {
     ? Math.round(Number(b.asking) * 100) / 100
     : null;
   const title = str(b.title || '', 120, false) || `${items.length}× Pokémon karet`;
-  const note = str(b.note || '', 600, false);
+  const note = cleanText(str(b.note || '', 600, false));
 
   const photo = decodePhoto(b.photo);
   let slug = makeSlug();
