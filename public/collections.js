@@ -54,8 +54,9 @@ registerSpace({
   noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
   caps: POKEMON_CAPS,
 });
-// Magic: The Gathering (design §12, thread "Přidat Magic"). The catalogue, prices and scanner come
-// with H0+H1; until then the entry waits in the switcher as "coming soon".
+// Magic: The Gathering (design §12, server/mtg-catalogue.mjs): catalogue from Scryfall, Cardmarket
+// prices, import from ManaBox/Moxfield. The scanner's text reader is Pokémon's only for now, so no
+// scan yet. The server loads the catalogue with RARITYFOLIO_GAMES=mtg.
 registerSpace({
   key: 'mtg',
   kind: 'tcg',
@@ -67,12 +68,11 @@ registerSpace({
   noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
   caps: {
     owned: true, missing: true, value: true, copies: true, binder: true, import: true,
-    scan: true, grading: true,
+    grading: true,
     market: true, trades: true, wishlist: true,
     catalog: true,
     cardSize: [63, 88],
   },
-  ready: false,
 });
 
 /** What a custom collection can do (F1b); scanning and photos arrive with F1c. */
