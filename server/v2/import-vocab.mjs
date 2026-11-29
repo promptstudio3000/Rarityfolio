@@ -12,7 +12,7 @@ const fold = (s) =>
 
 /**
  * Printing text → { variant, finish, first, shadowless, unlimited } where variant is the
- * Pokelandia printing variant (or null when the text names none) and `unknown` marks text that
+ * Rarityfolio printing variant (or null when the text names none) and `unknown` marks text that
  * names something the catalogue has no word for (e.g. "Love Ball Reverse Holo").
  *
  * Collectr `Variance` / TCGplayer `Printing`: Normal, Holofoil, Reverse Holofoil,

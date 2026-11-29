@@ -1,5 +1,6 @@
 // Shareable multi-card lots (/lot/<slug>): created from the Lot scanner mode (public/lot-scan.js),
 // stored with verified catalogue items in SQLite and optional compressed table photo on disk.
+import { env } from './env.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -282,7 +283,7 @@ const attr = (s) =>
 function origin(req) {
   const host = String(req?.headers?.host || '');
   if (!/^[a-zA-Z0-9._:-]+$/.test(host)) return '';
-  return (process.env.POKELANDIA_HTTPS === '1' ? 'https://' : 'http://') + host;
+  return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
 }
 
 export function lotPage(pathname, req) {
@@ -297,7 +298,7 @@ export function lotPage(pathname, req) {
   const total = Math.round(items.reduce((s, x) => s + (x.unit_czk || x.market_czk || 0) * (x.qty || 1), 0));
   const ask = row.asking != null ? Math.round(row.asking) : Math.round((total * row.pct) / 100);
   const nf = new Intl.NumberFormat('cs');
-  const title = `${row.title} · ${ask > 0 ? nf.format(ask) + ' Kč · ' : ''}Pokelandia`;
+  const title = `${row.title} · ${ask > 0 ? nf.format(ask) + ' Kč · ' : ''}Rarityfolio`;
   const names = items.slice(0, 4).map((x) => x.name).join(', ');
   const desc = `${count} ověřených Pokémon karet (tržní hodnota ≈ ${nf.format(total)} Kč)${names ? ' · ' + names : ''}.`;
   const base = origin(req);
@@ -306,7 +307,7 @@ export function lotPage(pathname, req) {
 
   const tags = [
     ['og:type', 'website'],
-    ['og:site_name', 'Pokelandia'],
+    ['og:site_name', 'Rarityfolio'],
     ['og:title', title],
     ['og:description', desc],
     ['og:url', url],

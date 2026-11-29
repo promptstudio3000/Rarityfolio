@@ -2,12 +2,13 @@
 // ("148/193", "TG05/TG30"), the set code printed on 2023+ cards ("PAL EN") and the name.
 // The number and set size decide the set; the name only confirms it, so OCR noise in the
 // name never picks another card. A card is "certain" only when exactly one card fits all.
+import { env } from './env.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { all, one, str, root } from './db.mjs';
 import { printedCounts } from './set-printed-counts.mjs';
 
-const dataDir = () => process.env.POKELANDIA_DATA || root + 'data';
+const dataDir = () => env('DATA') || root + 'data';
 export const norm = (v) =>
   String(v ?? '')
     .toLowerCase()

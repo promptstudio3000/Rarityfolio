@@ -2,7 +2,7 @@
 // dump: TCGplayer rows with Product ID and Collectr rows without IDs (Collectr shows TCGplayer names).
 // The answer key are the printings data/market-ids*.json.gz assign to TCGplayer products.
 //
-//   POKELANDIA_DB=/tmp/seeded.sqlite node scripts/measure-import.mjs TCGCSV_DIR [tag]
+//   RARITYFOLIO_DB=/tmp/seeded.sqlite node scripts/measure-import.mjs TCGCSV_DIR [tag]
 //
 // Use a throwaway database that holds the full catalogue (e.g. a copy after `npm start` seeded it);
 // the script adds a user and cancelled imports. Results go to runtime/measure-import-<tag>.json.

@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const dir = mkdtempSync(join(tmpdir(), 'pokelandia-recovery-'));
-process.env.POKELANDIA_DB = join(dir, 'test.sqlite');
+const dir = mkdtempSync(join(tmpdir(), 'rarityfolio-recovery-'));
+process.env.RARITYFOLIO_DB = join(dir, 'test.sqlite');
 
 const { guest, authenticate, rotateRecoveryCode, resetPassword } = await import('../server/auth.mjs');
 const { one } = await import('../server/db.mjs');

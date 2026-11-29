@@ -32,8 +32,8 @@ import { PRODUCTS_URL, GUIDE_URL } from '../server/cardmarket-guide.mjs';
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const root = fileURLToPath(new URL('../', import.meta.url));
-const dbPath = opt('--db', join(root, 'runtime/pokelandia.sqlite'));
-const cache = opt('--cache', join(tmpdir(), 'pokelandia-cardmarket'));
+const dbPath = opt('--db', join(root, 'runtime/rarityfolio.sqlite'));
+const cache = opt('--cache', join(tmpdir(), 'rarityfolio-cardmarket'));
 const useAi = args.includes('--ai');
 const aiLimit = Number(opt('--ai-limit', Infinity));
 mkdirSync(cache, { recursive: true });
@@ -42,7 +42,7 @@ const gz = (p) => JSON.parse(gunzipSync(readFileSync(p)));
 async function download(url) {
   const file = join(cache, new Date().toISOString().slice(0, 10) + '-' + url.split('/').pop());
   if (!existsSync(file)) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Pokelandia/1.0' }, signal: AbortSignal.timeout(120000) });
+    const res = await fetch(url, { headers: { 'User-Agent': 'Rarityfolio/1.0' }, signal: AbortSignal.timeout(120000) });
     if (!res.ok) throw Error(url + ' HTTP ' + res.status);
     writeFileSync(file + '.partial', Buffer.from(await res.arrayBuffer()));
     renameSync(file + '.partial', file);

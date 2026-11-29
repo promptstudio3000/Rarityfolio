@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const source = 'https://api.tcgdex.net/v2/en/sets';
 const data = (p) => fileURLToPath(new URL('../data/' + p, import.meta.url));
-const response = await fetch(source, { headers: { 'User-Agent': 'Pokelandia/1.0' }, signal: AbortSignal.timeout(30000) });
+const response = await fetch(source, { headers: { 'User-Agent': 'Rarityfolio/1.0' }, signal: AbortSignal.timeout(30000) });
 if (!response.ok) throw Error('TCGdex HTTP ' + response.status);
 const list = await response.json();
 const catalogue = JSON.parse(gunzipSync(readFileSync(data('catalog.json.gz'))));

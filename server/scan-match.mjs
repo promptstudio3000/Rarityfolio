@@ -6,12 +6,13 @@
 //   - b.crops: array of small already-straightened card JPEGs -> POST /embed-crops (one batched ViT pass)
 //   - b.numberOnly: one straightened card JPEG + candidates -> POST /read-number (CRNN only, no DINOv3 re-run)
 //   - b.quads: legacy full-frame quads -> POST /identify
+import { env } from './env.mjs';
 import { all, fail, jpShown } from './db.mjs';
 import { scanCards } from './scan.mjs';
 import { photoOf } from './scan-ai.mjs';
 
-const service = () => (process.env.POKELANDIA_SCAN_SERVICE || 'http://127.0.0.1:4389').replace(/\/+$/, '');
-export const matchEnabled = () => process.env.POKELANDIA_SCAN_MODEL !== 'off';
+const service = () => (env('SCAN_SERVICE') || 'http://127.0.0.1:4389').replace(/\/+$/, '');
+export const matchEnabled = () => env('SCAN_MODEL') !== 'off';
 const MAX_QUADS = 12;
 const MIN_PICTURE_PX = 420; // longer side of the card in the photo, px (about 300 px wide)
 

@@ -1,4 +1,4 @@
-// Collector modules of Pokelandia (merged into the single app at /).
+// Collector modules of Rarityfolio (merged into the single app at /).
 // Heavy feature modules (AI grading CV/wizard, imports, trades, Pokédex, Japanese, etc.) are
 // lazy-loaded on demand per route so initial mobile boot downloads ~70% less JS.
 import { state, route, jpOn, href } from './ui.js';

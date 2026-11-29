@@ -29,7 +29,7 @@ self.addEventListener('push', (e) => {
     d = { body: e.data ? e.data.text() : '' };
   }
   e.waitUntil(
-    self.registration.showNotification(d.title || 'Pokelandia', {
+    self.registration.showNotification(d.title || 'Rarityfolio', {
       body: d.body || '',
       icon: '/assets/icon-192.png',
       tag: d.tag || undefined,
