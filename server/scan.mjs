@@ -98,17 +98,18 @@ export function nameScore(name, text) {
 
 let index = null;
 function catalogue() {
-  const stamp = one('SELECT count(*) n,max(rowid) m FROM cards');
+  const stamp = one("SELECT count(*) n,max(rowid) m FROM cards WHERE id NOT LIKE 'mtg-%'");
   if (index && index.stamp === stamp.n + ':' + stamp.m) return index;
   let totals = {};
   const file = join(dataDir(), 'set-totals.json');
   if (existsSync(file)) totals = JSON.parse(readFileSync(file, 'utf8')).totals || {};
   const sets = new Map();
-  for (const s of all('SELECT id,code,name,series,released FROM sets')) {
+  // Magic cards ("mtg-…") have a reader of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
+  for (const s of all("SELECT id,code,name,series,released FROM sets WHERE id NOT LIKE 'mtg-%'")) {
     sets.set(s.id, { ...s, total: totals[s.id] || printedCounts[s.id] || null, prefixes: new Map() });
   }
   const cards = all(
-    'SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c',
+    "SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c WHERE c.id NOT LIKE 'mtg-%'",
   ).map((c) => {
     const set = sets.get(c.set_id);
     const key = numberKey(c.number);
