@@ -5,7 +5,7 @@
 import { env } from './env.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { all, one, str, root } from './db.mjs';
+import { all, one, str, root, pokemonOnly } from './db.mjs';
 import { printedCounts } from './set-printed-counts.mjs';
 
 const dataDir = () => env('DATA') || root + 'data';
@@ -99,18 +99,18 @@ export function nameScore(name, text) {
 
 let index = null;
 function catalogue() {
-  const stamp = one("SELECT count(*) n,max(rowid) m FROM cards WHERE id NOT LIKE 'mtg-%'");
+  const stamp = one(`SELECT count(*) n,max(rowid) m FROM cards WHERE ${pokemonOnly('id')}`);
   if (index && index.stamp === stamp.n + ':' + stamp.m) return index;
   let totals = {};
   const file = join(dataDir(), 'set-totals.json');
   if (existsSync(file)) totals = JSON.parse(readFileSync(file, 'utf8')).totals || {};
   const sets = new Map();
-  // Magic cards ("mtg-…") have a reader of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
-  for (const s of all("SELECT id,code,name,series,released FROM sets WHERE id NOT LIKE 'mtg-%'")) {
+  // Other games ("mtg-…", "ygo-…") have readers of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
+  for (const s of all(`SELECT id,code,name,series,released FROM sets WHERE ${pokemonOnly('id')}`)) {
     sets.set(s.id, { ...s, total: totals[s.id] || printedCounts[s.id] || null, prefixes: new Map() });
   }
   const cards = all(
-    "SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c WHERE c.id NOT LIKE 'mtg-%'",
+    `SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id FROM illustrated_cards c WHERE ${pokemonOnly('c.id')}`,
   ).map((c) => {
     const set = sets.get(c.set_id);
     const key = numberKey(c.number);

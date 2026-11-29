@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, activeGame } from '../db.mjs';
+import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, activeGame, pokemonOnly } from '../db.mjs';
 import { mtgFormat, isMtgRow, matchMtg } from '../mtg-import.mjs';
 import { register } from './routes.mjs';
 import { parseCsv } from './csv.mjs';
@@ -194,8 +194,8 @@ function sameName(card, name) {
 
 /* ---------- Catalogue index ---------- */
 function catalogue() {
-  // Other games (ids "mtg-…") are matched by their own adapter (server/mtg-import.mjs), never here.
-  const sets = all("SELECT id,code,name FROM sets WHERE id NOT LIKE 'mtg-%'");
+  // Other games (ids "mtg-…", "ygo-…") are matched by their own adapter (server/mtg-import.mjs), never here.
+  const sets = all(`SELECT id,code,name FROM sets WHERE ${pokemonOnly('id')}`);
   const byKey = new Map();
   const add = (k, id) => {
     if (!k) return;
@@ -217,7 +217,7 @@ function catalogue() {
   ])
     if (sets.some((s) => s.id === id)) add('name:' + alias, id);
   // Japanese cards ("ja-…") are matched against the Japanese catalogue (matchJp), never here.
-  const cards = all("SELECT id,set_id,number,name FROM cards WHERE id NOT LIKE 'ja-%' AND id NOT LIKE 'mtg-%'");
+  const cards = all(`SELECT id,set_id,number,name FROM cards WHERE id NOT LIKE 'ja-%' AND ${pokemonOnly('id')}`);
   const bySetNumber = new Map(),
     byNameNumber = new Map(),
     bySetName = new Map(),
@@ -236,7 +236,7 @@ function catalogue() {
   }
   const printings = new Map(),
     printingIds = new Set();
-  for (const p of all("SELECT id,card_id,variant,edition FROM printings WHERE lang='en' AND id NOT LIKE 'mtg-%' ORDER BY rowid")) {
+  for (const p of all(`SELECT id,card_id,variant,edition FROM printings WHERE lang='en' AND ${pokemonOnly('id')} ORDER BY rowid`)) {
     if (!printings.has(p.card_id)) printings.set(p.card_id, []);
     printings.get(p.card_id).push(p);
     printingIds.add(p.id);

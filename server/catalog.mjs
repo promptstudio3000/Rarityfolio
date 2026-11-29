@@ -4,6 +4,7 @@ import { fxRates } from './portfolio.mjs';
 import { db, all, one, fail, jpShown, catalogVisible } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
+import { ygoCard } from './ygo-catalogue.mjs';
 import { gunzipSync } from 'node:zlib';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
@@ -410,6 +411,8 @@ export function cardDetail(user, id) {
     energy_type: energyType(c.id),
     // Magic: artist credit, Scryfall link, languages and finishes (null for Pokémon).
     mtg: mtgCard(c.id),
+    // Yu-Gi-Oh!: print code, rarities and their Cardmarket products (null otherwise).
+    ygo: ygoCard(c.id),
     origins: cardOrigins(c.id),
     quotes: pricesForCards(db, [id]).get(id),
     printings,
