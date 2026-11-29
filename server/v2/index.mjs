@@ -27,6 +27,9 @@ import './trade-escrow.mjs';
 import '../near-testnet.mjs';
 import './grade-ai.mjs';
 import './grade-batch.mjs';
+import './safety.mjs';
+import '../collections.mjs';
+import '../collections-media.mjs';
 import { runPush } from './notify.mjs';
 
 let release = null;

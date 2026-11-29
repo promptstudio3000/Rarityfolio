@@ -1,5 +1,6 @@
 // AI grading G1 · saved centering measurements (server/v2/grade-reports.mjs).
 import { test, before, after } from 'node:test';
+import './fx-clock.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

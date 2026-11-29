@@ -630,6 +630,165 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Collections beyond Pokémon (design/SBIRKY-VRSTVY.md §7, server/collections.mjs): the
+    // collector's own collections with template fields, albums, items, tags, photos and daily
+    // value snapshots. New tables only; holdings, copies and the catalogue stay untouched, so an
+    // older release reads the Pokémon collection exactly as before. Pokémon and the card games
+    // have no row in `spaces`: their order and hiding live in users.space_order (JSON).
+    v: 21,
+    name: 'collections-and-items',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS spaces(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id),
+          kind TEXT NOT NULL CHECK(kind IN ('coins','stamps','custom')),
+          name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 40),
+          palette TEXT NOT NULL,
+          mark TEXT NOT NULL,
+          noun TEXT CHECK(noun IS NULL OR json_valid(noun)),
+          preset TEXT,
+          position INTEGER NOT NULL DEFAULT 0,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          archived TEXT,
+          UNIQUE(user_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS spaces_user ON spaces(user_id, position);
+        CREATE TABLE IF NOT EXISTS space_fields(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          key TEXT NOT NULL CHECK(key GLOB '[a-z]*'),
+          label TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('text','number','date','select','bool')),
+          unit TEXT,
+          options TEXT CHECK(options IS NULL OR json_valid(options)),
+          position INTEGER NOT NULL DEFAULT 0,
+          retired TEXT,
+          PRIMARY KEY(space_id, key)
+        );
+        CREATE TABLE IF NOT EXISTS space_albums(
+          id INTEGER PRIMARY KEY,
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          position INTEGER NOT NULL DEFAULT 0,
+          UNIQUE(space_id, name)
+        );
+        CREATE TABLE IF NOT EXISTS items(
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id),
+          space_id INTEGER NOT NULL REFERENCES spaces(id),
+          album_id INTEGER REFERENCES space_albums(id) ON DELETE SET NULL,
+          state TEXT NOT NULL DEFAULT 'owned' CHECK(state IN ('owned','wanted')),
+          title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
+          qty INTEGER NOT NULL DEFAULT 1 CHECK(qty BETWEEN 1 AND 999999),
+          year_from INTEGER,
+          year_to INTEGER,
+          country TEXT,
+          condition TEXT,
+          face_value REAL,
+          face_unit TEXT,
+          est_amount REAL CHECK(est_amount IS NULL OR est_amount>=0),
+          est_currency TEXT,
+          est_source TEXT,
+          est_date TEXT,
+          paid_amount REAL CHECK(paid_amount IS NULL OR paid_amount>=0),
+          paid_currency TEXT,
+          acquired TEXT,
+          origin TEXT,
+          location TEXT,
+          note TEXT,
+          fields TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(fields)),
+          ai_fields TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(ai_fields)),
+          ident TEXT NOT NULL DEFAULT 'unknown' CHECK(ident IN ('unknown','identified','verified')),
+          catalog_ref TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          removed TEXT,
+          CHECK((est_amount IS NULL)=(est_currency IS NULL)),
+          CHECK((paid_amount IS NULL)=(paid_currency IS NULL))
+        );
+        CREATE INDEX IF NOT EXISTS items_space ON items(space_id, state, removed);
+        CREATE INDEX IF NOT EXISTS items_user ON items(user_id, space_id);
+        CREATE TABLE IF NOT EXISTS item_photos(
+          id INTEGER PRIMARY KEY,
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          role TEXT NOT NULL CHECK(role IN ('front','back','detail','document')),
+          position INTEGER NOT NULL DEFAULT 0,
+          hash TEXT NOT NULL,
+          mime TEXT NOT NULL,
+          width INTEGER,
+          height INTEGER,
+          bytes INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS item_photos_item ON item_photos(item_id, position);
+        CREATE INDEX IF NOT EXISTS item_photos_hash ON item_photos(hash);
+        CREATE TABLE IF NOT EXISTS item_tags(
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          tag TEXT NOT NULL,
+          PRIMARY KEY(item_id, tag)
+        );
+        CREATE TABLE IF NOT EXISTS catalog_refs(
+          source TEXT NOT NULL,
+          external_id TEXT NOT NULL,
+          data TEXT NOT NULL CHECK(json_valid(data)),
+          fetched TEXT NOT NULL,
+          PRIMARY KEY(source, external_id)
+        );
+        CREATE TABLE IF NOT EXISTS space_snapshots(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          day TEXT NOT NULL,
+          amount REAL NOT NULL,
+          currency TEXT NOT NULL,
+          priced INTEGER NOT NULL,
+          items INTEGER NOT NULL,
+          PRIMARY KEY(space_id, day)
+        );
+      `);
+      addUserColumn(db, 'space_order', "TEXT CHECK(space_order IS NULL OR json_valid(space_order))");
+    },
+  },
+  {
+    // Market safety (App Store guideline 1.2, server/v2/safety.mjs): members block each other,
+    // report users and their public content, and an admin works the queue (remove the content,
+    // suspend the user or dismiss). Side tables only; a suspension hides the user from the Market
+    // without touching users.visible, so lifting it restores everything as it was.
+    v: 22,
+    name: 'market-reports-blocks',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user_blocks(
+          blocker INTEGER NOT NULL REFERENCES users,
+          blocked INTEGER NOT NULL REFERENCES users,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(blocker,blocked)
+        );
+        CREATE INDEX IF NOT EXISTS user_blocks_blocked ON user_blocks(blocked);
+        CREATE TABLE IF NOT EXISTS ugc_reports(
+          id INTEGER PRIMARY KEY,
+          reporter INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade')),
+          ref TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
+          note TEXT CHECK(note IS NULL OR length(note)<=500),
+          snapshot TEXT,
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
+          resolved_by INTEGER,
+          resolved TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS ugc_reports_state ON ugc_reports(state, created);
+        CREATE INDEX IF NOT EXISTS ugc_reports_subject ON ugc_reports(subject, state);
+        CREATE TABLE IF NOT EXISTS user_suspensions(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          reason TEXT,
+          by_user INTEGER,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
