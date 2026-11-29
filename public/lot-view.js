@@ -13,6 +13,8 @@ import {
   liquidityChip,
   toast,
 } from './ui.js';
+// Report / block (App Store 1.2); v2.js loads v2-safety.js on this screen so its actions are wired.
+import { safetyMenu } from './v2-safety.js';
 
 const fmtCzk = (v) => money(Math.round(v || 0), 'CZK', 10000);
 
@@ -125,6 +127,7 @@ export async function lotView(q) {
     '</span></button>' +
     (lot.seller ? anchor('collector', { handle: lot.seller }, icon('user', 15) + '<span>@' + e(lot.seller) + '</span>', 'btn btn-glass btn-sm') : '') +
     anchor('scanner', { mode: 'lot' }, icon('scan', 15) + '<span>' + t('Vytvořit vlastní nabídku', 'Create your own listing') + '</span>', 'btn btn-glass btn-sm') +
+    (lot.mine ? '' : safetyMenu({ handle: lot.seller, kind: 'lot', ref: lot.slug, cls: 'btn btn-glass btn-sm' })) +
     '</div></section>' +
     (lot.photoUrl
       ? '<section class="panel" style="padding:10px"><div class="lot-photo-stage"><img src="' +

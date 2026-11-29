@@ -11,6 +11,7 @@ import { balance } from '../../public/v2-trade-math.js';
 import { nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { placeOf, parsePlace } from './market-geo.mjs';
 import { initProtection, getProtection, markProtectionReleased } from './trade-escrow.mjs';
+import { hiddenFor, assertCanContact, blockedBy } from './safety.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const CONDITIONS = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -81,6 +82,7 @@ export function proposeTrade(u, b) {
   return transaction(() => {
     const partner = trader(int(Number(b.partner), 1, MAX));
     if (!partner || partner.id === u || !publicTrader(partner)) fail('invalid_trade');
+    assertCanContact(u, partner.id);
     if (one("SELECT count(*) n FROM trade2 WHERE a_user=? AND state='proposed'", u).n >= MAX_OPEN) fail('too_many_open', 409);
     const give = parseItems(b.give),
       want = parseItems(b.want);
@@ -169,6 +171,7 @@ export function actTrade(u, b) {
     switch (b.action) {
       case 'accept':
         if (t.state !== 'proposed' || me !== 'b') fail('invalid_trade', 409);
+        assertCanContact(u, t.a_user);
         checkFree(t);
         set("state='accepted',accepted=CURRENT_TIMESTAMP");
         break;
@@ -309,12 +312,13 @@ export function matches(u, scope = 'world') {
     u,
   ).filter((w) => free(u, w.printing) > 0);
   const people = new Map();
+  const hidden = hiddenFor(u);
   const bucket = (id) => {
     if (!people.has(id)) people.set(id, { get: [], give: [] });
     return people.get(id);
   };
-  for (const o of offers) bucket(o.user_id).get.push(o);
-  for (const w of theirWants) bucket(w.user_id).give.push(w);
+  for (const o of offers) if (!hidden.has(o.user_id)) bucket(o.user_id).get.push(o);
+  for (const w of theirWants) if (!hidden.has(w.user_id)) bucket(w.user_id).give.push(w);
   return [...people.entries()]
     .map(([id, m]) => {
       const get = withInfo(m.get).map((x) => ({ ...x, value: refValue(x.printing) }));
@@ -337,6 +341,7 @@ export function matches(u, scope = 'world') {
 function compose(u, q) {
   const partner = trader(int(Number(q.partner), 1, MAX));
   if (!partner || partner.id === u || !publicTrader(partner)) fail('invalid_trade');
+  assertCanContact(u, partner.id);
   const myWants = new Set(
     [...all('SELECT printing_id FROM wish_items WHERE user_id=?', u), ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want'", u)].map((r) => r.printing_id),
   );
@@ -440,6 +445,11 @@ function saveSettings(u, b) {
 function profilePublic(u, handle) {
   const t = one('SELECT id,handle,visible,password IS NOT NULL member FROM users WHERE handle=? COLLATE NOCASE', str(handle, 60));
   if (!t || (t.id !== u && !publicTrader(t))) fail('trader_not_found', 404);
+  if (t.id !== u && hiddenFor(u).has(t.id)) {
+    // The blocker still reaches the page to unblock; for the blocked side and suspended users it does not exist.
+    if (!blockedBy(u, t.id)) fail('trader_not_found', 404);
+    return { trader: { id: t.id, handle: t.handle }, self: false, blocked: true, offers: [], wants: [], showcase: [], reviews: [] };
+  }
   const showcase = all('SELECT a.id,a.name FROM album_showcase s JOIN albums a ON a.id=s.album_id WHERE s.user_id=? ORDER BY a.id', t.id).map((a) => {
     const rows = all(
       `SELECT c.id,c.name,c.number,c.image,s.code,sum(h.qty) qty FROM holdings h JOIN printings p ON p.id=h.printing_id JOIN illustrated_cards c ON c.id=p.card_id

@@ -9,8 +9,10 @@ import {
   quantity,
   albumFor,
   changeQuantity,
+  gameVisible,
 } from './db.mjs';
 import { targetEstimates } from './pack-study.mjs';
+import { hiddenFor, assertCanContact } from './v2/safety.mjs';
 export function listings(user) {
   const people = all(
     'SELECT id,handle FROM users WHERE visible=1 AND password IS NOT NULL AND id!=? ORDER BY handle',
@@ -37,7 +39,9 @@ export function listings(user) {
     trade.give_price = latest(trade.give_id);
     trade.want_price = latest(trade.want_id);
   }
-  return { people, rows, trades };
+  // Blocked (either way) and suspended collectors are left out (server/v2/safety.mjs).
+  const hidden = hiddenFor(user);
+  return { people: people.filter((p) => !hidden.has(p.id)), rows: rows.filter((r) => !hidden.has(r.user_id)), trades };
 }
 // Cards promised in an accepted V2 trade (server/v2/trades.mjs) stay reserved until handover.
 const reservedV2 = (u, p) =>
@@ -77,6 +81,7 @@ export function propose(user, b) {
     w = int(b.want_qty, 1, 9999);
   if (who === user || give === want || !one('SELECT id FROM users WHERE id=? AND visible=1', who))
     fail('invalid_trade');
+  assertCanContact(user, who);
   if (
     available(user, give) < g ||
     !one(
@@ -213,13 +218,13 @@ export function radar(user) {
   }
   const chase =
     all(`WITH ranked AS (SELECT v.*,row_number() OVER(PARTITION BY printing_id,currency ORDER BY observed DESC,id DESC) r FROM prices v WHERE printing_id IS NOT NULL)
- , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 ORDER BY v.currency,v.amount DESC`);
+ , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 AND ${gameVisible('c.id')} ORDER BY v.currency,v.amount DESC`);
   return {
     watched,
     chase,
     releases: all('SELECT id,name,released,source FROM products ORDER BY released DESC LIMIT 12'),
     news: all(
-      "SELECT id,name,released,series FROM sets WHERE released<>'' ORDER BY released DESC LIMIT 8",
+      `SELECT id,name,released,series FROM sets WHERE released<>'' AND ${gameVisible('id')} ORDER BY released DESC LIMIT 8`,
     ),
   };
 }
