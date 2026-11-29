@@ -228,8 +228,8 @@ function matchesPanel(list) {
       empty(
         t('Zatím žádná shoda', 'No matches yet'),
         t(
-          'Párování porovná tvůj Seznam přání a hledané karty s veřejnými nabídkami ostatních. Přidej hledané karty, nebo nabídni svoje v detailu karty tlačítkem Výměna.',
-          'Matching compares your wishlist and wanted cards with others’ public offers. Add wanted cards, or offer yours on a card page with the Trade button.',
+          'Párování porovná tvůj Seznam přání a hledané karty s veřejnými nabídkami ostatních. Přidej hledané karty, nebo nabídni svoje v detailu karty přes ⋯ → Nabídnout nebo hledat.',
+          'Matching compares your wishlist and wanted cards with others’ public offers. Add wanted cards, or offer yours on a card page via ⋯ → Offer or request.',
         ),
         anchor('wishlist', {}, t('Seznam přání', 'Wishlist'), 'btn btn-secondary'),
         'trade',
@@ -611,7 +611,7 @@ async function marketParts(q, withPeople) {
         d.q ? t('Žádný sběratel teď tuhle kartu nenabízí', 'No collector offers that card right now') : t('Tady zatím nikdo ze sběratelů nenabízí', 'No collector offers here yet'),
         scope !== 'world'
           ? t('Zkus širší okruh, třeba celou zemi nebo celý svět.', 'Try a wider circle, e.g. the whole country or world.')
-          : t('Nabídni svoje karty v detailu karty tlačítkem Výměna. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page with the Trade button; collectors nearby will see them.'),
+          : t('Nabídni svoje karty v detailu karty přes ⋯ → Nabídnout nebo hledat. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page via ⋯ → Offer or request; collectors nearby will see them.'),
         scope !== 'world' ? anchor('trade', { scope: SCOPES[Math.max(0, SCOPES.indexOf(scope) - 1)], q: d.q || undefined }, t('Rozšířit okruh', 'Widen the circle'), 'btn btn-secondary') : '',
         'trade',
       ) +

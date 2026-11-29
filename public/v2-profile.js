@@ -201,7 +201,7 @@ function listingsHint(p) {
     '<section class="panel">' +
     empty(
       t('Ukaž, co měníš', 'Show what you trade'),
-      t('Kartu nabídneš nebo poptáš v jejím detailu tlačítkem Výměna. Objeví se tady i v párování.', 'Offer or request a card from its page with the Trade button. It shows up here and in matching.'),
+      t('Kartu nabídneš nebo poptáš v jejím detailu přes ⋯ → Nabídnout nebo hledat. Objeví se tady i v párování.', 'Offer or request a card from its page via ⋯ → Offer or request. It shows up here and in matching.'),
       anchor('collection', {}, t('Otevřít sbírku', 'Open collection'), 'btn btn-secondary'),
       'trade',
     ) +
