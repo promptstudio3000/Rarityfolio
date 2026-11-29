@@ -366,7 +366,7 @@ export async function tradePanels() {
   const body = {
     mine: mine.length
       ? '<div class="list">' + mine.map((l) => listingRow(l, true)).join('') + '</div>'
-      : empty(t('Zatím nic nenabízíš', 'No listings yet'), t('Kartu nabídneš nebo poptáš v jejím detailu přes tlačítko Výměna.', 'Offer or request a card from its page using the Trade button.'), anchor('collection', {}, t('Otevřít sbírku', 'Open collection'), 'btn btn-secondary'), 'trade'),
+      : empty(t('Zatím nic nenabízíš', 'No listings yet'), t('Kartu nabídneš nebo poptáš v jejím detailu přes ⋯ → Nabídnout nebo hledat.', 'Offer or request a card from its page via ⋯ → Offer or request.'), anchor('collection', {}, t('Otevřít sbírku', 'Open collection'), 'btn btn-secondary'), 'trade'),
     people:
       '<label class="searchbox" style="margin-bottom:12px">' + icon('search', 18) + '<input class="input" id="people-search" type="search" placeholder="' + t('Hledat sběratele', 'Find a collector') + '"></label>' +
       (d.people.length
