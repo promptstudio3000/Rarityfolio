@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Screenreview · Rarityfolio</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/screenreview/app.css" />
+    <script type="module" src="/screenreview/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand"><img src="/assets/mark.svg" alt="" width="26" height="26" /> <b>Screenreview</b></div>
+      <nav class="views" aria-label="Pohled">
+        <button data-view="shots" class="on">Snímky</button>
+        <button data-view="comments">Komentáře <span class="badge" id="open-count"></span></button>
+      </nav>
+      <label class="run">Sada <select id="run"></select></label>
+      <div class="export">
+        <a id="export-md" href="/screenreview/api/export" target="_blank">Export .md</a>
+        <a id="export-json" href="/screenreview/api/export?format=json" target="_blank">.json</a>
+      </div>
+    </header>
+    <section class="filters" id="filters" aria-label="Filtry"></section>
+    <main id="main" aria-busy="true"></main>
+    <dialog id="detail" aria-label="Snímek"></dialog>
+  </body>
+</html>
