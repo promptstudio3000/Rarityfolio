@@ -12,7 +12,7 @@ import { parseContents } from './product-contents.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1] || fallback;
-const cache = resolve(arg('cache', join(tmpdir(), 'pokelandia-tcgcsv')));
+const cache = resolve(arg('cache', join(tmpdir(), 'rarityfolio-tcgcsv')));
 const out = resolve(arg('out', join(root, 'data', 'product-extra.json.gz')));
 mkdirSync(cache, { recursive: true });
 
@@ -28,7 +28,7 @@ const groups = [...new Set(products.map((p) => p.details?.market_group).filter(B
 async function group(id) {
   const file = join(cache, 'g' + id + '.json');
   if (!existsSync(file)) {
-    const res = await fetch('https://tcgcsv.com/tcgplayer/3/' + id + '/products', { headers: { 'User-Agent': 'pokelandia-catalog-build' }, signal: AbortSignal.timeout(30000) });
+    const res = await fetch('https://tcgcsv.com/tcgplayer/3/' + id + '/products', { headers: { 'User-Agent': 'rarityfolio-catalog-build' }, signal: AbortSignal.timeout(30000) });
     if (!res.ok) throw new Error('TCGCSV group ' + id + ': ' + res.status);
     writeFileSync(file, await res.text());
     await new Promise((r) => setTimeout(r, 150));

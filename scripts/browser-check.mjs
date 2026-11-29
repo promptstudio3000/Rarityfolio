@@ -1,5 +1,6 @@
 // Browser acceptance run for the collector UI on desktop, phone and tablet.
 // Needs Playwright (PLAYWRIGHT_MODULE may point at playwright or playwright-core) with Chromium.
+import { env } from '../server/env.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
@@ -11,10 +12,10 @@ import { once } from 'node:events';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const folder = mkdtempSync(join(tmpdir(), 'poke-browser-'));
-const evidence = process.env.POKELANDIA_SCREENSHOTS;
+const evidence = env('SCREENSHOTS');
 if (evidence) mkdirSync(evidence, { recursive: true });
 const server = spawn(process.execPath, ['server/main.mjs'], {
-  env: { ...process.env, POKELANDIA_DB: join(folder, 'test.sqlite'), PORT: '0' },
+  env: { ...process.env, RARITYFOLIO_DB: join(folder, 'test.sqlite'), PORT: '0' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -35,8 +36,8 @@ try {
     headless: true,
     args: [
       '--use-fake-device-for-media-stream',
-      ...(process.env.POKELANDIA_CAMERA_FIXTURE
-        ? ['--use-file-for-fake-video-capture=' + process.env.POKELANDIA_CAMERA_FIXTURE]
+      ...(env('CAMERA_FIXTURE')
+        ? ['--use-file-for-fake-video-capture=' + env('CAMERA_FIXTURE')]
         : []),
     ],
     ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
@@ -276,7 +277,7 @@ try {
     const live = await stage.locator('video').evaluateHandle((v) => v.srcObject);
     assert.equal(await live.evaluate((s) => s.getAudioTracks().length), 0);
     if (evidence) await page.screenshot({ path: join(evidence, label + '-camera.png') });
-    if (label === 'desktop' && process.env.POKELANDIA_CAMERA_FIXTURE) {
+    if (label === 'desktop' && env('CAMERA_FIXTURE')) {
       await page.locator('[data-action=camera-shutter]').click();
       await page.locator('#scan-results a.row').filter({ hasText: 'Sordward' }).first().waitFor({ timeout: 90000 });
     }
@@ -360,8 +361,8 @@ try {
         await page.locator('[data-form=scan-text] [name=text]').fill('Sordward & Shielbert 135/163');
         await page.locator('[data-form=scan-text] [name=text]').press('Enter');
         await page.locator('#scan-results a.row').first().waitFor();
-        if (process.env.POKELANDIA_OCR_IMAGE && label === 'desktop') {
-          await page.locator('#scan-file').setInputFiles(process.env.POKELANDIA_OCR_IMAGE);
+        if (env('OCR_IMAGE') && label === 'desktop') {
+          await page.locator('#scan-file').setInputFiles(env('OCR_IMAGE'));
           await page.waitForFunction(() => /found|Pick|could not|nalezena|Vyber/.test(document.querySelector('#scan-status')?.textContent || ''), {}, { timeout: 90000 });
           console.log('OCR matches: ' + (await page.locator('#scan-results').innerText()).slice(0, 220));
         }

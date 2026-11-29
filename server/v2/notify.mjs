@@ -53,7 +53,7 @@ function subscribe(u, b, req) {
   const lang = prev?.lang || (b.lang === 'en' ? 'en' : 'cs');
   const host = String(req.headers.host || '').split(':')[0];
   // VAPID "sub" contact: the site itself (no personal address goes to push services).
-  const subject = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ? 'https://' + host : 'https://pokelandia.invalid';
+  const subject = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ? 'https://' + host : 'https://rarityfolio.invalid';
   run(
     `INSERT INTO push_subscriptions(user_id,endpoint,p256dh,auth,topics,lang,subject,agent) VALUES(?,?,?,?,?,?,?,?)
      ON CONFLICT(endpoint) DO UPDATE SET
@@ -267,7 +267,7 @@ async function sendTest(u, send = transport.send) {
       await sendTo(
         s,
         {
-          title: 'Pokelandia',
+          title: 'Rarityfolio',
           body: L(s.lang, 'Upozornění fungují. Takhle se ozveme, když hlídaná karta zlevní nebo vychází nová edice.', 'Notifications work. This is how we tell you about price drops and new sets.'),
           url: '/#v2-calendar',
           tag: 'test',

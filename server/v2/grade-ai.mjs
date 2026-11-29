@@ -5,7 +5,8 @@
 // (grade_ai_jobs, migration 13) and a small in-process worker asks the vision model (Ollama
 // Cloud) two questions: corners and edges, and the surface. The model only reports defects with
 // a severity and a confidence; public/v2-grade-score.js turns them into subgrades, the
-// Pokelandia score and per-company odds. Inputs are deleted when the job ends.
+// Rarityfolio score and per-company odds. Inputs are deleted when the job ends.
+import { env } from '../env.mjs';
 import { one, all, run, str, fail, transaction } from '../db.mjs';
 import { clientAddress } from '../auth.mjs';
 import { ollamaJson } from '../ollama.mjs';
@@ -18,14 +19,14 @@ export const AI_LIMITS = {
   memberDay: 100,
   guestDay: 3,
   adminDay: 300,
-  siteDay: Number(process.env.POKELANDIA_GRADE_AI_DAILY) || 1500,
+  siteDay: Number(env('GRADE_AI_DAILY')) || 1500,
   freeReruns: 2, // per report: a retake does not cost another card
   input: 1500000, // bytes per image
 };
 /** How requests leave the server; tests swap it for a fake model. */
 export const aiTransport = { fetch: (url, init) => fetch(url, init) };
 export const gradeModel = () => process.env.OLLAMA_GRADE_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
-export const gradeAiEnabled = () => !!process.env.OLLAMA_API_KEY && process.env.POKELANDIA_GRADE_AI !== 'off';
+export const gradeAiEnabled = () => !!process.env.OLLAMA_API_KEY && env('GRADE_AI') !== 'off';
 const KINDS = ['corners', 'edges', 'front', 'back', 'front_tilt_h', 'front_tilt_v'];
 const CORNER_TYPES = ['whitening', 'ding', 'soft_corner', 'bend', 'chip', 'rough_cut', 'silvering', 'other'];
 const SURFACE_TYPES = ['scratch', 'holo_scratch', 'print_line', 'dent', 'crease', 'wave', 'stain', 'ink_defect', 'fingerprint', 'other'];

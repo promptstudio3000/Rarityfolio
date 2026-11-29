@@ -1,4 +1,4 @@
-// Service worker of the one Pokelandia app (scope /). The former /v2/ edition is merged in:
+// Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
 const cache = 'pokelandia-shell-53';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
@@ -186,7 +186,7 @@ self.addEventListener('push', (e) => {
     d = { body: e.data ? e.data.text() : '' };
   }
   e.waitUntil(
-    self.registration.showNotification(d.title || 'Pokelandia', {
+    self.registration.showNotification(d.title || 'Rarityfolio', {
       body: d.body || '',
       icon: '/assets/icon-192.png',
       tag: d.tag || undefined,

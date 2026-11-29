@@ -27,7 +27,7 @@ const collector = gz('collector.json.gz');
 const cards = new Map([...catalogue.cards, ...collector.cards].map((c) => [c.id, c]));
 const manifest = gz('card-images.json.gz');
 const covered = new Set(manifest.cards.map((c) => c.id));
-const headers = { 'User-Agent': 'Pokelandia-catalogue-build/1.0' };
+const headers = { 'User-Agent': 'Rarityfolio-catalogue-build/1.0' };
 
 async function download(url, file, check) {
   if (existsSync(file)) return true;

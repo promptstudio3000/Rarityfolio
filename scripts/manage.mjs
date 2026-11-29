@@ -53,7 +53,7 @@ try {
       break;
     case 'backup': {
       const file = resolve(
-        args[0] || root + 'runtime/backups/pokelandia-' + now().replaceAll(':', '-') + '.sqlite',
+        args[0] || root + 'runtime/backups/rarityfolio-' + now().replaceAll(':', '-') + '.sqlite',
       );
       await verifiedCopy(db, file);
       break;

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const arg = (name, fallback) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1] || fallback;
-const cache = resolve(arg('cache', join(tmpdir(), 'pokelandia-pcc-cache')));
+const cache = resolve(arg('cache', join(tmpdir(), 'rarityfolio-pcc-cache')));
 mkdirSync(join(cache, 'pages'), { recursive: true });
 mkdirSync(join(cache, 'details'), { recursive: true });
 const BASE = 'https://www.pokemon-card.com';
@@ -18,7 +18,7 @@ async function get(url, file, json) {
   if (existsSync(file)) return readFileSync(file, 'utf8');
   for (let attempt = 0; attempt < 5; attempt++) {
     await sleep(1000);
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (pokelandia catalogue)' }, signal: AbortSignal.timeout(30000) }).catch(() => null);
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (rarityfolio catalogue)' }, signal: AbortSignal.timeout(30000) }).catch(() => null);
     if (res?.ok) {
       const text = await res.text();
       if (json) JSON.parse(text); // a broken page is retried, never cached

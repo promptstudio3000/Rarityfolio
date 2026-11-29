@@ -1,7 +1,7 @@
 // Idempotent seed script for `@demo-trader` — an interactive public showcase & sandbox trading partner
 // with real priced cards, wants (for instant two-way matches), a showcase binder, and a public lot share.
-// Run locally or on VPS (as the `pokelandia` user!):
-//   POKELANDIA_DB=/var/lib/pokelandia/pokelandia.sqlite node scripts/seed-demo-trader.mjs
+// Run locally or on VPS (as the `rarityfolio` user!):
+//   RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite node scripts/seed-demo-trader.mjs
 import { randomBytes, scryptSync } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

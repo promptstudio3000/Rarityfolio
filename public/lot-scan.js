@@ -169,7 +169,7 @@ export function renderAnnotatedCanvas(canvas, photoCanvas, items, summary, opts 
 
     ctx.fillStyle = 'rgba(226, 214, 255, 0.82)';
     ctx.font = `600 ${fsSm}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-    const metaText = `${summary.count} karet · Tržní hodnota ≈ ${fmtCzk(summary.market)}${summary.shareUrl ? ' · ' + summary.shareUrl.replace(/^https?:\/\//, '') : ' · Pokelandia'}`;
+    const metaText = `${summary.count} karet · Tržní hodnota ≈ ${fmtCzk(summary.market)}${summary.shareUrl ? ' · ' + summary.shareUrl.replace(/^https?:\/\//, '') : ' · Rarityfolio'}`;
     ctx.fillText(metaText, pad, ph + footerH * 0.72, pw * 0.64);
 
     if (summary.asking > 0) {
@@ -225,7 +225,7 @@ export async function buildPriceSheetPng(items, summary) {
   // Header
   ctx.fillStyle = '#c4b5fd';
   ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('POKELANDIA · OVĚŘENÝ PŘEHLED KARET', pad, 40);
+  ctx.fillText('RARITYFOLIO · OVĚŘENÝ PŘEHLED KARET', pad, 40);
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.fillText(summary.title || `${summary.count}× Pokémon karet`, pad, 82, W - 360);
@@ -301,7 +301,7 @@ export async function buildPriceSheetPng(items, summary) {
   // Footer
   ctx.fillStyle = 'rgba(255,255,255,0.62)';
   ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(summary.shareUrl ? `Ověřitelný seznam: ${summary.shareUrl}` : 'Vytvořeno v Pokelandii · pokelandia.promptstudio3000.com', pad, H - 26);
+  ctx.fillText(summary.shareUrl ? `Ověřitelný seznam: ${summary.shareUrl}` : 'Vytvořeno v Rarityfoliu · rarityfolio.promptstudio3000.com', pad, H - 26);
 
   return cvs.toDataURL('image/png');
 }
@@ -1232,14 +1232,14 @@ export async function startLot(root, opts = {}) {
         const tot = calcTotals(s);
         const out = document.createElement('canvas');
         renderAnnotatedCanvas(out, s.photoCanvas, s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl }, { footer: true });
-        downloadDataUrl('pokelandia-stul-' + (s.shareSlug || 'nabidka') + '.png', out.toDataURL('image/png'));
+        downloadDataUrl('rarityfolio-stul-' + (s.shareSlug || 'nabidka') + '.png', out.toDataURL('image/png'));
         toast(t('Fotka s cenami stažena', 'Annotated photo downloaded'));
       } else if (act === 'export-sheet') {
         btn.disabled = true;
         try {
           const tot = calcTotals(s);
           const url = await buildPriceSheetPng(s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl });
-          downloadDataUrl('pokelandia-prehled-' + (s.shareSlug || 'nabidka') + '.png', url);
+          downloadDataUrl('rarityfolio-prehled-' + (s.shareSlug || 'nabidka') + '.png', url);
           toast(t('Přehled karet stažen', 'Price sheet downloaded'));
         } finally {
           btn.disabled = false;

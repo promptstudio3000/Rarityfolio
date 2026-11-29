@@ -480,7 +480,7 @@ async function render(soft = false) {
     document.body.classList.add('auth-page');
     shellKey = '';
     $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
-    document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Pokelandia';
+    document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Rarityfolio';
     setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
     return;
   }
@@ -576,7 +576,7 @@ async function render(soft = false) {
       state.bump = null;
     }
     main.setAttribute('aria-busy', 'false');
-    document.title = (main.querySelector('h1')?.textContent || 'Pokelandia') + ' · Pokelandia';
+    document.title = (main.querySelector('h1')?.textContent || 'Rarityfolio') + ' · Rarityfolio';
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
@@ -1193,7 +1193,7 @@ async function clicked(btn) {
       }
       return;
     case 'export':
-      download('Pokelandia-inventory.json', JSON.stringify(await api('inventory'), null, 2));
+      download('Rarityfolio-inventory.json', JSON.stringify(await api('inventory'), null, 2));
       return toast(t('Inventář stažen', 'Inventory downloaded'));
     case 'logout':
       await api('logout', {});

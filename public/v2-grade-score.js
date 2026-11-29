@@ -1,5 +1,5 @@
 // AI grading G3 · from findings to grades (design/GRADING-AI.md, kap. 6.6). The model and the
-// pixel metrics only report defects; this module turns them into subgrades, the Pokelandia
+// pixel metrics only report defects; this module turns them into subgrades, the Rarityfolio
 // score and, by simulation, the odds of each grade at each company. Pure module: the server
 // stores its result and the browser shows the same numbers.
 //
