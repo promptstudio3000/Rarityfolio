@@ -230,7 +230,7 @@ export async function api(path, data, opts = {}) {
   let res, json;
   try {
     // Japanese cards switched on in this browser: the server then includes them everywhere.
-    const lang = jpOn() ? { 'X-Pokelandia-Jp': '1' } : {};
+    const lang = { ...(jpOn() ? { 'X-Pokelandia-Jp': '1' } : {}), ...spaceLink.headers };
     res = await fetch('/api/' + path, {
       method: data === undefined ? 'GET' : 'POST',
       ...(data === undefined
@@ -581,7 +581,11 @@ export function route() {
   const [name = 'dashboard', qs = ''] = location.hash.slice(1).split('?');
   return { name: name || 'dashboard', q: Object.fromEntries(new URLSearchParams(qs)) };
 }
+// The active collection (collections.js): links carry ?sp=<key> while it is not Pokémon, and API
+// requests of a card game carry its X-Collector-Game header.
+export const spaceLink = { sp: '', headers: {} };
 export function href(name, q = {}) {
+  if (spaceLink.sp && q.sp === undefined) q = { ...q, sp: spaceLink.sp };
   const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '' && v != null));
   return '#' + name + (params.size ? '?' + params : '');
 }
