@@ -97,6 +97,29 @@ registerSpace({
   },
 });
 
+// One Piece Card Game (design §12, server/op-catalogue.mjs): catalogue and prices from Cardmarket's public
+// files (one card per printed code like "OP01-001", one printing per Cardmarket product: regular,
+// parallel, reprint, Asian print), refreshed daily. No pictures (no licence), no import yet. The scanner
+// reads the printed code on the device (server/op-scan.mjs), with no AI and no paid request.
+// The server loads the catalogue with RARITYFOLIO_GAMES=…,op.
+registerSpace({
+  key: 'op',
+  kind: 'tcg',
+  game: 'op',
+  name: ['One Piece Card Game', 'One Piece Card Game'],
+  short: ['One Piece', 'One Piece'],
+  palette: 'coral',
+  mark: 'cards',
+  noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+  caps: {
+    owned: true, missing: true, value: true, copies: true, binder: true, scan: true,
+    grading: true,
+    market: true, trades: true, wishlist: true,
+    catalog: true,
+    cardSize: [63, 88],
+  },
+});
+
 /** What a custom collection can do (F1b); scanning and photos arrive with F1c. */
 const CUSTOM_CAPS = { items: true, wanted: true, value: true, albums: true, settings: true };
 

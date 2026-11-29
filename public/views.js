@@ -6,6 +6,7 @@ import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
+import { isOp, opCredit, opPrices } from './op-detail.js';
 import {
   jpOn,
   localStore,
@@ -934,7 +935,7 @@ export async function detail(q) {
       '</h2>' +
       action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost') +
       '</div>' +
-      (isMtg(c) ? mtgPrices(c) : isYgo(c) ? ygoPrices(c) : historyBlock(c, hist) + marketDetail(c) + cardmarketBlock(c) + continentalShopsBlock(c)),
+      (isMtg(c) ? mtgPrices(c) : isYgo(c) ? ygoPrices(c) : isOp(c) ? opPrices(c) : historyBlock(c, hist) + marketDetail(c) + cardmarketBlock(c) + continentalShopsBlock(c)),
     origin:
       '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>',
     note:
@@ -962,6 +963,7 @@ export async function detail(q) {
     (img ? '<a class="zoom-link" href="' + e(img) + '" target="_blank" rel="noopener noreferrer">' + icon('image', 14) + t('Otevřít obrázek', 'Open image') + '</a>' : '') +
     mtgCredit(c) +
     ygoCredit(c) +
+    opCredit(c) +
     '</div><div class="stack"><div class="detail-head">' +
     anchor('cards', { set: c.set_id }, '<span class="set-logo">' + setLogo(set) + '</span><span>' + setSymbol(c.set_id, 16) + e(c.set_name) + '</span>', 'set-link') +
     '<div class="detail-title-row"><h1>' +
@@ -977,7 +979,7 @@ export async function detail(q) {
       ? anchor('history', { rarity: c.rarity }, rarityChip(c.rarity).replace(/^<span class="chip chip-rarity"([^>]*)>/, '').replace(/<\/span>$/, '') + icon('clock', 12), 'chip chip-rarity', 'data-tier="' + tier(c.rarity) + '" title="' + e(t('Rarita v historii', 'Rarity in history')) + '"')
       : rarityChip(c.rarity)) +
     (c.type ? '<span class="chip">' + e(c.type) + '</span>' : '') +
-    (isMtg(c) ? mtgLangChips(c) : '<span class="chip">' + (c.printings?.some((p) => p.lang === 'ja') ? 'JA' : 'EN') + '</span>') +
+    (isMtg(c) ? mtgLangChips(c) : '<span class="chip">' + (c.printings?.some((p) => p.lang === 'ja') ? (c.op && c.printings.some((p) => p.lang === 'en') ? 'EN · JA' : 'JA') : 'EN') + '</span>') +
     liquidityChip(c.liquidity) +
     '</div><div class="chip-row v2-traits" id="card-traits" hidden></div><div class="own-summary' +
     (owned ? ' is-owned' : '') +
