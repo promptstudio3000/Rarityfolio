@@ -750,3 +750,46 @@ a.c-kind:hover {
   align-items: center;
   gap: var(--s-3);
 }
+
+/* Coin catalogue search in the item form (collections-views.js coinFinder) */
+.c-coin-find {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+.c-coin-list {
+  display: grid;
+  gap: var(--s-1);
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-coin-hit {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.c-coin-hit:hover,
+.c-coin-hit:focus-visible {
+  border-color: var(--accent);
+}
+.c-coin-hit small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.c-coin-ref:empty {
+  display: none;
+}

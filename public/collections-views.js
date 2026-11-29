@@ -13,7 +13,7 @@ import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
-const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
 const ORIGINS = [
   ['shop', ['Obchod', 'Shop']],
   ['auction', ['Aukce', 'Auction']],
@@ -201,6 +201,7 @@ function filterRow(d, q, route_) {
 /* ---------------- Detail ---------------- */
 export async function itemView(q) {
   const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), api('v2/collection?sp=' + sp())]);
+  const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + t('cs', 'en')).catch(() => null))?.coin : null;
   const rows = (pairs) =>
     pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
   const groupDl = (title, pairs) => {
@@ -228,6 +229,7 @@ export async function itemView(q) {
       [t('Rok', 'Year'), e(years(it))],
       [t('Země / původ', 'Country / origin'), e(it.country || '')],
       [t('Určení', 'Identification'), e(label(IDENT, it.ident))],
+      [t('Katalog', 'Catalogue'), it.catalog_ref ? coinRef(coin, it.catalog_ref) : ''],
     ]) +
     groupDl(t('Šablona sbírky', 'Collection fields'), tpl) +
     groupDl(t('Kus', 'Piece'), [
@@ -303,6 +305,7 @@ export async function editView(q) {
     '<form class="panel form-grid c-form" data-form="c-item" novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
+    (activeSpace().kind === 'coins' ? coinFinder(it) : '') +
     '<div class="c-form-quick">' +
     field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
@@ -341,6 +344,99 @@ export async function editView(q) {
     '</div></form>'
   );
 }
+
+/* ---------------- Coin catalogue (server/coins-catalogue.mjs) ---------------- */
+/** "N# 12345" linked to Numista (their terms ask for the N#), else what the catalogue calls it. */
+function coinRef(c, ref) {
+  if (!c) return e(ref);
+  const src = ref.startsWith('cnb:') ? 'ČNB' : ref.startsWith('ecb:') ? 'ECB' : 'Wikidata';
+  return (
+    (c.numista ? '<a href="' + e(c.numista_url) + '" target="_blank" rel="noopener">Numista N# ' + c.numista + '</a>' : e(src)) +
+    (c.mintage ? ' <small class="muted">' + t('náklad ', 'mintage ') + f(c.mintage) + (c.proof ? ' + ' + f(c.proof) + ' proof' : '') + '</small>' : '')
+  );
+}
+function coinFinder(it) {
+  return (
+    '<section class="c-coin-find" data-c-coin>' +
+    field(t('Najít v katalogu', 'Find in the catalogue'),
+      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 200 Kč Holub · 2 € 2024 Litva · 5 Kčs', 'e.g. 200 Kč Holub · €2 2024 Lithuania · 5 Kčs')) + '">') +
+    '<input type="hidden" name="catalog_ref" value="' + e(it.catalog_ref || '') + '">' +
+    '<div class="c-coin-results" aria-live="polite"></div>' +
+    '<p class="c-coin-ref muted">' + (it.catalog_ref ? e(t('Napojeno na katalog: ', 'Linked to the catalogue: ') + it.catalog_ref) : '') + '</p>' +
+    '</section>'
+  );
+}
+let coinHits = [];
+let coinTimer = 0;
+async function findCoins(el) {
+  const box = el.closest('[data-c-coin]').querySelector('.c-coin-results');
+  const q = el.value.trim();
+  if (q.length < 2) return (box.innerHTML = '');
+  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + t('cs', 'en'));
+  if (el.value.trim() !== q) return; // a newer search is on its way
+  coinHits = r.coins;
+  box.innerHTML = r.coins.length
+    ? '<ul class="c-coin-list">' +
+      r.coins
+        .map((c, i) =>
+          '<li><button type="button" class="c-coin-hit" data-c-coin-pick="' + i + '"><b>' + e(c.title) + '</b><small>' +
+          (c.ref.startsWith('ecb:') ? e(c.name) + '<br>' : '') +
+          e([c.country, c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
+          '</small></button></li>')
+        .join('') +
+      '</ul>' + (r.total > r.coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + r.coins.length + t(' z ', ' of ') + f(r.total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
+    : '<p class="muted">' + t('V katalogu nic. Minci vyplň ručně, katalog zatím pokrývá Česko, Československo, Slovensko a 2 € pamětní.', 'Nothing in the catalogue. Fill the coin in by hand; the catalogue covers Czechia, Czechoslovakia, Slovakia and €2 commemoratives so far.') + '</p>';
+}
+/** Fills the form from a catalogue coin; only empty fields, so the collector's own entries stay. */
+function pickCoin(form, c) {
+  const set = (name, v, always = false) => {
+    const el = form.elements[name];
+    if (!el || v == null || v === '') return;
+    if (always || !el.value) el.value = v;
+  };
+  set('title', c.title, true);
+  set('country', c.country, true);
+  set('face_value', c.value, true);
+  set('face_unit', c.unit, true);
+  if (c.year) {
+    set('year_from', c.year, true);
+    set('year_to', c.year, true);
+  }
+  set('f_diameter', c.diameter);
+  set('f_weight', c.weight);
+  set('f_mintage', c.mintage);
+  if (c.ref.startsWith('ecb:')) set('note', c.name);
+  form.elements.catalog_ref.value = c.ref;
+  const find = form.querySelector('[data-c-coin]');
+  find.querySelector('.c-coin-results').innerHTML = '';
+  find.querySelector('[data-c-coin-q]').value = '';
+  find.querySelector('.c-coin-ref').innerHTML =
+    e(t('Z katalogu: ', 'From the catalogue: ') + c.title) + (c.numista ? ' · <a href="' + e(c.numista_url) + '" target="_blank" rel="noopener">N# ' + c.numista + '</a>' : '') +
+    ' <button type="button" class="btn btn-ghost sm" data-c-coin-unlink>' + t('Zrušit vazbu', 'Unlink') + '</button>';
+  for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=face_value]')) d.open = true;
+}
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-coin-q]')) return;
+  clearTimeout(coinTimer);
+  coinTimer = setTimeout(() => findCoins(el).catch((err) => toast(message(err), { tone: 'error' })), 250);
+});
+document.addEventListener('keydown', (ev) => {
+  // Enter in the catalogue search picks the first hit instead of saving the form.
+  if (ev.key !== 'Enter' || !ev.target.matches?.('[data-c-coin-q]')) return;
+  ev.preventDefault();
+  if (coinHits[0]) pickCoin(ev.target.form, coinHits[0]);
+});
+document.addEventListener('click', (ev) => {
+  const pick = ev.target.closest('[data-c-coin-pick]');
+  if (pick) return pickCoin(pick.form || pick.closest('form'), coinHits[Number(pick.dataset.cCoinPick)]);
+  const un = ev.target.closest('[data-c-coin-unlink]');
+  if (un) {
+    const form = un.closest('form');
+    form.elements.catalog_ref.value = '';
+    un.closest('.c-coin-ref').textContent = '';
+  }
+});
 
 /* ---------------- Value ---------------- */
 export async function valueView(q) {
@@ -427,7 +523,7 @@ const mb = (n) => new Intl.NumberFormat(undefined, { maximumFractionDigits: n < 
 function palettePicker(value) {
   return (
     '<fieldset class="c-swatches"><legend>' + t('Barva', 'Colour') + '</legend>' +
-    CUSTOM_PALETTES.map((k) => {
+    (CUSTOM_PALETTES.includes(value) || !PALETTES[value] ? CUSTOM_PALETTES : [value, ...CUSTOM_PALETTES]).map((k) => {
       const p = PALETTES[k];
       return '<label class="c-swatch" style="--sw:linear-gradient(135deg,' + p.grad[0] + ',' + p.grad[2] + ')"><input type="radio" name="palette" value="' + k + '"' + (k === value ? ' checked' : '') + '><span></span><small>' + e(t(...p.name)) + '</small></label>';
     }).join('') +
@@ -451,10 +547,12 @@ export async function newView(q) {
     return (
       pageHead({ title: t('Nová sbírka', 'New collection'), sub: e(t('Vyber, co sbíráš. Všechno půjde později změnit.', 'Pick what you collect. Everything can be changed later.')) }) +
       '<div class="c-kinds">' +
-      kindTile(null, 'award', t('Mince', 'Coins'), t('Šablona, stupnice stavu a focení obou stran. Připravujeme.', 'Template, grading scale, both sides. Coming soon.'), 'gold') +
+      (presets.find((x) => x.kind === 'coins')
+        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Katalog českých, československých a slovenských mincí s Numista N#, pamětní mince ČNB a 2 €, stupnice zachovalosti.', 'Catalogue of Czech, Czechoslovak and Slovak coins with Numista N#, ČNB and €2 commemoratives, grading scale.'), 'gold')
+        : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
       kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
       '</div><h2 class="c-subhead">' + t('Vlastní sbírka', 'Your own collection') + '</h2><div class="c-kinds">' +
-      presets.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
+      presets.filter((x) => x.kind === 'custom').map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
       '</div>'
     );
   return (
@@ -524,6 +622,7 @@ async function save(form) {
     return refresh();
   }
   if (k === 'c-new') {
+    // The server takes the kind from the preset (coins); the other presets are custom collections.
     const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom' });
     await loadSpaces();
     toast(t('Sbírka založena', 'Collection created'));

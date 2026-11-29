@@ -29,6 +29,7 @@ je stará Pokelandia, zůstává beze změny a do ní se nepíše.
 | Market a navigace | `public/v2-trades.js`, Market části `views.js`, `v2.css` | `app.js`, `index.html`, `app.css` |
 | iOS obal (Capacitor) | nová složka `ios/`, `capacitor.config.*` | `package.json` (závislosti), `public/index.html` (meta) |
 | Nahlašování a blokování (D) | nové `server/v2/safety.mjs`, `public/v2-safety.js`, `tests/safety.test.mjs`, migrace **22** | `server/v2/{market-hub,market-geo,trades,profile,trust}.mjs`, `server/market.mjs`, `server/lots.mjs`, `public/v2-trades.js`, `v2-profile.js`, `lot-view.js`, `v2.js`, `features.js`, `app.js` (záložka Moderace), `app.css`, `sw.js` (jen seznam souborů) |
+| Mince (katalog, Chybí mi, skener) | nové `server/coins*.mjs`, `scripts/coins-*.mjs`, `data/coins*`, `tests/coins*.test.mjs` (bez migrace) | `server/collections.mjs` (preset `coins`, `catalog_ref`), `public/collections-views.js`, `collections.css`, `ui.js` (ikona `coin`) |
 | App Store příprava | `docs/appstore/`, ikony a texty pro obchod | `public/assets/` ikony |
 
 Pravidla pro sdílené soubory:
