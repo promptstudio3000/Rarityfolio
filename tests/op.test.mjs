@@ -180,3 +180,35 @@ test('the Pokémon scanner never answers a One Piece card', async () => {
   const { identify } = await import('../server/scan.mjs');
   assert.equal(JSON.stringify(identify('Roronoa Zoro OP01-001', {}, {})).includes('op-'), false);
 });
+
+test('the One Piece reader: printed code with OCR noise, name confirms, print left to pick', async () => {
+  const { identifyOp, readOpCodes, scanOpCandidates } = await import('../server/op-scan.mjs');
+  assert.deepEqual(readOpCodes('Roronoa Zoro  SR  OP01-001'), ['OP01-001']);
+  assert.deepEqual(readOpCodes('0P01 – 0O1'), ['OP01-001'], 'zero for O in the prefix, O for zero in the number, a long dash');
+  assert.deepEqual(readOpCodes('OPO1001'), ['OP01-001'], 'no dash');
+  assert.deepEqual(readOpCodes('Monkey.D.Luffy P-001'), ['P-001']);
+  assert.deepEqual(readOpCodes('Power 5000 Counter +1000 OP99-001'), []);
+  const r = identifyOp('Roronoa Zoro\nLeader\nOP01-001');
+  assert.equal(r.certain.id, 'op-op01-001');
+  assert.deepEqual(r.certain.printings.map((p) => p.variant), ['Romance Dawn', 'Romance Dawn V.2', 'Romance Dawn V.3'], 'regular and parallels (V.3 came with the refresh): the collector picks');
+  const nami = identifyOp('ナミ OP01-016');
+  assert.equal(nami.certain.id, 'op-op01-016');
+  assert.equal(nami.read.lang, 'ja');
+  assert.equal(nami.certain.printings[0].variant, 'Romance Dawn (Asia)', 'Japanese text: the Asian print first');
+  assert.equal(scanOpCandidates('ナミ OP01-016')[0].suggestion.id, 'op-op01-016:cm768256:', 'one Asian print: suggested');
+  assert.equal(scanOpCandidates('Nami OP01-016')[0].suggestion, null, 'two English prints: no guess');
+  assert.equal(identifyOp('Usopp').certain, null, 'a name alone is not certain');
+  assert.equal(identifyOp('Usopp').candidates[0].id, 'op-op01-004');
+});
+
+test('each game scans only inside itself: no Pokémon or Yu-Gi-Oh! in One Piece, no One Piece elsewhere', async () => {
+  const { identifyOp } = await import('../server/op-scan.mjs');
+  const { scanReader, keepGame } = await import('../server/scan-games.mjs');
+  assert.equal(identifyOp('Pikachu ENG 1').candidates.length, 0);
+  assert.equal(scanReader('op')?.image, false, 'no image model');
+  assert.equal(scanReader('op')?.ai, false, 'no AI');
+  assert.equal(scanReader('op', 'pokemon'), null, 'a request for another game gets no reader');
+  assert.deepEqual(keepGame({ candidates: [{ id: 'op-op01-001' }, { id: 'e-1' }] }, 'pokemon').candidates, [{ id: 'e-1' }]);
+  const pk = withLanguages(false, () => scanReader().identify('Roronoa Zoro OP01-001', {}, {}), 'pokemon');
+  assert.equal(JSON.stringify(pk).includes('op-'), false);
+});

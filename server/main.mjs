@@ -37,6 +37,7 @@ import { unidentified, assignSource, sourceItem } from './identification.mjs';
 import { scanCard } from './scan.mjs';
 import './mtg-scan.mjs';
 import './ygo-scan.mjs';
+import './op-scan.mjs';
 import { scanReader, keepGame, emptyIdentify } from './scan-games.mjs';
 import { aiScan, aiPrinting, aiEnabled } from './scan-ai.mjs';
 import { scanMatch, scanFrame, matchHealthy } from './scan-match.mjs';
