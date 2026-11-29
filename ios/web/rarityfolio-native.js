@@ -103,19 +103,40 @@
     }
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 
-  // The website retries a missing thumbnail with the full image (public/app.js), but only for
-  // local paths. Do the same for server URLs before that handler turns it into a placeholder.
-  var thumbs = BASE + '/assets/card-fronts/';
+  // A server image that does not load: first the copy saved on the phone (rarityfolio-offline.js),
+  // then, like the website (public/app.js), the full image for a missing thumbnail. Only then does
+  // the website's own handler get the error and draw a placeholder.
+  var cardImages = BASE + '/assets/card-fronts/';
+  var tried = new WeakMap();
   window.addEventListener(
     'error',
     function (ev) {
       var img = ev.target;
-      if (!(img instanceof HTMLImageElement)) return;
+      if (!(img instanceof HTMLImageElement) || ev.rfPassOn) return;
       var src = img.getAttribute('src') || '';
-      if (src.indexOf(thumbs) === 0 && /\.thumb\.webp$/.test(src)) {
-        ev.stopImmediatePropagation();
-        setSrc.call(img, src.replace(/\.thumb\.webp$/, '.webp'));
-      }
+      if (src.indexOf(cardImages) !== 0) return;
+      ev.stopImmediatePropagation();
+      var steps = tried.get(img);
+      if (!steps || steps.src !== src) tried.set(img, (steps = { src: src, saved: false }));
+      var passOn = function () {
+        var again = new Event('error');
+        again.rfPassOn = true;
+        img.dispatchEvent(again);
+      };
+      (steps.saved || !window.RarityfolioNative.savedImage ? Promise.resolve(null) : window.RarityfolioNative.savedImage(src))
+        .catch(function () {
+          return null;
+        })
+        .then(function (blobUrl) {
+          steps.saved = true;
+          if (blobUrl) return setSrc.call(img, blobUrl);
+          if (/\.thumb\.webp$/.test(src)) {
+            var full = src.replace(/\.thumb\.webp$/, '.webp');
+            tried.set(img, { src: full, saved: false });
+            return setSrc.call(img, full);
+          }
+          passOn();
+        });
     },
     true,
   );

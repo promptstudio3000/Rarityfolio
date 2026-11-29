@@ -41,6 +41,22 @@ Načítá se jen v aplikaci, před všemi ostatními skripty, takže kód v `pub
   včetně náhrady `.thumb.webp` za `.webp`.
 - Obrázky z `/api/` (fotky ke gradingu) potřebují cookie, proto jdou přes fetch jako blob.
 
+## Offline sbírka (`rarityfolio-offline.js`)
+
+- Každé úspěšné čtení z API (GET, plus `POST start`, který otevírá relaci) se uloží v telefonu (IndexedDB).
+  Bez připojení, nebo když server do 6 s neodpoví, se použije uložená kopie a nahoře se ukáže
+  „Offline · uložená sbírka z …“. Jinak má vždy přednost čerstvá odpověď ze serveru.
+- Po každém spuštění online se na pozadí obnoví 40 naposledy použitých obrazovek, aby byla kopie aktuální.
+- Obrázky karet, které se zobrazily, se uloží (max. 4000) a offline se vezmou z telefonu.
+- **Jen online:** Market, obchody, nabídky, eBay, PSA, skener a AI, push, import, hledání v celém katalogu.
+  Ty se nikdy nevydávají ze staré kopie.
+- **Úpravy offline zatím nejdou.** Zápis bez připojení vrátí chybu `offline`, nic se neztratí ani nezdvojí.
+  Fronta úprav je další krok.
+- Přihlášení, odhlášení, registrace a obnova hesla uložená data smažou (jiný uživatel = čistý stav).
+- Kontrola v prohlížeči bez telefonu: `node ios/scripts/check-offline.cjs` (spustí server na dočasné
+  databázi, postaví `ios/www` proti němu a projde online → offline → online). Potom znovu `npm run ios:sync`,
+  protože kontrola nechá `ios/www` nastavené na localhost.
+
 ## Kamera
 
 Skener používá `getUserMedia`, které WKWebView umí od iOS 14.3. Capacitor povolí přístup
@@ -55,9 +71,6 @@ pustit znovu s novým SVG. Potřebuje Playwright s Chromiem.
 
 ## Zatím nevyřešené (navazující PR)
 
-- **Offline sbírka.** Service worker v aplikaci neběží (WKWebView s vlastním schématem ho nemá),
-  takže offline katalog z `offline.js` (Cache API) tu nefunguje. Plán: sbírka uložená v telefonu
-  (SQLite nebo IndexedDB) se synchronizací přes API, offline obrázky vlastních karet, Market jen online.
 - **Odkazy ke sdílení** (`lot-scan.js`, `lot-view.js`, `v2-profile.js`) skládají URL z `location.origin`,
   v aplikaci by vyšlo `capacitor://localhost/...`. Potřeba společná funkce pro veřejnou adresu webu.
 - **Stažení exportu** (`/api/v2/export?format=csv`) jako odkaz v aplikaci nic nestáhne. Potřeba

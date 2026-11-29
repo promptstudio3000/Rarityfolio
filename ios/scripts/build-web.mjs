@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Builds the web part of the iOS app: copies public/ into ios/www (Capacitor's webDir) and
- * injects the native bridge that sends /api/ and card images to the hosted server.
+ * injects the bridge that sends /api/ and card images to the hosted server and keeps the collection offline.
  *
  *   npm run ios:web                                   # default server
  *   RARITYFOLIO_API_BASE=https://test.example.com npm run ios:web
@@ -17,6 +17,9 @@ export const DEFAULT_API_BASE = 'https://rarityfolio.promptstudio3000.com';
 
 /** Paths under public/ (with forward slashes) that never go into the app. */
 export const EXCLUDED = ['assets/card-fronts', 'sw.js', 'v2-retired-sw.js', 'manifest.webmanifest'];
+
+/** App-only scripts from ios/web, loaded in this order before the website's own scripts. */
+export const BRIDGE = ['rarityfolio-native.js', 'rarityfolio-offline.js'];
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -41,7 +44,7 @@ export function bridgeTags(apiBase) {
   return (
     '<script>window.RARITYFOLIO_API_BASE = ' +
     JSON.stringify(apiBase) +
-    ';</script>\n    <script src="/rarityfolio-native.js"></script>\n    '
+    ';</script>\n    <script src="/rarityfolio-native.js"></script>\n    <script src="/rarityfolio-offline.js"></script>\n    '
   );
 }
 
@@ -74,7 +77,7 @@ export function buildWeb({ src = join(root, 'public'), dst = join(root, 'ios', '
       return !EXCLUDED.some((x) => rel === x || rel.startsWith(x + '/')) && !rel.endsWith('.DS_Store');
     },
   });
-  cpSync(join(root, 'ios', 'web', 'rarityfolio-native.js'), join(dst, 'rarityfolio-native.js'));
+  for (const file of BRIDGE) cpSync(join(root, 'ios', 'web', file), join(dst, file));
   const index = join(dst, 'index.html');
   writeFileSync(index, injectBridge(readFileSync(index, 'utf8'), base));
   return { dst, apiBase: base, bytes: sizeOf(dst) };
