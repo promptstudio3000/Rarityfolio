@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Coin catalogue for the Coins collection (design/SBIRKY-VRSTVY.md, kap. 8); read by server/coins-catalogue.mjs.
 // Sources, all free and without a key:
-//   Wikidata (CC0)   coin types of Czechia, Czechoslovakia and Slovakia that carry a Numista ID (P10205):
+//   Wikidata (CC0)   coin types of every country that carry a Numista ID (P10205):
 //                    title, face value, diameter, weight. Every type has its Numista N# right away, so the
 //                    Numista API is only asked by N# later (getType) and never searched (2 000 requests a month).
 //   ČNB              mintages of Czech commemorative and bullion coins since 1993 and of Czechoslovak
@@ -9,13 +9,15 @@
 //   ECB              €2 commemorative coins by year (country, feature, volume, issue date). No images:
 //                    the ECB states no licence for them.
 // Output:
-//   data/coins-catalog.json.gz  { version, created, sources, types, sets }
+//   data/coins-catalog.json.gz  { version, created, sources, countries, types, sets }
+//     countries: { code: [cs, en] }   code = ISO 3166 alpha-2, "CS" for Czechoslovakia, else the Wikidata Q id
 //     types: [id, numista, country, title, value, currency, diameter, weight]
-//            id "wd:Q…", country CZ | CS | SK, value in the main unit (0.5 for 50 haléřů), currency CZK | CSK | SKK | EUR
+//            id "wd:Q…", value in the main unit for cents and haléře (0.5 for 50 haléřů), otherwise as on the coin;
+//            currency CZK | CSK | SKK | EUR, elsewhere the unit as Wikidata's label names it ("Mark")
 //     sets:  [{ key, name:[cs,en], country, currency, coins: [[id, value, year, order, name, mintStd, mintProof, numista|null]] }]
 //            ČNB sets are grouped by nominal ("Pamětní 200 Kč"); id "cnb:200-1994-II". €2 sets by year; id "ecb:2024-LT-1".
 //
-// Usage: node scripts/coins-catalog.mjs [--out data/]
+// Usage: NODE_USE_ENV_PROXY=1 node scripts/coins-catalog.mjs [--out data/] [--countries CZ,CS,SK]  (all countries: ~10 min)
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -64,9 +66,17 @@ const count = (s) => {
 };
 
 /* ---------------- Wikidata ---------------- */
-const SPARQL = `SELECT ?item ?nid ?country ?len ?lcs ?val ?dia ?mass WHERE {
-  ?item wdt:P10205 ?nid; wdt:P17 ?country.
-  VALUES ?country { wd:Q213 wd:Q33946 wd:Q214 }
+// All countries (about 161 000 types in 241 countries, 29. 11. 2026), one query per country so that
+// no query runs into the 60 s limit of the query service. --countries CZ,CS,SK limits the build.
+const sparql = (q) => get('https://query.wikidata.org/sparql?query=' + encodeURIComponent(q), 'application/sparql-results+json').then((b) => JSON.parse(b).results.bindings);
+const COUNTRY_SPARQL = `SELECT ?c ?iso ?lcs ?len (COUNT(?i) AS ?n) WHERE {
+  ?i wdt:P10205 ?nid; wdt:P17 ?c.
+  OPTIONAL { ?c wdt:P297 ?iso }
+  OPTIONAL { ?c rdfs:label ?lcs FILTER(lang(?lcs)="cs") }
+  OPTIONAL { ?c rdfs:label ?len FILTER(lang(?len)="en") }
+} GROUP BY ?c ?iso ?lcs ?len`;
+const typesOf = (q) => `SELECT ?item ?nid ?len ?lcs ?val ?dia ?mass WHERE {
+  ?item wdt:P10205 ?nid; wdt:P17 wd:${q}.
   OPTIONAL { ?item rdfs:label ?len FILTER(lang(?len)="en") }
   OPTIONAL { ?item rdfs:label ?lcs FILTER(lang(?lcs)="cs") }
   OPTIONAL { ?item wdt:P3934 ?val }
@@ -74,36 +84,57 @@ const SPARQL = `SELECT ?item ?nid ?country ?len ?lcs ?val ?dia ?mass WHERE {
   OPTIONAL { ?item wdt:P2067 ?mass }
 }`;
 // Medals, tokens and "0 euro" souvenir notes carry a Numista ID too; they are not coins of the country.
-const NOT_A_COIN = /^(medal|token|0 euro|mint set token)\b|\beurop ceros\b/i;
+const NOT_A_COIN = /^(medal|token|0 euro|mint set token|jeton)\b|\beurop ceros\b/i;
 const MINOR = /hal[eé]ř|halier|cent/i;
 
+/** CZK, CSK, SKK and EUR as codes; elsewhere the unit as the label names it ("Mark", "Kopecks"). */
 function currencyOf(country, title) {
   if (/\beuro/i.test(title)) return 'EUR';
-  return { CZ: 'CZK', CS: 'CSK', SK: 'SKK' }[country];
+  const own = { CZ: 'CZK', CS: 'CSK', SK: 'SKK' }[country];
+  if (own) return own;
+  const m = title.match(/^[\d.,/\s½¼¾]+\s*([^\d(\[-][^(\[-]*?)\s*(?:[(\[-]|$)/);
+  return m ? m[1].trim().slice(0, 30) : null;
 }
 
-async function wikidataTypes() {
-  const body = await get('https://query.wikidata.org/sparql?query=' + encodeURIComponent(SPARQL), 'application/sparql-results+json');
-  const rows = JSON.parse(body).results.bindings;
-  const byItem = new Map();
+async function wikidataCountries(only) {
+  const rows = await sparql(COUNTRY_SPARQL);
+  const out = new Map();
   for (const r of rows) {
-    const q = r.item.value.split('/').pop();
-    if (byItem.has(q)) continue; // one row per item; duplicates come from several values of a property
-    const title = (r.len?.value || r.lcs?.value || '').replace(/\s*\[Num\d+\]\s*$/, '').trim();
-    if (!title || NOT_A_COIN.test(title)) continue;
-    const country = COUNTRIES[r.country.value.split('/').pop()];
-    let value = r.val ? Number(r.val.value) : null;
-    if (value != null && MINOR.test(title)) value = Math.round(value) / 100;
-    byItem.set(q, [
-      'wd:' + q,
-      Number(r.nid.value),
-      country,
-      title,
-      value,
-      currencyOf(country, title),
-      r.dia ? Number(r.dia.value) : null,
-      r.mass ? Number(r.mass.value) : null,
-    ]);
+    const q = r.c.value.split('/').pop();
+    if (out.has(q)) continue;
+    // Czechoslovakia keeps "CS" (ČSR, ČSSR, ČSFR); a historic state without an ISO code keeps its Q id.
+    const code = COUNTRIES[q] || r.iso?.value || q;
+    if (only && !only.includes(code)) continue;
+    out.set(q, { code, name: [r.lcs?.value || r.len?.value || code, r.len?.value || r.lcs?.value || code], n: Number(r.n.value) });
+  }
+  return out;
+}
+
+async function wikidataTypes(countries) {
+  const byItem = new Map();
+  let done = 0;
+  for (const [q, c] of countries) {
+    let rows;
+    for (let i = 0; ; i++) {
+      try {
+        rows = await sparql(typesOf(q));
+        break;
+      } catch (err) {
+        if (i >= 3) throw err;
+        await new Promise((ok) => setTimeout(ok, 15000 * (i + 1)));
+      }
+    }
+    for (const r of rows) {
+      const id = r.item.value.split('/').pop();
+      if (byItem.has(id)) continue; // one row per item; duplicates come from several values of a property
+      const title = (r.len?.value || r.lcs?.value || '').replace(/\s*\[Num\d+\]\s*$/, '').trim();
+      if (!title || NOT_A_COIN.test(title)) continue;
+      let value = r.val ? Number(r.val.value) : null;
+      if (value != null && MINOR.test(title)) value = Math.round(value) / 100;
+      byItem.set(id, ['wd:' + id, Number(r.nid.value), c.code, title, value, currencyOf(c.code, title), r.dia ? Number(r.dia.value) : null, r.mass ? Number(r.mass.value) : null]);
+    }
+    if (++done % 20 === 0) console.log('  countries', done, '/', countries.size, 'types', byItem.size);
+    await new Promise((ok) => setTimeout(ok, 1000));
   }
   return [...byItem.values()].sort((a, b) => a[2].localeCompare(b[2]) || (a[4] ?? 0) - (b[4] ?? 0) || a[3].localeCompare(b[3]));
 }
@@ -244,8 +275,10 @@ async function ecbSets() {
 }
 
 /* ---------------- Main ---------------- */
-const types = await wikidataTypes();
-console.log('Wikidata types', types.length, Object.entries(Object.groupBy(types, (t) => t[2])).map(([k, v]) => k + ' ' + v.length).join(', '));
+const only = arg('countries', '') ? arg('countries').split(',') : null;
+const countries = await wikidataCountries(only);
+const types = await wikidataTypes(countries);
+console.log('Wikidata types', types.length, 'in', countries.size, 'countries');
 const czSets = cnbSets('CZ', await cnbCoins('CZ'));
 const csSets = cnbSets('CS', await cnbCoins('CS'));
 const paired = pairNumista([...czSets, ...csSets], types);
@@ -254,13 +287,14 @@ const euro = await ecbSets();
 console.log('€2 years', euro.length, 'coins', euro.reduce((n, g) => n + g.coins.length, 0));
 
 const out = {
-  version: 1,
+  version: 2,
   created: new Date().toISOString().slice(0, 10),
   sources: {
-    types: 'Wikidata (CC0), items with Numista ID P10205, countries Q213 Q33946 Q214',
+    types: 'Wikidata (CC0), items with Numista ID P10205 and a country (P17)',
     cnb: Object.values(CNB_PAGES),
     ecb: ECB + 'index.en.html',
   },
+  countries: Object.fromEntries([...countries.values()].map((c) => [c.code, c.name])),
   types,
   sets: [...czSets, ...csSets, ...euro],
 };

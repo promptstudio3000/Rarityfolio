@@ -30,13 +30,18 @@ export const COUNTRY = {
   SM: ['San Marino', 'San Marino'], SI: ['Slovinsko', 'Slovenia'], ES: ['Španělsko', 'Spain'], VA: ['Vatikán', 'Vatican City'],
   EU: ['Eurozóna (společná emise)', 'Euro area (joint issue)'],
 };
+/** A country's name: Czech or English, from the list above, else from the catalogue (Wikidata labels). */
+export const countryName = (code, lang = 'cs') => {
+  const i = lang === 'en' ? 1 : 0;
+  return COUNTRY[code]?.[i] || catalogue().countries[code]?.[i] || code;
+};
 /** The unit shown with the face value (items.face_unit). */
 export const UNIT = { CZK: 'Kč', CSK: 'Kčs', SKK: 'Sk', EUR: '€' };
 
 let cat = null;
 export function catalogue() {
   if (cat) return cat;
-  if (!existsSync(FILE)) return (cat = { types: [], sets: [], byRef: new Map(), version: 0 });
+  if (!existsSync(FILE)) return (cat = { types: [], sets: [], byRef: new Map(), countries: {}, version: 0 });
   const raw = JSON.parse(gunzipSync(readFileSync(FILE)));
   const byRef = new Map();
   const coins = [];
@@ -65,7 +70,7 @@ export function catalogue() {
     }
     return { key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, refs };
   });
-  return (cat = { version: raw.version, created: raw.created, types: coins, sets, byRef });
+  return (cat = { version: raw.version, created: raw.created, countries: raw.countries || {}, types: coins, sets, byRef });
 }
 
 const fold = (s) =>
@@ -86,7 +91,7 @@ export function coinView(c, lang = 'cs') {
         ? (c.value != null ? valueText(c) + ' ' : '') + c.title + (c.year ? ' (' + c.year + ')' : '')
         : c.title,
     name: c.title,
-    country: COUNTRY[c.country]?.[i] || c.country,
+    country: countryName(c.country, lang),
     code: c.country,
     value: c.value,
     unit: UNIT[c.currency] || c.currency,
@@ -116,7 +121,7 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
   const out = [];
   for (const c of types) {
     if (cc && c.country !== cc) continue;
-    const hay = fold(c.title + ' ' + (COUNTRY[c.country] || []).join(' ') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + c.currency);
+    const hay = c.hay ??= fold(c.title + ' ' + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
     let ok = true;
     let score = 0;
     for (const w of words) {
@@ -125,8 +130,11 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
         if (c.year === n) score += 3;
         else if (c.value === n) score += 2;
         else if (hay.includes(w)) score += 1;
+        // Most types carry no year (Wikidata rarely has one): a year asks only of coins that have one.
+        else if (n >= 1000 && n <= 2100 && Number.isInteger(n) && c.year == null) score += 0;
         else ok = false;
-      } else if (hay.includes(w)) score += hay.split(/[^a-z0-9]+/).includes(w) ? 2 : 1;
+      } else if (c.currency && fold(c.currency).startsWith(w.slice(0, 4)) && w.length > 2) score += 4;
+      else if (hay.includes(w)) score += hay.split(/[^a-z0-9]+/).includes(w) ? 2 : 1;
       else ok = false;
       if (!ok) break;
     }
