@@ -50,11 +50,16 @@ Načítá se jen v aplikaci, před všemi ostatními skripty, takže kód v `pub
 - Obrázky karet, které se zobrazily, se uloží (max. 4000) a offline se vezmou z telefonu.
 - **Jen online:** Market, obchody, nabídky, eBay, PSA, skener a AI, push, import, hledání v celém katalogu.
   Ty se nikdy nevydávají ze staré kopie.
-- **Úpravy offline zatím nejdou.** Zápis bez připojení vrátí chybu `offline`, nic se neztratí ani nezdvojí.
-  Fronta úprav je další krok.
-- Přihlášení, odhlášení, registrace a obnova hesla uložená data smažou (jiný uživatel = čistý stav).
+- **Úpravy offline:** počet kusů (`holding`), kusy a jejich fotky (`v2/copy`, `v2/copy-remove`,
+  `v2/copy-photo`) a poznámka ke kartě (`note`) se bez připojení uloží do fronty v telefonu. Hned se
+  promítnou do uložené karty (počet kusů, poznámka) a do počtu kusů v seznamech, štítek ukazuje
+  „N změn čeká“. Po připojení se odešlou v pořadí, nový kus dostane od serveru skutečné ID (dočasné
+  záporné ID se v dalších změnách přepíše). Co server odmítne, se zahodí a ukáže se „Nepodařilo se uložit: …“.
+  Nic se neodešle dvakrát: po nejisté chybě (požadavek mohl dojít) se do fronty dá jen to, co jde
+  bezpečně zopakovat (`holding` má klíč, poznámka a fotka se přepisují). Ostatní zápisy offline vrátí 503 `offline`.
+- Přihlášení, odhlášení, registrace a obnova hesla uložená data i frontu smažou (jiný uživatel = čistý stav).
 - Kontrola v prohlížeči bez telefonu: `node ios/scripts/check-offline.cjs` (spustí server na dočasné
-  databázi, postaví `ios/www` proti němu a projde online → offline → online). Potom znovu `npm run ios:sync`,
+  databázi, postaví `ios/www` proti němu a projde online → offline se změnami → online a odeslání fronty). Potom znovu `npm run ios:sync`,
   protože kontrola nechá `ios/www` nastavené na localhost.
 
 ## Kamera
