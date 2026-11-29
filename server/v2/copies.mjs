@@ -1,7 +1,7 @@
 // P1 · physical copies with optional details (condition, language, purchase price, date,
 // origin, note, photo) on top of V1 holdings. holdings.qty remains the count of copies;
 // copies without a row here are "copies without details".
-import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity } from '../db.mjs';
+import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, gameVisible } from '../db.mjs';
 import { register } from './routes.mjs';
 import { traitIndex, speciesList, cardTraits } from './traits.mjs';
 
@@ -249,24 +249,26 @@ export function toCsv(rows) {
 }
 
 function summary(u) {
+  // Only the active game's copies (X-Collector-Game): the Kusy screen of Magic never lists a Pokémon copy.
+  const game = gameVisible('printing_id');
   const totals = one(
-    `SELECT coalesce(sum(qty),0) copies FROM holdings WHERE user_id=?`,
+    `SELECT coalesce(sum(qty),0) copies FROM holdings WHERE user_id=? AND ${game}`,
     u,
   );
   const described = one(
     `SELECT count(*) n,count(price_amount) priced,count(condition) conditioned,count(acquired) dated,
-            (SELECT count(*) FROM copy_photos WHERE copy_id IN (SELECT id FROM copies WHERE user_id=? AND removed IS NULL)) photos
-     FROM copies WHERE user_id=? AND removed IS NULL`,
+            (SELECT count(*) FROM copy_photos WHERE copy_id IN (SELECT id FROM copies WHERE user_id=? AND removed IS NULL AND ${game})) photos
+     FROM copies WHERE user_id=? AND removed IS NULL AND ${game}`,
     u,
     u,
   );
   const cost = all(
     `SELECT price_currency currency,sum(price_amount) amount,count(*) n FROM copies
-     WHERE user_id=? AND removed IS NULL AND price_amount IS NOT NULL GROUP BY price_currency ORDER BY price_currency`,
+     WHERE user_id=? AND removed IS NULL AND price_amount IS NOT NULL AND ${game} GROUP BY price_currency ORDER BY price_currency`,
     u,
   );
   const conditions = all(
-    `SELECT condition,count(*) n FROM copies WHERE user_id=? AND removed IS NULL AND condition IS NOT NULL GROUP BY condition`,
+    `SELECT condition,count(*) n FROM copies WHERE user_id=? AND removed IS NULL AND condition IS NOT NULL AND ${game} GROUP BY condition`,
     u,
   );
   const recent = all(
@@ -274,7 +276,7 @@ function summary(u) {
             p.variant,p.edition,c.id card_id,c.name,c.number,s.code set_code,
             (SELECT 1 FROM copy_photos WHERE copy_id=k.id) has_photo
      FROM copies k JOIN printings p ON p.id=k.printing_id JOIN cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id
-     WHERE k.user_id=? AND k.removed IS NULL ORDER BY k.updated DESC,k.id DESC LIMIT 60`,
+     WHERE k.user_id=? AND k.removed IS NULL AND ${gameVisible('k.printing_id')} ORDER BY k.updated DESC,k.id DESC LIMIT 60`,
     u,
   );
   return { copies: totals.copies, ...described, cost, conditions, recent };
