@@ -252,6 +252,7 @@ export async function itemView(q) {
       [t('Album', 'Album'), it.album ? anchor('c-items', { album: it.album_id }, e(it.album)) : ''],
       [t('Kde', 'Where'), e(it.location || '')],
     ]) +
+    (coin?.numista ? numistaBox(coin.numista) : '') +
     (it.note ? '<section class="c-dl"><h3>' + t('Poznámka', 'Note') + '</h3><p class="c-note">' + e(it.note) + '</p></section>' : '') +
     '<div class="form-actions c-detail-actions">' +
     (it.qty > 1 ? '<button type="button" class="btn btn-ghost" data-c-action="split" data-id="' + it.id + '">' + icon('layers', 18) + '<span>' + t('Rozdělit', 'Split') + '</span></button>' : '') +
@@ -511,6 +512,67 @@ document.addEventListener('click', (ev) => {
     form.elements.catalog_ref.value = '';
     un.closest('.c-coin-ref').textContent = '';
   }
+});
+
+/* ---------------- Numista details (server/numista.mjs), asked by N# only ---------------- */
+/** A placeholder the detail fills from the cache; an uncached type waits for a click (2 000 calls a month). */
+const numistaBox = (n) => '<section class="c-dl c-numista" data-c-numista="' + n + '"><h3>Numista</h3><p class="muted">' + t('Načítám…', 'Loading…') + '</p></section>';
+function numistaHtml(r, n) {
+  const ty = r.type;
+  if (!ty)
+    return '<h3>Numista</h3>' + (r.can
+      ? '<p class="muted">' + t('Podrobnosti (opis, materiál, roky ražby, mincovny) se načtou z Numisty na vyžádání.', 'Details (legend, composition, years, mints) load from Numista on request.') + '</p>' +
+        '<button type="button" class="btn btn-ghost sm" data-c-numista-load="' + n + '">' + icon('download', 16) + '<span>' + t('Načíst z Numisty', 'Load from Numista') + '</span></button>'
+      : '<p class="muted"><a href="https://en.numista.com/catalogue/pieces' + n + '.html" target="_blank" rel="noopener">N# ' + n + '</a></p>');
+  const yrs = ty.years[0] ? ty.years[0] + (ty.years[1] && ty.years[1] !== ty.years[0] ? '–' + ty.years[1] : '') : '';
+  const sideHtml = (label, sd) =>
+    sd && (sd.lettering || sd.description || sd.thumbnail)
+      ? '<div class="c-dl-row"><dt>' + e(label) + '</dt><dd>' +
+        (sd.thumbnail ? '<figure class="c-nm-pic"><img src="' + e(sd.thumbnail) + '" alt="" loading="lazy"><figcaption><small>© ' + e(sd.copyright || 'Numista') + (sd.license ? ', ' + e(sd.license) : '') + '</small></figcaption></figure>' : '') +
+        (sd.lettering ? '<span class="c-nm-legend">' + e(sd.lettering) + '</span>' : '') +
+        (sd.translation && sd.translation !== sd.lettering ? '<br><small class="muted">' + e(sd.translation) + '</small>' : '') +
+        (sd.description ? '<br><small class="muted">' + e(sd.description) + '</small>' : '') +
+        '</dd></div>'
+      : '';
+  const row = (k, v) => (v ? '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + e(String(v)) + '</dd></div>' : '');
+  return (
+    '<h3>Numista</h3><dl>' +
+    row(t('Typ', 'Type'), ty.title) +
+    row(t('Vydavatel', 'Issuer'), ty.issuer) +
+    row(t('Roky ražby', 'Years'), yrs) +
+    row(t('Panovník', 'Ruler'), ty.ruler.join(', ')) +
+    row(t('Materiál', 'Composition'), ty.composition) +
+    row(t('Hmotnost', 'Weight'), ty.weight != null ? ty.weight + ' g' : '') +
+    row(t('Průměr', 'Diameter'), ty.size != null ? ty.size + ' mm' : '') +
+    row(t('Tloušťka', 'Thickness'), ty.thickness != null ? ty.thickness + ' mm' : '') +
+    sideHtml(t('Líc', 'Obverse'), ty.obverse) +
+    sideHtml(t('Rub', 'Reverse'), ty.reverse) +
+    row(t('Hrana', 'Edge'), ty.edge?.lettering || ty.edge?.description) +
+    row(t('Mincovny', 'Mints'), ty.mints.join(', ')) +
+    row(t('Katalogy', 'References'), ty.references.join(', ')) +
+    '</dl><p class="muted"><small>' + t('Zdroj: ', 'Source: ') + '<a href="' + e(ty.url) + '" target="_blank" rel="noopener">Numista N# ' + ty.id + '</a></small></p>'
+  );
+}
+async function fillNumista(box, fetchNew = false) {
+  const n = box.dataset.cNumista;
+  try {
+    const r = await api('v2/coins/numista?n=' + n + (fetchNew ? '&fetch=1' : ''));
+    box.innerHTML = numistaHtml(r, n);
+  } catch (err) {
+    box.innerHTML = '<h3>Numista</h3><p class="form-error">' + e(err.message === 'numista_budget' ? t('Měsíční limit dotazů na Numistu je vyčerpaný. Zkus to příští měsíc.', 'This month\'s Numista quota is used up. Try next month.') : message(err)) + '</p>';
+  }
+}
+new MutationObserver(() => {
+  for (const box of document.querySelectorAll('[data-c-numista]:not([data-done])')) {
+    box.dataset.done = '1';
+    fillNumista(box);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-c-numista-load]');
+  if (!b) return;
+  b.disabled = true;
+  fillNumista(b.closest('[data-c-numista]'), true);
 });
 
 /* ---------------- Chybí mi (server/coins-sets.mjs) ---------------- */
