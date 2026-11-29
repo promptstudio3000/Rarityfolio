@@ -156,6 +156,22 @@ test('the daily refresh reads the Cardmarket guide, keeps linked products, skips
   assert.deepEqual(await mtg.refreshMtgPrices({ fetchImpl }), { skipped: 'current' });
 });
 
+test('Radar, wishlist and the Pokémon scanner stay inside the active game', async () => {
+  const { radar } = await import('../server/market.mjs');
+  const { wishlist } = await import('../server/wishlist.mjs');
+  const { identify } = await import('../server/scan.mjs');
+  const news = (game) => withLanguages(false, () => radar(u).news.map((s) => s.id), game);
+  assert.ok(news('pokemon').every((id) => !id.startsWith('mtg-')));
+  assert.ok(news('mtg').length && news('mtg').every((id) => id.startsWith('mtg-')));
+  const chase = withLanguages(false, () => radar(u).chase.map((c) => c.id), 'pokemon');
+  assert.ok(chase.every((id) => !id.startsWith('mtg-')), 'the 1 100 € Alpha Bolt is not a Pokémon chase card');
+  const wl = (game) => withLanguages(false, () => wishlist(u, { q: 'Bolt' }), game);
+  assert.equal(JSON.stringify(wl('pokemon')).includes('mtg-'), false);
+  assert.equal(JSON.stringify(wl('mtg')).includes('mtg-2x2-117'), true);
+  const found = identify('Lightning Bolt 161', {}, {});
+  assert.equal(JSON.stringify(found).includes('mtg-'), false, 'the Pokémon text reader never answers a Magic card');
+});
+
 test('the card detail API carries the Magic block, Pokémon cards none', async () => {
   const { cardDetail } = await import('../server/catalog.mjs');
   const c = withLanguages(false, () => cardDetail(u, 'mtg-2x2-117'), 'mtg');

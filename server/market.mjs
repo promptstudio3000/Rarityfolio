@@ -9,6 +9,7 @@ import {
   quantity,
   albumFor,
   changeQuantity,
+  gameVisible,
 } from './db.mjs';
 import { targetEstimates } from './pack-study.mjs';
 export function listings(user) {
@@ -213,13 +214,13 @@ export function radar(user) {
   }
   const chase =
     all(`WITH ranked AS (SELECT v.*,row_number() OVER(PARTITION BY printing_id,currency ORDER BY observed DESC,id DESC) r FROM prices v WHERE printing_id IS NOT NULL)
- , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 ORDER BY v.currency,v.amount DESC`);
+ , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 AND ${gameVisible('c.id')} ORDER BY v.currency,v.amount DESC`);
   return {
     watched,
     chase,
     releases: all('SELECT id,name,released,source FROM products ORDER BY released DESC LIMIT 12'),
     news: all(
-      "SELECT id,name,released,series FROM sets WHERE released<>'' ORDER BY released DESC LIMIT 8",
+      `SELECT id,name,released,series FROM sets WHERE released<>'' AND ${gameVisible('id')} ORDER BY released DESC LIMIT 8`,
     ),
   };
 }
