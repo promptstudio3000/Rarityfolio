@@ -802,16 +802,6 @@ a.v2-goal:hover {
 }
 
 /* P10 · Japanese cards and search across languages */
-.v2-jp-series > summary {
-  cursor: pointer;
-  list-style: none;
-}
-.v2-jp-series > summary::-webkit-details-marker {
-  display: none;
-}
-.v2-jp-series .row .bar {
-  margin-top: 6px;
-}
 .v2-jp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
