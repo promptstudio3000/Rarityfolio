@@ -291,6 +291,8 @@ const nearChip = (near) => (NEAR()[near] ? ' <span class="chip' + (near === 'cit
 /** Chips from the whole world down to the user's city; counts when known. */
 function scopeBar(tab, me, scope, counts = null, extra = {}, route = 'trade') {
   const levels = scopesOf(me);
+  // Without a place in the profile there is only "the whole world": nothing to choose from.
+  if (levels.length < 2) return '';
   const active = levels.includes(scope) ? scope : levels[levels.length - 1];
   return (
     '<nav class="v2-scopes" aria-label="' +

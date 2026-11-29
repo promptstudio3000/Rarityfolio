@@ -156,7 +156,8 @@ export async function itemsView(q, wanted = false) {
     pageHead({
       title: wanted ? t('Hledám', 'Wanted') : t('Předměty', 'Items'),
       sub: e(count(r.total)),
-      actions: addButton(wanted ? 'wanted' : 'owned'),
+      // On a phone the + in the tab bar adds to the collection, so only Wanted keeps its button.
+      actions: wanted ? addButton('wanted') : addButton('owned', 'btn btn-primary not-phone'),
     }) +
     filters +
     list +

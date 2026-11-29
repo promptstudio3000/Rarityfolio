@@ -610,7 +610,7 @@ export function route() {
 }
 // The active collection (collections.js): links carry ?sp=<key> while it is not Pokémon, and API
 // requests of a card game carry its X-Collector-Game header.
-export const spaceLink = { sp: '', headers: {} };
+export const spaceLink = { sp: '', headers: {}, icon: 'pokeball' };
 export function href(name, q = {}) {
   if (spaceLink.sp && q.sp === undefined) q = { ...q, sp: spaceLink.sp };
   const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '' && v != null));
@@ -683,7 +683,7 @@ export const toggle = (name, caption, checked, hint = '') =>
   '"' +
   (checked ? ' checked' : '') +
   '></label>';
-export const empty = (title, detail = '', cta = '', ic = 'pokeball') =>
+export const empty = (title, detail = '', cta = '', ic = spaceLink.icon) =>
   '<div class="empty"><div class="empty-art">' +
   icon(ic, 28) +
   '</div><strong>' +

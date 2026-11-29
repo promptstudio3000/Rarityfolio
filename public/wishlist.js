@@ -17,6 +17,7 @@ import {
   pager,
   photo,
   price,
+  plural,
 } from './ui.js';
 
 function deal(r) {
@@ -156,7 +157,7 @@ export async function wishView(q) {
   const picks = rows
     ? '<form class="panel" data-form="wish-approve">' +
       (tab === 'suggest'
-        ? '<label class="row" style="min-height:44px;cursor:pointer"><input type="checkbox" class="check" data-toggle="wish-page"><span class="row-main"><span class="row-title">' + t('Vybrat vše na stránce', 'Select this page') + '</span></span><span class="muted">' + f(d.total) + '</span></label>'
+        ? '<label class="row" style="min-height:44px;cursor:pointer"><input type="checkbox" class="check" data-toggle="wish-page"><span class="row-main"><span class="row-title">' + t('Vybrat vše na stránce', 'Select this page') + '</span></span><span class="muted">' + f(d.total) + ' ' + plural(d.total, ['návrh', 'návrhy', 'návrhů'], ['suggestion', 'suggestions']) + '</span></label>'
         : '') +
       '<div class="list">' +
       rows +
