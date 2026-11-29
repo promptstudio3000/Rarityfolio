@@ -9,6 +9,7 @@
 import { one, all, run, str, int, fail, transaction } from '../db.mjs';
 import { register } from './routes.mjs';
 import { deleteLot } from '../lots.mjs';
+import { hiddenDemo } from '../demo.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade'];
@@ -20,6 +21,8 @@ const MAX_BLOCKS = 1000;
 /** Users hidden from `viewer`: blocked by them, blocking them, and suspended users. */
 export function hiddenFor(viewer = 0) {
   const ids = new Set(all('SELECT user_id id FROM user_suspensions').map((r) => r.id));
+  // Demo accounts (server/demo.mjs) stay out of real collectors' Market.
+  for (const id of hiddenDemo(viewer)) ids.add(id);
   if (viewer) {
     for (const r of all('SELECT blocked id FROM user_blocks WHERE blocker=? UNION SELECT blocker FROM user_blocks WHERE blocked=?', viewer, viewer)) ids.add(r.id);
     ids.delete(viewer);
