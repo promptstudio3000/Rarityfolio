@@ -56,6 +56,10 @@ const TABLES = {
     owner: (p) => `coalesce((SELECT user_id FROM spaces WHERE id=${p}.space_id),journal_actor())`,
   },
   items: { key: ['id'] },
+  item_photos: {
+    key: ['id'],
+    owner: (p) => `coalesce((SELECT user_id FROM items WHERE id=${p}.item_id),journal_actor())`,
+  },
   item_tags: {
     key: ['item_id', 'tag'],
     owner: (p) => `coalesce((SELECT user_id FROM items WHERE id=${p}.item_id),journal_actor())`,
