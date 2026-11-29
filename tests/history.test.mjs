@@ -14,6 +14,10 @@ const fresh = buildHistory(model);
 const shippedRaw = readFileSync(new URL('../public/assets/history.json.gz', import.meta.url));
 const shipped = JSON.parse(gunzipSync(shippedRaw));
 const publicFile = (path) => existsSync(new URL('../public' + path, import.meta.url));
+// Card art (public/assets/card-fronts) is gitignored and shipped separately, so a fresh clone has
+// none: there only the path shape is checked, with the art present every file must exist.
+const fronts = publicFile('/assets/card-fronts');
+const cardImage = (path) => (fronts ? publicFile(path) : /^\/assets\/card-fronts\/[\w.-]+\/[\w.-]+\.webp$/.test(path));
 
 test('curated history data passes every check', () => {
   assert.deepEqual(report.errors, []);
@@ -54,7 +58,7 @@ test('milestones carry Czech and English text, a date, sources and real example 
     assert(m.sources?.length, m.id + ' sources');
     for (const e of m.examples || []) {
       assert(cards.has(e.id), m.id + ' example ' + e.id);
-      if (e.image) assert(publicFile(e.image), e.image);
+      if (e.image) assert(cardImage(e.image), e.image);
     }
   }
   assert(shipped.milestones.filter((m) => m.examples?.length).length >= 30, 'example cards for the catalogue eras');
