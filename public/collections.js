@@ -164,6 +164,8 @@ export function spaceSections() {
         tabs: [
           ['c-items', t('Předměty', 'Items')],
           ['c-wanted', t('Hledám', 'Wanted')],
+          // Coins: the catalogue's sets (ČNB commemoratives, €2) against the collection (server/coins-sets.mjs).
+          ...(active.kind === 'coins' ? [['c-missing', t('Chybí mi', 'Missing')]] : []),
           ['c-value', t('Hodnota', 'Value')],
           ['c-albums', t('Alba', 'Albums')],
           ['c-settings', t('Nastavení', 'Settings')],
@@ -213,7 +215,7 @@ export function restoreSpace() {
 /* ---------------- Screens of own collections (collections-views.js, loaded on demand) ---------------- */
 const OWN_ROUTES = {
   dashboard: 'homeView', 'c-items': 'itemsView', 'c-wanted': 'wantedView', 'c-item': 'itemView', 'c-edit': 'editView',
-  'c-value': 'valueView', 'c-albums': 'albumsView', 'c-settings': 'settingsView',
+  'c-value': 'valueView', 'c-albums': 'albumsView', 'c-settings': 'settingsView', 'c-missing': 'missingView',
 };
 /** Views app.js adds to its route table: "+ New collection" always, the rest in an own collection. */
 export function spaceViews(q) {
@@ -328,6 +330,7 @@ export function spaceHref(s) {
   const [name] = location.hash.slice(1).split('?');
   const keep = ['dashboard', 'collection', 'missing', 'v2-value', 'v2-copies', 'v2-binder', 'v2-import', 'scanner', 'grades', 'trade', 'wishlist', 'sets', 'cards'];
   const own = ['c-items', 'c-wanted', 'c-value', 'c-albums', 'c-settings'];
+  if (s.kind === 'coins') own.push('c-missing');
   const to = isOwn(s) ? (own.includes(name) && isOwn() ? name : 'dashboard') : keep.includes(name) && sameCaps(name, s) && !isOwn() ? name : 'dashboard';
   return '#' + to + (s.key === 'pokemon' ? '' : '?sp=' + encodeURIComponent(s.key));
 }

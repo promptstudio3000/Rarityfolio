@@ -68,3 +68,33 @@ test('a Coins collection has its kind and template; items keep a valid catalog_r
   assert.equal(presets.find((p) => p.key === 'coins').kind, 'coins');
   assert.ok(presets.filter((p) => p.key !== 'coins').every((p) => p.kind === 'custom'));
 });
+
+test('Chybí mi: sets count owned and wanted coins; Mám and Hledám create items from the catalogue', () => {
+  const sp = call('POST collections', ann, { name: 'Pamětní', preset: 'coins' }).id;
+  const before = call('GET coins/sets', ann, {}, { sp }).sets.find((s) => s.key === 'cnb-cz-200');
+  assert.equal(before.owned, 0);
+  assert.equal(before.from, 1993);
+  const want = call('POST coins/mark', ann, { space: sp, ref: 'cnb:200-1994-II', state: 'wanted' });
+  assert.equal(want.state, 'wanted');
+  assert.equal(want.catalog_ref, 'cnb:200-1994-II');
+  assert.equal(want.face_unit, 'Kč');
+  assert.ok(want.fields.mintage > 0);
+  assert.equal(call('POST coins/mark', ann, { space: sp, ref: 'cnb:200-1994-II', state: 'wanted' }).already, true);
+  const got = call('POST coins/mark', ann, { space: sp, ref: 'cnb:200-1994-II', state: 'owned' });
+  assert.equal(got.id, want.id, 'a wanted coin moves into the collection');
+  assert.equal(got.state, 'owned');
+  const euro = call('POST coins/mark', ann, { space: sp, ref: 'ecb:2024-LT-1' });
+  assert.equal(euro.title, '2 € Litva 2024');
+  assert.equal(euro.country, 'Litva');
+  // A coin picked as its Wikidata type counts for the paired ČNB coin too.
+  const holub = catalogue().byRef.get('cnb:200-2002-I') || [...catalogue().byRef.values()].find((c) => c.set === 'cnb-cz-200' && c.type);
+  call('POST items', ann, { space: sp, title: 'Typ', catalog_ref: holub.type });
+  const set = call('GET coins/set', ann, {}, { sp, key: 'cnb-cz-200' });
+  assert.ok(set.coins.find((c) => c.ref === holub.ref).owned >= 1);
+  assert.equal(set.coins.find((c) => c.ref === 'cnb:200-1994-II').owned, 1);
+  const after = call('GET coins/sets', ann, {}, { sp }).sets.find((s) => s.key === 'cnb-cz-200');
+  assert.ok(after.owned >= 2);
+  const other = call('POST collections', ann, { name: 'Odznaky', preset: 'pins' }).id;
+  assert.throws(() => call('GET coins/sets', ann, {}, { sp: other }), /not_a_coin_collection/);
+  assert.throws(() => call('POST coins/mark', ann, { space: sp, ref: 'cnb:x' }), /coin_not_found/);
+});

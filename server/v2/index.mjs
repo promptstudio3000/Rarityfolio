@@ -30,6 +30,7 @@ import './grade-ai.mjs';
 import './grade-batch.mjs';
 import './safety.mjs';
 import '../collections.mjs';
+import '../coins-sets.mjs';
 import '../collections-media.mjs';
 import { runPush } from './notify.mjs';
 
