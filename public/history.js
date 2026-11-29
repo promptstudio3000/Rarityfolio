@@ -220,7 +220,8 @@ function strip(d, sel, owned) {
       const days = Math.max(30, (ms(x.to || today) - ms(x.from)) / 864e5);
       const count = d.sets.filter((s) => s.era === x.id && s.kind !== 'announced').length;
       const name = tx(x.title) + ', ' + x.from.slice(0, 4) + '–' + (x.to ? x.to.slice(0, 4) : t('dnes', 'today')) + (count ? ', ' + f(count) + ' ' + plural(count, ['edice', 'edice', 'edic'], ['set', 'sets']) : '');
-      return action('history-era', '<span>' + SHORT[x.id] + '</span>', 'era-seg', 'data-era="' + x.id + '" style="flex:' + days.toFixed(0) + ' 1 0;--era-c:' + eraVar(x.id) + '" aria-label="' + e(name) + '" title="' + e(name) + '"');
+      // data-long: three or more letters need a wider segment before the label shows (app.css).
+      return action('history-era', '<span>' + SHORT[x.id] + '</span>', 'era-seg', 'data-era="' + x.id + '"' + (SHORT[x.id].length > 2 ? ' data-long' : '') + ' style="flex:' + days.toFixed(0) + ' 1 0;--era-c:' + eraVar(x.id) + '" aria-label="' + e(name) + '" title="' + e(name) + '"');
     })
     .join('');
   const ticks = d.sets
@@ -235,7 +236,21 @@ function strip(d, sel, owned) {
     .filter((m) => !sel.lanes || sel.lanes.has(m.lane))
     .map((m) => '<i data-lane="' + m.lane + '" style="left:' + pos(d, m.date) + '"></i>')
     .join('');
-  const axis = ['1996-10-20', '2000', '2005', '2010', '2015', '2020', '2025'].map((y) => '<span style="left:' + pos(d, y.length === 4 ? y + '-01-01' : y) + '">' + y.slice(0, 4) + '</span>').join('');
+  // "Today" sits on the axis under its dashed line, not over the set ticks; a year less than
+  // 2.5 years before it gives way on a phone (app.css .near-today).
+  const axis =
+    ['1996-10-20', '2000', '2005', '2010', '2015', '2020', '2025']
+      .map((y) => {
+        const day = y.length === 4 ? y + '-01-01' : y;
+        const near = ms(today) - ms(day) < 2.5 * 365 * 864e5;
+        return '<span' + (near ? ' class="near-today"' : '') + ' style="left:' + pos(d, day) + '">' + y.slice(0, 4) + '</span>';
+      })
+      .join('') +
+    '<span class="era-axis-today" style="left:' +
+    pos(d, today) +
+    '">' +
+    t('Dnes', 'Today') +
+    '</span>';
   return (
     '<div class="era-strip" data-strip role="group" aria-label="' +
     t('Éry Pokémon TCG', 'Pokémon TCG eras') +
@@ -247,9 +262,7 @@ function strip(d, sel, owned) {
     ticks +
     '<span class="era-today" style="left:' +
     pos(d, today) +
-    '"><b>' +
-    t('Dnes', 'Today') +
-    '</b></span></div><div class="era-axis" aria-hidden="true">' +
+    '"></span></div><div class="era-axis" aria-hidden="true">' +
     axis +
     '</div><span class="era-window" aria-hidden="true"></span></div>'
   );
