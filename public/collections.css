@@ -900,3 +900,16 @@ a.c-set:hover {
 .c-coin-read {
   margin: 0;
 }
+.c-nm-legend {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-sm);
+}
+.c-nm-pic {
+  margin: 0 0 var(--s-2);
+}
+.c-nm-pic img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  border-radius: 50%;
+}
