@@ -438,6 +438,86 @@ document.addEventListener('click', (ev) => {
   }
 });
 
+/* ---------------- Chybí mi (server/coins-sets.mjs) ---------------- */
+const SET_GROUPS = [
+  ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
+  ['CS', ['Československo (1953–1993)', 'Czechoslovakia (1953–1993)']],
+  ['EU', ['Pamětní 2 €', '€2 commemoratives']],
+];
+const progress = (owned, total) =>
+  '<span class="c-progress" role="img" aria-label="' + e(owned + ' / ' + total) + '"><span style="width:' + (total ? Math.round((owned / total) * 100) : 0) + '%"></span></span>';
+
+export async function missingView(q) {
+  if (activeSpace().kind !== 'coins') return empty(t('Jen ve sbírce mincí', 'Only in a coin collection'), '', '', 'coin');
+  if (q.set) return missingSet(q);
+  const r = await api('v2/coins/sets?sp=' + sp());
+  const tileOf = (x) =>
+    anchor('c-missing', { set: x.key },
+      '<span class="c-set-text"><b>' + e(t(...x.name)) + '</b><small>' + e((x.from === x.to ? x.from : x.from + '–' + x.to) + ' · ' + x.owned + ' / ' + x.total + (x.wanted ? ' · ' + t('hledám ', 'wanted ') + x.wanted : '')) + '</small></span>' +
+      progress(x.owned, x.total), 'c-set');
+  return (
+    pageHead({
+      title: t('Chybí mi', 'Missing'),
+      sub: e(t('Pamětní mince podle ČNB a ECB. Odškrtni, co máš, nebo přidej do Hledám.', 'Commemorative coins from ČNB and ECB. Tick what you have or add to Wanted.')),
+    }) +
+    SET_GROUPS.map(([cc, name]) => {
+      const sets = r.sets.filter((x) => x.country === cc);
+      if (!sets.length) return '';
+      // The €2 sets, newest year first; ČNB by nominal.
+      if (cc === 'EU') sets.reverse();
+      return '<h2 class="c-subhead">' + e(t(...name)) + '</h2><div class="c-sets">' + sets.map(tileOf).join('') + '</div>';
+    }).join('')
+  );
+}
+
+async function missingSet(q) {
+  const r = await api('v2/coins/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + t('cs', 'en'));
+  const only = q.only === 'missing';
+  const owned = r.coins.filter((c) => c.owned).length;
+  const rows = r.coins.filter((c) => !only || !c.owned);
+  const euro = r.set.country === 'EU';
+  const row = (c) =>
+    '<li class="c-miss' + (c.owned ? ' is-owned' : c.wanted ? ' is-wanted' : '') + '">' +
+    '<span class="c-miss-year">' + e(String(c.year)) + (c.order ? ' <small>' + e(c.order) + '</small>' : '') + '</span>' +
+    '<span class="c-miss-name"><b>' + e(euro ? c.country : c.name) + '</b><small>' +
+    e([euro ? c.name : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) + (c.proof ? ' + ' + f(c.proof) + ' proof' : '') : '', c.numista ? 'N# ' + c.numista : ''].filter(Boolean).join(' · ')) +
+    '</small></span><span class="c-miss-act">' +
+    (c.owned
+      ? anchor('c-item', { id: c.item }, icon('check', 16) + '<span>' + (c.owned > 1 ? c.owned + '× ' : '') + t('Mám', 'Have') + '</span>', 'btn btn-sm btn-ghost is-on')
+      : '<button type="button" class="btn btn-sm btn-primary" data-c-coin-mark="owned" data-ref="' + e(c.ref) + '">' + icon('plus', 16) + '<span>' + t('Mám', 'Have') + '</span></button>' +
+        (c.wanted
+          ? '<span class="chip">' + icon('heart', 14) + t('Hledám', 'Wanted') + '</span>'
+          : '<button type="button" class="btn btn-sm btn-ghost" data-c-coin-mark="wanted" data-ref="' + e(c.ref) + '">' + icon('heart', 16) + '<span>' + t('Hledám', 'Want') + '</span></button>')) +
+    '</span></li>';
+  return (
+    pageHead({
+      title: t(...r.set.name),
+      sub: e(owned + ' / ' + r.coins.length + ' · ' + t('zdroj ', 'source ') + (euro ? 'ECB' : 'ČNB')),
+      back: ['c-missing', {}, t('Chybí mi', 'Missing')],
+      actions: anchor('c-missing', { set: q.set, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen chybějící', 'Missing only')) + '</span>', 'btn btn-ghost'),
+    }) +
+    progress(owned, r.coins.length) +
+    (rows.length
+      ? '<ul class="panel c-miss-list">' + rows.map(row).join('') + '</ul>'
+      : empty(t('Máš je všechny', 'You have them all'), '', '', 'check')) +
+    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + (euro ? 'ECB' : 'ČNB') + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
+  );
+}
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-c-coin-mark]');
+  if (!b || b.disabled) return;
+  ev.preventDefault();
+  b.disabled = true;
+  try {
+    const it = await api('v2/coins/mark', { space: sp(), ref: b.dataset.ref, state: b.dataset.cCoinMark, lang: t('cs', 'en') });
+    if (it.id) offerUndo(b.dataset.cCoinMark === 'wanted' ? t('Přidáno do Hledám: ', 'Added to Wanted: ') + it.title : t('Přidáno: ', 'Added: ') + it.title, ctx);
+    refresh();
+  } catch (err) {
+    toast(message(err), { tone: 'error' });
+    b.disabled = false;
+  }
+});
+
 /* ---------------- Value ---------------- */
 export async function valueView(q) {
   const cur = CURRENCIES.includes(q.currency) ? q.currency : 'CZK';
