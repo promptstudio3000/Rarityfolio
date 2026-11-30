@@ -21,6 +21,7 @@ const {
   fetchGradedMarket,
   cachedGradedMarket,
   cachedGradedBatch,
+  searchEbayListings,
 } = await import('../server/ebay.mjs');
 const {
   ensureShopsSeeded,
@@ -147,6 +148,42 @@ test('eBay fetchGradedMarket handles disabled credentials gracefully, then fetch
     // Batch lookup converts cleanly to CZK.
     const batch = cachedGradedBatch([CARD.id], 'CZK', 'PSA');
     assert.ok(batch.get(CARD.id).grades['10'] > 5000);
+  } finally {
+    ebayTransport.fetch = origFetch;
+    saveEbayCreds({ clientId: '', clientSecret: '' });
+  }
+});
+
+test('live eBay listings for Market: official API only, site of the country, 6h cache, safe links', async () => {
+  assert.deepEqual(await searchEbayListings({ q: 'Charizard pokemon' }), { enabled: false, cached: false, items: [] });
+  saveEbayCreds({ clientId: 'RarityfolioTestClientId1234', clientSecret: 'RarityfolioTestSecret9876', env: 'production' });
+  const origFetch = ebayTransport.fetch;
+  const seen = [];
+  ebayTransport.fetch = async (url, init) => {
+    if (String(url).includes('/identity/')) return { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) };
+    seen.push({ url: String(url), market: init.headers['X-EBAY-C-MARKETPLACE-ID'] });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        itemSummaries: [
+          { title: 'Glurak ex 199/165 Deutsch', price: { value: '89.90', currency: 'EUR' }, buyingOptions: ['FIXED_PRICE'], itemLocation: { country: 'DE' }, itemWebUrl: 'https://www.ebay.de/itm/1', image: { imageUrl: 'https://i.ebayimg.com/1.jpg' } },
+          { title: 'Charizard proxy card', price: { value: '2', currency: 'EUR' }, itemWebUrl: 'https://www.ebay.de/itm/2' },
+          { title: 'Charizard', price: { value: '5', currency: 'EUR' }, itemWebUrl: 'javascript:alert(1)' },
+        ],
+      }),
+    };
+  };
+  try {
+    ebayResetCache();
+    const r = await searchEbayListings({ u: 1, marketplace: 'EBAY_DE', category: true, q: 'Charizard pokemon' });
+    assert.equal(r.enabled, true);
+    assert.equal(seen[0].market, 'EBAY_DE');
+    assert.match(seen[0].url, /category_ids=183454/);
+    assert.deepEqual(r.items.map((x) => [x.title, x.amount, x.currency, x.country]), [['Glurak ex 199/165 Deutsch', 89.9, 'EUR', 'DE']]);
+    const again = await searchEbayListings({ u: 1, marketplace: 'EBAY_DE', category: true, q: 'charizard POKEMON' });
+    assert.equal(again.cached, true);
+    assert.equal(seen.length, 1, 'the same search is not asked again');
   } finally {
     ebayTransport.fetch = origFetch;
     saveEbayCreds({ clientId: '', clientSecret: '' });
