@@ -942,6 +942,23 @@ export const migrations = [
       db.exec('ALTER TABLE space_fields ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
     },
   },
+  {
+    // Saving an item twice after a failed photo upload must not create a second item: the client
+    // sends one operation key per new item. user_plans holds Premium ahead of any payment channel.
+    v: 30,
+    name: 'item-op-keys-and-plans',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN client_op TEXT;
+        CREATE UNIQUE INDEX items_client_op ON items(user_id,client_op) WHERE client_op IS NOT NULL;
+        CREATE TABLE user_plans(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          plan TEXT NOT NULL,
+          until TEXT,
+          source TEXT,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );`);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

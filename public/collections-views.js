@@ -1330,15 +1330,16 @@ export async function settingsView() {
     '</div><form class="form-grid c-field-form" data-form="c-field">' +
     '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
     '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
-    '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé pole (např. sériové číslo): v detailu skryté, export bez soukromých polí ho vynechá', 'Private field (e.g. a serial number): hidden in the detail, left out of the export without private fields') + '</label>' +
+    '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé pole (např. sériové číslo): v detailu skryté, CSV k předání ho vynechá', 'Private field (e.g. a serial number): hidden in the detail, left out of the CSV to share') + '</label>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
-    (d.fields.some((x) => x.private) ? '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('CSV bez soukromých polí', 'CSV without private fields') + '</span></a>' : '') +
+    '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('CSV k předání', 'CSV to share') + '</span></a>' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export ZIP s fotkami', 'ZIP with photos') + '</span></a>' +
     '<button type="button" class="btn btn-ghost" data-c-action="space-hide">' + icon('eyeoff', 18) + '<span>' + t('Skrýt sbírku', 'Hide collection') + '</span></button>' +
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
     '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání odstraní sbírku i předměty; před ním si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it with its items; download the export first.')) + '</p>' +
+    '<p class="fineprint">' + e(t('CSV k předání neobsahuje cenu a datum pořízení, odkud kus je, umístění, poznámku ani soukromá pole.', 'The CSV to share leaves out the purchase price and date, where an item came from, its location, notes and private fields.')) + '</p>' +
     (storage ? '<p class="fineprint">' + e(t('Fotky všech sbírek zabírají ', 'Photos of all collections take ') + mb(storage.used) + ' ' + t('z', 'of') + ' ' + mb(storage.quota) + '.') + '</p>' : '') +
     '</section>'
   );
@@ -1400,6 +1401,7 @@ function kindTile(preset, mark, title, sub, palette) {
 }
 
 /* ---------------- Forms and actions ---------------- */
+const newOp = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 async function save(form) {
   const k = form.dataset.form;
   const b = Object.fromEntries(new FormData(form));
@@ -1413,16 +1415,23 @@ async function save(form) {
     delete b.next;
     const picked = [...form.querySelectorAll('[data-c-photo]')].filter((x) => x.files?.length);
     for (const [key, v] of Object.entries(b)) if (v instanceof File) delete b[key];
-    if (!b.id) b.space = sp();
+    if (!b.id) {
+      b.space = sp();
+      // One operation key per new item: saving again after a failed photo upload returns the
+      // same item, and only the photos not yet sent go up (server/collections.mjs saveItem).
+      b.op = form._op ||= newOp();
+    }
     // Empty number fields mean "not filled"; the server keeps types strict.
     const it = await api('v2/items', b);
     if (picked.length) {
       const out = form.querySelector('.form-error');
       const { uploadAll } = await import('./collections-photos.js');
+      form._sent ||= new WeakSet();
       // Obverse before reverse, so the obverse is the cover.
-      for (const x of picked) await uploadAll(it.id, x.files, () => out && (out.textContent = t('Nahrávám fotky…', 'Uploading photos…')), x.dataset.role || 'front');
+      for (const x of picked) await uploadAll(it.id, x.files, () => out && (out.textContent = t('Nahrávám fotky…', 'Uploading photos…')), x.dataset.role || 'front', form._sent);
       if (out) out.textContent = '';
     }
+    form._op = form._sent = null;
     offerUndo(b.id ? t('Uloženo', 'Saved') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     if (next === 'again') {
       form.reset();

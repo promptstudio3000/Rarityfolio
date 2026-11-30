@@ -421,6 +421,13 @@ export function ownItem(u, iid) {
 
 /** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
 export function saveItem(u, b) {
+  // A new item may carry the client's operation key: saving again (after a failed photo upload, a
+  // lost answer or a reload) returns the item made the first time instead of a second one.
+  const op = !b.id && b.op != null && b.op !== '' ? (/^[A-Za-z0-9_-]{8,64}$/.test(String(b.op)) ? String(b.op) : fail('invalid_op')) : null;
+  if (op) {
+    const done = one('SELECT id,removed FROM items WHERE user_id=? AND client_op=?', u, op);
+    if (done && !done.removed) return itemView(u, done.id);
+  }
   const before = b.id ? ownItem(u, b.id) : null;
   const s = ownSpace(u, before ? before.space_id : b.space);
   if (!before && one('SELECT count(*) n FROM items WHERE user_id=? AND removed IS NULL', u).n >= MAX_ITEMS)
@@ -476,9 +483,10 @@ export function saveItem(u, b) {
     } else {
       iid = Number(
         run(
-          `INSERT INTO items(user_id,space_id,${cols.join(',')},fields) VALUES(?,?,${cols.map(() => '?').join(',')},?)`,
+          `INSERT INTO items(user_id,space_id,client_op,${cols.join(',')},fields) VALUES(?,?,?,${cols.map(() => '?').join(',')},?)`,
           u,
           s.id,
+          op && !one('SELECT 1 FROM items WHERE user_id=? AND client_op=?', u, op) ? op : null,
           ...cols.map((c) => row[c]),
           fields,
         ).lastInsertRowid,
@@ -761,15 +769,22 @@ const csvCell = (v) => {
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
-/** The collection as CSV; `withPrivate: false` leaves out private fields (a list to hand to someone). */
+/** Fixed columns only the owner gets: what was paid, when and where from, where it is kept, notes. */
+export const OWNER_ONLY = ['cena pořízení', 'měna pořízení', 'pořízeno', 'odkud', 'umístění', 'poznámka'];
+/**
+ * The collection as CSV. `withPrivate: false` is the list to hand to someone (a buyer, an
+ * insurer): it leaves out private fields and the owner-only fixed columns (OWNER_ONLY).
+ */
 export function exportCsv(u, sp, { withPrivate = true } = {}) {
   const s = ownSpace(u, sp);
   const fields = fieldsOf(s.id, true).filter((x) => withPrivate || !x.private);
-  const head = [
+  const fixed = [
     'id', 'stav', 'název', 'počet', 'rok od', 'rok do', 'země', 'kondice', 'nominál', 'jednotka', 'odhad', 'měna odhadu',
     'zdroj odhadu', 'datum odhadu', 'cena pořízení', 'měna pořízení', 'pořízeno', 'odkud', 'album', 'umístění', 'štítky',
-    'určení', 'poznámka', ...fields.map((f) => f.label + (f.unit ? ' (' + f.unit + ')' : '')),
+    'určení', 'poznámka',
   ];
+  const keep = fixed.map((c) => withPrivate || !OWNER_ONLY.includes(c));
+  const head = [...fixed.filter((_, i) => keep[i]), ...fields.map((f) => f.label + (f.unit ? ' (' + f.unit + ')' : ''))];
   const rows = all(
     `SELECT i.*,a.name album_name,(SELECT group_concat(tag,', ') FROM item_tags t WHERE t.item_id=i.id) tag_list
      FROM items i LEFT JOIN space_albums a ON a.id=i.album_id
@@ -785,8 +800,9 @@ export function exportCsv(u, sp, { withPrivate = true } = {}) {
         r.id, r.state === 'wanted' ? 'hledám' : 'vlastním', r.title, r.qty, r.year_from, r.year_to, r.country, r.condition,
         r.face_value, r.face_unit, r.est_amount, r.est_currency, r.est_source, r.est_date, r.paid_amount, r.paid_currency,
         r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note,
-        ...fields.map((x) => (x.type === 'dimensions' ? dimensionsText(f[x.key]) : f[x.key])),
       ]
+        .filter((_, i) => keep[i])
+        .concat(fields.map((x) => (x.type === 'dimensions' ? dimensionsText(f[x.key]) : f[x.key])))
         .map(csvCell)
         .join(','),
     );
