@@ -1,6 +1,6 @@
 // P5 · notifications on the phone: Web Push subscriptions per device, topics, and an outgoing
 // queue built from what V1 already records (wish_alerts) plus calendar reminders.
-// wishlist.mjs stays unchanged; push_log guarantees each message goes out once.
+// wishlist.mjs stays unchanged; push_log guarantees each message reaches each device once.
 import { one, all, run, str, fail } from '../db.mjs';
 import { register } from './routes.mjs';
 import { deliver, generateVapid, pushEndpoint, subscriptionKeys } from './webpush.mjs';
@@ -91,18 +91,27 @@ function status(u) {
 }
 
 /* ---------- Sending ---------- */
+/** One device: 'ok', 'gone' (subscription removed), 'retry' (temporary: network, 408, 429, 5xx) or 'failed'. */
 async function sendTo(s, payload, send, now) {
   try {
     const r = await send(s, payload, vapid(), { topic: payload.tag, now: +now });
-    if (r.ok) run('UPDATE push_subscriptions SET last_ok=CURRENT_TIMESTAMP,failures=0 WHERE id=?', s.id);
-    else if (r.gone) run('DELETE FROM push_subscriptions WHERE id=?', s.id);
-    else run('UPDATE push_subscriptions SET failures=failures+1 WHERE id=?', s.id);
-    return r.ok;
+    if (r.ok) {
+      run('UPDATE push_subscriptions SET last_ok=CURRENT_TIMESTAMP,failures=0 WHERE id=?', s.id);
+      return 'ok';
+    }
+    if (r.gone) {
+      run('DELETE FROM push_subscriptions WHERE id=?', s.id);
+      return 'gone';
+    }
+    run('UPDATE push_subscriptions SET failures=failures+1 WHERE id=?', s.id);
+    return !r.status || r.status === 408 || r.status === 429 || r.status >= 500 ? 'retry' : 'failed';
   } catch {
     run('UPDATE push_subscriptions SET failures=failures+1 WHERE id=?', s.id);
-    return false;
+    return 'retry';
   }
 }
+/** A device that keeps failing stops holding a message back after this many failures in a row. */
+const MAX_RETRIES = 5;
 
 const money = (amount, currency, lang) => {
   try {
@@ -232,21 +241,45 @@ export async function runPush({ now = new Date(), send = transport.send } = {}) 
     for (const m of [...wishQueue(byUser, now), ...releaseQueue(byUser, now)]) {
       const targets = (byUser.get(m.user) || []).filter((s) => topicsOf(s).includes(m.topic));
       if (!targets.length) continue;
-      // Claim before sending, so a restart or a parallel run never repeats a message.
-      let claimed = 0;
-      for (const [ref, stamp] of m.log)
-        claimed += Number(run('INSERT OR IGNORE INTO push_log(user_id,kind,ref,stamp) VALUES(?,?,?,?)', m.user, m.kind, ref, stamp).changes);
-      if (!claimed) continue;
-      stats.messages++;
-      let delivered = 0;
+      // Each device claims the message before sending, so a restart or a parallel run never repeats
+      // it on that device. A temporary failure gives the claim back, and the next pass tries that
+      // device again while devices that got it are skipped. The user's own row (kind without '@')
+      // closes the message once no device is left waiting.
+      const done = (ref, stamp) => one('SELECT 1 FROM push_log WHERE user_id=? AND kind=? AND ref=? AND stamp=?', m.user, m.kind, ref, stamp);
+      if (m.log.every(([ref, stamp]) => done(ref, stamp))) continue;
+      const device = (s) => m.kind + '@' + s.id;
+      const claim = (s) => {
+        let n = 0;
+        for (const [ref, stamp] of m.log) n += Number(run('INSERT OR IGNORE INTO push_log(user_id,kind,ref,stamp) VALUES(?,?,?,?)', m.user, device(s), ref, stamp).changes);
+        return n > 0;
+      };
+      const release = (s) => {
+        for (const [ref, stamp] of m.log) run('DELETE FROM push_log WHERE user_id=? AND kind=? AND ref=? AND stamp=?', m.user, device(s), ref, stamp);
+      };
+      let tried = false,
+        waiting = 0;
       for (const s of targets) {
-        if (!one('SELECT 1 FROM push_subscriptions WHERE id=?', s.id)) continue;
-        if (await sendTo(s, m.payload(s.lang), send, now)) delivered++;
-        else stats.failed++;
+        if (!one('SELECT 1 FROM push_subscriptions WHERE id=?', s.id) || !claim(s)) continue;
+        if (!tried) stats.messages++;
+        tried = true;
+        const res = await sendTo(s, m.payload(s.lang), send, now);
+        if (res === 'ok') {
+          stats.sent++;
+          for (const [ref, stamp] of m.log)
+            run('UPDATE push_log SET delivered=1 WHERE user_id=? AND kind=? AND ref=? AND stamp=?', m.user, device(s), ref, stamp);
+          continue;
+        }
+        stats.failed++;
+        if (res === 'retry' && (one('SELECT failures FROM push_subscriptions WHERE id=?', s.id)?.failures || 0) < MAX_RETRIES) {
+          release(s);
+          waiting++;
+        }
       }
-      stats.sent += delivered;
-      for (const [ref, stamp] of m.log)
-        run('UPDATE push_log SET delivered=? WHERE user_id=? AND kind=? AND ref=? AND stamp=?', delivered, m.user, m.kind, ref, stamp);
+      if (waiting) continue;
+      for (const [ref, stamp] of m.log) {
+        const delivered = one("SELECT count(*) n FROM push_log WHERE user_id=? AND kind LIKE ? AND delivered=1 AND ref=? AND stamp=?", m.user, m.kind + '@%', ref, stamp).n;
+        run('INSERT OR IGNORE INTO push_log(user_id,kind,ref,stamp,delivered) VALUES(?,?,?,?,?)', m.user, m.kind, ref, stamp, delivered);
+      }
     }
     run("DELETE FROM push_log WHERE sent<datetime('now','-120 days')");
     return stats;

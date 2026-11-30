@@ -11,7 +11,7 @@ import { register } from './routes.mjs';
 import { deleteLot } from '../lots.mjs';
 import { hiddenDemo } from '../demo.mjs';
 import { showcaseTarget, removeShowcase } from '../showcase.mjs';
-import { messageTarget, removeMessage } from '../messages.mjs';
+import { messageTarget, removeMessage, closeMessageThread } from '../messages.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post', 'showcase', 'message'];
@@ -151,8 +151,13 @@ export function report(u, b) {
           .lastInsertRowid,
       );
     }
-    const blocked = b.block ? blockUser(u, { user: t.subject }).blocked : blockedBy(u, t.subject);
-    return { id, duplicate: !!open, blocked };
+    // A guest who wrote through a showcase has no account to block: the reporter can close that
+    // conversation instead. Either step happens only after the report itself is saved.
+    const member = !!one('SELECT 1 FROM users WHERE id=? AND password IS NOT NULL', t.subject);
+    const blocked = b.block && member ? blockUser(u, { user: t.subject }).blocked : blockedBy(u, t.subject);
+    let closed = false;
+    if (b.close && kind === 'message') closed = closeMessageThread(u, t.ref);
+    return { id, duplicate: !!open, blocked, closed };
   });
 }
 

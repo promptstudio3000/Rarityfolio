@@ -164,3 +164,29 @@ test('G5: the submission plan gives raw prices, services and odds per company', 
   assert.equal(ra.centeringOnly, true);
   assert.deepEqual(call('GET grade-plan', other, { reports: String(a.id) }).rows, []);
 });
+
+test('another card drops the old printing and copy; without a printing the cheapest latest price counts (N06)', () => {
+  importRows('fixture', [
+    { kind: 'card', id: 'sv3pt5-6', set_id: 'sv3pt5', number: '6', name: 'Charizard', source: src },
+    { kind: 'printing', id: 'sv3pt5-6:X', card_id: 'sv3pt5-6', variant: 'Holo', source: src },
+    { kind: 'printing', id: 'sv3pt5-6:Y', card_id: 'sv3pt5-6', variant: 'Normal', source: src },
+  ]);
+  const price = (printing, amount, observed) =>
+    run("INSERT INTO prices(printing_id,source,currency,amount,observed) VALUES(?,?,'EUR',?,?)", printing, src, amount, observed);
+  price('sv3pt5-6:X', 1, '2026-01-01');
+  price('sv3pt5-6:X', 100, '2026-11-01');
+  price('sv3pt5-6:Y', 10, '2026-11-01');
+  const r = call('POST grade-report', u, {}, { copy, front: side() });
+  assert.equal(r.printing.id, 'sv3pt5-199:H');
+  const moved = call('POST grade-report', u, {}, { id: r.id, card: 'sv3pt5-6' });
+  assert.equal(moved.card.id, 'sv3pt5-6');
+  assert.equal(moved.printing, null, 'no printing picked for the new card yet');
+  assert.equal(moved.copy, null);
+  const again = call('GET grade-report', u, { id: r.id });
+  assert.equal(again.card.id, 'sv3pt5-6', 'after a reload it is still the new card');
+  const row = (list) => list.reports.find((x) => x.id === r.id);
+  assert.equal(row(call('GET grade-reports', u, { currency: 'EUR' })).raw, 10, 'cheapest latest price, not an old or the highest one');
+  assert.equal(call('GET grade-plan', u, { reports: String(r.id), currency: 'EUR' }).rows[0].raw, 10);
+  call('POST grade-report', u, {}, { id: r.id, printing: 'sv3pt5-6:X' });
+  assert.equal(row(call('GET grade-reports', u, { currency: 'EUR' })).raw, 100, 'a picked printing keeps its own price');
+});

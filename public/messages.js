@@ -44,9 +44,13 @@ export async function messageView(q) {
   } catch {
     return empty(t('Konverzace není dostupná', 'This conversation is not available'), '', anchor('messages', {}, t('Zprávy', 'Messages'), 'btn btn-primary'), 'chat');
   }
+  // The owner sees a member visitor's handle; a guest has no account, so the form offers to close
+  // the conversation instead of a block. A visitor sees only the showcase, never the owner's handle.
+  const reportWho =
+    r.role === 'owner' ? (r.with.member ? ' data-handle="' + e(String(r.with.label).replace(/^@/, '')) + '"' : ' data-guest="1"') : '';
   const report = (m) =>
     state.user?.member && !m.mine && !m.removed
-      ? action('safety-report-open', icon('info', 14), 'icon-btn sm ghost', 'data-kind="message" data-ref="' + m.id + '" aria-label="' + e(t('Nahlásit zprávu', 'Report message')) + '"')
+      ? action('safety-report-open', icon('info', 14), 'icon-btn sm ghost', 'data-kind="message" data-ref="' + m.id + '"' + reportWho + ' aria-label="' + e(t('Nahlásit zprávu', 'Report message')) + '"')
       : '';
   const bubble = (m) =>
     '<div class="msg' + (m.mine ? ' is-mine' : '') + '"><div class="msg-bubble">' +
@@ -85,6 +89,8 @@ export async function messageNewView(q) {
   );
 }
 
+// The report button opens the shared safety form, also when Messages is the first screen loaded.
+export { safetyActions, safetyForms } from './v2-safety.js';
 export const messagesForms = {
   'msg-start': async (b, form) => {
     try {

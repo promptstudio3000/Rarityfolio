@@ -138,9 +138,17 @@ function save(u, b) {
     printing = c.printing_id;
   } else if (b.printing) {
     const p = one('SELECT id FROM printings WHERE id=?', str(b.printing, 200)) || fail('printing_not_found', 404);
+    // A copy of another printing no longer describes this report.
+    if (copy != null && one('SELECT printing_id FROM copies WHERE id=?', copy)?.printing_id !== p.id) copy = null;
     printing = p.id;
   } else if (b.card) {
-    card = (one('SELECT id FROM cards WHERE id=?', str(b.card, 200)) || fail('card_not_found', 404)).id;
+    const next = (one('SELECT id FROM cards WHERE id=?', str(b.card, 200)) || fail('card_not_found', 404)).id;
+    // Another card: the old printing and copy belong to the old one, so the report waits for a new choice.
+    if (next !== card) {
+      printing = null;
+      copy = null;
+    }
+    card = next;
   }
   if (printing) card = one('SELECT card_id FROM printings WHERE id=?', printing).card_id;
   const photos = {};
@@ -218,6 +226,7 @@ function list(u, q) {
         // Card detail (public/v2-grade-card.js): odds for the slab value and the proof video.
         odds: v.score?.companies?.psa ? { p10: v.score.companies.psa.p10, p9: v.score.companies.psa.p9, p8: v.score.companies.psa.p8, pLow: v.score.companies.psa.pLow, grade: v.score.companies.psa.likely?.grade ?? null } : null,
         raw: q.currency ? rawPrice(v.printing?.id || cheapestPrinting(v.card?.id), q.currency === 'EUR' ? 'EUR' : 'CZK') : undefined,
+        rawCheapest: q.currency && !v.printing ? true : undefined,
         video: v.video,
         updated: v.updated,
       };
@@ -234,9 +243,20 @@ function money(amount, currency, to) {
   return convert(amount, currency, to);
 }
 const round2 = (n) => (n == null ? null : Math.round(n * 100) / 100);
-/** A card measured without its printing is valued like its cheapest priced printing. */
-const cheapestPrinting = (card) =>
-  card ? one("SELECT p.id FROM printings p JOIN prices pr ON pr.printing_id=p.id WHERE p.card_id=? AND pr.currency IN ('USD','EUR') ORDER BY pr.amount LIMIT 1", card)?.id || null : null;
+/**
+ * A card measured without its printing is valued like its cheapest printing: each printing's latest
+ * price (the same one rawPrice shows), compared after conversion to one currency.
+ */
+function cheapestPrinting(card) {
+  if (!card) return null;
+  let best = null,
+    low = Infinity;
+  for (const { id } of all('SELECT id FROM printings WHERE card_id=?', card)) {
+    const v = rawPrice(id, 'EUR');
+    if (v != null && v < low) (low = v), (best = id);
+  }
+  return best;
+}
 /** Latest market price of a printing (TCGplayer USD first, then Cardmarket EUR). */
 function rawPrice(printing, currency) {
   if (!printing) return null;
@@ -277,7 +297,7 @@ function plan(u, q) {
       );
     const odds = {};
     for (const [k, c] of Object.entries(score.companies || {})) odds[k] = { p10: c.p10, p9: c.p9, likely: c.likely?.label, potential: potential({ p10: c.p10, p9: c.p9, likely: c.likely?.grade }) };
-    rows.push({ id: v.id, card: v.card, printing: v.printing, copy: v.copy, score: v.score?.score ?? null, centeringOnly: !v.score, own: v.grades?.own?.label || null, raw: rawPrice(v.printing?.id, currency), odds });
+    rows.push({ id: v.id, card: v.card, printing: v.printing, copy: v.copy, score: v.score?.score ?? null, centeringOnly: !v.score, own: v.grades?.own?.label || null, raw: rawPrice(v.printing?.id || cheapestPrinting(v.card?.id), currency), rawCheapest: !v.printing, odds });
   }
   return { currency, checked: list.checked, services, rows };
 }

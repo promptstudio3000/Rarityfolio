@@ -147,6 +147,13 @@ export function messageTarget(u, ref) {
   if (!m || m.sender === u) fail('not_found', 404);
   return { subject: m.sender, ref: String(m.id), snapshot: { handle: isMember(m.sender) ? handleOf(m.sender) : m.label, note: m.body.slice(0, 1000) } };
 }
+/** Report with "close the conversation": the thread of a message the reporter received stops taking messages. */
+export function closeMessageThread(u, ref) {
+  const t = one('SELECT t.id FROM dm_messages m JOIN dm_threads t ON t.id=m.thread_id WHERE m.id=? AND (t.owner=? OR t.visitor=?)', Number(ref), u, u);
+  if (!t) return false;
+  run('UPDATE dm_threads SET closed=CURRENT_TIMESTAMP, closed_by=? WHERE id=? AND closed IS NULL', u, t.id);
+  return true;
+}
 /** Moderation "Remove content": the text disappears for both sides. */
 export const removeMessage = (ref) => run("UPDATE dm_messages SET hidden='moderator' WHERE id=? AND hidden IS NULL", Number(ref)).changes > 0;
 

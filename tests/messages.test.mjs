@@ -79,6 +79,23 @@ test('a reported message is removed for both sides by a moderator', () => {
   assert.equal(m.removed, true);
 });
 
+test('a guest’s message can be reported with a block ticked; the report stays and the conversation can close (K01)', () => {
+  const sp = call('POST collections', ann, { name: 'K01' }).id;
+  call('POST items', ann, { space: sp, title: 'x' });
+  const tok = call('POST collection/showcase', ann, { sp }).token;
+  const g = Number(run("INSERT INTO users(handle,password,visible) VALUES('guest-k01',NULL,0)").lastInsertRowid);
+  const th = call('POST messages/start', g, { showcase: tok, body: 'Spam spam' }).thread;
+  const msg = call('GET messages/thread', ann, {}, { id: th }).messages[0].id;
+  const rep = call('POST report', ann, { kind: 'message', ref: String(msg), reason: 'spam', block: true, close: true });
+  assert.equal(rep.blocked, false, 'a guest has no account to block');
+  assert.equal(rep.closed, true);
+  assert.equal(one('SELECT count(*) n FROM ugc_reports WHERE id=?', rep.id).n, 1, 'the report is kept');
+  assert.throws(() => call('POST messages/send', g, { thread: th, body: 'další' }), /conversation_closed/);
+  const q = call('GET moderation', mod).reports.find((r) => r.id === rep.id);
+  assert.equal(q.snapshot.note, 'Spam spam');
+  assert.match(q.snapshot.handle, /^external-/, 'the moderator sees the guest label, not more');
+});
+
 test('deleting an account removes its conversations', async () => {
   const { purgeUser } = await import('../server/account.mjs');
   purgeUser(ben);
