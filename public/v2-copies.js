@@ -215,7 +215,7 @@ function copyForm({ h, c = {}, add = false }) {
     field(t('Jazyk kusu', 'Copy language'), select('lang', LANGS(c.lang), c.lang, t('Podle tisku', 'As printed'))) +
     '</div><div class="v2-pair">' +
     field(t('Nákupní cena', 'Purchase price'), input('price', 'text', 'inputmode="decimal" autocomplete="off" placeholder="0" value="' + e(c.price_amount ?? '') + '"')) +
-    field(t('Měna', 'Currency'), select('currency', [['CZK', 'CZK'], ['EUR', 'EUR'], ['USD', 'USD']], c.price_currency || (state.lang === 'en' ? 'USD' : 'CZK'))) +
+    field(t('Měna', 'Currency'), select('currency', [['CZK', 'CZK'], ['EUR', 'EUR'], ['USD', 'USD']], c.price_currency || (state.lang === 'cs' ? 'CZK' : 'USD'))) +
     '</div><div class="v2-pair">' +
     field(t('Datum pořízení', 'Acquired on'), input('acquired', 'date', 'max="' + today + '" value="' + e(c.acquired || '') + '"')) +
     field(t('Původ', 'Origin'), select('origin', ORIGINS(), c.origin, t('Neuvedeno', 'Not set'))) +

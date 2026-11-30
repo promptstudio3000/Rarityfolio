@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Rarityfolio nutzt die Kamera, um deine Karten zu scannen und für die Zustandsbewertung zu fotografieren.";
+"NSPhotoLibraryUsageDescription" = "Mit Rarityfolio kannst du Fotos deiner Karten aus deiner Mediathek auswählen, um sie zu scannen oder anzuhängen.";
+"NSPhotoLibraryAddUsageDescription" = "Rarityfolio kann Kartenfotos und Exporte in deiner Mediathek speichern.";

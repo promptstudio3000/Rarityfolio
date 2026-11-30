@@ -1,13 +1,13 @@
 // P6 · grading: PSA certificate lookup that fills the certificate form, a calculator for whether
 // grading pays off, and the list of saved certificates.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, toast, money, photo, date } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, toast, money, photo, date, tr } from './ui.js';
 import { gradingCalc, serviceWarnings } from './v2-grading-math.js';
 import { centeringPanel } from './v2-grade-centering.js';
 
 let info = null; // last /v2/grading answer, for live recalculation
 const m = (n) => (n == null || !Number.isFinite(n) ? '—' : money(n, info?.currency || 'CZK', 1000));
 const pctText = (x) => Math.round(x * 100) + ' %';
-const note = (n) => (!n ? '' : typeof n === 'string' ? n : n[state.lang] || n.cs || '');
+const note = (n) => (!n ? '' : typeof n === 'string' ? n : (state.lang === 'cs' ? n.cs : tr(n.en) || n.cs) || '');
 const go = (name, q) => {
   const h = href(name, q);
   if (location.hash !== h) location.hash = h;
@@ -486,7 +486,7 @@ function gradesPanel(grades) {
 }
 
 export async function gradingView(q) {
-  const currency = state.lang === 'en' ? 'EUR' : 'CZK';
+  const currency = state.lang === 'cs' ? 'CZK' : 'EUR';
   const [data, psa, ebaySt, grades, centering] = await Promise.all([
     api('v2/grading?' + new URLSearchParams({ currency, ...(q.card ? { card: q.card } : {}) })),
     api('v2/psa-status'),
@@ -533,7 +533,7 @@ export const gradingActions = {
     if (!card) return;
     btn.disabled = true;
     try {
-      const cur = info?.currency || (state.lang === 'en' ? 'EUR' : 'CZK');
+      const cur = info?.currency || (state.lang === 'cs' ? 'CZK' : 'EUR');
       const res = await api('v2/ebay-graded?' + new URLSearchParams({ card, currency: cur, refresh: '1' }));
       const count = Object.keys(res.grades || {}).length;
       toast(count ? t('Načteny reálné ceny z eBay API', 'Loaded real eBay API prices') : t('Na eBay se nenašly odpovídající PSA nabídky', 'No matching PSA listings found on eBay'));

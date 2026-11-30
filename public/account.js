@@ -1,5 +1,5 @@
 // Full-screen sign-in / registration with a shared animated switch.
-import { t, e, icon, action, state, art } from './ui.js';
+import { t, e, icon, action, state, art, langName } from './ui.js';
 
 // Shortest password for a new account; server/auth.mjs MIN_PASSWORD holds the same number.
 export const MIN_PASSWORD = 8;
@@ -120,8 +120,7 @@ export function authView(register) {
     '</div>' +
     action('guest', label2(t('Pokračovat bez účtu', 'Continue without an account')), 'btn btn-ghost btn-block') +
     '<div style="display:flex;justify-content:center;gap:8px">' +
-    action('set-lang', 'Čeština', 'btn btn-sm ' + (state.lang === 'cs' ? 'btn-soft' : 'btn-ghost'), 'data-value="cs"') +
-    action('set-lang', 'English', 'btn btn-sm ' + (state.lang === 'en' ? 'btn-soft' : 'btn-ghost'), 'data-value="en"') +
+    action('language', icon('globe', 16) + '<span>' + e(langName(state.lang)) + '</span>' + icon('down', 16), 'btn btn-sm btn-ghost', 'aria-haspopup="dialog" aria-label="' + e(t('Změnit jazyk', 'Change language')) + '"') +
     '</div></section></div>'
   );
 }
