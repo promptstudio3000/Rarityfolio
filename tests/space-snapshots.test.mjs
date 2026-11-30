@@ -66,7 +66,7 @@ test('a guest account keeps no history; it starts once the account is registered
   assert.equal(value(guest, sp).history.length, 1);
 });
 
-test('without a fresh ČNB rate the day keeps its last full point, not a sum without the € items', () => {
+test('a month-old ČNB rate is still used (the last known one), so the € items keep counting', () => {
   const sp = call('POST collections', member, { name: 'Euro', preset: 'coins' }).id;
   call('POST items', member, { space: sp, title: '2 € SK', est_amount: 4, est_currency: 'EUR' });
   call('POST items', member, { space: sp, title: '50 Kč', est_amount: 60, est_currency: 'CZK' });
@@ -76,7 +76,10 @@ test('without a fresh ČNB rate the day keeps its last full point, not a sum wit
   mock.timers.setTime(fixingNow.getTime() + 30 * 864e5); // the fixing is now a month old
   const later = pragueDay();
   const v = value(member, sp);
-  assert.equal(v.unconverted, 1);
-  assert.deepEqual(points(sp), [[day, full, 2]], 'no partial point for ' + later);
+  assert.equal(v.unconverted, 0);
+  assert.deepEqual(points(sp), [
+    [day, full, 2],
+    [later, full, 2],
+  ]);
   mock.timers.setTime(fixingNow.getTime());
 });

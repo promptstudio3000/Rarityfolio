@@ -19,12 +19,18 @@ function dayNumber(value) {
   if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) return NaN;
   return time / dayMs;
 }
-function fresh(snapshot, now) {
-  if (!snapshot || !Number.isFinite(+now)) return false;
-  const age = dayNumber(today.format(now)) - dayNumber(snapshot.date);
+function age(snapshot, now) {
+  if (!snapshot || !Number.isFinite(+now)) return NaN;
+  return dayNumber(today.format(now)) - dayNumber(snapshot.date);
+}
+/**
+ * A verified ČNB fixing that is not from the future. Its age does not matter: when no newer
+ * fixing can be fetched, the last known one keeps being used (and is marked stale after a week).
+ */
+export function usableFx(snapshot, now = new Date()) {
+  const days = age(snapshot, now);
   return (
-    age >= 0 &&
-    age <= 7 &&
+    days >= 0 &&
     snapshot.source === datedSource(snapshot.date) &&
     snapshot.base === 'CZK' &&
     ['EUR', 'USD'].every(
@@ -32,7 +38,10 @@ function fresh(snapshot, now) {
     )
   );
 }
-
+/** A usable fixing at most seven days old (ČNB publishes one every working day). */
+export function freshFx(snapshot, now = new Date()) {
+  return usableFx(snapshot, now) && age(snapshot, now) <= 7;
+}
 export function snapshotFromCnb(payload) {
   if (!Array.isArray(payload?.rates)) return null;
   const eur = payload.rates.filter((x) => x.currencyCode === 'EUR'),
@@ -79,7 +88,7 @@ export function convertFx(amount, from, to, snapshot, now = new Date()) {
       date: null,
       source: null,
     };
-  if (!fresh(snapshot, now)) return null;
+  if (!usableFx(snapshot, now)) return null;
   const perUnit = (code) =>
     code === 'CZK' ? 1 : snapshot.rates[code].rate / snapshot.rates[code].amount;
   const rate = perUnit(from) / perUnit(to),
@@ -93,11 +102,15 @@ export function convertFx(amount, from, to, snapshot, now = new Date()) {
     rate,
     date: snapshot.date,
     source: snapshot.source,
+    stale: !freshFx(snapshot, now),
   };
 }
 
-// On outage preserve only a still-valid previously verified fixing. Call centrally once per day.
+// On outage keep the last known verified fixing, however old: an older rate is far better than
+// no conversion at all (the date of the rate is shown with every converted amount).
+// Call centrally once per day.
 export async function refreshFx(previous = null, { now = new Date(), fetchImpl = fetch } = {}) {
+  let next = null;
   try {
     const response = await fetchImpl(dailySource, {
       redirect: 'error',
@@ -105,10 +118,10 @@ export async function refreshFx(previous = null, { now = new Date(), fetchImpl =
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) throw Error('Unavailable daily fixing');
-    const next = snapshotFromCnb(await response.json());
-    if (fresh(next, now) && (!fresh(previous, now) || next.date >= previous.date)) return next;
+    next = snapshotFromCnb(await response.json());
   } catch {
-    /* An unavailable fixing simply excludes cross-currency comparisons. */
+    /* An unavailable fixing keeps the previous one. */
   }
-  return fresh(previous, now) ? previous : null;
+  if (usableFx(next, now) && (!usableFx(previous, now) || next.date >= previous.date)) return next;
+  return usableFx(previous, now) ? previous : null;
 }

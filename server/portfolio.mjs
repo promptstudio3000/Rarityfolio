@@ -1,23 +1,15 @@
 // Collection value: one reference price per owned printing (TCGplayer Market in USD, otherwise a
 // converted Cardmarket EUR reference), daily snapshots of the real value and a history of the
 // current holdings priced day by day from price_history.
-import { readFileSync } from 'node:fs';
 import { all, one, run, activeGame, withLanguages, GAMES } from './db.mjs';
-import { convertFx, refreshFx } from './cnb-fx.mjs';
+import { convertFx } from './cnb-fx.mjs';
+import { currentFx, refreshCurrentFx } from './fx-store.mjs';
 import { pragueDay, lastHistoryDay, steady } from './price-history.mjs';
 
-let fx = null;
-try {
-  fx = JSON.parse(readFileSync(new URL('../data/fixing.json', import.meta.url)));
-} catch {
-  fx = null;
-}
-export async function refreshPortfolioFx() {
-  fx = await refreshFx(fx);
-  return fx;
-}
-/** The current ČNB fixing as CZK per one USD and EUR, for converted prices in lists; null when stale. */
+export const refreshPortfolioFx = () => refreshCurrentFx();
+/** The last known ČNB fixing as CZK per one USD and EUR, for converted prices in lists; null when none. */
 export function fxRates() {
+  const fx = currentFx();
   const usd = convertFx(1, 'USD', 'CZK', fx),
     eur = convertFx(1, 'EUR', 'CZK', fx);
   if (!usd || !eur) return null;
@@ -27,7 +19,7 @@ export function fxRates() {
     const c = rates[code] ? null : convertFx(1, code, 'CZK', fx);
     if (c) rates[code] = c.rate;
   }
-  return { date: usd.date, rates };
+  return { date: usd.date, stale: usd.stale, rates };
 }
 /** A display currency the current fixing can convert to; anything else falls back to CZK. */
 export function displayCurrency(code) {
@@ -38,9 +30,9 @@ export function displayCurrency(code) {
 /** Converts a USD amount for display; falls back to USD when no fresh ČNB fixing is available. */
 function display(usd, currency) {
   if (currency === 'USD') return { amount: usd, currency: 'USD', rate: 1, fx: null };
-  const c = convertFx(usd, 'USD', currency, fx);
+  const c = convertFx(usd, 'USD', currency, currentFx());
   return c
-    ? { amount: c.amount, currency, rate: c.rate, fx: { date: c.date, source: c.source } }
+    ? { amount: c.amount, currency, rate: c.rate, fx: { date: c.date, source: c.source, stale: c.stale } }
     : { amount: usd, currency: 'USD', rate: 1, fx: null };
 }
 
@@ -60,7 +52,7 @@ export function valueNow(user) {
   for (const r of rows) {
     copies += r.qty;
     if (r.amount == null) continue;
-    const amount = r.currency === 'USD' ? r.amount : convertFx(r.amount, r.currency, 'USD', fx)?.amount;
+    const amount = r.currency === 'USD' ? r.amount : convertFx(r.amount, r.currency, 'USD', currentFx())?.amount;
     if (amount == null) continue;
     usd += r.qty * amount;
     priced += r.qty;
