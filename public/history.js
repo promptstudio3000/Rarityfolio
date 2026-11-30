@@ -3,6 +3,7 @@
 // delegates the page's actions, forms and search input. Views: all · sets · cards · products ·
 // lines; zoom: eras · years · detail. The URL keeps every choice, so a link opens the same place.
 import { state, t, e, f, icon, api, href, route, anchor, action, label, modal, close, empty, segmented, ring, plural, photo, source, toast, jpOn, tr } from './ui.js';
+import { pokedexView, pokedexActions, pokedexInput } from './history-dex.js';
 
 let data = null,
   loading = null;
@@ -141,7 +142,19 @@ function pick(d, q, pokemonSets) {
 }
 
 /* ---------- Page ---------- */
+/** The switch between the TCG timeline and the Pokédex of the first 151 Pokémon. */
+const modes = (q) =>
+  '<div class="history-modes">' +
+  segmented(
+    [
+      ['history', { mine: q.view === 'dex' ? undefined : q.mine }, t('Časová osa', 'Timeline'), q.view !== 'dex'],
+      ['history', { view: 'dex' }, 'Pokédex 151', q.view === 'dex'],
+    ],
+    t('Historie', 'History'),
+  ) +
+  '</div>';
 export async function historyView(q) {
+  if (q.view === 'dex') return pokedexView(q, modes(q));
   const d = await historyData();
   const mine = q.mine === '1';
   const [owned, poke] = await Promise.all([
@@ -195,7 +208,9 @@ function hero({ d, q, owned, sel }) {
       : '<div class="history-mine"><span>' + icon('binder', 16) + t('Ve sbírce zatím nemáš žádnou kartu.', 'Your collection has no cards yet.') + '</span></div>';
   }
   return (
-    '<section class="history-hero night on-dark"><div class="history-hero-top"><div class="history-title"><span class="eyebrow">Pokémon TCG · 1996–' +
+    '<section class="history-hero night on-dark">' +
+    modes(q) +
+    '<div class="history-hero-top"><div class="history-title"><span class="eyebrow">Pokémon TCG · 1996–' +
     e(last.date.slice(0, 4)) +
     '</span><h1>' +
     t('Časová osa', 'Timeline') +
@@ -696,6 +711,8 @@ function applyFilters(form) {
 
 /* ---------- Search ---------- */
 export function historyInput(el) {
+  const dex = document.querySelector('[data-pokedex]');
+  if (dex) return pokedexInput(el, dex);
   const needle = el.value.trim().toLowerCase();
   const root = document.querySelector('[data-history]');
   if (!root) return;
@@ -721,6 +738,7 @@ export function historyInput(el) {
 
 /* ---------- Actions and forms (delegated from app.js) ---------- */
 export const historyActions = {
+  ...pokedexActions,
   'history-open': (btn) => openNode(btn.dataset.id),
   'history-locate': (btn) => locate(btn.dataset.id),
   'history-filters': () => filtersSheet(),
@@ -740,6 +758,8 @@ export const historyForms = { 'history-filters': (_b, form) => applyFilters(form
 let teardown = () => {};
 export function mountHistory(main) {
   teardown();
+  const dex = main.querySelector('[data-pokedex] #history-q');
+  if (dex?.value) pokedexInput(dex, main.querySelector('[data-pokedex]'));
   const root = main.querySelector('[data-history]');
   if (!root || !data) return;
   const d = data;

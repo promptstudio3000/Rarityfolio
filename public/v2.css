@@ -2148,3 +2148,384 @@ details.v2-calc-manual {
   display: grid;
   gap: var(--s-5);
 }
+
+/* ---------- Pokédex 151 (History · history-dex.js) ---------- */
+:root {
+  --type-normal: #9a9a7c;
+  --type-fire: #e4672e;
+  --type-water: #3b82d6;
+  --type-grass: #45a149;
+  --type-electric: #d9a90f;
+  --type-ice: #4fb3bf;
+  --type-fighting: #b4482f;
+  --type-poison: #9a4fb0;
+  --type-ground: #c39a46;
+  --type-flying: #7f8fe0;
+  --type-psychic: #e0507e;
+  --type-bug: #8fa21f;
+  --type-rock: #a88f3c;
+  --type-ghost: #6a5596;
+  --type-dragon: #6a45e0;
+  --type-dark: #5d4c42;
+  --type-steel: #8a98a8;
+  --type-fairy: #d77fb0;
+}
+[data-type='normal'] { --type: var(--type-normal); }
+[data-type='fire'] { --type: var(--type-fire); }
+[data-type='water'] { --type: var(--type-water); }
+[data-type='grass'] { --type: var(--type-grass); }
+[data-type='electric'] { --type: var(--type-electric); }
+[data-type='ice'] { --type: var(--type-ice); }
+[data-type='fighting'] { --type: var(--type-fighting); }
+[data-type='poison'] { --type: var(--type-poison); }
+[data-type='ground'] { --type: var(--type-ground); }
+[data-type='flying'] { --type: var(--type-flying); }
+[data-type='psychic'] { --type: var(--type-psychic); }
+[data-type='bug'] { --type: var(--type-bug); }
+[data-type='rock'] { --type: var(--type-rock); }
+[data-type='ghost'] { --type: var(--type-ghost); }
+[data-type='dragon'] { --type: var(--type-dragon); }
+[data-type='dark'] { --type: var(--type-dark); }
+[data-type='steel'] { --type: var(--type-steel); }
+[data-type='fairy'] { --type: var(--type-fairy); }
+.history-modes .segmented {
+  background: rgb(255 255 255 / 0.1);
+}
+.history-modes .segmented a {
+  color: rgb(255 255 255 / 0.78);
+}
+.history-modes .segmented a.is-active {
+  background: #fff;
+  color: #1d1438;
+}
+.dex-types {
+  margin-block: -4px;
+}
+.dex-type-chip {
+  border-left: 4px solid var(--type);
+}
+.dex-type-chip.is-active {
+  background: var(--type);
+  border-color: var(--type);
+  color: #fff;
+}
+.dex-types-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.dex-type {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--type);
+  color: #fff;
+  font-size: 10px;
+  font-weight: var(--fw-semibold);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dex-num {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.dex-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 63 / 88;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--type) 30%, var(--surface-2)), var(--surface-2) 75%);
+}
+.dex-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dex-art-num {
+  color: color-mix(in srgb, var(--type) 70%, var(--text));
+  font-size: 1.6em;
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.dex-owned {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Grid */
+.dex151-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--s-3);
+}
+.dex151-cell {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--dur-2) var(--ease);
+}
+.dex151-cell:hover {
+  transform: translateY(-2px);
+}
+.dex151-cell b {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dex151-cell small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* Family trees */
+.evo-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: var(--s-3);
+}
+.evo-family {
+  display: grid;
+  gap: var(--s-3);
+  border-top: 3px solid var(--dex-c, var(--border));
+}
+.evo-family-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--s-2);
+}
+.evo-family-head h2 {
+  font-size: var(--fs-md);
+}
+.evo-tree {
+  display: grid;
+  gap: var(--s-3);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.evo-branch {
+  display: flex;
+  align-items: center;
+}
+.evo-kids {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 0 28px;
+  list-style: none;
+}
+/* Connectors: parent → bus (ul::before), bus (li::after), bus → child (li::before). */
+.evo-kids::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  border-top: 2px solid var(--border-strong, var(--border));
+}
+.evo-kids > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-block: 4px;
+}
+.evo-kids > li::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -14px;
+  width: 14px;
+  border-top: 2px solid var(--border-strong, var(--border));
+}
+.evo-kids > li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -14px;
+  border-left: 2px solid var(--border-strong, var(--border));
+}
+.evo-kids > li:first-child::after {
+  top: 50%;
+}
+.evo-kids > li:last-child::after {
+  bottom: 50%;
+}
+.evo-kids > li:only-child::after {
+  display: none;
+}
+.evo-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.evo-how {
+  flex: none;
+  width: 112px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+}
+.evo-how:empty {
+  display: none;
+}
+.evo-node {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 150px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.evo-node:hover {
+  border-color: var(--accent-soft);
+}
+.evo-node .dex-art {
+  flex: none;
+  width: 40px;
+  font-size: 11px;
+}
+.evo-node .dex-owned {
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+}
+.evo-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.evo-text b {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.evo-text .dex-num {
+  font-size: 10px;
+}
+.evo-node.is-later {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.78;
+}
+.evo-node.is-current,
+.evo-node.is-hit {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+@media (max-width: 640px) {
+  /* Phones: the way to evolve sits above the child, so three stages fit the width. */
+  .evo-step {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .evo-how {
+    width: auto;
+    max-width: 88px;
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .evo-node {
+    width: 88px;
+    padding: 5px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .evo-node .dex-art {
+    width: 34px;
+  }
+  .evo-kids {
+    padding-left: 16px;
+  }
+  .evo-kids::before {
+    width: 8px;
+  }
+  .evo-kids > li::before,
+  .evo-kids > li::after {
+    left: -8px;
+  }
+  .evo-kids > li::before {
+    width: 8px;
+  }
+  .evo-text b {
+    font-size: var(--fs-xs);
+  }
+}
+
+/* Detail sheet */
+.dex-sheet {
+  display: grid;
+  gap: var(--s-4);
+}
+.dex-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.dex-sheet-head > .dex-art {
+  flex: none;
+  width: 96px;
+  font-size: 22px;
+}
+.dex-sheet-head > div {
+  display: grid;
+  gap: 6px;
+}
+.dex-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.dex-facts div {
+  display: flex;
+  gap: var(--s-2);
+}
+.dex-facts dt {
+  flex: none;
+  width: 110px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.dex-facts dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
