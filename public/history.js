@@ -7,11 +7,24 @@ import { pokedexView, pokedexActions, pokedexInput } from './history-dex.js';
 
 let data = null,
   loading = null;
-const tx = (o) => (o ? (state.lang === 'cs' ? o.cs || o.en : tr(o.en) || o.cs) || '' : '');
+// The timeline's own texts (data/history-curated.json) are Czech and English; other languages
+// read them from public/i18n/history/<lang>.json, keyed by the English text like the dictionaries.
+let hist = { lang: '', d: null };
+async function historyDict(lang = state.lang) {
+  if (lang === 'cs' || lang === 'en' || hist.lang === lang) return;
+  let d = null;
+  try {
+    const r = await fetch(new URL('./i18n/history/' + lang + '.json', import.meta.url));
+    d = r.ok ? await r.json() : null;
+  } catch {}
+  hist = { lang, d };
+}
+const tx = (o) => (o ? (state.lang === 'cs' ? o.cs || o.en : (hist.lang === state.lang && hist.d?.[o.en]) || tr(o.en) || o.cs) || '' : '');
 const ms = (d) => Date.UTC(+d.slice(0, 4), d.length >= 7 ? +d.slice(5, 7) - 1 : 6, d.length >= 10 ? +d.slice(8, 10) : d.length === 7 ? 15 : 1);
 
 /** Loads and indexes the timeline once per session (the service worker keeps it offline). */
 export async function historyData() {
+  await historyDict();
   if (data) return data;
   loading ||= (async () => {
     if (!globalThis.DecompressionStream) throw new Error('history_unavailable');

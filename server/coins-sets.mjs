@@ -6,7 +6,7 @@
 import { all, fail } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownSpace, saveItem } from './collections.mjs';
-import { catalogue, coinByRef, coinView } from './coins-catalogue.mjs';
+import { catalogue, coinByRef, coinView, setName } from './coins-catalogue.mjs';
 
 function coinSpace(u, sp) {
   const s = ownSpace(u, sp);
@@ -48,7 +48,7 @@ function statusOf(c, map) {
   return out;
 }
 
-export function listSets(u, sp) {
+export function listSets(u, sp, lang = 'en') {
   const s = coinSpace(u, sp);
   const map = holdings(u, s);
   const { sets, byRef } = catalogue();
@@ -64,7 +64,7 @@ export function listSets(u, sp) {
         else if (st.wanted) wanted++;
         years.push(c.year);
       }
-      return { key: set.key, name: set.name, country: set.country, by: set.by, total: set.refs.length, owned, wanted, from: Math.min(...years), to: Math.max(...years) };
+      return { key: set.key, name: setName(set, lang), country: set.country, by: set.by, total: set.refs.length, owned, wanted, from: Math.min(...years), to: Math.max(...years) };
     }),
   };
 }
@@ -77,7 +77,7 @@ export function setView(u, sp, key, lang) {
     const c = coinByRef(ref);
     return { ...coinView(c, lang), order: c.order || '', ...statusOf(c, map) };
   });
-  return { set: { key: set.key, name: set.name, country: set.country, source: set.source, by: set.by, data: set.data || null }, coins };
+  return { set: { key: set.key, name: setName(set, lang), country: set.country, source: set.source, by: set.by, data: set.data || null }, coins };
 }
 
 /** "Mám" / "Hledám" from a set: a new item from the catalogue, or a wanted one moved to the collection. */
@@ -107,7 +107,7 @@ export function markCoin(u, b) {
 }
 
 register({
-  'GET coins/sets': { auth: 'user', fn: ({ u, q }) => listSets(u, q.sp) },
+  'GET coins/sets': { auth: 'user', fn: ({ u, q }) => listSets(u, q.sp, q.lang) },
   'GET coins/set': { auth: 'user', fn: ({ u, q }) => setView(u, q.sp, String(q.key || ''), q.lang) },
   'POST coins/mark': { auth: 'user', fn: ({ u, b }) => markCoin(u, b) },
 });

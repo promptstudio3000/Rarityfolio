@@ -120,6 +120,8 @@ export function plural(n, cs, en) {
   if (rule === 'few' && dict?.[en[1] + '|few']) return dict[en[1] + '|few'];
   return tr(en[1]);
 }
+/** A plural noun as a heading ("Monety" for "coins"): other languages keep it under "<plural>|title". */
+export const nounHeading = (en) => (state.lang !== 'cs' && state.lang !== 'en' && dict?.[en + '|title']) || null;
 export const cardsWord = (n) => plural(n, ['karta', 'karty', 'karet'], ['card', 'cards']);
 export const pct = (part, total, digits = 0) =>
   new Intl.NumberFormat(state.lang, { maximumFractionDigits: digits }).format(

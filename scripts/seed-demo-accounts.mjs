@@ -30,7 +30,7 @@ import { demoIds, saveDemoIds } from '../server/demo.mjs';
 export const ACCOUNTS = [
   {
     handle: 'demo-pokemon',
-    bio: 'Demo: sbírám hlavně Scarlet & Violet a 151. Duplikáty měním, ráda se potkám v Praze.',
+    bio: 'Demo: mostly Scarlet & Violet and 151. I trade duplicates and happily meet up in Prague.',
     since: 2016,
     place: { country: 'CZ', area: 'PHA', city: 'Praha' },
     games: ['pokemon', 'mtg', 'ygo'],
@@ -45,7 +45,7 @@ export const ACCOUNTS = [
   },
   {
     handle: 'demo-magic',
-    bio: 'Demo: Magic od Bloomburrow dál, Commander, občas Pokémon pro děti. Brno a okolí.',
+    bio: 'Demo: Magic from Bloomburrow on, Commander, sometimes Pokémon for the kids. Brno and around.',
     since: 2009,
     place: { country: 'CZ', area: 'JHM', city: 'Brno' },
     games: ['mtg', 'pokemon', 'ygo'],
@@ -60,7 +60,7 @@ export const ACCOUNTS = [
   },
   {
     handle: 'demo-yugioh',
-    bio: 'Demo: Yu-Gi-Oh! od LOB po Quarter Century Bonanza. Výměny osobně v Ostravě nebo poštou.',
+    bio: 'Demo: Yu-Gi-Oh! from LOB to Quarter Century Bonanza. Trades in person in Ostrava or by post.',
     since: 2004,
     place: { country: 'CZ', area: 'MSK', city: 'Ostrava' },
     games: ['ygo', 'mtg', 'pokemon'],
@@ -75,7 +75,7 @@ export const ACCOUNTS = [
   },
   {
     handle: 'demo-onepiece',
-    bio: 'Demo: One Piece TCG od Romance Dawn. Leadery a alt arty, výměny v Liberci nebo poštou.',
+    bio: 'Demo: One Piece TCG since Romance Dawn. Leaders and alt arts, trades in Liberec or by post.',
     since: 2022,
     place: { country: 'CZ', area: 'LBK', city: 'Liberec' },
     games: ['op', 'pokemon'],
@@ -89,7 +89,7 @@ export const ACCOUNTS = [
   },
   {
     handle: 'demo-mix',
-    bio: 'Demo: od všeho trochu. Pokémon, Magic, Yu-Gi-Oh!, k tomu odznaky a pár mincí.',
+    bio: 'Demo: a bit of everything. Pokémon, Magic, Yu-Gi-Oh!, plus pins and a few coins.',
     since: 2012,
     place: { country: 'SK', area: 'BA', city: 'Bratislava' },
     games: ['pokemon', 'mtg', 'ygo', 'op'],
@@ -111,7 +111,7 @@ export const ACCOUNTS = [
   {
     handle: 'demo-mince',
     main: 'mince',
-    bio: 'Demo: numismatik. Pamětní mince ČNB a 2 € pamětní, k tomu pohlednice a trochu Pokémonů.',
+    bio: 'Demo: coin collector. Czech commemoratives and €2 commemoratives, plus postcards and some Pokémon.',
     since: 1998,
     place: { country: 'CZ', area: 'PLK', city: 'Plzeň' },
     games: ['pokemon'],
@@ -134,7 +134,7 @@ export const ACCOUNTS = [
 export const CENTRAL = {
   handle: 'demo-vse',
   main: 'vše',
-  bio: 'Demo: centrální účet se vším obsahem ostatních demo účtů. Všechny hry, mince, odznaky i pohlednice.',
+  bio: 'Demo: the central account with everything of the other demo accounts. Every game, coins, pins and postcards.',
   since: 2000,
   place: { country: 'CZ', area: 'HKK', city: 'Hradec Králové' },
   sets: [],
@@ -346,56 +346,58 @@ function collectCoins(u, a) {
   return n;
 }
 
+// Pins and postcards in English like the rest of the demo (Rarityfolio is English first): the
+// collection is made in English, so its preset fields show in each viewer's language anyway.
 const PINS = [
-  ['Olympijské hry Nagano 1998', 1998, 'JP', 'smalt', 'Sport'],
-  ['Hokejové MS Praha 2015', 2015, 'CZ', 'smalt', 'Sport'],
-  ['Pokémon World Championships 2019', 2019, 'US', 'kov', 'Pokémon'],
-  ['Pokémon World Championships 2023 Yokohama', 2023, 'JP', 'smalt', 'Pokémon'],
-  ['Pikachu Illustrator pin', 2021, 'JP', 'smalt', 'Pokémon'],
-  ['Magic: The Gathering 30th Anniversary', 2023, 'US', 'kov', 'Magic'],
-  ['MagicCon Barcelona', 2024, 'ES', 'smalt', 'Magic'],
-  ['Yu-Gi-Oh! WCQ Europe', 2023, 'DE', 'kov', 'Yu-Gi-Oh!'],
-  ['Pražský hrad', 2005, 'CZ', 'kov', 'Města'],
-  ['Bratislavský hrad', 2010, 'SK', 'smalt', 'Města'],
-  ['ČSA Československé aerolinie', 1985, 'CS', 'smalt', 'Letectví'],
-  ['Škoda 100 let', 1995, 'CZ', 'kov', 'Auta'],
-  ['Tatra T87', 1990, 'CZ', 'smalt', 'Auta'],
-  ['Svazarm', 1975, 'CS', 'kov', 'Historie'],
-  ['Spartakiáda 1985', 1985, 'CS', 'smalt', 'Sport'],
-  ['Expo 58 Brusel', 1958, 'BE', 'smalt', 'Historie'],
-  ['Mickey Mouse 50', 1978, 'US', 'smalt', 'Kreslené'],
-  ['Krteček', 1990, 'CS', 'smalt', 'Kreslené'],
-  ['Večerníček', 1995, 'CZ', 'smalt', 'Kreslené'],
-  ['Slovan Bratislava', 1969, 'CS', 'kov', 'Sport'],
-  ['Sparta Praha', 1993, 'CZ', 'kov', 'Sport'],
-  ['Pokémon Center Tokyo DX', 2019, 'JP', 'smalt', 'Pokémon'],
+  ['Nagano 1998 Olympic Games', 1998, 'JP', 'Enamel', 'Sport'],
+  ['Ice Hockey World Championship Prague 2015', 2015, 'CZ', 'Enamel', 'Sport'],
+  ['Pokémon World Championships 2019', 2019, 'US', 'Metal', 'Pokémon'],
+  ['Pokémon World Championships 2023 Yokohama', 2023, 'JP', 'Enamel', 'Pokémon'],
+  ['Pikachu Illustrator pin', 2021, 'JP', 'Enamel', 'Pokémon'],
+  ['Magic: The Gathering 30th Anniversary', 2023, 'US', 'Metal', 'Magic'],
+  ['MagicCon Barcelona', 2024, 'ES', 'Enamel', 'Magic'],
+  ['Yu-Gi-Oh! WCQ Europe', 2023, 'DE', 'Metal', 'Yu-Gi-Oh!'],
+  ['Prague Castle', 2005, 'CZ', 'Metal', 'Cities'],
+  ['Bratislava Castle', 2010, 'SK', 'Enamel', 'Cities'],
+  ['ČSA Czechoslovak Airlines', 1985, 'CS', 'Enamel', 'Aviation'],
+  ['Škoda 100 years', 1995, 'CZ', 'Metal', 'Cars'],
+  ['Tatra T87', 1990, 'CZ', 'Enamel', 'Cars'],
+  ['Route 66', 1975, 'US', 'Metal', 'Travel'],
+  ['Spartakiad 1985', 1985, 'CS', 'Enamel', 'Sport'],
+  ['Expo 58 Brussels', 1958, 'BE', 'Enamel', 'History'],
+  ['Mickey Mouse 50', 1978, 'US', 'Enamel', 'Cartoons'],
+  ['The Little Mole', 1990, 'CS', 'Enamel', 'Cartoons'],
+  ['Moomins', 1995, 'FI', 'Enamel', 'Cartoons'],
+  ['Slovan Bratislava', 1969, 'CS', 'Metal', 'Sport'],
+  ['Sparta Prague', 1993, 'CZ', 'Metal', 'Sport'],
+  ['Pokémon Center Tokyo DX', 2019, 'JP', 'Enamel', 'Pokémon'],
 ];
 const POSTCARDS = [
-  ['Karlův most v zimě', 1925, 'CZ', 'Praha', 'Orbis', true],
-  ['Staroměstský orloj', 1930, 'CZ', 'Praha', 'Orbis', true],
-  ['Plzeň, náměstí Republiky', 1912, 'CZ', 'Plzeň', 'Jos. Sterzl', true],
-  ['Měšťanský pivovar Plzeň', 1935, 'CZ', 'Plzeň', 'Pilsner Urquell', false],
-  ['Karlovy Vary, Vřídelní kolonáda', 1908, 'CZ', 'Karlovy Vary', 'Brück & Sohn', true],
+  ['Charles Bridge in winter', 1925, 'CZ', 'Prague', 'Orbis', true],
+  ['Prague astronomical clock', 1930, 'CZ', 'Prague', 'Orbis', true],
+  ['Pilsen, Republic Square', 1912, 'CZ', 'Pilsen', 'Jos. Sterzl', true],
+  ['Pilsner Urquell brewery', 1935, 'CZ', 'Pilsen', 'Pilsner Urquell', false],
+  ['Karlovy Vary, Hot Spring Colonnade', 1908, 'CZ', 'Karlovy Vary', 'Brück & Sohn', true],
   ['Mariánské Lázně', 1929, 'CZ', 'Mariánské Lázně', 'Brück & Sohn', true],
-  ['Sněžka', 1938, 'CZ', 'Krkonoše', 'Fotoateliér Riesengebirge', true],
-  ['Hrad Karlštejn', 1956, 'CS', 'Karlštejn', 'Orbis', false],
-  ['Bratislava, Michalská brána', 1960, 'CS', 'Bratislava', 'Tatran', true],
-  ['Vysoké Tatry, Štrbské Pleso', 1964, 'CS', 'Tatry', 'Tatran', true],
+  ['Sněžka', 1938, 'CZ', 'Giant Mountains', 'Fotoateliér Riesengebirge', true],
+  ['Karlštejn Castle', 1956, 'CS', 'Karlštejn', 'Orbis', false],
+  ['Bratislava, Michael’s Gate', 1960, 'CS', 'Bratislava', 'Tatran', true],
+  ['High Tatras, Štrbské Pleso', 1964, 'CS', 'Tatras', 'Tatran', true],
   ['Brno, Petrov', 1911, 'CZ', 'Brno', 'Ottmar Zieher', true],
-  ['Olomouc, sloup Nejsvětější Trojice', 1927, 'CZ', 'Olomouc', 'Orbis', false],
+  ['Olomouc, Holy Trinity Column', 1927, 'CZ', 'Olomouc', 'Orbis', false],
   ['Český Krumlov', 1948, 'CS', 'Český Krumlov', 'Orbis', true],
-  ['Telč, náměstí', 1970, 'CS', 'Telč', 'Pressfoto', true],
-  ['Vídeň, Stephansdom', 1905, 'AT', 'Wien', 'Brüder Kohn', true],
-  ['Paříž, Eiffelova věž', 1937, 'FR', 'Paris', 'Yvon', true],
+  ['Telč, main square', 1970, 'CS', 'Telč', 'Pressfoto', true],
+  ['Vienna, St Stephen’s Cathedral', 1905, 'AT', 'Vienna', 'Brüder Kohn', true],
+  ['Paris, Eiffel Tower', 1937, 'FR', 'Paris', 'Yvon', true],
   ['Liberec, Ještěd', 1975, 'CS', 'Liberec', 'Pressfoto', false],
-  ['Kutná Hora, chrám sv. Barbory', 1932, 'CZ', 'Kutná Hora', 'Orbis', true],
+  ['Kutná Hora, St Barbara’s Church', 1932, 'CZ', 'Kutná Hora', 'Orbis', true],
 ];
 function collectOwn(u, a) {
   if (!a.own) return 0;
   const r = rng(a.handle + ':own');
   const pins = a.own === 'pins';
-  const space = saveSpace(u, { preset: a.own, name: pins ? 'Odznaky' : 'Pohlednice', lang: 'cs' });
-  const albums = pins ? ['Sport', 'Sběratelské hry', 'Ostatní'] : ['Čechy', 'Morava a Slovensko', 'Zahraničí'];
+  const space = saveSpace(u, { preset: a.own, name: pins ? 'Pins' : 'Postcards', lang: 'en' });
+  const albums = pins ? ['Sport', 'Card games', 'Other'] : ['Bohemia', 'Moravia and Slovakia', 'Abroad'];
   const albumIds = albums.map(
     (name, i) => Number(run('INSERT INTO space_albums(space_id,name,position) VALUES(?,?,?)', space.id, name, i).lastInsertRowid),
   );
@@ -409,7 +411,7 @@ function collectOwn(u, a) {
       year_from: row[1],
       year_to: row[1],
       country: row[2],
-      condition: ['výborný', 'velmi dobrý', 'dobrý'][Math.floor(r() * 3)],
+      condition: ['excellent', 'very good', 'good'][Math.floor(r() * 3)],
       est_amount: wanted ? null : Math.round(80 + r() * (pins ? 900 : 1400)),
       est_currency: 'CZK',
       origin: wanted ? null : ['shop', 'trade', 'gift', 'inheritance', 'other'][Math.floor(r() * 5)],
@@ -417,9 +419,9 @@ function collectOwn(u, a) {
     };
     const album = pins
       ? albumIds[row[4] === 'Sport' ? 0 : /Pokémon|Magic|Yu-Gi-Oh/.test(row[4]) ? 1 : 2]
-      : albumIds[row[2] === 'CZ' || (row[2] === 'CS' && !/Bratislava|Tatry/.test(row[3])) ? 0 : ['CS', 'SK'].includes(row[2]) ? 1 : 2];
+      : albumIds[row[2] === 'CZ' || (row[2] === 'CS' && !/Bratislava|Tatras/.test(row[3])) ? 0 : ['CS', 'SK'].includes(row[2]) ? 1 : 2];
     const extra = pins
-      ? { f_material: row[3], f_fastening: 'špendlík', f_theme: row[4] }
+      ? { f_material: row[3], f_fastening: 'Pin', f_theme: row[4] }
       : { f_place: row[3], f_publisher: row[4], f_sent: row[5] };
     saveItem(u, { ...common, ...extra, album });
     n++;

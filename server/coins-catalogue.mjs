@@ -94,6 +94,58 @@ const SYMBOL_FIRST = new Set(['USD', 'GBP', 'CAD', 'AUD']);
 /** Who publishes a set's list (shown as its source). */
 export const PUBLISHER = { cnb: 'ČNB', ecb: 'ECB', usm: 'U.S. Mint', rm: 'Royal Mint', rcm: 'Royal Canadian Mint', ram: 'Royal Australian Mint' };
 
+// Subjects of ČNB coins in other languages (data/coin-titles.json, keyed by the Czech title):
+// "Hrad Veveří" reads "Veveří Castle", "Burg Eichhorn"…; personal names stay as they are.
+const TITLES_FILE = new URL('../data/coin-titles.json', import.meta.url);
+let titles = null;
+const titleMap = () => (titles ??= existsSync(TITLES_FILE) ? JSON.parse(readFileSync(TITLES_FILE, 'utf8')).titles : {});
+/** A catalogue coin's subject in the UI language: Czech as ČNB writes it, else the translation, else English. */
+export function coinTitle(c, lang = 'en') {
+  lang = langOf(lang);
+  if (lang === 'cs' || !c.ref?.startsWith('cnb:')) return c.title;
+  const t = titleMap()[c.title];
+  return t?.[lang] || t?.en || c.title;
+}
+// Series names: { cs, en } from the catalogue; other languages by pattern ("Commemorative 200 Kč").
+const SET_WORDS = {
+  de: { c: 'Gedenkmünzen', g: 'Goldene Gedenkmünzen', e: '2-€-Gedenkmünzen', d: 'Tschechische Golddukaten' },
+  es: { c: 'Conmemorativas', g: 'Conmemorativas de oro', e: '2 € conmemorativas', d: 'Ducados de oro checos' },
+  fr: { c: 'Commémoratives', g: 'Commémoratives en or', e: '2 € commémoratives', d: 'Ducats d’or tchèques' },
+  it: { c: 'Commemorative', g: 'Commemorative d’oro', e: '2 € commemorative', d: 'Ducati d’oro cechi' },
+  pl: { c: 'Okolicznościowe', g: 'Złote okolicznościowe', e: 'Okolicznościowe 2 €', d: 'Czeskie złote dukaty' },
+  ja: { c: '記念硬貨', g: '記念金貨', e: '2ユーロ記念硬貨', d: 'チェコ金ドゥカート' },
+};
+const MINT_SETS = {
+  '50 State Quarters': ['50-Staaten-Quarter', 'Quarters de los 50 estados', 'Quarters des 50 États', 'Quarter dei 50 Stati', 'Ćwierćdolarówki 50 stanów', '50州25セント硬貨'],
+  'America the Beautiful Quarters': ['America-the-Beautiful-Quarter', 'Quarters America the Beautiful', 'Quarters America the Beautiful', 'Quarter America the Beautiful', 'Ćwierćdolarówki America the Beautiful', 'アメリカ・ザ・ビューティフル25セント硬貨'],
+  'American Women Quarters': ['American-Women-Quarter', 'Quarters American Women', 'Quarters American Women', 'Quarter American Women', 'Ćwierćdolarówki American Women', 'アメリカン・ウィメン25セント硬貨'],
+  'Presidential $1 Coins': ['Präsidenten-Dollars', 'Dólares presidenciales', 'Dollars présidentiels', 'Dollari presidenziali', 'Dolary prezydenckie', '大統領1ドル硬貨'],
+  'London 2012 Olympic 50p': ['Olympia-50p London 2012', '50p olímpicas Londres 2012', '50p olympiques Londres 2012', '50p olimpiche Londra 2012', 'Olimpijskie 50p Londyn 2012', 'ロンドン五輪50ペンス'],
+  'Beatrix Potter 50p': ['Beatrix-Potter-50p', '50p Beatrix Potter', '50p Beatrix Potter', '50p Beatrix Potter', '50p Beatrix Potter', 'ビアトリクス・ポター50ペンス'],
+  'Paddington 50p': ['Paddington-50p', '50p Paddington', '50p Paddington', '50p Paddington', '50p Paddington', 'パディントン50ペンス'],
+  'Commemorative 50p': ['Gedenk-50p', '50p conmemorativas', '50p commémoratives', '50p commemorative', 'Okolicznościowe 50p', '記念50ペンス'],
+  'Royal Shield of Arms': ['Königliches Wappenschild', 'Escudo de armas real', 'Bouclier des armoiries royales', 'Scudo delle armi reali', 'Królewska tarcza herbowa', '王室の盾の紋章'],
+  'Canada 125 provincial quarters': ['Kanada-125-Provinz-Quarter', 'Quarters provinciales Canadá 125', 'Pièces de 25 cents des provinces Canada 125', 'Quarter delle province Canada 125', 'Ćwierćdolarówki prowincji Kanada 125', 'カナダ125周年州25セント硬貨'],
+  'Commemorative and coloured $2': ['Gedenk- und Farbmünzen 2 $', '2 $ conmemorativas y coloreadas', '2 $ commémoratives et colorées', '2 $ commemorative e colorate', 'Okolicznościowe i kolorowe 2 $', '記念・カラー2ドル硬貨'],
+  'Commemorative $1': ['Gedenk-1-$', '1 $ conmemorativas', '1 $ commémoratives', '1 $ commemorative', 'Okolicznościowe 1 $', '記念1ドル硬貨'],
+  'Commemorative 50c': ['Gedenk-50c', '50c conmemorativas', '50c commémoratives', '50c commemorative', 'Okolicznościowe 50c', '記念50セント硬貨'],
+};
+const SET_LANGS = ['de', 'es', 'fr', 'it', 'pl', 'ja'];
+/** A series name as [Czech, the UI language] for the client's t(): English unless a pattern above fits. */
+export function setName(s, lang = 'en') {
+  lang = langOf(lang);
+  const [cs, en] = s.name;
+  const w = SET_WORDS[lang];
+  if (!w) return [cs, en];
+  let m;
+  if (en === 'Czech gold ducats') return [cs, w.d];
+  if ((m = /^Gold commemorative (.+)$/.exec(en))) return [cs, lang === 'ja' ? m[1] + ' ' + w.g : w.g + ' ' + m[1]];
+  if ((m = /^€2 commemoratives (\d{4})$/.exec(en))) return [cs, w.e + ' ' + m[1]];
+  if ((m = /^Commemorative (\d[\d\s]* Kčs?)$/.exec(en))) return [cs, lang === 'ja' ? m[1] + ' ' + w.c : w.c + ' ' + m[1]];
+  if ((m = /^(.+?)( \(.+\))?$/.exec(en)) && MINT_SETS[m[1]]) return [cs, MINT_SETS[m[1]][SET_LANGS.indexOf(lang)] + (m[2] || '')];
+  return [cs, en];
+}
+
 let cat = null;
 export function catalogue() {
   if (cat) return cat;
@@ -156,9 +208,9 @@ export function coinView(c, lang = 'en') {
     title: c.ref.startsWith('ecb:')
       ? '2 € ' + countryName(c.country, lang) + ' ' + c.year
       : c.kind === 'commemorative'
-        ? (c.value != null ? valueText(c, lang) + ' ' : '') + c.title + (c.year ? ' (' + c.year + ')' : '')
+        ? (c.value != null ? valueText(c, lang) + ' ' : '') + coinTitle(c, lang) + (c.year ? ' (' + c.year + ')' : '')
         : c.title,
-    name: c.title,
+    name: coinTitle(c, lang),
     country: countryName(c.country, lang),
     code: c.country,
     value: c.value,
@@ -204,7 +256,7 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
   const out = [];
   for (const c of types) {
     if (cc && c.country !== cc) continue;
-    const hay = c.hay ??= fold(c.title + ' ' + (c.setName ? c.setName + ' ' : '') + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
+    const hay = c.hay ??= fold(c.title + ' ' + (c.ref.startsWith('cnb:') ? Object.values(titleMap()[c.title] || {}).join(' ') + ' ' : '') + (c.setName ? c.setName + ' ' : '') + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
     let ok = true;
     let score = 0;
     for (const w of words) {

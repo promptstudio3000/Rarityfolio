@@ -1,0 +1,1827 @@
+{
+"note": "Subjects of ČNB commemorative coins (data/coins-catalog.json.gz sets cnb-*) in other languages, keyed by the Czech title. A language that is missing uses English; personal names stay as they are. Read by server/coins-catalogue.mjs.",
+"titles": {
+"Nejvyšší státní zastupitelství": {
+"en": "Supreme Public Prosecutor’s Office",
+"de": "Oberste Staatsanwaltschaft",
+"es": "Fiscalía Suprema",
+"fr": "Parquet suprême",
+"it": "Procura suprema",
+"pl": "Prokuratura Najwyższa",
+"ja": "最高検察庁"
+},
+"Bezpečnostní informační služba": {
+"en": "Security Information Service",
+"de": "Sicherheitsinformationsdienst",
+"es": "Servicio de Información de Seguridad",
+"fr": "Service d’information de sécurité",
+"it": "Servizio di informazione per la sicurezza",
+"pl": "Służba Informacji Bezpieczeństwa",
+"ja": "安全情報局"
+},
+"Nejvyšší soud": {
+"en": "Supreme Court",
+"de": "Oberster Gerichtshof",
+"es": "Tribunal Supremo",
+"fr": "Cour suprême",
+"it": "Corte suprema",
+"pl": "Sąd Najwyższy",
+"ja": "最高裁判所"
+},
+"Celní správa": {
+"en": "Customs Administration",
+"de": "Zollverwaltung",
+"es": "Administración de Aduanas",
+"fr": "Administration des douanes",
+"it": "Amministrazione doganale",
+"pl": "Administracja Celna",
+"ja": "税関"
+},
+"Ústava České republiky": {
+"en": "Constitution of the Czech Republic",
+"de": "Verfassung der Tschechischen Republik",
+"es": "Constitución de la República Checa",
+"fr": "Constitution de la République tchèque",
+"it": "Costituzione della Repubblica Ceca",
+"pl": "Konstytucja Republiki Czeskiej",
+"ja": "チェコ共和国憲法"
+},
+"Pražské arcibiskupství": {
+"en": "Archbishopric of Prague",
+"de": "Erzbistum Prag",
+"es": "Arzobispado de Praga",
+"fr": "Archevêché de Prague",
+"it": "Arcidiocesi di Praga",
+"pl": "Arcybiskupstwo praskie",
+"ja": "プラハ大司教区"
+},
+"Vylodění spojenců": {
+"en": "Allied landings in Normandy",
+"de": "Landung der Alliierten",
+"es": "Desembarco aliado",
+"fr": "Débarquement allié",
+"it": "Sbarco alleato",
+"pl": "Lądowanie aliantów",
+"ja": "連合軍の上陸"
+},
+"Koněspřežná tramvaj": {
+"en": "Horse-drawn tram",
+"de": "Pferdestraßenbahn",
+"es": "Tranvía de caballos",
+"fr": "Tramway hippomobile",
+"it": "Tram a cavalli",
+"pl": "Tramwaj konny",
+"ja": "鉄道馬車"
+},
+"Životní prostředí": {
+"en": "Environment",
+"de": "Umwelt",
+"es": "Medio ambiente",
+"fr": "Environnement",
+"it": "Ambiente",
+"pl": "Środowisko",
+"ja": "環境"
+},
+"Vítězství nad fašismem": {
+"en": "Victory over fascism",
+"de": "Sieg über den Faschismus",
+"es": "Victoria sobre el fascismo",
+"fr": "Victoire sur le fascisme",
+"it": "Vittoria sul fascismo",
+"pl": "Zwycięstwo nad faszyzmem",
+"ja": "ファシズムに対する勝利"
+},
+"Založení OSN": {
+"en": "Founding of the UN",
+"de": "Gründung der UNO",
+"es": "Fundación de la ONU",
+"fr": "Fondation de l’ONU",
+"it": "Fondazione dell’ONU",
+"pl": "Założenie ONZ",
+"ja": "国際連合の設立"
+},
+"Česká filharmonie": {
+"en": "Czech Philharmonic",
+"de": "Tschechische Philharmonie",
+"es": "Filarmónica Checa",
+"fr": "Orchestre philharmonique tchèque",
+"it": "Filarmonica Ceca",
+"pl": "Filharmonia Czeska",
+"ja": "チェコ・フィルハーモニー"
+},
+"České mše vánoční": {
+"en": "Czech Christmas Mass",
+"de": "Tschechische Weihnachtsmesse",
+"es": "Misa de Navidad checa",
+"fr": "Messe de Noël tchèque",
+"it": "Messa di Natale ceca",
+"pl": "Czeska msza bożonarodzeniowa",
+"ja": "チェコのクリスマス・ミサ"
+},
+"Automobil Präsident": {
+"en": "Präsident automobile",
+"de": "Automobil Präsident",
+"es": "Automóvil Präsident",
+"fr": "Automobile Präsident",
+"it": "Automobile Präsident",
+"pl": "Samochód Präsident",
+"ja": "自動車プレジデント"
+},
+"Sv. Vojtěch": {
+"en": "St Adalbert",
+"de": "Hl. Adalbert",
+"es": "San Adalberto",
+"fr": "Saint Adalbert",
+"it": "Sant’Adalberto",
+"pl": "Św. Wojciech",
+"ja": "聖ヴォイチェフ"
+},
+"Běh Běchovice-Praha": {
+"en": "Běchovice–Prague race",
+"de": "Lauf Běchovice–Prag",
+"es": "Carrera Běchovice–Praga",
+"fr": "Course Běchovice–Prague",
+"it": "Corsa Běchovice–Praga",
+"pl": "Bieg Běchovice–Praga",
+"ja": "ベホヴィツェ〜プラハ・ロードレース"
+},
+"Klášter Emauzy": {
+"en": "Emmaus Monastery",
+"de": "Emmauskloster",
+"es": "Monasterio de Emaús",
+"fr": "Monastère d’Emmaüs",
+"it": "Monastero di Emmaus",
+"pl": "Klasztor Emauzy",
+"ja": "エマウジ修道院"
+},
+"Universita Karlova": {
+"en": "Charles University",
+"de": "Karlsuniversität",
+"es": "Universidad Carolina",
+"fr": "Université Charles",
+"it": "Università Carolina",
+"pl": "Uniwersytet Karola",
+"ja": "カレル大学"
+},
+"Přemysl I. Otakar": {
+"en": "Ottokar I of Bohemia",
+"de": "Ottokar I. Přemysl",
+"es": "Otakar I de Bohemia",
+"fr": "Ottokar Ier de Bohême",
+"it": "Ottocaro I di Boemia",
+"pl": "Przemysł Ottokar I",
+"ja": "プシェミスル・オタカル1世"
+},
+"NATO": {
+"en": "NATO",
+"es": "OTAN",
+"fr": "OTAN"
+},
+"Akademie výtvarných umění": {
+"en": "Academy of Fine Arts",
+"de": "Akademie der bildenden Künste",
+"es": "Academia de Bellas Artes",
+"fr": "Académie des beaux-arts",
+"it": "Accademia di belle arti",
+"pl": "Akademia Sztuk Pięknych",
+"ja": "美術アカデミー"
+},
+"Vysoké učení technické": {
+"en": "Brno University of Technology",
+"de": "Technische Universität Brünn",
+"es": "Universidad Técnica de Brno",
+"fr": "Université de technologie de Brno",
+"it": "Politecnico di Brno",
+"pl": "Politechnika w Brnie",
+"ja": "ブルノ工科大学"
+},
+"Pražské groše": {
+"en": "Prague groschen",
+"de": "Prager Groschen",
+"es": "Grosos de Praga",
+"fr": "Gros de Prague",
+"it": "Grossi di Praga",
+"pl": "Grosze praskie",
+"ja": "プラハ・グロシュ"
+},
+"Mezinárodní měnový fond": {
+"en": "International Monetary Fund",
+"de": "Internationaler Währungsfonds",
+"es": "Fondo Monetario Internacional",
+"fr": "Fonds monétaire international",
+"it": "Fondo monetario internazionale",
+"pl": "Międzynarodowy Fundusz Walutowy",
+"ja": "国際通貨基金"
+},
+"Počátek nového tisíciletí": {
+"en": "Start of the new millennium",
+"de": "Beginn des neuen Jahrtausends",
+"es": "Inicio del nuevo milenio",
+"fr": "Début du nouveau millénaire",
+"it": "Inizio del nuovo millennio",
+"pl": "Początek nowego tysiąclecia",
+"ja": "新千年紀の始まり"
+},
+"Český fotbalový svaz": {
+"en": "Football Association of the Czech Republic",
+"de": "Tschechischer Fußballverband",
+"es": "Federación Checa de Fútbol",
+"fr": "Fédération tchèque de football",
+"it": "Federazione calcistica ceca",
+"pl": "Czeski Związek Piłki Nożnej",
+"ja": "チェコサッカー協会"
+},
+"Zavedení eura": {
+"en": "Introduction of the euro",
+"de": "Einführung des Euro",
+"es": "Introducción del euro",
+"fr": "Introduction de l’euro",
+"it": "Introduzione dell’euro",
+"pl": "Wprowadzenie euro",
+"ja": "ユーロ導入"
+},
+"Zdislava z Lemberka": {
+"en": "Zdislava of Lemberk",
+"de": "Zdislava von Lämberg",
+"es": "Zdislava de Lemberk",
+"fr": "Zdislava de Lemberk",
+"it": "Zdislava di Lemberk",
+"pl": "Zdzisława z Lemberka",
+"ja": "レンベルクのズジスラヴァ"
+},
+"Jiří z Poděbrad": {
+"en": "George of Poděbrady",
+"de": "Georg von Podiebrad",
+"es": "Jorge de Poděbrady",
+"fr": "Georges de Poděbrady",
+"it": "Giorgio di Poděbrady",
+"pl": "Jerzy z Podiebradów",
+"ja": "ポジェブラディのイジー"
+},
+"Trať Tábor-Bechyně": {
+"en": "Tábor–Bechyně railway",
+"de": "Bahnstrecke Tábor–Bechyně",
+"es": "Ferrocarril Tábor–Bechyně",
+"fr": "Ligne Tábor–Bechyně",
+"it": "Ferrovia Tábor–Bechyně",
+"pl": "Linia kolejowa Tábor–Bechyně",
+"ja": "ターボル〜ベヒニェ鉄道"
+},
+"Svaz lyžařů v Čechách": {
+"en": "Ski Association in Bohemia",
+"de": "Skiverband in Böhmen",
+"es": "Asociación de Esquí de Bohemia",
+"fr": "Association de ski de Bohême",
+"it": "Associazione sciistica di Boemia",
+"pl": "Związek Narciarzy w Czechach",
+"ja": "ボヘミア・スキー連盟"
+},
+"Vstup do Evropské unie": {
+"en": "Accession to the European Union",
+"de": "Beitritt zur Europäischen Union",
+"es": "Adhesión a la Unión Europea",
+"fr": "Adhésion à l’Union européenne",
+"it": "Adesione all’Unione europea",
+"pl": "Wstąpienie do Unii Europejskiej",
+"ja": "欧州連合加盟"
+},
+"Sestrojení bleskosvodu": {
+"en": "Construction of the lightning rod",
+"de": "Bau des Blitzableiters",
+"es": "Construcción del pararrayos",
+"fr": "Construction du paratonnerre",
+"it": "Costruzione del parafulmine",
+"pl": "Skonstruowanie piorunochronu",
+"ja": "避雷針の発明"
+},
+"Kralická bible": {
+"en": "Bible of Kralice",
+"de": "Kralitzer Bibel",
+"es": "Biblia de Kralice",
+"fr": "Bible de Kralice",
+"it": "Bibbia di Kralice",
+"pl": "Biblia kralicka",
+"ja": "クラリツェ聖書"
+},
+"Werich a Voskovec": {
+"en": "Werich and Voskovec",
+"de": "Werich und Voskovec",
+"es": "Werich y Voskovec",
+"fr": "Werich et Voskovec",
+"it": "Werich e Voskovec",
+"pl": "Werich i Voskovec",
+"ja": "ヴェリフとヴォスコヴェツ"
+},
+"Automobil Mladá Boleslav": {
+"en": "Mladá Boleslav automobile",
+"de": "Automobil Mladá Boleslav",
+"es": "Automóvil Mladá Boleslav",
+"fr": "Automobile Mladá Boleslav",
+"it": "Automobile Mladá Boleslav",
+"pl": "Samochód Mladá Boleslav",
+"ja": "自動車ムラダー・ボレスラフ"
+},
+"Bitva u Slavkova": {
+"en": "Battle of Austerlitz",
+"de": "Schlacht bei Austerlitz",
+"es": "Batalla de Austerlitz",
+"fr": "Bataille d’Austerlitz",
+"it": "Battaglia di Austerlitz",
+"pl": "Bitwa pod Austerlitz",
+"ja": "アウステルリッツの戦い"
+},
+"Mikuláš Dačický z Heslova": {
+"en": "Mikuláš Dačický of Heslov",
+"de": "Mikuláš Dačický von Heslov",
+"es": "Mikuláš Dačický de Heslov",
+"fr": "Mikuláš Dačický de Heslov",
+"it": "Mikuláš Dačický di Heslov",
+"pl": "Mikuláš Dačický z Heslova",
+"ja": "ヘスロフのミクラーシュ・ダチツキー"
+},
+"Škola Kamenický Šenov": {
+"en": "Glass school in Kamenický Šenov",
+"de": "Glasfachschule Steinschönau",
+"es": "Escuela de vidrio de Kamenický Šenov",
+"fr": "École du verre de Kamenický Šenov",
+"it": "Scuola del vetro di Kamenický Šenov",
+"pl": "Szkoła szklarska w Kamenickim Šenovie",
+"ja": "カメニツキー・シェノフのガラス学校"
+},
+"Vymření Přemyslovců": {
+"en": "End of the Přemyslid dynasty",
+"de": "Aussterben der Přemysliden",
+"es": "Extinción de los Přemyslidas",
+"fr": "Extinction des Přemyslides",
+"it": "Estinzione dei Přemyslidi",
+"pl": "Wymarcie Przemyślidów",
+"ja": "プシェミスル朝の断絶"
+},
+"Jednota bratrská": {
+"en": "Unity of the Brethren",
+"de": "Brüder-Unität",
+"es": "Unidad de los Hermanos",
+"fr": "Unité des Frères",
+"it": "Unità dei Fratelli",
+"pl": "Jednota braci czeskich",
+"ja": "兄弟団"
+},
+"Karlův most": {
+"en": "Charles Bridge",
+"de": "Karlsbrücke",
+"es": "Puente de Carlos",
+"fr": "Pont Charles",
+"it": "Ponte Carlo",
+"pl": "Most Karola",
+"ja": "カレル橋"
+},
+"První umělá družice Země": {
+"en": "First artificial Earth satellite",
+"de": "Erster künstlicher Erdsatellit",
+"es": "Primer satélite artificial",
+"fr": "Premier satellite artificiel",
+"it": "Primo satellite artificiale",
+"pl": "Pierwszy sztuczny satelita Ziemi",
+"ja": "人類初の人工衛星"
+},
+"Zakládání vinic": {
+"en": "Founding of vineyards",
+"de": "Anlage der Weinberge",
+"es": "Fundación de viñedos",
+"fr": "Création des vignobles",
+"it": "Fondazione dei vigneti",
+"pl": "Zakładanie winnic",
+"ja": "ブドウ畑の開設"
+},
+"Schengenský prostor": {
+"en": "Schengen Area",
+"de": "Schengen-Raum",
+"es": "Espacio Schengen",
+"fr": "Espace Schengen",
+"it": "Spazio Schengen",
+"pl": "Strefa Schengen",
+"ja": "シェンゲン圏"
+},
+"Národní technické muzeum": {
+"en": "National Technical Museum",
+"de": "Nationales Technikmuseum",
+"es": "Museo Técnico Nacional",
+"fr": "Musée national des techniques",
+"it": "Museo nazionale della tecnica",
+"pl": "Narodowe Muzeum Techniki",
+"ja": "国立技術博物館"
+},
+"Český svaz ledního hokeje": {
+"en": "Czech Ice Hockey Association",
+"de": "Tschechischer Eishockeyverband",
+"es": "Federación Checa de Hockey sobre Hielo",
+"fr": "Fédération tchèque de hockey sur glace",
+"it": "Federazione ceca di hockey su ghiaccio",
+"pl": "Czeski Związek Hokeja na Lodzie",
+"ja": "チェコ・アイスホッケー協会"
+},
+"Předsednictví v Radě EU": {
+"en": "Presidency of the EU Council",
+"de": "EU-Ratspräsidentschaft",
+"es": "Presidencia del Consejo de la UE",
+"fr": "Présidence du Conseil de l’UE",
+"it": "Presidenza del Consiglio dell’UE",
+"pl": "Prezydencja w Radzie UE",
+"ja": "EU理事会議長国"
+},
+"MS v lyžování": {
+"en": "Nordic World Ski Championships",
+"de": "Nordische Ski-WM",
+"es": "Mundial de esquí nórdico",
+"fr": "Championnats du monde de ski nordique",
+"it": "Mondiali di sci nordico",
+"pl": "MŚ w narciarstwie klasycznym",
+"ja": "ノルディックスキー世界選手権"
+},
+"Dosažení severního pólu": {
+"en": "Reaching the North Pole",
+"de": "Erreichen des Nordpols",
+"es": "Llegada al Polo Norte",
+"fr": "Conquête du pôle Nord",
+"it": "Raggiungimento del Polo Nord",
+"pl": "Zdobycie bieguna północnego",
+"ja": "北極点到達"
+},
+"Rabi Jehuda Löw": {
+"en": "Rabbi Judah Loew",
+"de": "Rabbi Löw",
+"es": "Rabino Judá Loew",
+"fr": "Rabbi Loew",
+"it": "Rabbi Loew",
+"pl": "Rabin Juda Löw",
+"ja": "ラビ・レーヴ"
+},
+"Keplerovy zákony": {
+"en": "Kepler’s laws",
+"de": "Keplersche Gesetze",
+"es": "Leyes de Kepler",
+"fr": "Lois de Kepler",
+"it": "Leggi di Keplero",
+"pl": "Prawa Keplera",
+"ja": "ケプラーの法則"
+},
+"Staroměstský orloj": {
+"en": "Prague astronomical clock",
+"de": "Prager Rathausuhr",
+"es": "Reloj astronómico de Praga",
+"fr": "Horloge astronomique de Prague",
+"it": "Orologio astronomico di Praga",
+"pl": "Praski zegar astronomiczny",
+"ja": "プラハの天文時計"
+},
+"Královský sňatek": {
+"en": "Royal wedding",
+"de": "Königliche Hochzeit",
+"es": "Boda real",
+"fr": "Mariage royal",
+"it": "Nozze reali",
+"pl": "Królewski ślub",
+"ja": "王家の婚礼"
+},
+"Pražská konzervatoř": {
+"en": "Prague Conservatory",
+"de": "Prager Konservatorium",
+"es": "Conservatorio de Praga",
+"fr": "Conservatoire de Prague",
+"it": "Conservatorio di Praga",
+"pl": "Konserwatorium praskie",
+"ja": "プラハ音楽院"
+},
+"Let Jana Kašpara": {
+"en": "Flight of Jan Kašpar",
+"de": "Flug von Jan Kašpar",
+"es": "Vuelo de Jan Kašpar",
+"fr": "Vol de Jan Kašpar",
+"it": "Volo di Jan Kašpar",
+"pl": "Lot Jana Kašpara",
+"ja": "ヤン・カシュパルの飛行"
+},
+"Petr Vok z Rožmberka": {
+"en": "Peter Vok of Rosenberg",
+"de": "Peter Wok von Rosenberg",
+"es": "Pedro Vok de Rosenberg",
+"fr": "Pierre Vok de Rosenberg",
+"it": "Pietro Vok di Rosenberg",
+"pl": "Piotr Vok z Rożemberka",
+"ja": "ロジュンベルクのペトル・ヴォク"
+},
+"Založení Sokola": {
+"en": "Founding of Sokol",
+"de": "Gründung des Sokol",
+"es": "Fundación del Sokol",
+"fr": "Fondation du Sokol",
+"it": "Fondazione del Sokol",
+"pl": "Założenie Sokoła",
+"ja": "ソコル創設"
+},
+"Založení Junáka": {
+"en": "Founding of Junák (Czech Scouts)",
+"de": "Gründung von Junák (Pfadfinder)",
+"es": "Fundación de Junák (scouts checos)",
+"fr": "Fondation de Junák (scouts tchèques)",
+"it": "Fondazione di Junák (scout cechi)",
+"pl": "Założenie Junáka (skauci czescy)",
+"ja": "ユナーク（チェコ・スカウト）創設"
+},
+"Obecní dům v Praze": {
+"en": "Municipal House in Prague",
+"de": "Gemeindehaus in Prag",
+"es": "Casa Municipal de Praga",
+"fr": "Maison municipale de Prague",
+"it": "Casa municipale di Praga",
+"pl": "Dom Miejski w Pradze",
+"ja": "プラハ市民会館"
+},
+"Česká národní banka": {
+"en": "Czech National Bank",
+"de": "Tschechische Nationalbank",
+"es": "Banco Nacional Checo",
+"fr": "Banque nationale tchèque",
+"it": "Banca nazionale ceca",
+"pl": "Czeski Bank Narodowy",
+"ja": "チェコ国立銀行"
+},
+"Klášter Zlatá Koruna": {
+"en": "Zlatá Koruna Monastery",
+"de": "Kloster Goldenkron",
+"es": "Monasterio de Zlatá Koruna",
+"fr": "Abbaye de Zlatá Koruna",
+"it": "Monastero di Zlatá Koruna",
+"pl": "Klasztor Zlatá Koruna",
+"ja": "ズラター・コルナ修道院"
+},
+"Československé legie": {
+"en": "Czechoslovak Legions",
+"de": "Tschechoslowakische Legionen",
+"es": "Legiones checoslovacas",
+"fr": "Légions tchécoslovaques",
+"it": "Legioni cecoslovacche",
+"pl": "Legiony czechosłowackie",
+"ja": "チェコスロバキア軍団"
+},
+"Tomáš Baťa ml.": {
+"en": "Tomáš Baťa Jr.",
+"de": "Tomáš Baťa jr.",
+"es": "Tomáš Baťa hijo",
+"fr": "Tomáš Baťa fils",
+"it": "Tomáš Baťa jr.",
+"pl": "Tomáš Baťa junior",
+"ja": "トマーシュ・バチャ・ジュニア"
+},
+"17. listopad 1989": {
+"en": "17 November 1989",
+"de": "17. November 1989",
+"es": "17 de noviembre de 1989",
+"fr": "17 novembre 1989",
+"it": "17 novembre 1989",
+"pl": "17 listopada 1989",
+"ja": "1989年11月17日"
+},
+"Založení Českých Budějovic": {
+"en": "Founding of České Budějovice",
+"de": "Gründung von Budweis",
+"es": "Fundación de České Budějovice",
+"fr": "Fondation de České Budějovice",
+"it": "Fondazione di České Budějovice",
+"pl": "Założenie Czeskich Budziejowic",
+"ja": "チェスケー・ブジェヨヴィツェの創設"
+},
+"Rozluštění chetitštiny": {
+"en": "Decipherment of Hittite",
+"de": "Entzifferung des Hethitischen",
+"es": "Desciframiento del hitita",
+"fr": "Déchiffrement du hittite",
+"it": "Decifrazione dell’ittita",
+"pl": "Odczytanie języka hetyckiego",
+"ja": "ヒッタイト語の解読"
+},
+"Představení parovozu": {
+"en": "Presentation of the steam locomotive",
+"de": "Vorführung der Dampflokomotive",
+"es": "Presentación de la locomotora de vapor",
+"fr": "Présentation de la locomotive à vapeur",
+"it": "Presentazione della locomotiva a vapore",
+"pl": "Prezentacja parowozu",
+"ja": "蒸気機関車の披露"
+},
+"Zemská jubilejní výstava": {
+"en": "General Land Centennial Exhibition",
+"de": "Jubiläumslandesausstellung",
+"es": "Exposición Jubilar del Reino",
+"fr": "Exposition jubilaire du royaume",
+"it": "Esposizione giubilare del regno",
+"pl": "Jubileuszowa wystawa krajowa",
+"ja": "記念内国博覧会"
+},
+"Bitva u Hradce Králové": {
+"en": "Battle of Königgrätz",
+"de": "Schlacht bei Königgrätz",
+"es": "Batalla de Königgrätz",
+"fr": "Bataille de Sadowa",
+"it": "Battaglia di Sadowa",
+"pl": "Bitwa pod Sadową",
+"ja": "ケーニヒグレーツの戦い"
+},
+"Marie Terezie": {
+"en": "Maria Theresa",
+"de": "Maria Theresia",
+"es": "María Teresa",
+"fr": "Marie-Thérèse",
+"it": "Maria Teresa",
+"pl": "Maria Teresa",
+"ja": "マリア・テレジア"
+},
+"Operace Anthropoid": {
+"en": "Operation Anthropoid",
+"es": "Operación Antropoide",
+"fr": "Opération Anthropoid",
+"it": "Operazione Anthropoid",
+"pl": "Operacja Anthropoid",
+"ja": "エンスラポイド作戦"
+},
+"SČUG Hollar": {
+"en": "Hollar Association of Czech Graphic Artists",
+"de": "Verband tschechischer Grafiker Hollar",
+"es": "Asociación de grabadores checos Hollar",
+"fr": "Association des graveurs tchèques Hollar",
+"it": "Associazione degli incisori cechi Hollar",
+"pl": "Stowarzyszenie Czeskich Grafików Hollar",
+"ja": "チェコ版画家協会ホラー"
+},
+"Kaple sv. Václava": {
+"en": "St Wenceslas Chapel",
+"de": "Wenzelskapelle",
+"es": "Capilla de San Wenceslao",
+"fr": "Chapelle Saint-Venceslas",
+"it": "Cappella di San Venceslao",
+"pl": "Kaplica św. Wacława",
+"ja": "聖ヴァーツラフ礼拝堂"
+},
+"Astronomická společnost": {
+"en": "Czech Astronomical Society",
+"de": "Tschechische Astronomische Gesellschaft",
+"es": "Sociedad Astronómica Checa",
+"fr": "Société astronomique tchèque",
+"it": "Società astronomica ceca",
+"pl": "Czeskie Towarzystwo Astronomiczne",
+"ja": "チェコ天文学会"
+},
+"Klaudyánova mapa": {
+"en": "Klaudyán’s map",
+"de": "Klaudyáns Karte",
+"es": "Mapa de Klaudyán",
+"fr": "Carte de Klaudyán",
+"it": "Mappa di Klaudyán",
+"pl": "Mapa Klaudyána",
+"ja": "クラウディアーンの地図"
+},
+"Založení Národního muzea": {
+"en": "Founding of the National Museum",
+"de": "Gründung des Nationalmuseums",
+"es": "Fundación del Museo Nacional",
+"fr": "Fondation du Musée national",
+"it": "Fondazione del Museo nazionale",
+"pl": "Założenie Muzeum Narodowego",
+"ja": "国立博物館の創設"
+},
+"Červený kříž": {
+"en": "Red Cross",
+"de": "Rotes Kreuz",
+"es": "Cruz Roja",
+"fr": "Croix-Rouge",
+"it": "Croce Rossa",
+"pl": "Czerwony Krzyż",
+"ja": "赤十字"
+},
+"Letoun Bohemia B-5": {
+"en": "Bohemia B-5 aircraft",
+"de": "Flugzeug Bohemia B-5",
+"es": "Avión Bohemia B-5",
+"fr": "Avion Bohemia B-5",
+"it": "Aereo Bohemia B-5",
+"pl": "Samolot Bohemia B-5",
+"ja": "ボヘミアB-5機"
+},
+"1. pražská defenestrace": {
+"en": "First Defenestration of Prague",
+"de": "Erster Prager Fenstersturz",
+"es": "Primera defenestración de Praga",
+"fr": "Première défenestration de Prague",
+"it": "Prima defenestrazione di Praga",
+"pl": "Pierwsza defenestracja praska",
+"ja": "第一次プラハ窓外投擲事件"
+},
+"Jáchymovské tolary": {
+"en": "Joachimsthal thalers",
+"de": "Joachimsthaler",
+"es": "Táleros de Joachimsthal",
+"fr": "Thalers de Joachimsthal",
+"it": "Talleri di Joachimsthal",
+"pl": "Talary jachymowskie",
+"ja": "ヨアヒムスターラー"
+},
+"SUPŠS Železný Brod": {
+"en": "Glass school in Železný Brod",
+"de": "Glasfachschule Eisenbrod",
+"es": "Escuela de vidrio de Železný Brod",
+"fr": "École du verre de Železný Brod",
+"it": "Scuola del vetro di Železný Brod",
+"pl": "Szkoła szklarska w Železnym Brodzie",
+"ja": "ジェレズニー・ブロトのガラス学校"
+},
+"Pražské artikuly": {
+"en": "Prague Articles",
+"de": "Prager Artikel",
+"es": "Artículos de Praga",
+"fr": "Articles de Prague",
+"it": "Articoli di Praga",
+"pl": "Artykuły praskie",
+"ja": "プラハ四箇条"
+},
+"Dana a Emil Zátopkovi": {
+"en": "Dana and Emil Zátopek",
+"de": "Dana und Emil Zátopek",
+"es": "Dana y Emil Zátopek",
+"fr": "Dana et Emil Zátopek",
+"it": "Dana ed Emil Zátopek",
+"pl": "Dana i Emil Zátopkowie",
+"ja": "ダナとエミール・ザトペック"
+},
+"Československý rozhlas": {
+"en": "Czechoslovak Radio",
+"de": "Tschechoslowakischer Rundfunk",
+"es": "Radio Checoslovaca",
+"fr": "Radio tchécoslovaque",
+"it": "Radio cecoslovacca",
+"pl": "Radio Czechosłowackie",
+"ja": "チェコスロバキア放送"
+},
+"Komenského mapa Moravy": {
+"en": "Comenius’s map of Moravia",
+"de": "Comenius-Karte von Mähren",
+"es": "Mapa de Moravia de Comenio",
+"fr": "Carte de la Moravie de Comenius",
+"it": "Mappa della Moravia di Comenio",
+"pl": "Mapa Moraw Komeńskiego",
+"ja": "コメニウスのモラヴィア地図"
+},
+"Věstonická venuše": {
+"en": "Venus of Dolní Věstonice",
+"de": "Venus von Dolní Věstonice",
+"es": "Venus de Dolní Věstonice",
+"fr": "Vénus de Dolní Věstonice",
+"it": "Venere di Dolní Věstonice",
+"pl": "Wenus z Dolních Věstonic",
+"ja": "ドルニー・ヴィェストニツェのヴィーナス"
+},
+"Kosmas": {
+"en": "Cosmas",
+"de": "Cosmas von Prag",
+"es": "Cosme de Praga",
+"fr": "Cosmas de Prague",
+"it": "Cosma di Praga",
+"pl": "Kosmas",
+"ja": "コスマス"
+},
+"Čs. národní rada": {
+"en": "Czech National Council",
+"de": "Tschechischer Nationalrat",
+"es": "Consejo Nacional Checo",
+"fr": "Conseil national tchèque",
+"it": "Consiglio nazionale ceco",
+"pl": "Czeska Rada Narodowa",
+"ja": "チェコ国民評議会"
+},
+"Bitva u Zborova": {
+"en": "Battle of Zborov",
+"de": "Schlacht bei Zborów",
+"es": "Batalla de Zborov",
+"fr": "Bataille de Zborov",
+"it": "Battaglia di Zborov",
+"pl": "Bitwa pod Zborowem",
+"ja": "ズボロフの戦い"
+},
+"Washingtonská deklarace": {
+"en": "Washington Declaration",
+"de": "Washingtoner Erklärung",
+"es": "Declaración de Washington",
+"fr": "Déclaration de Washington",
+"it": "Dichiarazione di Washington",
+"pl": "Deklaracja waszyngtońska",
+"ja": "ワシントン宣言"
+},
+"Československá platidla": {
+"en": "Czechoslovak currency",
+"de": "Tschechoslowakische Zahlungsmittel",
+"es": "Moneda checoslovaca",
+"fr": "Monnaie tchécoslovaque",
+"it": "Valuta cecoslovacca",
+"pl": "Pieniądz czechosłowacki",
+"ja": "チェコスロバキアの通貨"
+},
+"Československá ústava": {
+"en": "Czechoslovak Constitution",
+"de": "Tschechoslowakische Verfassung",
+"es": "Constitución checoslovaca",
+"fr": "Constitution tchécoslovaque",
+"it": "Costituzione cecoslovacca",
+"pl": "Konstytucja Czechosłowacji",
+"ja": "チェコスロバキア憲法"
+},
+"ČKD Tatra T3": {
+"en": "ČKD Tatra T3 tram",
+"de": "Straßenbahn ČKD Tatra T3",
+"es": "Tranvía ČKD Tatra T3",
+"fr": "Tramway ČKD Tatra T3",
+"it": "Tram ČKD Tatra T3",
+"pl": "Tramwaj ČKD Tatra T3",
+"ja": "路面電車ČKDタトラT3"
+},
+"Koruna česká": {
+"en": "Czech koruna",
+"de": "Tschechische Krone",
+"es": "Corona checa",
+"fr": "Couronne tchèque",
+"it": "Corona ceca",
+"pl": "Korona czeska",
+"ja": "チェコ・コルナ"
+},
+"Karel IV.": {
+"en": "Charles IV",
+"de": "Karl IV.",
+"es": "Carlos IV",
+"it": "Carlo IV",
+"pl": "Karol IV",
+"ja": "カール4世"
+},
+"Rok 2000": {
+"en": "Year 2000",
+"de": "Jahr 2000",
+"es": "Año 2000",
+"fr": "An 2000",
+"it": "Anno 2000",
+"pl": "Rok 2000",
+"ja": "2000年"
+},
+"Rotunda ve Znojmě": {
+"en": "Rotunda in Znojmo",
+"de": "Rotunde in Znaim",
+"es": "Rotonda de Znojmo",
+"fr": "Rotonde de Znojmo",
+"it": "Rotonda di Znojmo",
+"pl": "Rotunda w Znojmie",
+"ja": "ズノイモのロトンダ"
+},
+"Klášter ve Vyšším Brodě": {
+"en": "Vyšší Brod Monastery",
+"de": "Kloster Hohenfurth",
+"es": "Monasterio de Vyšší Brod",
+"fr": "Abbaye de Vyšší Brod",
+"it": "Monastero di Vyšší Brod",
+"pl": "Klasztor w Vyšším Brodzie",
+"ja": "ヴィシー・ブロト修道院"
+},
+"Kašna v Kutné Hoře": {
+"en": "Fountain in Kutná Hora",
+"de": "Brunnen in Kuttenberg",
+"es": "Fuente de Kutná Hora",
+"fr": "Fontaine de Kutná Hora",
+"it": "Fontana di Kutná Hora",
+"pl": "Fontanna w Kutnej Horze",
+"ja": "クトナー・ホラの泉"
+},
+"Zámek v Litomyšli": {
+"en": "Litomyšl Castle",
+"de": "Schloss Leitomischl",
+"es": "Castillo de Litomyšl",
+"fr": "Château de Litomyšl",
+"it": "Castello di Litomyšl",
+"pl": "Zamek w Litomyślu",
+"ja": "リトミシュル城"
+},
+"Štíty domů ve Slavonicích": {
+"en": "House gables in Slavonice",
+"de": "Hausgiebel in Zlabings",
+"es": "Frontones de Slavonice",
+"fr": "Pignons de Slavonice",
+"it": "Frontoni di Slavonice",
+"pl": "Szczyty domów w Slavonicach",
+"ja": "スラヴォニツェの家の破風"
+},
+"Zámek Buchlovice": {
+"en": "Buchlovice Château",
+"de": "Schloss Buchlowitz",
+"es": "Palacio de Buchlovice",
+"fr": "Château de Buchlovice",
+"it": "Castello di Buchlovice",
+"pl": "Zamek Buchlovice",
+"ja": "ブフロヴィツェ城"
+},
+"Zámek Kačina": {
+"en": "Kačina Château",
+"de": "Schloss Katschina",
+"es": "Palacio de Kačina",
+"fr": "Château de Kačina",
+"it": "Castello di Kačina",
+"pl": "Zamek Kačina",
+"ja": "カチナ城"
+},
+"Zámek Hluboká": {
+"en": "Hluboká Castle",
+"de": "Schloss Frauenberg",
+"es": "Castillo de Hluboká",
+"fr": "Château de Hluboká",
+"it": "Castello di Hluboká",
+"pl": "Zamek Hluboká",
+"ja": "フルボカー城"
+},
+"Dům v Lázních Bohdanči": {
+"en": "House in Lázně Bohdaneč",
+"de": "Haus in Bad Bohdanetsch",
+"es": "Casa en Lázně Bohdaneč",
+"fr": "Maison à Lázně Bohdaneč",
+"it": "Casa a Lázně Bohdaneč",
+"pl": "Dom w Lázních Bohdaneč",
+"ja": "ラーズニェ・ボフダネチの家"
+},
+"Tančící dům v Praze": {
+"en": "Dancing House in Prague",
+"de": "Tanzendes Haus in Prag",
+"es": "Casa Danzante de Praga",
+"fr": "Maison dansante de Prague",
+"it": "Casa danzante di Praga",
+"pl": "Tańczący Dom w Pradze",
+"ja": "プラハのダンシング・ハウス"
+},
+"Československá koruna": {
+"en": "Czechoslovak koruna",
+"de": "Tschechoslowakische Krone",
+"es": "Corona checoslovaca",
+"fr": "Couronne tchécoslovaque",
+"it": "Corona cecoslovacca",
+"pl": "Korona czechosłowacka",
+"ja": "チェコスロバキア・コルナ"
+},
+"Papírna Velké Losiny": {
+"en": "Velké Losiny paper mill",
+"de": "Papiermühle Groß Ullersdorf",
+"es": "Molino de papel de Velké Losiny",
+"fr": "Papeterie de Velké Losiny",
+"it": "Cartiera di Velké Losiny",
+"pl": "Papiernia w Velkich Losinach",
+"ja": "ヴェルケー・ロシニの製紙所"
+},
+"Klementinum-observatoř": {
+"en": "Clementinum observatory",
+"de": "Klementinum-Sternwarte",
+"es": "Observatorio del Clementinum",
+"fr": "Observatoire du Clementinum",
+"it": "Osservatorio del Clementinum",
+"pl": "Obserwatorium Klementinum",
+"ja": "クレメンティヌム天文台"
+},
+"Ševčinský důl v Příbrami": {
+"en": "Ševčín mine in Příbram",
+"de": "Ševčín-Schacht in Příbram",
+"es": "Mina Ševčín en Příbram",
+"fr": "Mine Ševčín à Příbram",
+"it": "Miniera Ševčín a Příbram",
+"pl": "Kopalnia Ševčín w Příbramie",
+"ja": "プシーブラムのシェフチーン鉱山"
+},
+"Vodní mlýn ve Slupi": {
+"en": "Water mill in Slup",
+"de": "Wassermühle in Slup",
+"es": "Molino de agua de Slup",
+"fr": "Moulin à eau de Slup",
+"it": "Mulino ad acqua di Slup",
+"pl": "Młyn wodny w Slupi",
+"ja": "スルプの水車小屋"
+},
+"Řetězový most ve Stádlci": {
+"en": "Chain bridge in Stádlec",
+"de": "Kettenbrücke in Stádlec",
+"es": "Puente de cadenas de Stádlec",
+"fr": "Pont suspendu de Stádlec",
+"it": "Ponte a catene di Stádlec",
+"pl": "Most łańcuchowy w Stádlcu",
+"ja": "スタードレツの吊り橋"
+},
+"Pivovar v Plzni": {
+"en": "Brewery in Pilsen",
+"de": "Brauerei in Pilsen",
+"es": "Cervecería de Pilsen",
+"fr": "Brasserie de Pilsen",
+"it": "Birrificio di Pilsen",
+"pl": "Browar w Pilźnie",
+"ja": "プルゼニの醸造所"
+},
+"Zdymadlo pod Střekovem": {
+"en": "Lock below Střekov",
+"de": "Schleuse unter Schreckenstein",
+"es": "Esclusa bajo Střekov",
+"fr": "Écluse sous Střekov",
+"it": "Chiusa sotto Střekov",
+"pl": "Śluza pod Střekovem",
+"ja": "ストシェコフの閘門"
+},
+"Větrný mlýn v Ruprechtově": {
+"en": "Windmill in Ruprechtov",
+"de": "Windmühle in Ruprechtov",
+"es": "Molino de viento de Ruprechtov",
+"fr": "Moulin à vent de Ruprechtov",
+"it": "Mulino a vento di Ruprechtov",
+"pl": "Wiatrak w Ruprechtovie",
+"ja": "ルプレヒトフの風車"
+},
+"Hamr v Dobřívě": {
+"en": "Hammer mill in Dobřív",
+"de": "Hammerwerk in Dobřív",
+"es": "Martinete de Dobřív",
+"fr": "Martinet de Dobřív",
+"it": "Maglio di Dobřív",
+"pl": "Kuźnia wodna w Dobřívie",
+"ja": "ドブジーフの鍛冶場"
+},
+"Důl Michal v Ostravě": {
+"en": "Michal mine in Ostrava",
+"de": "Michal-Schacht in Ostrau",
+"es": "Mina Michal en Ostrava",
+"fr": "Mine Michal à Ostrava",
+"it": "Miniera Michal a Ostrava",
+"pl": "Kopalnia Michal w Ostrawie",
+"ja": "オストラヴァのミハル炭鉱"
+},
+"Gotický most v Písku": {
+"en": "Gothic bridge in Písek",
+"de": "Gotische Brücke in Písek",
+"es": "Puente gótico de Písek",
+"fr": "Pont gothique de Písek",
+"it": "Ponte gotico di Písek",
+"pl": "Gotycki most w Písku",
+"ja": "ピーセクのゴシック橋"
+},
+"Renesanční most ve Stříbře": {
+"en": "Renaissance bridge in Stříbro",
+"de": "Renaissancebrücke in Mies",
+"es": "Puente renacentista de Stříbro",
+"fr": "Pont Renaissance de Stříbro",
+"it": "Ponte rinascimentale di Stříbro",
+"pl": "Renesansowy most w Stříbrze",
+"ja": "ストシーブロのルネサンス橋"
+},
+"Most v Náměšti nad Oslavou": {
+"en": "Bridge in Náměšť nad Oslavou",
+"de": "Brücke in Namiest an der Oslawa",
+"es": "Puente de Náměšť nad Oslavou",
+"fr": "Pont de Náměšť nad Oslavou",
+"it": "Ponte di Náměšť nad Oslavou",
+"pl": "Most w Náměšti nad Oslavou",
+"ja": "ナームニェシュチ・ナド・オスラヴォウの橋"
+},
+"Negrelliho viadukt v Praze": {
+"en": "Negrelli Viaduct in Prague",
+"de": "Negrelli-Viadukt in Prag",
+"es": "Viaducto Negrelli de Praga",
+"fr": "Viaduc Negrelli à Prague",
+"it": "Viadotto Negrelli a Praga",
+"pl": "Wiadukt Negrellego w Pradze",
+"ja": "プラハのネグレッリ高架橋"
+},
+"Dřevěný most v Lenoře": {
+"en": "Wooden bridge in Lenora",
+"de": "Holzbrücke in Eleonorenhain",
+"es": "Puente de madera de Lenora",
+"fr": "Pont en bois de Lenora",
+"it": "Ponte di legno di Lenora",
+"pl": "Drewniany most w Lenorze",
+"ja": "レノラの木橋"
+},
+"Železniční most v Žampachu": {
+"en": "Railway bridge in Žampach",
+"de": "Eisenbahnbrücke in Žampach",
+"es": "Puente ferroviario de Žampach",
+"fr": "Pont ferroviaire de Žampach",
+"it": "Ponte ferroviario di Žampach",
+"pl": "Most kolejowy w Žampachu",
+"ja": "ジャンパフの鉄道橋"
+},
+"Most Tanvald-Harrachov": {
+"en": "Tanvald–Harrachov bridge",
+"de": "Brücke Tannwald–Harrachsdorf",
+"es": "Puente Tanvald–Harrachov",
+"fr": "Pont Tanvald–Harrachov",
+"it": "Ponte Tanvald–Harrachov",
+"pl": "Most Tanvald–Harrachov",
+"ja": "タンヴァルト〜ハラホフの橋"
+},
+"Most v Karviné-Darkově": {
+"en": "Bridge in Karviná-Darkov",
+"de": "Brücke in Karwin-Darkau",
+"es": "Puente de Karviná-Darkov",
+"fr": "Pont de Karviná-Darkov",
+"it": "Ponte di Karviná-Darkov",
+"pl": "Most w Karwinie-Darkowie",
+"ja": "カルヴィナー＝ダルコフの橋"
+},
+"Žďákovský most": {
+"en": "Žďákov Bridge",
+"de": "Brücke von Žďákov",
+"es": "Puente de Žďákov",
+"fr": "Pont de Žďákov",
+"it": "Ponte di Žďákov",
+"pl": "Most Žďákovski",
+"ja": "ジュダーコフ橋"
+},
+"Most v Ústí nad Labem": {
+"en": "Bridge in Ústí nad Labem",
+"de": "Brücke in Aussig",
+"es": "Puente de Ústí nad Labem",
+"fr": "Pont d’Ústí nad Labem",
+"it": "Ponte di Ústí nad Labem",
+"pl": "Most w Uściu nad Łabą",
+"ja": "ウースチー・ナド・ラベムの橋"
+},
+"Hrad Kost": {
+"en": "Kost Castle",
+"de": "Burg Kost",
+"es": "Castillo de Kost",
+"fr": "Château de Kost",
+"it": "Castello di Kost",
+"pl": "Zamek Kost",
+"ja": "コスト城"
+},
+"Hrad Bezděz": {
+"en": "Bezděz Castle",
+"de": "Burg Bösig",
+"es": "Castillo de Bezděz",
+"fr": "Château de Bezděz",
+"it": "Castello di Bezděz",
+"pl": "Zamek Bezděz",
+"ja": "ベズジェス城"
+},
+"Hrad Bouzov": {
+"en": "Bouzov Castle",
+"de": "Burg Busau",
+"es": "Castillo de Bouzov",
+"fr": "Château de Bouzov",
+"it": "Castello di Bouzov",
+"pl": "Zamek Bouzov",
+"ja": "ボウゾフ城"
+},
+"Hrad Pernštejn": {
+"en": "Pernštejn Castle",
+"de": "Burg Pernstein",
+"es": "Castillo de Pernštejn",
+"fr": "Château de Pernštejn",
+"it": "Castello di Pernštejn",
+"pl": "Zamek Pernštejn",
+"ja": "ペルンシュテイン城"
+},
+"Hrad Zvíkov": {
+"en": "Zvíkov Castle",
+"de": "Burg Klingenberg",
+"es": "Castillo de Zvíkov",
+"fr": "Château de Zvíkov",
+"it": "Castello di Zvíkov",
+"pl": "Zamek Zvíkov",
+"ja": "ズヴィーコフ城"
+},
+"Hrad Rabí": {
+"en": "Rabí Castle",
+"de": "Burg Rabí",
+"es": "Castillo de Rabí",
+"fr": "Château de Rabí",
+"it": "Castello di Rabí",
+"pl": "Zamek Rabí",
+"ja": "ラビー城"
+},
+"Hrad Veveří": {
+"en": "Veveří Castle",
+"de": "Burg Eichhorn",
+"es": "Castillo de Veveří",
+"fr": "Château de Veveří",
+"it": "Castello di Veveří",
+"pl": "Zamek Veveří",
+"ja": "ヴェヴェジー城"
+},
+"Hrad Švihov": {
+"en": "Švihov Castle",
+"de": "Burg Schwihau",
+"es": "Castillo de Švihov",
+"fr": "Château de Švihov",
+"it": "Castello di Švihov",
+"pl": "Zamek Švihov",
+"ja": "シュヴィホフ城"
+},
+"Bečov nad Teplou": {
+"en": "Bečov nad Teplou Castle",
+"de": "Burg Petschau",
+"es": "Castillo de Bečov nad Teplou",
+"fr": "Château de Bečov nad Teplou",
+"it": "Castello di Bečov nad Teplou",
+"pl": "Zamek Bečov nad Teplou",
+"ja": "ベチョフ・ナド・テプロウ城"
+},
+"Hrad Buchlov": {
+"en": "Buchlov Castle",
+"de": "Burg Buchlau",
+"es": "Castillo de Buchlov",
+"fr": "Château de Buchlov",
+"it": "Castello di Buchlov",
+"pl": "Zamek Buchlov",
+"ja": "ブフロフ城"
+},
+"Město Cheb": {
+"en": "Town of Cheb",
+"de": "Stadt Eger",
+"es": "Ciudad de Cheb",
+"fr": "Ville de Cheb",
+"it": "Città di Cheb",
+"pl": "Miasto Cheb",
+"ja": "ヘプの町"
+},
+"Město Jihlava": {
+"en": "Town of Jihlava",
+"de": "Stadt Iglau",
+"es": "Ciudad de Jihlava",
+"fr": "Ville de Jihlava",
+"it": "Città di Jihlava",
+"pl": "Miasto Igława",
+"ja": "イフラヴァの町"
+},
+"Město Mikulov": {
+"en": "Town of Mikulov",
+"de": "Stadt Nikolsburg",
+"es": "Ciudad de Mikulov",
+"fr": "Ville de Mikulov",
+"it": "Città di Mikulov",
+"pl": "Miasto Mikulov",
+"ja": "ミクロフの町"
+},
+"Město Litoměřice": {
+"en": "Town of Litoměřice",
+"de": "Stadt Leitmeritz",
+"es": "Ciudad de Litoměřice",
+"fr": "Ville de Litoměřice",
+"it": "Città di Litoměřice",
+"pl": "Miasto Litomierzyce",
+"ja": "リトムニェジツェの町"
+},
+"Město Kroměříž": {
+"en": "Town of Kroměříž",
+"de": "Stadt Kremsier",
+"es": "Ciudad de Kroměříž",
+"fr": "Ville de Kroměříž",
+"it": "Città di Kroměříž",
+"pl": "Miasto Kromieryż",
+"ja": "クロムニェジーシュの町"
+},
+"Město Hradec Králové": {
+"en": "City of Hradec Králové",
+"de": "Stadt Königgrätz",
+"es": "Ciudad de Hradec Králové",
+"fr": "Ville de Hradec Králové",
+"it": "Città di Hradec Králové",
+"pl": "Miasto Hradec Králové",
+"ja": "フラデツ・クラーロヴェーの町"
+},
+"Město Olomouc": {
+"en": "City of Olomouc",
+"de": "Stadt Olmütz",
+"es": "Ciudad de Olomouc",
+"fr": "Ville d’Olomouc",
+"it": "Città di Olomouc",
+"pl": "Miasto Ołomuniec",
+"ja": "オロモウツの町"
+},
+"Město Moravská Třebová": {
+"en": "Town of Moravská Třebová",
+"de": "Stadt Mährisch Trübau",
+"es": "Ciudad de Moravská Třebová",
+"fr": "Ville de Moravská Třebová",
+"it": "Città di Moravská Třebová",
+"pl": "Miasto Moravská Třebová",
+"ja": "モラフスカー・トシェボヴァーの町"
+},
+"Město Štramberk": {
+"en": "Town of Štramberk",
+"de": "Stadt Stramberg",
+"es": "Ciudad de Štramberk",
+"fr": "Ville de Štramberk",
+"it": "Città di Štramberk",
+"pl": "Miasto Štramberk",
+"ja": "シュトランベルクの町"
+},
+"Město Tábor": {
+"en": "Town of Tábor",
+"de": "Stadt Tabor",
+"es": "Ciudad de Tábor",
+"fr": "Ville de Tábor",
+"it": "Città di Tábor",
+"pl": "Miasto Tabor",
+"ja": "ターボルの町"
+},
+"Město Plzeň": {
+"en": "City of Pilsen",
+"de": "Stadt Pilsen",
+"es": "Ciudad de Pilsen",
+"fr": "Ville de Pilsen",
+"it": "Città di Pilsen",
+"pl": "Miasto Pilzno",
+"ja": "プルゼニの町"
+},
+"Zlatá bula sicilská": {
+"en": "Golden Bull of Sicily",
+"de": "Goldene Bulle von Sizilien",
+"es": "Bula de Oro de Sicilia",
+"fr": "Bulle d’or de Sicile",
+"it": "Bolla d’oro di Sicilia",
+"pl": "Złota bulla sycylijska",
+"ja": "シチリアの金印勅書"
+},
+"Konstantin a Metoděj - bez vlysu": {
+"en": "Cyril and Methodius, without frieze",
+"de": "Kyrill und Method, ohne Fries",
+"es": "Cirilo y Metodio, sin friso",
+"fr": "Cyrille et Méthode, sans frise",
+"it": "Cirillo e Metodio, senza fregio",
+"pl": "Cyryl i Metody, bez fryzu",
+"ja": "キュリロスとメトディオス（縁飾りなし）"
+},
+"Konstantin a Metoděj - s vlysem": {
+"en": "Cyril and Methodius, with frieze",
+"de": "Kyrill und Method, mit Fries",
+"es": "Cirilo y Metodio, con friso",
+"fr": "Cyrille et Méthode, avec frise",
+"it": "Cirillo e Metodio, con fregio",
+"pl": "Cyryl i Metody, z fryzem",
+"ja": "キュリロスとメトディオス（縁飾りあり）"
+},
+"Mistr Jan Hus": {
+"en": "Master Jan Hus",
+"de": "Magister Jan Hus",
+"es": "Maestro Jan Hus",
+"fr": "Maître Jan Hus",
+"it": "Maestro Jan Hus",
+"pl": "Mistrz Jan Hus",
+"ja": "ヤン・フス"
+},
+"Vznik Československa": {
+"en": "Founding of Czechoslovakia",
+"de": "Gründung der Tschechoslowakei",
+"es": "Fundación de Checoslovaquia",
+"fr": "Fondation de la Tchécoslovaquie",
+"it": "Nascita della Cecoslovacchia",
+"pl": "Powstanie Czechosłowacji",
+"ja": "チェコスロバキア建国"
+},
+"Československá měna": {
+"en": "Czechoslovak currency",
+"de": "Tschechoslowakische Währung",
+"es": "Moneda checoslovaca",
+"fr": "Monnaie tchécoslovaque",
+"it": "Valuta cecoslovacca",
+"pl": "Waluta czechosłowacka",
+"ja": "チェコスロバキアの通貨"
+},
+"Kněžna Ludmila": {
+"en": "Duchess Ludmila",
+"de": "Fürstin Ludmila",
+"es": "Duquesa Ludmila",
+"fr": "Duchesse Ludmila",
+"it": "Duchessa Ludmila",
+"pl": "Księżna Ludmiła",
+"ja": "公妃ルドミラ"
+},
+"Velká Praha": {
+"en": "Greater Prague",
+"de": "Groß-Prag",
+"es": "Gran Praga",
+"fr": "Grand Prague",
+"it": "Grande Praga",
+"pl": "Wielka Praga",
+"ja": "大プラハ"
+},
+"Kníže Václav": {
+"en": "Duke Wenceslas",
+"de": "Fürst Wenzel",
+"es": "Duque Wenceslao",
+"fr": "Duc Venceslas",
+"it": "Duca Venceslao",
+"pl": "Książę Wacław",
+"ja": "ヴァーツラフ公"
+},
+"Sv. Václav": {
+"en": "St Wenceslas",
+"de": "Hl. Wenzel",
+"es": "San Wenceslao",
+"fr": "Saint Venceslas",
+"it": "San Venceslao",
+"pl": "Św. Wacław",
+"ja": "聖ヴァーツラフ"
+},
+"10 let SNP": {
+"en": "10 years of the Slovak National Uprising",
+"de": "10 Jahre Slowakischer Nationalaufstand",
+"es": "10 años del Levantamiento Nacional Eslovaco",
+"fr": "10 ans du soulèvement national slovaque",
+"it": "10 anni dell’insurrezione nazionale slovacca",
+"pl": "10 lat Słowackiego Powstania Narodowego",
+"ja": "スロバキア民衆蜂起10周年"
+},
+"10 let osvobození ČSR": {
+"en": "10 years of the liberation of Czechoslovakia",
+"de": "10 Jahre Befreiung der Tschechoslowakei",
+"es": "10 años de la liberación de Checoslovaquia",
+"fr": "10 ans de la libération de la Tchécoslovaquie",
+"it": "10 anni della liberazione della Cecoslovacchia",
+"pl": "10 lat wyzwolenia Czechosłowacji",
+"ja": "チェコスロバキア解放10周年"
+},
+"J.A.Komenský": {
+"en": "J. A. Comenius",
+"es": "J. A. Comenio",
+"it": "J. A. Comenio",
+"pl": "J. A. Komeński"
+},
+"Ch.J.Willenberg": {
+"en": "Ch. J. Willenberg"
+},
+"20 let SNP": {
+"en": "20 years of the Slovak National Uprising",
+"de": "20 Jahre Slowakischer Nationalaufstand",
+"es": "20 años del Levantamiento Nacional Eslovaco",
+"fr": "20 ans du soulèvement national slovaque",
+"it": "20 anni dell’insurrezione nazionale slovacca",
+"pl": "20 lat Słowackiego Powstania Narodowego",
+"ja": "スロバキア民衆蜂起20周年"
+},
+"Velká Morava": {
+"en": "Great Moravia",
+"de": "Großmähren",
+"es": "Gran Moravia",
+"fr": "Grande-Moravie",
+"it": "Grande Moravia",
+"pl": "Wielkie Morawy",
+"ja": "大モラヴィア"
+},
+"Národní divadlo": {
+"en": "National Theatre",
+"de": "Nationaltheater",
+"es": "Teatro Nacional",
+"fr": "Théâtre national",
+"it": "Teatro nazionale",
+"pl": "Teatr Narodowy",
+"ja": "国民劇場"
+},
+"20 let osvobození ČSR": {
+"en": "20 years of the liberation of Czechoslovakia",
+"de": "20 Jahre Befreiung der Tschechoslowakei",
+"es": "20 años de la liberación de Checoslovaquia",
+"fr": "20 ans de la libération de la Tchécoslovaquie",
+"it": "20 anni della liberazione della Cecoslovacchia",
+"pl": "20 lat wyzwolenia Czechosłowacji",
+"ja": "チェコスロバキア解放20周年"
+},
+"Národní museum": {
+"en": "National Museum",
+"de": "Nationalmuseum",
+"es": "Museo Nacional",
+"fr": "Musée national",
+"it": "Museo nazionale",
+"pl": "Muzeum Narodowe",
+"ja": "国立博物館"
+},
+"J.E.Purkyně": {
+"en": "J. E. Purkyně",
+"de": "J. E. Purkinje"
+},
+"25 let SNP": {
+"en": "25 years of the Slovak National Uprising",
+"de": "25 Jahre Slowakischer Nationalaufstand",
+"es": "25 años del Levantamiento Nacional Eslovaco",
+"fr": "25 ans du soulèvement national slovaque",
+"it": "25 anni dell’insurrezione nazionale slovacca",
+"pl": "25 lat Słowackiego Powstania Narodowego",
+"ja": "スロバキア民衆蜂起25周年"
+},
+"Slovenské ND": {
+"en": "Slovak National Theatre",
+"de": "Slowakisches Nationaltheater",
+"es": "Teatro Nacional Eslovaco",
+"fr": "Théâtre national slovaque",
+"it": "Teatro nazionale slovacco",
+"pl": "Słowacki Teatr Narodowy",
+"ja": "スロバキア国民劇場"
+},
+"25 let osvobození ČSR": {
+"en": "25 years of the liberation of Czechoslovakia",
+"de": "25 Jahre Befreiung der Tschechoslowakei",
+"es": "25 años de la liberación de Checoslovaquia",
+"fr": "25 ans de la libération de la Tchécoslovaquie",
+"it": "25 anni della liberazione della Cecoslovacchia",
+"pl": "25 lat wyzwolenia Czechosłowacji",
+"ja": "チェコスロバキア解放25周年"
+},
+"50 let ČSR": {
+"en": "50 years of Czechoslovakia",
+"de": "50 Jahre Tschechoslowakei",
+"es": "50 años de Checoslovaquia",
+"fr": "50 ans de la Tchécoslovaquie",
+"it": "50 anni della Cecoslovacchia",
+"pl": "50 lat Czechosłowacji",
+"ja": "チェコスロバキア50周年"
+},
+"V.I.Lenin": {
+"en": "V. I. Lenin",
+"de": "W. I. Lenin",
+"fr": "V. I. Lénine",
+"pl": "W. I. Lenin"
+},
+"50 let KSČ": {
+"en": "50 years of the Communist Party of Czechoslovakia",
+"de": "50 Jahre KPTsch",
+"es": "50 años del Partido Comunista de Checoslovaquia",
+"fr": "50 ans du Parti communiste tchécoslovaque",
+"it": "50 anni del Partito comunista cecoslovacco",
+"pl": "50 lat KPCz",
+"ja": "チェコスロバキア共産党50周年"
+},
+"P.O.Hviezdoslav": {
+"en": "P. O. Hviezdoslav"
+},
+"J.V.Myslbek": {
+"en": "J. V. Myslbek"
+},
+"25 let února 1948": {
+"en": "25 years of February 1948",
+"de": "25 Jahre Februar 1948",
+"es": "25 años de febrero de 1948",
+"fr": "25 ans de février 1948",
+"it": "25 anni del febbraio 1948",
+"pl": "25 lat lutego 1948",
+"ja": "1948年2月事件25周年"
+},
+"S.K.Neumann": {
+"en": "S. K. Neumann"
+},
+"Mincovna Kremnica": {
+"en": "Kremnica Mint",
+"de": "Münzstätte Kremnitz",
+"es": "Ceca de Kremnica",
+"fr": "Monnaie de Kremnica",
+"it": "Zecca di Kremnica",
+"pl": "Mennica w Kremnicy",
+"ja": "クレムニツァ造幣局"
+},
+"IX. sjezd KSČ": {
+"en": "9th Congress of the Communist Party of Czechoslovakia",
+"de": "IX. Parteitag der KPTsch",
+"es": "IX Congreso del Partido Comunista de Checoslovaquia",
+"fr": "IXe congrès du Parti communiste tchécoslovaque",
+"it": "IX congresso del Partito comunista cecoslovacco",
+"pl": "IX Zjazd KPCz",
+"ja": "チェコスロバキア共産党第9回大会"
+},
+"Praha": {
+"en": "Prague",
+"de": "Prag",
+"es": "Praga",
+"it": "Praga",
+"pl": "Praga",
+"ja": "プラハ"
+},
+"Bratislava": {
+"en": "Bratislava",
+"de": "Pressburg (Bratislava)",
+"pl": "Bratysława",
+"ja": "ブラチスラヴァ"
+},
+"Levoča": {
+"en": "Levoča",
+"de": "Leutschau",
+"pl": "Lewocza",
+"ja": "レヴォチャ"
+},
+"Kůň Převalského": {
+"en": "Przewalski’s horse",
+"de": "Przewalski-Pferd",
+"es": "Caballo de Przewalski",
+"fr": "Cheval de Przewalski",
+"it": "Cavallo di Przewalski",
+"pl": "Koń Przewalskiego",
+"ja": "モウコノウマ"
+},
+"Železnice Břeclav-Brno": {
+"en": "Břeclav–Brno railway",
+"de": "Bahnstrecke Lundenburg–Brünn",
+"es": "Ferrocarril Břeclav–Brno",
+"fr": "Ligne Břeclav–Brno",
+"it": "Ferrovia Břeclav–Brno",
+"pl": "Kolej Břeclav–Brno",
+"ja": "ブジェツラフ〜ブルノ鉄道"
+},
+"Anežka Česká": {
+"en": "Agnes of Bohemia",
+"de": "Agnes von Böhmen",
+"es": "Inés de Bohemia",
+"fr": "Agnès de Bohême",
+"it": "Agnese di Boemia",
+"pl": "Agnieszka Czeska",
+"ja": "ボヘミアのアネシュカ"
+},
+"Parník Bohemia": {
+"en": "Steamboat Bohemia",
+"de": "Dampfer Bohemia",
+"es": "Vapor Bohemia",
+"fr": "Vapeur Bohemia",
+"it": "Piroscafo Bohemia",
+"pl": "Parowiec Bohemia",
+"ja": "蒸気船ボヘミア"
+},
+"Karlovy Vary": {
+"en": "Karlovy Vary",
+"de": "Karlsbad",
+"ja": "カルロヴィ・ヴァリ"
+},
+"Mariánské Lázně": {
+"en": "Mariánské Lázně",
+"de": "Marienbad",
+"ja": "マリアーンスケー・ラーズニェ"
+},
+"Piešťany": {
+"en": "Piešťany",
+"de": "Pistyan",
+"pl": "Pieszczany",
+"ja": "ピエシュチャニ"
+},
+"Petr Parléř": {
+"en": "Peter Parler",
+"fr": "Pierre Parler",
+"it": "Pietro Parler",
+"pl": "Piotr Parler",
+"ja": "ペーター・パルラー"
+},
+"J.A.Gagarin": {
+"en": "Y. A. Gagarin",
+"de": "J. A. Gagarin",
+"fr": "I. A. Gagarine",
+"it": "J. A. Gagarin",
+"pl": "J. A. Gagarin"
+},
+"Koněspřežná železnice": {
+"en": "Horse-drawn railway",
+"de": "Pferdeeisenbahn",
+"es": "Ferrocarril de caballos",
+"fr": "Chemin de fer hippomobile",
+"it": "Ferrovia a cavalli",
+"pl": "Kolej konna",
+"ja": "馬車鉄道"
+},
+"MS v ledním hokeji": {
+"en": "Ice Hockey World Championship",
+"de": "Eishockey-Weltmeisterschaft",
+"es": "Mundial de hockey sobre hielo",
+"fr": "Championnat du monde de hockey sur glace",
+"it": "Mondiale di hockey su ghiaccio",
+"pl": "MŚ w hokeju na lodzie",
+"ja": "アイスホッケー世界選手権"
+},
+"Konference Helsinky": {
+"en": "Helsinki Conference",
+"de": "Konferenz von Helsinki",
+"es": "Conferencia de Helsinki",
+"fr": "Conférence d’Helsinki",
+"it": "Conferenza di Helsinki",
+"pl": "Konferencja helsińska",
+"ja": "ヘルシンキ会議"
+},
+"Petr Brandl": {
+"en": "Peter Brandl",
+"pl": "Piotr Brandl",
+"ja": "ペトル・ブランドル"
+},
+"K.H.Mácha": {
+"en": "K. H. Mácha"
+},
+"Banská Štiavnica": {
+"en": "Banská Štiavnica",
+"de": "Schemnitz",
+"pl": "Bańska Szczawnica",
+"ja": "バンスカー・シュチャヴニツァ"
+},
+"Výstava Praga '88": {
+"en": "Praga ’88 exhibition",
+"de": "Ausstellung Praga ’88",
+"es": "Exposición Praga ’88",
+"fr": "Exposition Praga ’88",
+"it": "Esposizione Praga ’88",
+"pl": "Wystawa Praga ’88",
+"ja": "プラガ’88展"
+},
+"17.listopad": {
+"en": "17 November",
+"de": "17. November",
+"es": "17 de noviembre",
+"fr": "17 novembre",
+"it": "17 novembre",
+"pl": "17 listopada",
+"ja": "11月17日"
+},
+"100. Velká pardubická": {
+"en": "100th Velká pardubická",
+"de": "100. Velká pardubická",
+"es": "100.ª Velká pardubická",
+"fr": "100e Velká pardubická",
+"it": "100ª Velká pardubická",
+"pl": "100. Velká pardubická",
+"ja": "第100回ヴェルカー・パルドゥビツカー"
+},
+"1.máj": {
+"en": "1 May",
+"de": "1. Mai",
+"es": "1 de mayo",
+"fr": "1er mai",
+"it": "1º maggio",
+"pl": "1 maja",
+"ja": "メーデー"
+},
+"100.Velká pardubická": {
+"en": "100th Velká pardubická",
+"de": "100. Velká pardubická",
+"es": "100.ª Velká pardubická",
+"fr": "100e Velká pardubická",
+"it": "100ª Velká pardubická",
+"pl": "100. Velká pardubická",
+"ja": "第100回ヴェルカー・パルドゥビツカー"
+},
+"W.A.Mozart": {
+"en": "W. A. Mozart"
+},
+"Moravské zemské muzeum": {
+"en": "Moravian Museum",
+"de": "Mährisches Landesmuseum",
+"es": "Museo de Moravia",
+"fr": "Musée morave",
+"it": "Museo della Moravia",
+"pl": "Muzeum Morawskie",
+"ja": "モラヴィア博物館"
+},
+"Lidice a Ležáky": {
+"en": "Lidice and Ležáky",
+"de": "Lidice und Ležáky",
+"es": "Lidice y Ležáky",
+"fr": "Lidice et Ležáky",
+"it": "Lidice e Ležáky",
+"pl": "Lidice i Ležáky",
+"ja": "リディツェとレジャーキ"
+},
+"Břevnovský klášter": {
+"en": "Břevnov Monastery",
+"de": "Kloster Břevnov",
+"es": "Monasterio de Břevnov",
+"fr": "Abbaye de Břevnov",
+"it": "Monastero di Břevnov",
+"pl": "Klasztor Břevnovski",
+"ja": "ブジェヴノフ修道院"
+},
+"Muzeální společnost": {
+"en": "Museum Society",
+"de": "Museumsgesellschaft",
+"es": "Sociedad del Museo",
+"fr": "Société du musée",
+"it": "Società del museo",
+"pl": "Towarzystwo Muzealne",
+"ja": "博物館協会"
+},
+"Matica slovenská": {
+"en": "Matica slovenská",
+"pl": "Macierz Słowacka",
+"ja": "マチツァ・スロヴェンスカー"
+},
+"Československá federace": {
+"en": "Czechoslovak Federation",
+"de": "Tschechoslowakische Föderation",
+"es": "Federación Checoslovaca",
+"fr": "Fédération tchécoslovaque",
+"it": "Federazione cecoslovacca",
+"pl": "Federacja Czechosłowacka",
+"ja": "チェコスロバキア連邦"
+},
+"Československý tenis": {
+"en": "Czechoslovak tennis",
+"de": "Tschechoslowakisches Tennis",
+"es": "Tenis checoslovaco",
+"fr": "Tennis tchécoslovaque",
+"it": "Tennis cecoslovacco",
+"pl": "Tenis czechosłowacki",
+"ja": "チェコスロバキアのテニス"
+}
+}
+}

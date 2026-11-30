@@ -9,7 +9,7 @@
 // app is in Pokémon, so every existing link, bookmark and shared address keeps working.
 // href() in ui.js adds sp by itself while another collection is active (spaceLink below).
 
-import { state, localStore, t, e, icon, spaceLink, api, plural } from './ui.js';
+import { state, localStore, t, e, icon, spaceLink, api, plural, nounHeading } from './ui.js';
 import { PALETTES, paletteCss } from './collections-palettes.js';
 import { skinOf } from './collections-skins.js';
 import { markSpec, markSvg, morph } from './rf-mark.js';
@@ -174,7 +174,8 @@ export function nounOf(s, n) {
 /** The collection's things as a heading: "Mince", "Odznaky"; without its own word "Předměty". */
 export function nounTitle(s = active) {
   const w = s.noun || {};
-  const x = t((w.cs || [])[1] || 'předměty', (w.en || [])[1] || 'items');
+  const en = (w.en || [])[1] || 'items';
+  const x = nounHeading(en) || t((w.cs || [])[1] || 'předměty', en);
   return x.charAt(0).toUpperCase() + x.slice(1);
 }
 /** Is the active collection one of the collector's own (custom screens instead of the Pokémon ones)? */
