@@ -40,6 +40,7 @@ const shell = [
   '/lot-view.js',
   '/catalogue-controls.js',
   '/picker.js',
+  '/tile-menu.js',
   '/game-filters.js',
   '/wishlist.js',
   '/price-view.js',

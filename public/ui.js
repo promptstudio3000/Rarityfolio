@@ -936,12 +936,17 @@ function tileValue(c) {
 }
 
 /**
- * Card tile. opts: { album, dim, quick, missing: [printings], index }.
- * The tile is one link; quick-add is a sibling button so the markup stays valid.
+ * Card tile: picture, then name and one line with the price and the number. opts: { album, dim,
+ * quick, pull, missing: [printings], index, bare: the set is said above the list, so only the number }. The tile is one link; the actions are sibling
+ * buttons laid over the picture (shown on hover, "+" always on touch; a long press lists them all,
+ * tile-menu.js).
  */
 export function cardTile(c, opts = {}) {
   const owned = c.copies > 0;
   const complete = c.printings > 0 && (c.owned_prints || 0) >= c.printings;
+  // Owned printings, on cards the collector has (or in the list of missing printings). One printing
+  // says nothing ("1/1"), and "0/4" on a card not owned is noise.
+  const printsTitle = t('Máš ', 'Owned ') + f(c.owned_prints || 0) + ' / ' + f(c.printings || 0) + ' ' + t('tisků', 'printings');
   const prints =
     c.printings === 0
       ? '<span class="tile-prints" title="' +
@@ -949,11 +954,11 @@ export function cardTile(c, opts = {}) {
         '">' +
         t('ověřuje se', 'in review') +
         '</span>'
-      : c.printings != null
+      : c.printings > 1 && (owned || opts.missing)
         ? '<span class="tile-prints' +
           (complete ? ' is-complete' : owned ? ' is-partial' : '') +
           '" title="' +
-          e(t('Máš ', 'Owned ') + f(c.owned_prints || 0) + ' / ' + f(c.printings) + ' ' + t('tisků', 'printings')) +
+          e(printsTitle) +
           '">' +
           f(c.owned_prints || 0) +
           '/' +
@@ -1032,17 +1037,18 @@ export function cardTile(c, opts = {}) {
         f(c.copies) +
         '×</span>'
       : '') +
-    '</div><div class="tile-body"><span class="tile-meta"><span>' +
-    e(c.code || '') +
-    ' · ' +
-    e(c.number || '') +
-    '</span>' +
     prints +
-    '</span><b class="tile-name">' +
+    '</div><div class="tile-body"><b class="tile-name" title="' +
     e(c.name) +
-    '</b></div></a>' +
+    '">' +
+    e(c.name) +
+    '</b><span class="tile-line">' +
+    (priceHtml || '<span class="tile-price is-none">—</span>') +
+    '<span class="tile-num">' +
+    e(opts.bare ? (c.number ? '#' + c.number : '') : [c.code, c.number].filter(Boolean).join(' · ')) +
+    '</span></span></div></a>' +
     missing +
-    (priceHtml || actions ? '<div class="tile-foot">' + (priceHtml || '<span></span>') + actions + '</div>' : '') +
+    actions +
     '</article>'
   );
 }
