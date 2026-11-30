@@ -48,6 +48,9 @@ const SHARED = {
   trades: ['sender', 'recipient'],
   trade_reviews: ['author', 'subject'],
   trade_protection: ['dispute_by'],
+  // Forum threads and replies stay readable for the others, shown as a deleted member.
+  forum_threads: ['user_id'],
+  forum_posts: ['user_id'],
 };
 
 /** Every column that refers to a member: foreign keys to users plus the owner columns. */

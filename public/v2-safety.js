@@ -18,6 +18,8 @@ const KIND = () => ({
   lot: t('balík', 'lot'),
   review: t('hodnocení', 'review'),
   trade: t('návrh výměny', 'trade proposal'),
+  forum_thread: t('vlákno ve fóru', 'forum thread'),
+  forum_post: t('příspěvek ve fóru', 'forum post'),
 });
 const KIND_TITLE = () => ({
   user: t('Profil', 'Profile'),
@@ -25,6 +27,8 @@ const KIND_TITLE = () => ({
   lot: t('Balík', 'Lot'),
   review: t('Hodnocení', 'Review'),
   trade: t('Návrh výměny', 'Trade proposal'),
+  forum_thread: t('Vlákno ve fóru', 'Forum thread'),
+  forum_post: t('Příspěvek ve fóru', 'Forum post'),
 });
 const errors = {
   blocked: ['S tímto sběratelem teď nemůžeš obchodovat.', 'You cannot trade with this collector.'],
@@ -201,7 +205,7 @@ const STATES = () => [
 ];
 function snapshot(r) {
   const s = r.snapshot || {};
-  const lines = [s.card, s.title, s.bio, s.note, s.comment].filter(Boolean);
+  const lines = [s.card, s.title, s.body, s.bio, s.note, s.comment].filter(Boolean);
   if (s.rating) lines.unshift('★'.repeat(s.rating));
   return lines.length ? '<blockquote class="mod-snap">' + lines.map((x) => e(x)).join('<br>') + '</blockquote>' : '';
 }

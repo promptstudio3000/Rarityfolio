@@ -86,6 +86,10 @@ export default {
           ? load('./v2-grade-centering.js').then((m) => m.centeringView(q))
           : load('./v2-grade-wizard.js').then((m) => m.wizardView(q))),
       'grade-batch': () => load('./v2-grade-batch.js').then((m) => m.batchView(q)),
+      // Fórum (server/forum.mjs): one main forum per topic, also inside own collections.
+      forum: () => load('./forum.js').then((m) => m.forumView(q)),
+      'forum-thread': () => load('./forum.js').then((m) => m.threadView(q)),
+      'forum-new': () => load('./forum.js').then((m) => m.newThreadView(q)),
     };
   },
   activeKey(name, q = {}) {
@@ -105,6 +109,8 @@ export default {
       centering: 'grades',
       'grade-batch': 'grades',
       'v2-jp-set': 'v2-jp',
+      'forum-thread': 'forum',
+      'forum-new': 'forum',
     }[name];
   },
   change(el, app) {
@@ -122,6 +128,8 @@ export default {
       load('./v2-trades.js').then((m) => main.isConnected && m.mountTrades(name, main)).catch(console.error);
     // Report / block on a public lot (lot-view.js renders the ⋯ button, v2-safety.js handles it).
     if (name === 'lot') load('./v2-safety.js').catch(console.error);
+    if (name === 'forum-thread')
+      Promise.all([load('./v2-safety.js'), load('./forum.js')]).then(([, m]) => main.isConnected && m.mountForum(main)).catch(console.error);
     if (name === 'products')
       load('./v2-products.js').then((m) => main.isConnected && m.mountProduct(main, route().q)).catch(console.error);
     if (name === 'centering') {
