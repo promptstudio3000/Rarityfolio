@@ -21,7 +21,7 @@
   if (!N || !window.indexedDB) return;
 
   var ONLINE_ONLY =
-    /^(v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password)/;
+    /^(v2\/market-hub|v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password)/;
   var SESSION_CHANGE = /^(login|register|logout|reset-password)$/;
   var MAX_RESPONSES = 600;
   var MAX_IMAGES = 4000;
@@ -33,9 +33,12 @@
   function db() {
     if (!dbp)
       dbp = new Promise(function (ok, fail) {
-        var r = indexedDB.open('rarityfolio-offline', 2);
-        r.onupgradeneeded = function () {
+        var r = indexedDB.open('rarityfolio-offline', 3);
+        r.onupgradeneeded = function (ev) {
           var d = r.result;
+          // Version 3 keys saved answers by game too (audit N01): copies saved before could hold
+          // another game's answer under the same address, so they go; the queue stays.
+          if (ev.oldVersion && ev.oldVersion < 3 && d.objectStoreNames.contains('responses')) d.deleteObjectStore('responses');
           if (!d.objectStoreNames.contains('responses'))
             d.createObjectStore('responses', { keyPath: 'key' }).createIndex('used', 'used');
           if (!d.objectStoreNames.contains('images'))
@@ -196,6 +199,23 @@
     for (var k in h) if (k.toLowerCase() === name.toLowerCase()) return h[k];
     return null;
   }
+  /**
+   * The saved copy of an answer is keyed by everything that changes its content besides the
+   * address (audit N01): Japanese cards switched on and the active card game. The signed-in
+   * account is not part of it because a change of account wipes all saved answers.
+   */
+  function keyFor(path, init) {
+    var game = headerOf(init, 'X-Collector-Game') || '';
+    return (headerOf(init, 'X-Pokelandia-Jp') === '1' ? 'jp:' : '') + (game && game !== 'pokemon' ? 'g:' + game + ':' : '') + path;
+  }
+  /** The address and headers to ask the server again for a saved key. */
+  function requestOf(key) {
+    var m = /^(jp:)?(?:g:([a-z]+):)?([\s\S]*)$/.exec(key);
+    var headers = {};
+    if (m[1]) headers['X-Pokelandia-Jp'] = '1';
+    if (m[2]) headers['X-Collector-Game'] = m[2];
+    return { url: '/api/' + m[3], init: { headers: headers, cache: 'no-store' } };
+  }
   function fromSaved(entry) {
     showOffline(entry.saved);
     put('responses', Object.assign({}, entry, { used: Date.now() }));
@@ -232,8 +252,9 @@
       var rule = QUEUE[name];
       var body = init && typeof init.body === 'string' ? init.body : null;
       var jpw = headerOf(init, 'X-Pokelandia-Jp') === '1';
+      var gamew = headerOf(init, 'X-Collector-Game') || '';
       var queueIt = function () {
-        return enqueue(name, body, jpw).then(function (answer) {
+        return enqueue(name, body, jpw, gamew).then(function (answer) {
           if (navigator.onLine !== false && !offlineSince) setTimeout(replay, 1500);
           return new Response(JSON.stringify(answer), {
             status: 200,
@@ -265,7 +286,7 @@
       });
     }
     if (ONLINE_ONLY.test(name)) return upstream(input, init);
-    var key = (headerOf(init, 'X-Pokelandia-Jp') === '1' ? 'jp:' : '') + (name === 'start' ? 'start' : path);
+    var key = name === 'start' ? 'start' : keyFor(path, init);
     refreshed[key] = true;
     return get('responses', key).then(function (saved) {
       var network = upstream(input, init).then(function (res) {
@@ -438,12 +459,30 @@
     },
   };
   var tempIds = -1;
-  function enqueue(name, body, jp) {
+  /** Rewrites waiting changes that name the temporary id of a copy to its server id. */
+  function relink(temp, id) {
+    return tx('queue', 'readwrite', function (s) {
+      var r = s.openCursor();
+      r.onsuccess = function () {
+        var c = r.result;
+        if (!c) return;
+        var v = c.value;
+        var b = parse(v.body);
+        if (b && Number(b.id) === Number(temp)) {
+          b.id = id;
+          v.body = JSON.stringify(b);
+          c.update(v);
+        }
+        c.continue();
+      };
+    });
+  }
+  function enqueue(name, body, jp, game) {
     var b = parse(body);
     var rule = QUEUE[name];
     var temp = !b.id && name === 'v2/copy' ? -(Date.now() % 1e9) - tempIds-- : null;
     return tx('queue', 'readwrite', function (s) {
-      s.add({ path: name, body: body, jp: jp, temp: temp, at: Date.now() });
+      s.add({ path: name, body: body, jp: jp, game: game || '', temp: temp, at: Date.now() });
     })
       .then(function () {
         pending++;
@@ -482,9 +521,12 @@
           }
           var headers = { 'Content-Type': 'application/json' };
           if (item.jp) headers['X-Pokelandia-Jp'] = '1';
+          if (item.game) headers['X-Collector-Game'] = item.game;
           return upstream('/api/' + item.path, { method: 'POST', headers: headers, body: JSON.stringify(b), cache: 'no-store' }).then(
             function (res) {
-              if ((res.status >= 502 && res.status <= 504) || res.status === 401) {
+              // Not available now (server error, limit, timeout, signed out): stop and try again
+              // later instead of dropping the change (audit N02).
+              if (res.status >= 500 || res.status === 401 || res.status === 408 || res.status === 429) {
                 stop = true;
                 return;
               }
@@ -496,7 +538,14 @@
                 .then(function (json) {
                   if (res.ok) {
                     sent++;
-                    if (item.temp && json && json.id) ids[item.temp] = json.id;
+                    if (item.temp && json && json.id) {
+                      ids[item.temp] = json.id;
+                      // The server id goes into the waiting changes on the phone before this one
+                      // leaves the queue, so a photo still waiting finds its copy after a restart.
+                      return relink(item.temp, json.id).then(function () {
+                        return del('queue', item.seq);
+                      });
+                    }
                   } else failed.push(item.path + ' (' + ((json && json.error) || res.status) + ')');
                   return del('queue', item.seq);
                 })
@@ -563,8 +612,8 @@
         var next = function () {
           var key = keys.shift();
           if (!key || navigator.onLine === false || pending) return;
-          var jp = key.indexOf('jp:') === 0;
-          upstream('/api/' + (jp ? key.slice(3) : key), { headers: jp ? { 'X-Pokelandia-Jp': '1' } : {}, cache: 'no-store' })
+          var req = requestOf(key);
+          upstream(req.url, req.init)
             .then(function (res) {
               return res.ok ? save(key, res) : null;
             })
@@ -599,9 +648,8 @@
           var key = keys.shift();
           if (!key || navigator.onLine === false) return;
           refreshed[key] = true;
-          var jp = key.indexOf('jp:') === 0;
-          var path = jp ? key.slice(3) : key;
-          upstream('/api/' + path, { headers: jp ? { 'X-Pokelandia-Jp': '1' } : {}, cache: 'no-store' })
+          var req = requestOf(key);
+          upstream(req.url, req.init)
             .then(function (res) {
               return res.ok ? save(key, res) : null;
             })
