@@ -19,6 +19,7 @@ const shell = [
   '/collections-palettes.js',
   '/collections.css',
   '/collections-skins.js',
+  '/fab-skins.js',
   '/rf-mark.js',
   '/skins.css',
   '/collections-views.js',

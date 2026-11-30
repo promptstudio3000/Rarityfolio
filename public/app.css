@@ -2002,9 +2002,12 @@ main#main {
   /* A floating pane of glass: the list scrolls under it and shows at its sides. The glass is
      painted by ::before so it can carry a real notch around the Scan/Add button (a mask), while
      the button itself, a child of the bar, stays unmasked. ::after paints the drop shadow, which
-     an outer box-shadow keeps outside the bar's box, so none falls into the notch. */
-  --notch-r: 34px; /* the button's 28px radius plus a 6px gap */
-  --notch-y: 9px; /* centre of the button below the bar's top edge (1px border, button top -20px) */
+     an outer box-shadow keeps outside the bar's box, so none falls into the notch.
+     The button takes the look of the collection (fab-skins.js) and the notch follows its
+     silhouette: app.js sets --fab-notch and --fab-rim-l/-d (72×72 SVGs, button centre 9px below
+     the bar's top edge, so the box sits 27px above it). The values below are the plain circle. */
+  --fab-notch: radial-gradient(circle at 36px 36px, #000 34px, transparent 34.5px);
+  --fab-rim: var(--fab-rim-l, none);
   position: fixed;
   inset: auto 12px max(10px, calc(var(--safe-b) - 10px));
   z-index: 40;
@@ -2019,6 +2022,14 @@ main#main {
   border-radius: var(--r-xl);
   isolation: isolate;
 }
+:root[data-theme='dark'] .tabbar {
+  --fab-rim: var(--fab-rim-d, none);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .tabbar {
+    --fab-rim: var(--fab-rim-d, none);
+  }
+}
 .tabbar::before,
 .tabbar::after {
   content: '';
@@ -2032,19 +2043,19 @@ main#main {
   border: 1px solid var(--glass-line);
   /* The hairline that follows the notch, then the glass itself. */
   background:
-    radial-gradient(
-        circle at 50% var(--notch-y),
-        transparent calc(var(--notch-r) - 0.5px),
-        var(--glass-line) var(--notch-r),
-        transparent calc(var(--notch-r) + 1px)
-      )
-      border-box,
+    var(--fab-rim) 50% -27px / 72px 72px no-repeat border-box,
     var(--glass);
   box-shadow: var(--glass-edge);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  -webkit-mask: radial-gradient(circle at 50% var(--notch-y), transparent calc(var(--notch-r) - 0.5px), #000 var(--notch-r));
-  mask: radial-gradient(circle at 50% var(--notch-y), transparent calc(var(--notch-r) - 0.5px), #000 var(--notch-r));
+  -webkit-mask:
+    var(--fab-notch) 50% -27px / 72px 72px no-repeat border-box,
+    linear-gradient(#000 0 0) border-box;
+  -webkit-mask-composite: xor;
+  mask:
+    var(--fab-notch) 50% -27px / 72px 72px no-repeat border-box,
+    linear-gradient(#000 0 0) border-box;
+  mask-composite: exclude;
 }
 .tabbar::after {
   box-shadow: var(--glass-shadow);
@@ -2091,21 +2102,21 @@ main#main {
   -webkit-tap-highlight-color: transparent;
 }
 .tab-fab .fab {
+  /* The 72×72 drawing of fab-skins.js; the button's core is the 56px circle in its middle. */
   position: absolute;
-  top: -20px;
+  top: -28px;
   left: 50%;
   translate: -50% 0;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--grad);
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    var(--glow);
+  display: block;
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--accent) 38%, transparent));
   transition: scale var(--dur-2) var(--spring);
+}
+.tab-fab .fab svg {
+  display: block;
+  width: 72px;
+  height: 72px;
 }
 .tab-fab:active .fab {
   scale: 0.92;
