@@ -861,6 +861,33 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Records of an item made in Spacesnaiper (object walk-around, video, spin), asked for through
+    // spacesnaiper-capture:// and answered through rarityfolio://capture (server/collections-captures.mjs).
+    // The originals stay in Spacesnaiper; a row keeps the request (state, PKCE verifier) and the
+    // answer (space and revision ids). Light previews come later in their own columns.
+    v: 26,
+    name: 'item-captures',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS item_captures(
+          id INTEGER PRIMARY KEY,
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          mode TEXT NOT NULL CHECK(mode IN ('object','video','spin')),
+          status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','captured','exported','cancelled','failed')),
+          state TEXT NOT NULL UNIQUE,
+          verifier TEXT NOT NULL,
+          remote_space TEXT,
+          remote_revision TEXT,
+          error TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS item_captures_item ON item_captures(item_id, created);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

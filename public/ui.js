@@ -341,6 +341,9 @@ const errors = {
   invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
   invalid_barcode: ['Čárový kód nesedí. Zkontroluj číslice (EAN, UPC nebo ISBN).', 'The barcode does not check out. Check the digits (EAN, UPC or ISBN).'],
   invalid_isbn: ['To není platné ISBN.', 'That is not a valid ISBN.'],
+  capture_not_found: ['Tento požadavek na záznam už neplatí. Spusť záznam znovu.', 'This record request is no longer valid. Start the recording again.'],
+  invalid_capture: ['Odpověď ze Spacesnaiperu nesedí.', 'The answer from Spacesnaiper does not match.'],
+  too_many_captures: ['Předmět už má 20 záznamů. Nějaký odeber.', 'The item already has 20 records. Remove one.'],
   isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
 };
 export const message = (err) =>

@@ -429,6 +429,7 @@ export function removeSpace(u, b) {
   transaction(() => {
     run('DELETE FROM item_tags WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
     run('DELETE FROM item_photos WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
+    run('DELETE FROM item_captures WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
     run('DELETE FROM items WHERE space_id=?', s.id);
     run('DELETE FROM space_albums WHERE space_id=?', s.id);
     run('DELETE FROM space_fields WHERE space_id=?', s.id);
@@ -730,6 +731,8 @@ export function itemView(u, iid) {
     tags: all('SELECT tag FROM item_tags WHERE item_id=? ORDER BY tag', i.id).map((r) => r.tag),
     album: i.album_id ? one('SELECT name FROM space_albums WHERE id=?', i.album_id)?.name : null,
     photos: all('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? ORDER BY position,id', i.id),
+    // Spacesnaiper records (server/collections-captures.mjs); the request secrets stay on the server.
+    captures: all('SELECT id,mode,status,remote_space,remote_revision,error,created,updated FROM item_captures WHERE item_id=? ORDER BY created DESC,id DESC', i.id),
   };
 }
 
