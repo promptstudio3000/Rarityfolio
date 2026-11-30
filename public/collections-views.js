@@ -701,6 +701,8 @@ export async function editView(q) {
 
 /* ---------------- Barcodes and ISBN (public/barcode.js, public/barcode-scan.js, server/isbn.mjs) ---------------- */
 const isIsbn = (v) => normalizeBarcode(v)?.kind === 'isbn';
+/** A record's EAN/UPC in the music collection offers "Doplnit podle čárového kódu" (MusicBrainz). */
+const isRecordCode = (v) => activeSpace()?.preset === 'music' && !!normalizeBarcode(v) && !isIsbn(v);
 /** Digits typed or read from a photo; an ISBN also offers "Doplnit podle ISBN" (Open Library). */
 function barcodeField(x, v) {
   const name = 'f_' + x.key;
@@ -713,12 +715,15 @@ function barcodeField(x, v) {
     '<input type="file" accept="image/*" capture="environment" data-c-barcode-scan hidden></label>' +
     '</div>' +
     '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-isbn' + (isIsbn(v) ? '' : ' hidden') + '>' + icon('book', 16) + '<span>' + t('Doplnit podle ISBN', 'Fill in from the ISBN') + '</span></button>' +
+    '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-music' + (isRecordCode(v) ? '' : ' hidden') + '>' + icon('disc', 16) + '<span>' + t('Doplnit podle čárového kódu', 'Fill in from the barcode') + '</span></button>' +
     '<small class="c-barcode-note muted" aria-live="polite"></small>' +
     '</div>'
   );
 }
 function barcodeChanged(box) {
-  box.querySelector('[data-c-isbn]').hidden = !isIsbn(box.querySelector('input.input').value);
+  const v = box.querySelector('input.input').value;
+  box.querySelector('[data-c-isbn]').hidden = !isIsbn(v);
+  box.querySelector('[data-c-music]').hidden = !isRecordCode(v);
 }
 async function scanBarcode(fileInput) {
   const box = fileInput.closest('[data-c-barcode]');
@@ -737,7 +742,45 @@ async function scanBarcode(fileInput) {
   note.textContent = (n.kind === 'isbn' ? 'ISBN ' : t('Kód ', 'Code ')) + formatBarcode(n.code);
   barcodeChanged(box);
   if (n.kind === 'isbn') fillFromIsbn(box);
+  else if (isRecordCode(n.code)) fillFromMusic(box);
 }
+/** Fills empty fields of a record from MusicBrainz; what the collector already wrote stays. */
+async function fillFromMusic(box) {
+  const form = box.closest('form');
+  const note = box.querySelector('.c-barcode-note');
+  const code = box.querySelector('input.input').value;
+  note.textContent = t('Hledám nahrávku v MusicBrainz…', 'Looking the record up in MusicBrainz…');
+  const r = (await api('v2/lookup/music?code=' + encodeURIComponent(code))).record;
+  if (!r) {
+    note.textContent = t('MusicBrainz tento kód nezná. Vyplň nahrávku ručně.', 'MusicBrainz does not know this code. Fill the record in by hand.');
+    return;
+  }
+  const filled = [];
+  const set = (name, v) => {
+    const el = form.elements[name];
+    if (!el || v == null || v === '' || el.value) return;
+    // A choice is set only to one of its own options.
+    if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(v))) return;
+    el.value = v;
+    filled.push(name);
+  };
+  set('title', [r.artist, r.title].filter(Boolean).join(' – '));
+  set('year_from', r.year);
+  set('f_artist', r.artist);
+  set('f_album', r.title);
+  set('f_format', r.discs && r.discs > 2 ? 'box set' : r.format);
+  set('f_label', r.label);
+  set('f_catno', r.catno);
+  set('f_pressing', r.pressing);
+  for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  note.innerHTML =
+    (r.cover ? '<img class="c-isbn-cover" src="' + e(r.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
+    '<span>' + e([r.artist, r.title, r.year].filter(Boolean).join(' · ')) +
+    '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Nic k doplnění, pole už jsou vyplněná. Zdroj: ', 'Nothing to fill, the fields are already set. Source: ')) +
+    (r.url ? '<a href="' + e(r.url) + '" target="_blank" rel="noopener">MusicBrainz</a>' : 'MusicBrainz') + '</span>';
+}
+// Cover Art Archive has no front cover for every release: drop the empty picture.
+document.addEventListener('error', (ev) => ev.target.matches?.('[data-c-hide-broken]') && ev.target.remove(), true);
 /** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
 async function fillFromIsbn(box) {
   const form = box.closest('form');
@@ -784,10 +827,10 @@ document.addEventListener('input', (ev) => {
   if (box && ev.target.matches('input.input')) barcodeChanged(box);
 });
 document.addEventListener('click', (ev) => {
-  const btn = ev.target.closest('[data-c-isbn]');
+  const btn = ev.target.closest('[data-c-isbn], [data-c-music]');
   if (!btn) return;
   const box = btn.closest('[data-c-barcode]');
-  fillFromIsbn(box).catch((err) => {
+  (btn.matches('[data-c-music]') ? fillFromMusic(box) : fillFromIsbn(box)).catch((err) => {
     box.querySelector('.c-barcode-note').textContent = message(err);
   });
 });

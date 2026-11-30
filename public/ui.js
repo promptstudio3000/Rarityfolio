@@ -425,6 +425,7 @@ const errors = {
   invalid_capture: ['Odpověď ze Spacesnaiperu nesedí.', 'The answer from Spacesnaiper does not match.'],
   too_many_captures: ['Předmět už má 20 záznamů. Nějaký odeber.', 'The item already has 20 records. Remove one.'],
   isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
+  music_lookup_failed: ['MusicBrainz teď neodpovídá. Zkus to později.', 'MusicBrainz is not answering. Try again later.'],
 };
 export const message = (err) =>
   errors[err.message]
