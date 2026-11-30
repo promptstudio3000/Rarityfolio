@@ -1,7 +1,7 @@
 // The filter bar of card lists (search · order · set · quick filters · all filters), the set picker and the filter sheet.
 import { t, e, f, icon, select, field, anchor, href, route, state, modal, action, cardsWord, api, setSymbol } from './ui.js';
 import { pickSheet } from './picker.js';
-import { gameFilters, FILTER_KEYS } from './game-filters.js';
+import { gameFilters, FILTER_KEYS, seriesName, seriesOrder } from './game-filters.js';
 
 const filters = ['series', 'set', ...FILTER_KEYS, 'album'];
 function filterName(k, value) {
@@ -75,7 +75,7 @@ function chip(act, attrs, text, name, cleared, value) {
 export function catalogueControls(name, q, mode, total) {
   const sortName = sortChoices(mode).find(([v]) => v === (q.sort || ''))?.[1] || '';
   const inSheet = sheetKeys(name, q).filter((k) => q[k]).length;
-  const setName = q.set ? filterName('set', q.set) : q.series || '';
+  const setName = q.set ? filterName('set', q.set) : seriesName(q.series || '');
   const missingMode = name === 'collection' && q.mode === 'missing';
   const narrowed = filters.filter((k) => q[k] && !implicit(name, k, q)).length + (missingMode ? 1 : 0) + (q.q ? 1 : 0);
   const chips =
@@ -271,14 +271,14 @@ function pickRow(name, q, s) {
   );
 }
 export function pickGroups(name, q, sets) {
-  const series = [...new Set(sets.map((s) => s.series))];
+  const series = seriesOrder([...new Set(sets.map((s) => s.series))]);
   return series
     .map(
       (x) =>
         '<section class="set-pick-group" data-series="' +
         e(x) +
         '"><div class="set-pick-head"><span>' +
-        e(x) +
+        e(seriesName(x)) +
         '</span>' +
         anchor(
           name,
@@ -307,7 +307,7 @@ export async function openSetPicker() {
   const own = name === 'collection';
   const mine = own ? sets.filter((s) => s.owned > 0) : sets;
   const rest = own ? sets.filter((s) => !(s.owned > 0)) : [];
-  const series = [...new Set(mine.map((s) => s.series))];
+  const series = seriesOrder([...new Set(mine.map((s) => s.series))]);
   modal(
     '<div class="set-picker" data-set-picker><label class="searchbox">' +
       icon('search', 18) +
@@ -320,7 +320,7 @@ export async function openSetPicker() {
         ? ''
         : '<div class="chip-scroll set-pick-series">' +
           action('set-pick-series', t('Všechny série', 'All series'), 'pill-link is-active', 'data-series="" aria-pressed="true"') +
-          series.map((x) => action('set-pick-series', e(x), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
+          series.map((x) => action('set-pick-series', e(seriesName(x)), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
           '</div>') +
       '<div class="set-pick-list">' +
       anchor(

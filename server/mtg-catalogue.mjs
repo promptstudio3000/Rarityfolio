@@ -3,7 +3,8 @@
 // the same tables as Pokémon, with an id prefix:
 //   set "mtg-blb", card "mtg-blb-280", printing "mtg-blb-280:Foil:" (English) or "mtg-blb-280:Foil::de".
 // set_games says which game a set belongs to (a set without a row is Pokémon); mtg_cards keeps what
-// only Magic has: Scryfall id, Cardmarket product, artist, finishes and the languages of the print.
+// only Magic has: Scryfall id, Cardmarket product, artist, finishes, the languages of the print and what
+// lists filter by (colours, mana value, formats; the type line is cards.type).
 // Only the printings in the card's default language are created up front (~164k); a printing in
 // another language is created by ensurePrinting() when a collector adds or imports it, so the
 // catalogue does not grow to ~900k printings nobody holds.
@@ -28,7 +29,17 @@ export const GUIDE_URL = 'https://downloads.s3.cardmarket.com/productCatalog/pri
 export const productUrl = (id) => 'https://www.cardmarket.com/en/Magic/Products?idProduct=' + id;
 export const CARD_SIZE_MM = [63, 88];
 /** Loader version: bump when loadMtgCatalogue writes the same data differently. */
-export const MTG_LOADER = 'mtg-loader-1';
+export const MTG_LOADER = 'mtg-loader-2';
+/** Bits of mtg_cards.colors and mtg_cards.legal, in the order of scripts/mtg-catalog.mjs. */
+export const COLORS = ['w', 'u', 'b', 'r', 'g'];
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'];
+/** Scryfall set_type → the series a set is listed under; everything else is Supplemental. */
+const SET_GROUPS = {
+  expansion: 'Expansions', core: 'Expansions',
+  commander: 'Commander',
+  masters: 'Masters', masterpiece: 'Masters', from_the_vault: 'Masters', spellbook: 'Masters', premium_deck: 'Masters', arsenal: 'Masters', eternal: 'Masters',
+  promo: 'Promos', memorabilia: 'Promos', token: 'Promos',
+};
 const FINISH = { 1: 'Nonfoil', 2: 'Foil', 4: 'Etched' };
 const BIT = { Nonfoil: 1, Foil: 2, Etched: 4 };
 const SCRYFALL = 'https://scryfall.com/card/';
@@ -58,6 +69,9 @@ export function ensureTables() {
     CREATE TABLE IF NOT EXISTS mtg_langs(position INTEGER PRIMARY KEY, lang TEXT NOT NULL UNIQUE);
     CREATE TABLE IF NOT EXISTS mtg_guide(product_id INTEGER PRIMARY KEY, metric TEXT, amount REAL, fmetric TEXT, famount REAL,
       observed TEXT NOT NULL);`);
+  // What lists filter by came later (mtg-loader-2): added to a table that already exists.
+  const have = new Set(all('PRAGMA table_info(mtg_cards)').map((c) => c.name));
+  for (const col of ['colors', 'mv', 'legal']) if (!have.has(col)) db.exec(`ALTER TABLE mtg_cards ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
   ready = true;
 }
 const langList = () => all('SELECT lang FROM mtg_langs ORDER BY position').map((r) => r.lang);
@@ -69,12 +83,12 @@ export function loadMtgCatalogue(raw) {
   transaction(() => {
     for (const v of Object.values(FINISH)) run('INSERT OR IGNORE INTO variants VALUES(?)', v);
     langs.forEach((l, i) => run('INSERT INTO mtg_langs VALUES(?,?) ON CONFLICT(position) DO UPDATE SET lang=excluded.lang', i, l));
-    const names = new Map((raw.sets || []).map((s) => [s[0], s[1]]));
     const known = new Set();
-    for (const [code, name, type, released, parent] of raw.sets || []) {
+    for (const [code, name, type, released] of raw.sets || []) {
       if (!/^[a-z0-9]{2,8}$/.test(code)) continue;
-      // Series groups a Commander deck or a promo set under its expansion, else by set type.
-      const series = 'Magic · ' + ((parent && names.get(parent)) || type || 'other');
+      // Series = the kind of product (five groups), so a collector picks "Commander" instead of
+      // reading 290 parent expansions. The app names the groups in its language (game-filters.js).
+      const series = 'Magic · ' + (SET_GROUPS[type] || 'Supplemental');
       run(
         `INSERT INTO sets VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET code=excluded.code,name=excluded.name,
          series=excluded.series,released=excluded.released,logo=excluded.logo,source=excluded.source`,
@@ -89,26 +103,28 @@ export function loadMtgCatalogue(raw) {
       run("INSERT INTO set_games(set_id,game) VALUES(?,'mtg') ON CONFLICT(set_id) DO UPDATE SET game='mtg'", setId(code));
       known.add(code);
     }
-    for (const [sid, set, number, name, rarity, cm, artist, finishes, mask, flags, any] of raw.cards || []) {
+    for (const [sid, set, number, name, rarity, cm, artist, finishes, mask, flags, any, colors, mv, type, legal] of raw.cards || []) {
       if (!known.has(set) || !number || !imageUrl(sid)) continue;
       const id = cardId(set, number);
       const source = scryfallUrl(set, number);
       run(
-        `INSERT INTO cards VALUES(?,?,?,?,?,'',?,?) ON CONFLICT(id) DO UPDATE SET set_id=excluded.set_id,number=excluded.number,
-         name=excluded.name,rarity=excluded.rarity,image=excluded.image,source=excluded.source`,
+        `INSERT INTO cards VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET set_id=excluded.set_id,number=excluded.number,
+         name=excluded.name,rarity=excluded.rarity,type=excluded.type,image=excluded.image,source=excluded.source`,
         id,
         setId(set),
         String(number),
         String(name || number),
         rarity || '',
+        String(type || ''),
         imageUrl(sid),
         source,
       );
       const fin = finishes || 1;
       run(
-        `INSERT INTO mtg_cards VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(card_id) DO UPDATE SET scryfall_id=excluded.scryfall_id,
+        `INSERT INTO mtg_cards(card_id,scryfall_id,cardmarket_id,artist,finishes,any_finishes,langs,flags,colors,mv,legal)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(card_id) DO UPDATE SET scryfall_id=excluded.scryfall_id,
          cardmarket_id=excluded.cardmarket_id,artist=excluded.artist,finishes=excluded.finishes,any_finishes=excluded.any_finishes,
-         langs=excluded.langs,flags=excluded.flags`,
+         langs=excluded.langs,flags=excluded.flags,colors=excluded.colors,mv=excluded.mv,legal=excluded.legal`,
         id,
         sid,
         Number.isInteger(cm) ? cm : null,
@@ -117,6 +133,9 @@ export function loadMtgCatalogue(raw) {
         (any || 0) | fin,
         mask || 1,
         flags || 0,
+        colors || 0,
+        mv || 0,
+        legal || 0,
       );
       // Default language: English when Scryfall has the English print, else the first it has.
       const li = mask & 1 ? 0 : Math.max(0, langs.findIndex((_, i) => mask & (1 << i)));
@@ -291,6 +310,9 @@ export function mtgCard(card) {
     finishes: Object.entries(FINISH).filter(([b]) => c.any_finishes & b).map(([, v]) => v),
     langs,
     size_mm: CARD_SIZE_MM,
+    colors: COLORS.filter((_, i) => c.colors & (1 << i)),
+    mana_value: c.mv,
+    formats: FORMATS.filter((_, i) => c.legal & (1 << i)),
     credit: 'Data a obrázky: Scryfall · Ilustrace: ' + (c.artist || 'neuveden'),
   };
 }

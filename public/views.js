@@ -2,6 +2,7 @@ import { historyLinks } from './history.js';
 import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
 import { catalogueControls, pickGroups } from './catalogue-controls.js';
+import { seriesName, seriesOrder } from './game-filters.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
@@ -360,17 +361,22 @@ export async function editions(q) {
   const everything = await api('sets?ja=1' + (q.album ? '&album=' + encodeURIComponent(q.album) : ''));
   const hidden = everything.filter((s) => s.hidden);
   const sets = everything.filter((s) => !s.hidden && (q.lang !== 'ja' || s.lang === 'ja'));
-  const series = [...new Set(sets.map((s) => s.series))];
+  const series = seriesOrder([...new Set(sets.map((s) => s.series))]);
   const inScope = sets.filter((s) => !q.series || q.series === s.series);
   const list = inScope.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned));
-  const groups = q.series ? [[q.series, list]] : series.map((x) => [x, list.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  // Announced sets (release still ahead) wait in their own folded section: the list opens with what is out.
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = list.filter((s) => s.released > today);
+  const out = soon.length && soon.length < list.length ? list.filter((s) => !(s.released > today)) : list;
+  const announced = out === list ? [] : soon;
+  const groups = q.series ? [[q.series, out]] : series.map((x) => [x, out.filter((s) => s.series === x)]).filter(([, l]) => l.length);
   // One series (Yu-Gi-Oh!, One Piece) needs no chips to choose from.
   const pills =
     series.length < 2
       ? ''
       : '<div class="chip-scroll">' +
         anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
-        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
+        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(seriesName(x)), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
         '</div>';
   const dist = (state.opts.distributions || []).filter(() => !q.series && !q.owned && !q.missing);
   const have = inScope.filter((s) => s.owned > 0).length;
@@ -404,7 +410,7 @@ export async function editions(q) {
           .map(
             ([name, items]) =>
               '<section class="section" style="margin-top:20px">' +
-              section(e(name) + ' <span class="muted">' + f(items.length) + '</span>') +
+              section(e(seriesName(name)) + ' <span class="muted">' + f(items.length) + '</span>') +
               '<div class="set-grid">' +
               items.map((s) => setTile(s, index++)).join('') +
               '</div></section>',
@@ -415,6 +421,15 @@ export async function editions(q) {
           t('Přidej kartu a edice se objeví mezi tvými.', 'Add a card and its set will appear here.'),
           anchor('sets', {}, t('Všechny edice', 'All expansions'), 'btn btn-secondary'),
         )) +
+    (announced.length
+      ? '<details class="announced-sets"><summary class="btn btn-ghost">' +
+        icon('clock', 18) +
+        '<span>' +
+        e(t('Ohlášené edice', 'Announced sets') + ' · ' + f(announced.length)) +
+        '</span></summary><div class="set-grid">' +
+        announced.map((s) => setTile(s, index++)).join('') +
+        '</div></details>'
+      : '') +
     (q.series || q.lang ? '' : hiddenJapanese(hidden.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned)))) +
     (dist.length
       ? '<section class="section">' +
@@ -442,7 +457,7 @@ function setHero(s) {
     '<section class="set-hero night on-dark"><div class="stack"><div class="set-hero-top"><span class="set-hero-logo">' +
     setLogo(s) +
     '</span><div style="min-width:0"><span class="eyebrow" style="color:#d8c4ff">' +
-    e(s.series) +
+    e(seriesName(s.series)) +
     '</span><h1>' +
     e(s.name) +
     '</h1></div>' +
@@ -565,7 +580,7 @@ export async function catalogue(name, q) {
   list.rows.forEach((c, i) => {
     if (bySet && c.set_id !== lastSet) {
       const x = stat.get(c.set_id) || { id: c.set_id, name: c.set_name, code: c.code };
-      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(x.series) + '</span>' : '';
+      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(seriesName(x.series)) + '</span>' : '';
       tiles.push(
         '<h2 class="grid-group' +
           (series ? ' has-series' : '') +
