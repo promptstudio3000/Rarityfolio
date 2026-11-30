@@ -26,7 +26,9 @@ import {
   celebrate,
   localStore,
   approx, sourceCurrency,
+  href,
 } from './ui.js';
+import { pickSheet } from './picker.js';
 
 const albumOpts = () => state.opts.albums.map((a) => [a.id, a.name]);
 // Glass scanner: a tap on the camera picture puts the candidate sheet away (scan-glass.css).
@@ -246,22 +248,53 @@ function result(card, q) {
   );
 }
 
-/** Mode switch at the top of the scanner: one card, live table, lot/sale, or grading. */
+/**
+ * Scanner modes: one card, live table, lot/sale, or grading. Live view and Lot run on the image
+ * model, which knows only some games (caps.scanImage).
+ */
+const MODES = () => [
+  { value: '', icon: 'scan', label: t('Rozpoznat kartu', 'Identify a card'), short: t('Rozpoznat', 'Identify'), sub: t('Jedna karta před kamerou, výsledek hned', 'One card in front of the camera, the result at once') },
+  ...(can('scanImage')
+    ? [
+        { value: 'live', icon: 'eye', label: 'Live view', short: 'Live', sub: t('Karty na stole, ceny přímo v obraze', 'Cards on the table, prices right in the picture') },
+        { value: 'lot', icon: 'layers', label: t('Hromada a prodej', 'Lot & Sale'), short: t('Hromada', 'Lot'), sub: t('Více karet na jedné fotce, součet hodnoty', 'Several cards in one photo, their total value') },
+      ]
+    : []),
+  { value: 'grade', icon: 'award', label: 'Grading', short: 'Grading', sub: t('Odhad známky z několika fotek', 'A grade estimate from a few photos') },
+];
+/**
+ * Mode switch at the top of the scanner. A phone shows the current mode as one chip that opens the
+ * list of modes with a line on each; wider screens have room for all of them as tabs.
+ */
 function modes(mode) {
-  const tab = (on, q, ic, text) =>
-    anchor('scanner', q, icon(ic, 15) + '<span>' + text + '</span>', on ? 'is-active' : '', on ? 'aria-current="page"' : '');
+  const list = MODES();
+  const now = list.find((m) => m.value === mode) || list[0];
   return (
+    '<button type="button" class="scan-mode-pick" data-scan-mode="' + e(now.value) + '" aria-haspopup="dialog" aria-label="' +
+    e(t('Režim skeneru', 'Scanner mode') + ': ' + now.label) + '">' + icon(now.icon, 16) + '<span>' + now.label + '</span>' + icon('down', 14) + '</button>' +
     '<nav class="scan-modes" aria-label="' +
     e(t('Režim skeneru', 'Scanner mode')) +
     '">' +
-    tab(!mode, {}, 'scan', t('Rozpoznat', 'Identify') + '<span class="scan-mode-long">' + t(' kartu', ' a card') + '</span>') +
-    // Live view and Lot run on the image model, which knows only some games (caps.scanImage).
-    (can('scanImage') ? tab(mode === 'live', { mode: 'live' }, 'eye', 'Live<span class="scan-mode-long"> view</span>') : '') +
-    (can('scanImage') ? tab(mode === 'lot', { mode: 'lot' }, 'layers', t('Hromada', 'Lot')) : '') +
-    tab(mode === 'grade', { mode: 'grade' }, 'award', 'Grading') +
+    list
+      .map((m) => anchor('scanner', m.value ? { mode: m.value } : {}, icon(m.icon, 15) + '<span>' + m.label + '</span>', m === now ? 'is-active' : '', m === now ? 'aria-current="page"' : ''))
+      .join('') +
     '</nav>'
   );
 }
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest?.('[data-scan-mode]');
+  if (!btn) return;
+  pickSheet({
+    title: t('Režim skeneru', 'Scanner mode'),
+    options: MODES().map((m) => ({ ...m, lead: icon(m.icon, 20) })),
+    value: btn.dataset.scanMode,
+    anchor: btn,
+    search: false,
+    pick: (m) => {
+      location.hash = href('scanner', m.value ? { mode: m.value } : {});
+    },
+  });
+});
 
 export async function scanner(q = {}) {
   if (q.pick) {

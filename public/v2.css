@@ -322,6 +322,13 @@ a.v2-goal:hover {
 .v2-binder-controls .select {
   flex: 1 1 180px;
 }
+/* The page size is a short choice; the plan's source takes the rest of the row. */
+.v2-binder-controls .select:has([name='pocket']) {
+  flex: 0 1 140px;
+}
+.v2-binder-controls .filter-chip {
+  flex: none;
+}
 .v2-binder {
   display: grid;
   gap: var(--s-4);
@@ -2082,4 +2089,62 @@ a.v2-goal:hover {
 }
 .v2-cal-past[open] > summary {
   margin-bottom: 12px;
+}
+
+/* Grading: cards worth sending, and the calculator the list opens (audit, step 8). */
+#calc {
+  scroll-margin-top: calc(var(--topbar-h, 64px) + var(--s-3));
+}
+.v2-worth .row-end {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-3);
+}
+.v2-worth .row-end b {
+  color: var(--text);
+}
+details.v2-calc-manual {
+  border-bottom: 0;
+}
+
+/* Import: one place for the file (tap or drop), the link right under it (audit, step 8). */
+.v2-drop {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: var(--s-8, 32px) var(--s-4);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--accent-text);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+.v2-drop:hover,
+.v2-drop.is-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.v2-drop b {
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.v2-drop small {
+  max-width: 46ch;
+}
+.v2-drop-picked {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.v2-drop-picked:empty {
+  display: none;
+}
+.v2-import-start {
+  display: grid;
+  gap: var(--s-5);
 }
