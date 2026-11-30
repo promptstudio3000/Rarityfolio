@@ -45,10 +45,15 @@ const DARK_KEY = ['dashboard', 'collection', 'karta', 'c-items', 'polozka', 'tra
 /** Routes that belong to no collection: captured once, under "Společné". */
 const COMMON_ROUTES = ['profile', 'admin', 'v2-requests', 'v2-moderation'];
 
+// The first match that is really on screen: Playwright counts the phone's hidden side panel
+// (moved off to the left) as visible, and a click on it waits until the timeout.
 const click = (selector) => async (page) => {
-  const el = page.locator(selector).filter({ visible: true }).first();
-  if (!(await el.count())) return 'skip';
-  await el.click();
+  const at = await page.evaluate((sel) => [...document.querySelectorAll(sel)].findIndex((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden';
+  }), selector);
+  if (at < 0) return 'skip';
+  await page.locator(selector).nth(at).click();
   await page.waitForTimeout(600);
 };
 /** Follow the first link of a kind on a page: the detail of whatever the collection shows first. */
