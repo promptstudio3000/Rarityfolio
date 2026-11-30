@@ -105,24 +105,33 @@ function panel(card, data, cur, ebay) {
 export async function mountGradeCard(main) {
   const card = state.card;
   if (!card?.id || !state.user) return;
-  const after = main.querySelector('[data-v2-copies]') || main.querySelector('.page[data-view="card"] section.panel');
+  // The panel sits under the tabs (prices, copies), as the last block of the detail.
+  const after = [...main.querySelectorAll('.page[data-view="card"] .detail > .stack > section.panel')].at(-1);
   if (!after) return;
+  // Offered where grading can pay off (views.js marks the page), or where the card already has a
+  // grading attempt. A card for a few crowns keeps grading in the ⋯ sheet only.
+  const worthy = !!main.querySelector('.detail[data-grade]');
+  const cur = state.lang === 'cs' ? 'CZK' : 'EUR';
   let el = main.querySelector('[data-v2-grade-card]');
-  if (!el) {
+  const place = () => {
+    if (el) return el;
     el = document.createElement('section');
     el.className = 'panel vg-panel';
     el.dataset.v2GradeCard = '';
     el.innerHTML = '<div class="sk sk-block" style="height:72px"></div>';
     after.after(el);
-  }
-  const cur = state.lang === 'cs' ? 'CZK' : 'EUR';
+    return el;
+  };
+  if (worthy) place();
   try {
     const [data, gr] = await Promise.all([
       api('v2/grade-reports?' + new URLSearchParams({ card: card.id, currency: cur })),
-      api('v2/grading?' + new URLSearchParams({ card: card.id, currency: cur })).catch(() => null),
+      worthy ? api('v2/grading?' + new URLSearchParams({ card: card.id, currency: cur })).catch(() => null) : null,
     ]);
-    if (state.card?.id === card.id && el.isConnected) el.innerHTML = panel(card, data, cur, gr?.ebay || null);
+    if (state.card?.id !== card.id || !after.isConnected) return;
+    if (!worthy && !(data.reports || []).length) return el?.remove();
+    place().innerHTML = panel(card, data, cur, gr?.ebay || null);
   } catch {
-    el.innerHTML = panel(card, { reports: [] }, cur, null);
+    if (worthy) place().innerHTML = panel(card, { reports: [] }, cur, null);
   }
 }

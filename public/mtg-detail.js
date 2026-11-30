@@ -31,6 +31,36 @@ export function mtgCredit(c) {
 /** Languages the print exists in, as chips (other languages are added on demand). */
 export const mtgLangChips = (c) => (c.mtg?.langs || ['en']).map((l) => '<span class="chip">' + e(langChip(l)) + '</span>').join('');
 
+/** Colours and mana value in one chip next to the type line (lands have no mana value to show). */
+export function mtgChips(c) {
+  const m = c.mtg;
+  if (!m || !Array.isArray(m.colors)) return '';
+  const dots = (m.colors.length ? m.colors : ['c']).map((k) => '<i class="kind-dot" data-kind="mtg-' + e(k) + '" aria-hidden="true"></i>').join('');
+  const land = /\bLand\b/.test(c.type || '');
+  if (land && !m.colors.length) return '';
+  return (
+    '<span class="chip mtg-mana" title="' +
+    e(t('Barva a cena many', 'Colour and mana value')) +
+    '">' +
+    dots +
+    (land ? '' : '<span>' + t('Mana', 'Mana') + ' ' + e(String(m.mana_value ?? 0)) + '</span>') +
+    '</span>'
+  );
+}
+const FORMAT = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', commander: 'Commander', pauper: 'Pauper' };
+/** Formats the card is legal in, for the "O kartě" tab. */
+export function mtgFormats(c) {
+  const m = c.mtg;
+  if (!m || !Array.isArray(m.formats)) return '';
+  return (
+    '<p class="about-line"><span class="muted">' +
+    t('Hratelná ve formátech', 'Legal in') +
+    '</span> ' +
+    (m.formats.length ? m.formats.map((k) => '<span class="chip">' + e(FORMAT[k] || k) + '</span>').join(' ') : '<span class="muted">' + t('žádný ze sledovaných', 'none of the tracked ones') + '</span>') +
+    '</p>'
+  );
+}
+
 /** Latest Cardmarket price of every printing, with the link to the product. */
 export function mtgPrices(c) {
   const m = c.mtg;
