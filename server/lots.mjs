@@ -4,7 +4,8 @@ import { env } from './env.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { all, one, run, str, int, fail, root, databaseFile } from './db.mjs';
+import { all, one, run, str, int, fail, root } from './db.mjs';
+import { mediaDirs } from './db-file.mjs';
 import { clientAddress } from './auth.mjs';
 import { fxRates } from './portfolio.mjs';
 import { liquidityForCards } from './liquidity.mjs';
@@ -19,7 +20,7 @@ const MODES = new Set(['sell', 'buyback', 'trade']);
 const rateBuckets = new Map();
 
 function lotDir() {
-  const dir = join(dirname(databaseFile), 'media', 'lots');
+  const dir = mediaDirs().lots;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }

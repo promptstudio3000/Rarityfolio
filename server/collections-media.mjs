@@ -12,10 +12,10 @@ import { dirname, join } from 'node:path';
 import { one, all, run, str, int, fail, databaseFile } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownItem, exportCsv, ownSpace } from './collections.mjs';
-import { env } from './env.mjs';
+import { mediaDirs } from './db-file.mjs';
 import { quotaOf, planOf, photoSettings } from './plans.mjs';
 
-export const mediaRoot = () => env('MEDIA') || join(dirname(databaseFile), 'media');
+export const mediaRoot = () => mediaDirs().media;
 const MAX_PHOTO = 3 * 1024 * 1024;
 const MAX_THUMB = 400 * 1024;
 const MAX_PER_ITEM = 12;

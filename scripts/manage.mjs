@@ -1,76 +1,70 @@
-import { linkSync, existsSync, mkdirSync, chmodSync, unlinkSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { DatabaseSync, backup } from 'node:sqlite';
-import {
-  db,
-  one,
-  all,
-  run,
-  transaction,
-  databaseFile,
-  root,
-  url,
-  str,
-  now,
-} from '../server/db.mjs';
-import { importRows, readData, upsertSet, resolveReview } from '../server/importer.mjs';
-import { seed, priceRow } from '../server/seed.mjs';
-import { fetchImport } from '../server/remote-import.mjs';
-import { addTakedown, removeTakedown, listTakedowns } from '../server/takedown.mjs';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { databaseFile, root, mediaDirs } from '../server/db-file.mjs';
+import { snapshot, backupFull, restoreFull } from './backup.mjs';
 const [cmd, ...args] = process.argv.slice(2);
 function usage() {
   throw new Error(
-    'Usage: node scripts/manage.mjs seed | backup [file] | restore-copy backup new-file | grant-admin handle | grant-premium handle [until] | revoke-premium handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file | takedown list | takedown add game|set|card target [note] | takedown remove id',
+    'Usage: node scripts/manage.mjs seed | backup [file] | backup-full [folder] | restore-copy backup new-file | restore-full folder new-file [media-folder] | grant-admin handle | grant-premium handle [until] | revoke-premium handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file | takedown list | takedown add game|set|card target [note] | takedown remove id',
   );
 }
-async function verifiedCopy(source, file) {
-  if (existsSync(file)) throw new Error('Choose a new destination');
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = file + '.' + process.pid + '.partial';
-  try {
-    await backup(source, tmp);
-    chmodSync(tmp, 0o600);
-    const check = new DatabaseSync(tmp, { readOnly: true });
-    try {
-      if (
-        check.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' ||
-        !check.prepare("SELECT name FROM sqlite_master WHERE name='holdings'").get()
-      )
-        throw new Error('Invalid backup');
-    } finally {
-      check.close();
-    }
-    linkSync(tmp, file);
-  } finally {
-    if (existsSync(tmp)) unlinkSync(tmp);
-  }
-  console.log(file);
-}
-try {
+const stamp = () => new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-');
+// Backups and restores only read the database (audit D01): they run before, and without, the
+// application's own database module, which opens, creates and migrates the database on import.
+const COPY = new Set(['backup', 'backup-full', 'restore-copy', 'restore-full']);
+if (COPY.has(cmd)) {
   switch (cmd) {
-    case 'seed':
-      seed();
-      console.log(all('SELECT * FROM meta'));
-      break;
     case 'backup': {
-      const file = resolve(
-        args[0] || root + 'runtime/backups/rarityfolio-' + now().replaceAll(':', '-') + '.sqlite',
-      );
-      await verifiedCopy(db, file);
+      const file = resolve(args[0] || root + 'runtime/backups/rarityfolio-' + stamp() + '.sqlite');
+      console.log((await snapshot(databaseFile, file)).file);
+      break;
+    }
+    case 'backup-full': {
+      const dir = resolve(args[0] || root + 'runtime/backups/rarityfolio-' + stamp());
+      const m = await backupFull(dir, { dbFile: databaseFile, media: mediaDirs() });
+      console.log(dir);
+      console.log(m.files.length + ' files, schema ' + m.database.user_version);
+      if (!m.complete) {
+        console.error('Incomplete: ' + m.missing.length + ' referenced files are missing on disk');
+        for (const p of m.missing.slice(0, 50)) console.error('  ' + p);
+        process.exitCode = 2;
+      }
       break;
     }
     case 'restore-copy': {
       if (!args[0] || !args[1]) usage();
       const file = resolve(args[1]);
       if (existsSync(file) || file === databaseFile) throw new Error('Choose a new destination');
-      const src = new DatabaseSync(resolve(args[0]), { readOnly: true });
-      try {
-        await verifiedCopy(src, file);
-      } finally {
-        src.close();
+      console.log((await snapshot(resolve(args[0]), file)).file);
+      break;
+    }
+    case 'restore-full': {
+      if (!args[0] || !args[1]) usage();
+      const file = resolve(args[1]);
+      if (file === databaseFile) throw new Error('Choose a new destination');
+      const r = await restoreFull(resolve(args[0]), file, args[2] ? resolve(args[2]) : '');
+      console.log(r.file);
+      console.log(r.files + ' files restored to ' + r.media.media + (args[2] ? ' (set RARITYFOLIO_MEDIA=' + r.media.media + ')' : ''));
+      if (!r.complete) {
+        console.error('The backup was incomplete: ' + r.missing.length + ' referenced files were missing when it was made');
+        process.exitCode = 2;
       }
       break;
     }
+  }
+  process.exit();
+}
+const { db, one, all, run, transaction, url, str } = await import('../server/db.mjs');
+const { importRows, readData, upsertSet, resolveReview } = await import('../server/importer.mjs');
+const { seed, priceRow } = await import('../server/seed.mjs');
+const { fetchImport } = await import('../server/remote-import.mjs');
+const { addTakedown, removeTakedown, listTakedowns } = await import('../server/takedown.mjs');
+try {
+  switch (cmd) {
+    case 'seed':
+      seed();
+      console.log(all('SELECT * FROM meta'));
+      break;
     // Card pictures taken down for a rights holder (server/takedown.mjs): instant, survives every reload.
     case 'takedown': {
       if (args[0] === 'add' && args[1] && args[2]) console.log(addTakedown(args[1], args[2], args.slice(3).join(' ')));
