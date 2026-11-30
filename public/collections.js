@@ -170,6 +170,12 @@ export function nounOf(s, n) {
   const w = s.noun || { cs: ['předmět', 'předměty', 'předmětů'], en: ['item', 'items'] };
   return plural(n, w.cs, w.en || ['item', 'items']);
 }
+/** The collection's things as a heading: "Mince", "Odznaky"; without its own word "Předměty". */
+export function nounTitle(s = active) {
+  const w = s.noun || {};
+  const x = t((w.cs || [])[1] || 'předměty', (w.en || [])[1] || 'items');
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
 /** Is the active collection one of the collector's own (custom screens instead of the Pokémon ones)? */
 export const isOwn = (s = active) => s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps';
 
@@ -187,7 +193,7 @@ export function spaceSections() {
         icon: 'binder',
         name: t('Sbírka', 'Collection'),
         tabs: [
-          ['c-items', t('Předměty', 'Items')],
+          ['c-items', nounTitle()],
           ['c-wanted', t('Hledám', 'Wanted')],
           // Coins: the catalogue's sets (ČNB commemoratives, €2) against the collection (server/coins-sets.mjs).
           ...(active.kind === 'coins' ? [['c-missing', t('Chybí mi', 'Missing')]] : []),
