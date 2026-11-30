@@ -2,11 +2,12 @@
 // Views emit chartBlock(); app.js calls mountCharts() after rendering and on resize.
 import { e, t, state, money, icon } from './ui.js';
 
-const RANGES = [
-  [30, '1M'],
-  [90, '3M'],
-  [365, '1R'],
-  [0, 'Vše'],
+// Short label and its spoken name; built on render so they follow the language.
+const RANGES = () => [
+  [30, t('1M', '1M'), t('1 měsíc', '1 month')],
+  [90, t('3M', '3M'), t('3 měsíce', '3 months')],
+  [365, t('1R', '1Y'), t('1 rok', '1 year')],
+  [0, t('Vše', 'All'), t('Celé období', 'All time')],
 ];
 const fmtDay = (day, opts) =>
   new Intl.DateTimeFormat(state.lang, { timeZone: 'UTC', ...opts }).format(new Date(day + 'T12:00:00Z'));
@@ -30,16 +31,18 @@ export function chartBlock(spec) {
     '<div class="segmented chart-range" role="group" aria-label="' +
     t('Období', 'Range') +
     '">' +
-    RANGES.map(
-      ([days, text]) =>
+    RANGES().map(
+      ([days, text, spoken]) =>
         '<button type="button" data-action="chart-range" data-range="' +
         days +
         '" class="' +
         (days === range ? 'is-active' : '') +
         '" aria-pressed="' +
         (days === range) +
+        '" aria-label="' +
+        e(spoken) +
         '">' +
-        (days ? text : t('Vše', 'All')) +
+        e(text) +
         '</button>',
     ).join('') +
     '</div></div><div class="chart" role="img" aria-label="' +

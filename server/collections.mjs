@@ -590,7 +590,7 @@ export function listItems(u, q) {
   if (q.face) {
     const [, value, unit] = /^(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(String(q.face).trim()) || [];
     if (value == null) where.push('0');
-    else (where.push("i.face_value=? AND coalesce(i.face_unit,'')=?"), args.push(Number(value), str(unit, 20) || ''));
+    else (where.push("i.face_value=? AND coalesce(i.face_unit,'')=?"), args.push(Number(value), str(unit, 20, false)));
   }
   if (q.q) {
     // Plain text: LIKE wildcards in the query are escaped (same rule as the card search).
