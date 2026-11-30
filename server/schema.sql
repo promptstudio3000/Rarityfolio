@@ -118,3 +118,25 @@ CREATE TABLE IF NOT EXISTS portfolio_snapshots(user_id INTEGER NOT NULL REFERENC
 -- of the same export adds only what is new. Created here (no schema version) so that it exists
 -- before the change history installs its triggers; recorded in Historie změn like the collection.
 CREATE TABLE IF NOT EXISTS import_source_items(user_id INTEGER NOT NULL REFERENCES users,source TEXT NOT NULL,source_key TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),import_id INTEGER,updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,source,source_key));
+
+-- Image takedowns (server/takedown.mjs): a rights holder's request removes card pictures at once,
+-- for a whole game, a set or one card. The triggers keep every later catalogue load from bringing a
+-- removed picture back; the original is kept aside, so lifting a takedown puts it back.
+CREATE TABLE IF NOT EXISTS image_takedowns(id INTEGER PRIMARY KEY, scope TEXT NOT NULL CHECK(scope IN ('game','set','card')), target TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(scope,target));
+CREATE TABLE IF NOT EXISTS image_takedown_saved(kind TEXT NOT NULL CHECK(kind IN ('card','front')), card_id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(kind,card_id));
+CREATE VIEW IF NOT EXISTS image_takedown_hits AS
+  SELECT c.id card_id FROM cards c JOIN image_takedowns t ON (t.scope='card' AND t.target=c.id) OR (t.scope='set' AND t.target=c.set_id)
+    OR (t.scope='game' AND t.target=CASE WHEN c.id GLOB 'mtg-*' THEN 'mtg' WHEN c.id GLOB 'ygo-*' THEN 'ygo' WHEN c.id GLOB 'op-*' THEN 'op' ELSE 'pokemon' END);
+-- The checks look at the few takedown rows only (never the whole catalogue), so a catalogue load stays fast.
+CREATE TRIGGER IF NOT EXISTS cards_takedown_insert AFTER INSERT ON cards
+  WHEN NEW.image IS NOT NULL AND EXISTS (SELECT 1 FROM image_takedowns t WHERE (t.scope='card' AND t.target=NEW.id) OR (t.scope='set' AND t.target=NEW.set_id) OR (t.scope='game' AND t.target=CASE WHEN NEW.id GLOB 'mtg-*' THEN 'mtg' WHEN NEW.id GLOB 'ygo-*' THEN 'ygo' WHEN NEW.id GLOB 'op-*' THEN 'op' ELSE 'pokemon' END))
+  BEGIN INSERT OR REPLACE INTO image_takedown_saved VALUES('card',NEW.id,NEW.image); UPDATE cards SET image=NULL WHERE id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS cards_takedown_update AFTER UPDATE OF image ON cards
+  WHEN NEW.image IS NOT NULL AND EXISTS (SELECT 1 FROM image_takedowns t WHERE (t.scope='card' AND t.target=NEW.id) OR (t.scope='set' AND t.target=NEW.set_id) OR (t.scope='game' AND t.target=CASE WHEN NEW.id GLOB 'mtg-*' THEN 'mtg' WHEN NEW.id GLOB 'ygo-*' THEN 'ygo' WHEN NEW.id GLOB 'op-*' THEN 'op' ELSE 'pokemon' END))
+  BEGIN INSERT OR REPLACE INTO image_takedown_saved VALUES('card',NEW.id,NEW.image); UPDATE cards SET image=NULL WHERE id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS fronts_takedown_insert AFTER INSERT ON card_fronts
+  WHEN EXISTS (SELECT 1 FROM image_takedowns t WHERE (t.scope='card' AND t.target=NEW.card_id) OR (t.scope='set' AND t.target=(SELECT set_id FROM cards WHERE id=NEW.card_id)) OR (t.scope='game' AND t.target=CASE WHEN NEW.card_id GLOB 'mtg-*' THEN 'mtg' WHEN NEW.card_id GLOB 'ygo-*' THEN 'ygo' WHEN NEW.card_id GLOB 'op-*' THEN 'op' ELSE 'pokemon' END))
+  BEGIN INSERT OR REPLACE INTO image_takedown_saved VALUES('front',NEW.card_id,NEW.asset); DELETE FROM card_fronts WHERE card_id=NEW.card_id; END;
+CREATE TRIGGER IF NOT EXISTS fronts_takedown_update AFTER UPDATE ON card_fronts
+  WHEN EXISTS (SELECT 1 FROM image_takedowns t WHERE (t.scope='card' AND t.target=NEW.card_id) OR (t.scope='set' AND t.target=(SELECT set_id FROM cards WHERE id=NEW.card_id)) OR (t.scope='game' AND t.target=CASE WHEN NEW.card_id GLOB 'mtg-*' THEN 'mtg' WHEN NEW.card_id GLOB 'ygo-*' THEN 'ygo' WHEN NEW.card_id GLOB 'op-*' THEN 'op' ELSE 'pokemon' END))
+  BEGIN INSERT OR REPLACE INTO image_takedown_saved VALUES('front',NEW.card_id,NEW.asset); DELETE FROM card_fronts WHERE card_id=NEW.card_id; END;

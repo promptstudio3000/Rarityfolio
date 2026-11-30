@@ -1596,6 +1596,8 @@ async function submitted(form) {
   }
   if (k === 'import') await api('admin/import', { source: b.source, rows: JSON.parse(await b.file.text()) });
   if (k === 'resolve') await api('admin/resolve', b);
+  if (k === 'takedown') await api('v2/admin/takedown', b);
+  if (k === 'takedown-remove') await api('v2/admin/takedown-remove', b);
   close();
   toast(k === 'note' ? t('Poznámka uložena', 'Note saved') : t('Uloženo', 'Saved'));
   return render(true);
