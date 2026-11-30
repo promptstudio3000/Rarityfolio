@@ -10,6 +10,7 @@ const { db } = await import('../server/db.mjs');
 await import('../server/v2/index.mjs');
 const { lookupRecord, tidyRelease, formatOf, pace } = await import('../server/music.mjs');
 pace.gap = 0;
+pace.backoff = 0;
 after(() => {
   db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -68,4 +69,20 @@ test('music: lookup by barcode asks once, matches UPC with or without the leadin
   await assert.rejects(lookupRecord('123', { fetchImpl }), /invalid_barcode/);
   const down = async () => new Response('', { status: 503 });
   await assert.rejects(lookupRecord('5012345678900', { fetchImpl: down }), /music_lookup_failed/);
+});
+
+test('music: a busy MusicBrainz (503) is asked again, at most three times', async () => {
+  let n = 0;
+  const busyOnce = async () => (++n === 1 ? new Response('busy', { status: 503, headers: { 'Retry-After': '1' } }) : new Response(JSON.stringify({ releases: [{ ...RELEASE, barcode: '5099902987125' }] }), { status: 200 }));
+  const r = await lookupRecord('5099902987125', { fetchImpl: busyOnce });
+  assert.equal(r.record.artist, 'Radiohead');
+  assert.equal(n, 2);
+  let m = 0;
+  const alwaysBusy = async () => (m++, new Response('busy', { status: 503 }));
+  await assert.rejects(lookupRecord('5012345678900', { fetchImpl: alwaysBusy }), /music_lookup_failed/);
+  assert.equal(m, 3);
+  let k = 0;
+  const notFound = async () => (k++, new Response('', { status: 400 }));
+  await assert.rejects(lookupRecord('4008400401621', { fetchImpl: notFound }), /music_lookup_failed/);
+  assert.equal(k, 1, 'other errors are not retried');
 });
