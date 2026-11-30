@@ -1,6 +1,6 @@
 // The dashboard's "Dnes" block: the few things worth a look right now. Everything stays inside the
 // active game (lang_hidden), so a Magic dashboard never reports a Pokémon card or goal.
-import { all, one, activeGame, gameOf, jpShown } from './db.mjs';
+import { all, one, activeGame, jpShown } from './db.mjs';
 import { lastHistoryDay, pragueDay } from './price-history.mjs';
 import { progress } from './v2/goals.mjs';
 import { matches } from './v2/trades.mjs';
@@ -61,12 +61,11 @@ function nextRelease() {
 }
 
 export function today(user, { member = false } = {}) {
-  const game = activeGame();
   let traders = 0;
   if (member)
     try {
       // Collectors who offer a card of this game that I am looking for.
-      traders = matches(user, 'world').filter((m) => m.get.some((x) => gameOf(x.printing) === game)).length;
+      traders = matches(user, 'world').filter((m) => m.get.length).length;
     } catch {
       traders = 0;
     }

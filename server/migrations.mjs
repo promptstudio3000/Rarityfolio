@@ -913,6 +913,26 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Daily value of the other card games' collections (server/portfolio.mjs snapshot).
+    // portfolio_snapshots has one row per user and day and stays Pokémon's; with a second game
+    // the last collection the collector looked at overwrote the day's value.
+    v: 28,
+    name: 'portfolio-game-snapshots',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS portfolio_game_snapshots(
+          user_id INTEGER NOT NULL REFERENCES users,
+          game TEXT NOT NULL,
+          day TEXT NOT NULL,
+          usd REAL NOT NULL,
+          priced INTEGER NOT NULL,
+          copies INTEGER NOT NULL,
+          PRIMARY KEY(user_id, game, day)
+        ) WITHOUT ROWID;
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
