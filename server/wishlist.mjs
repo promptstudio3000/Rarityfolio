@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { all, one, run, transaction, db, int, str, fail, gameVisible } from './db.mjs';
 import { pricesForCards } from './market-data.mjs';
-import { convertFx, refreshFx } from './cnb-fx.mjs';
+import { convertFx } from './cnb-fx.mjs';
+import { currentFx, refreshCurrentFx } from './fx-store.mjs';
 import { refreshRetail } from './retail.mjs';
 import { fetchMarket } from './provider.mjs';
 import { saveMarketObservations } from './seed.mjs';
-let fx = JSON.parse(readFileSync(new URL('../data/fixing.json', import.meta.url)));
 export function wishlist(user, q = {}) {
   const filter = ['1'],
     args = [user]; // parameters for owned and approved
@@ -136,8 +135,9 @@ export function evaluateWishes(pid, user, now = new Date()) {
               Date.parse(r.observed) <= +now &&
               +now - Date.parse(r.observed) <= 30 * 86400000,
           )
-          .map((r) => ({ r, fx: convertFx(r.amount, r.currency, offer.currency, fx, now) }))
-          .filter((r) => r.fx)
+          .map((r) => ({ r, fx: convertFx(r.amount, r.currency, offer.currency, currentFx(), now) }))
+          // A deal alert is only as good as its rate: a stale fixing (older than a week) is left out.
+          .filter((r) => r.fx && !r.fx.stale)
           .sort((a, b) => a.fx.amount - b.fx.amount);
         const baseline = refs[0];
         if (!baseline) continue;
@@ -189,7 +189,7 @@ export async function checkWishes() {
   try {
     if (Date.now() - fxChecked > 86400000) {
       fxChecked = Date.now();
-      fx = await refreshFx(fx);
+      await refreshCurrentFx();
     }
     const cards = all(
       "SELECT DISTINCT p.card_id,coalesce(k.checked,'') last FROM wish_items w JOIN printings p ON p.id=w.printing_id LEFT JOIN wish_checks k ON k.card_id=p.card_id WHERE k.card_id IS NULL OR k.checked<datetime('now','-6 hours') ORDER BY last,p.card_id LIMIT 6",

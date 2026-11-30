@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { db, one, all, run, transaction, gameOf } from './db.mjs';
 import { env } from './env.mjs';
 import { buildOpCatalogue, compactOpGuide, GUIDE_URL, SINGLES_URL, NONSINGLES_URL } from './op-build.mjs';
+import { loadOpTraits, CARD_LIST_URL } from './op-traits.mjs';
 
 export { GUIDE_URL };
 export const GAME = 'op';
@@ -32,14 +33,14 @@ export const PREFIX = 'op-';
 export const productUrl = (id) => 'https://www.cardmarket.com/en/OnePiece/Products?idProduct=' + id;
 export const CARD_SIZE_MM = [63, 88];
 /** Loader version: bump when loadOpCatalogue writes the same data differently. */
-export const OP_LOADER = 'op-loader-2';
+export const OP_LOADER = 'op-loader-3';
 export const IMAGES = '/assets/card-fronts/op/';
-/** The official card list the pictures come from (credited under each card). */
-export const CARD_LIST_URL = 'https://en.onepiece-cardgame.com/cardlist/';
+/** The official card list the pictures, rarities and categories come from (credited under each card). */
+export { CARD_LIST_URL };
 const imageDir = () => join(fileURLToPath(new URL('..', import.meta.url)), 'public', IMAGES);
 const imageFiles = () => (existsSync(imageDir()) ? new Set(readdirSync(imageDir()).filter((f) => f.endsWith('.jpg'))) : new Set());
 /** seed() version suffix: the loader and how many pictures are present, so new pictures reload the catalogue. */
-export const opLoaderVersion = () => OP_LOADER + '@' + imageFiles().size;
+export const opLoaderVersion = () => OP_LOADER + '@' + imageFiles().size + '@' + loadOpTraits().size;
 const ROWS = `printing_id LIKE 'op-%' AND source LIKE '${GUIDE_URL}%'`;
 const UA = { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json' };
 
@@ -73,6 +74,9 @@ export function loadOpCatalogue(raw) {
   ensureTables();
   const counts = { sets: 0, cards: 0, printings: 0 };
   const images = imageFiles();
+  // Rarity and category from the official card list (data/op-traits.json, scripts/op-rarity.mjs);
+  // every "P-" code is a promo even before the list has it.
+  const traits = loadOpTraits();
   transaction(() => {
     const known = new Set();
     for (const [prefix, name, released] of raw.sets || []) {
@@ -106,15 +110,18 @@ export function loadOpCatalogue(raw) {
       const id = cardId(code);
       const shown = don.get(code) || number;
       const image = !don.has(code) && images.has(code + '.jpg') ? IMAGES + code + '.jpg' : null;
+      const trait = traits.get(code) || (prefix === 'P' ? { rarity: 'Promo', type: '' } : don.has(code) ? { rarity: '', type: 'DON!!' } : {});
       run(
         `INSERT INTO cards VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET set_id=excluded.set_id,number=excluded.number,
-         name=excluded.name,image=excluded.image,source=excluded.source`,
+         name=excluded.name,image=excluded.image,source=excluded.source,
+         rarity=CASE WHEN excluded.rarity<>'' THEN excluded.rarity ELSE cards.rarity END,
+         type=CASE WHEN excluded.type<>'' THEN excluded.type ELSE cards.type END`,
         id,
         setId(prefix),
         shown,
         String(name || code),
-        '',
-        '',
+        trait.rarity || '',
+        trait.type || '',
         image,
         productUrl((prints.find((p) => p[2] !== 'ja') || prints[0])[0]),
       );
@@ -274,6 +281,7 @@ export function opCard(card) {
     prints: printsOf(card).map((p) => ({ printing: p.id, label: p.variant, lang: p.lang, cardmarket: p.cardmarket })),
     size_mm: CARD_SIZE_MM,
     image: !!one('SELECT image FROM cards WHERE id=?', card)?.image,
+    rarity: !!one("SELECT 1 FROM cards WHERE id=? AND rarity<>''", card),
     card_list: CARD_LIST_URL,
   };
 }
