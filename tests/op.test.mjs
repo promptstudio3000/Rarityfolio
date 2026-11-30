@@ -258,10 +258,34 @@ test('each game scans only inside itself: no Pokémon or Yu-Gi-Oh! in One Piece,
   const { identifyOp } = await import('../server/op-scan.mjs');
   const { scanReader, keepGame } = await import('../server/scan-games.mjs');
   assert.equal(identifyOp('Pikachu ENG 1').candidates.length, 0);
-  assert.equal(scanReader('op')?.image, false, 'no image model');
+  assert.equal(scanReader('op')?.image, true, 'a picture gallery of our own pictures (gallery.py)');
+  assert.equal(scanReader('op')?.live, false, 'no live view');
   assert.equal(scanReader('op')?.ai, false, 'no AI');
   assert.equal(scanReader('op', 'pokemon'), null, 'a request for another game gets no reader');
   assert.deepEqual(keepGame({ candidates: [{ id: 'op-op01-001' }, { id: 'e-1' }] }, 'pokemon').candidates, [{ id: 'e-1' }]);
   const pk = withLanguages(false, () => scanReader().identify('Roronoa Zoro OP01-001', {}, {}), 'pokemon');
   assert.equal(JSON.stringify(pk).includes('op-'), false);
+});
+
+test('the picture layer: a sure picture of a code is certain, a sure name lets the code pick', async () => {
+  const { identifyOp, opPicture, opNamed } = await import('../server/op-scan.mjs');
+  const { decideGallery, GALLERY, scanMatch, matchHealthy } = await import('../server/scan-match.mjs');
+  const { scanReader } = await import('../server/scan-games.mjs');
+  const found = opPicture([['OP01-001', 0.9], ['OP01-016', 0.6]]);
+  assert.equal(decideGallery(found, GALLERY.op, opNamed).cards[0].id, 'op-op01-001');
+  assert.equal(decideGallery(found, GALLERY.op, opNamed).status, 'certain');
+  assert.equal(decideGallery(opPicture([['OP01-001', 0.76], ['OP01-016', 0.6]]), GALLERY.op, opNamed).status, 'choose', 'sure of the name only');
+  assert.equal(identifyOp('smudge OP01-016', { pool: ['op-op01-016', 'op-op01-001'] }).certain?.id, 'op-op01-016');
+  // Through scan-match with a stand-in service: the gallery must be built for the game.
+  const fetchImpl = async (url, opt) => {
+    if (url.endsWith('/health')) return new Response(JSON.stringify({ ok: true, galleries: { op: 3000 } }));
+    assert.equal(opt.headers['X-Game'], 'op');
+    return new Response(JSON.stringify({ top: [['OP01-001', 0.93], ['OP01-016', 0.6]] }));
+  };
+  assert.equal(await matchHealthy(fetchImpl, 'op'), true);
+  assert.equal(await matchHealthy(fetchImpl, 'ygo'), false, 'no Yu-Gi-Oh! gallery');
+  const image = Buffer.concat([Buffer.from([255, 216]), Buffer.alloc(2000)]).toString('base64');
+  const r = await scanMatch(u, { image }, { fetchImpl, game: 'op', picture: scanReader('op', 'op').picture });
+  assert.equal(r.status, 'certain');
+  assert.equal(r.card, 'op-op01-001');
 });

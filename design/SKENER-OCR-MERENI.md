@@ -62,3 +62,31 @@ Celkem 454/833 (55 %) určeno samo, 0 špatně, ve 829/833 je správný tisk mez
 Čísla jsou optimistická: testovací fotky vznikly z obrázků, ze kterých je postavený index. Autoři
 uvádějí na skutečných fotkách 98 % správný název a 76 % správný tisk. Prahy proto berou rezervu
 a server loguje podobnosti (`scan-match mtg`), aby šly doladit na ostrém provozu.
+
+## Obrazové galerie pro Yu-Gi-Oh! a One Piece
+
+Stejný rozpoznávač (Tithies, DINOv2-small) proti galerii **našich vlastních katalogových obrázků**
+(`public/assets/card-fronts/<hra>/`), `deploy/scan-service/gallery.py`:
+
+- One Piece: klíč = kód karty (OP01-001), parallely sdílejí obrázek, takže tisk (parallel) se vybírá
+  jako dosud.
+- Yu-Gi-Oh!: klíč = passcode (artwork). Jeden artwork má mnoho tisků v různých setech, takže obrázek
+  určí kartu a artwork a **kód sady přečtený OCR vybere tisk** (`identifyYgo`, `hints.pool`).
+- Kartu ve fotce najde detektor Pokémon skeneru (CardCorpus), narovná ji a zkusí obě otočení.
+- Galerie se staví na serveru (`galleries.sh`, poprvé asi půl hodiny, pak jen nové obrázky) a obnovuje
+  se denně v 5:40 (`rarityfolio-scan-gallery.timer`); po změně se služba restartuje.
+
+Rozhodnutí (`decideGallery`): obrázek jistý (≥ 0,80, náskok ≥ 0,10) s jednou kartou = jistá karta;
+s více tisky = tisky do OCR; jinak název (≥ 0,72) nebo až 3 podobné názvy (sdílený zástupný obrázek)
+= jejich karty do OCR a k výběru; jinak dál jen OCR.
+
+**Měření** (galerie 2 966 OP a 14 175 YGO obrázků, 180 fotek každé hry v 7 podmínkách, narovnané QuadDet):
+
+| Hra | Určeno samo | Špatně | Výběr se správným tiskem | Nic |
+| --- | --- | --- | --- | --- |
+| One Piece | 180/180 | 0 | 0 | 0 |
+| Yu-Gi-Oh! | 37/180 (karty s jediným tiskem) | 0 | 143/143 | 0 |
+
+U Yu-Gi-Oh! testovací obrázky nemají kód sady, takže výběr tisku podle čísla změřit nejde; na
+skutečné kartě kód je a OCR z PR #113 ho čte. Čísla jsou optimistická: testovací fotky vznikly ze
+stejných obrázků jako galerie. Server loguje podobnosti (`scan-match ygo|op`).

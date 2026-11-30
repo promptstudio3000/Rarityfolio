@@ -31,15 +31,23 @@ if [[ "${MTG_MODELS:-1}" != 0 ]]; then
 6623dc0954e0a7e6fe8cd743eade01c1d2a747571b38dd44202d2fc0ef7acfff v2/index-20261128-2102.bin
 d02a8298a0b6ba5192bb2cd54dc967ade8a45650c4ac01e3486086c57fa8b6fb v2/prints-20261128-2102.json.gz
 SUMS
-  curl -fsSL --retry 3 -o "$mtg/LICENSE" "https://huggingface.co/tithies/card-scanner/resolve/$rev/LICENSE" || true
+  # The repository has no LICENSE file: the model card declares Apache-2.0, its text ships with us.
+  install -m 0644 "$app/TITHIES-LICENSE" "$mtg/LICENSE"
+  curl -fsSL --retry 3 -o "$mtg/README.md" "https://huggingface.co/tithies/card-scanner/resolve/$rev/README.md" || true
   chmod -R a+rX,go-w "$mtg"
 fi
 [[ -x "$base/venv/bin/python" ]] || python3 -m venv "$base/venv"
 "$base/venv/bin/pip" install --quiet --no-cache-dir --disable-pip-version-check -r "$app/requirements.txt"
 install -m 0644 "$app/rarityfolio-scan.service" /etc/systemd/system/rarityfolio-scan.service
+install -m 0644 "$app/rarityfolio-scan-gallery.service" /etc/systemd/system/rarityfolio-scan-gallery.service
+install -m 0644 "$app/rarityfolio-scan-gallery.timer" /etc/systemd/system/rarityfolio-scan-gallery.timer
 systemctl daemon-reload
 systemctl enable --quiet rarityfolio-scan
+systemctl enable --quiet --now rarityfolio-scan-gallery.timer
 systemctl restart rarityfolio-scan
+# Yu-Gi-Oh! and One Piece picture galleries: built in the background (the first build takes about
+# half an hour), the service restarts by itself when they are ready. GALLERIES=0 skips it.
+if [[ "${GALLERIES:-1}" != 0 ]]; then systemctl start --no-block rarityfolio-scan-gallery.service; fi
 for i in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:4399/health >/dev/null 2>&1; then curl -s http://127.0.0.1:4399/health; echo; exit 0; fi
   sleep 1

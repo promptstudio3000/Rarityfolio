@@ -27,11 +27,13 @@ function catalogue() {
   const sets = new Map(all("SELECT id,code,name,series,released FROM sets WHERE id GLOB 'op-*'").map((s) => [s.id, s]));
   const byCode = new Map();
   const byName = new Map();
+  const byId = new Map();
   for (const c of all("SELECT id,name,number,image,rarity,set_id FROM cards WHERE id GLOB 'op-*' AND set_id<>'op-don'")) {
     const set = sets.get(c.set_id);
     if (!set) continue;
     const card = { ...c, set, code: set.code + '-' + c.number };
     byCode.set(card.code, card);
+    byId.set(card.id, card);
     const n = norm(c.name);
     if (!byName.has(n)) byName.set(n, []);
     byName.get(n).push(card);
@@ -43,7 +45,7 @@ function catalogue() {
         if (!words.has(w)) words.set(w, []);
         words.get(w).push(n);
       }
-  index = { stamp: key, byCode, byName, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
+  index = { stamp: key, byCode, byName, byId, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
   return index;
 }
 
@@ -98,7 +100,7 @@ const CERTAIN_NAME = 0.6;
 
 /** Like identify() in scan.mjs, for One Piece: { certain, twins, candidates, read }. */
 export function identifyOp(text, hints = {}, filter = {}) {
-  const { byCode, byName, words } = catalogue();
+  const { byCode, byName, byId, words } = catalogue();
   const raw = str(String(text ?? ''), 16000, false);
   const lang = JAPANESE.test(raw) ? 'ja' : 'en';
   const codes = readOpCodes([hints.code, raw].filter(Boolean).join(' '));
@@ -118,11 +120,14 @@ export function identifyOp(text, hints = {}, filter = {}) {
     .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
     .slice(0, 4);
   for (const { n } of named) for (const c of byName.get(n)) consider(c);
+  // The cards the picture layer found (server/scan-match.mjs): the printed code picks one of them.
+  const picked = new Set((Array.isArray(hints.pool) ? hints.pool : []).filter((id) => byId.has(id)).slice(0, 40));
+  for (const id of picked) consider(byId.get(id));
 
   const scored = [...pool.values()].map((c) => {
     const code = codes.includes(c.code);
     const name = nameScore(c.name, nameText);
-    return { c, code, name, score: (code ? 70 : 0) + name * 30 };
+    return { c, code, name, score: (code ? 70 : 0) + name * 30 + (picked.has(c.id) ? 20 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
   // Certain: one code read that fits the name; a typed code alone, when it is the only one, too.
@@ -130,7 +135,12 @@ export function identifyOp(text, hints = {}, filter = {}) {
   // one digit of the set ("OPOS" for OP09) and the name must agree.
   const typed = raw.length <= 40;
   const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || (typed && codes.length === 1)));
-  const sure = located.length === 1 ? located[0] : null;
+  let sure = located.length === 1 ? located[0] : null;
+  // The picture named the card: a read code that is one of its cards settles which.
+  if (!sure && picked.size) {
+    const byPicture = scored.filter((s) => picked.has(s.c.id) && s.code);
+    if (byPicture.length === 1) sure = byPicture[0];
+  }
   const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
   const top = scored.slice(0, 8);
   if (sure && !top.includes(sure)) top.unshift(sure);
@@ -178,6 +188,25 @@ function candidate(c, s, printings) {
   };
 }
 
+/** Picture layer (deploy/scan-service/gallery.py, key = printed code): [{ key, sim, name, cards }], best first. */
+export function opPicture(top) {
+  const { byCode } = catalogue();
+  return top
+    .map(([key, sim]) => {
+      const c = byCode.get(String(key).toUpperCase());
+      return c && { key: c.code, sim: Number(sim) || 0, name: c.name, cards: [c] };
+    })
+    .filter(Boolean);
+}
+/** Every card with that name, newest set first. */
+export const opNamed = (name) =>
+  [...(catalogue().byName.get(norm(name)) || [])].sort((a, b) => (b.set.released || '').localeCompare(a.set.released || '') || a.id.localeCompare(b.id));
+/** Scanner candidates of catalogue cards, with their prints. */
+export function opCandidates(cards) {
+  const prints = printingsOf(cards, 'en');
+  return cards.map((c) => candidate(c, { code: false, name: 1, score: 0 }, prints.get(c.id) || []));
+}
+
 /** The manual search box's list (scanCandidates in scan.mjs); one print in the read language is the suggestion. */
 export function scanOpCandidates(raw, filter = {}) {
   const r = identifyOp(raw, {}, filter);
@@ -186,5 +215,6 @@ export function scanOpCandidates(raw, filter = {}) {
     return { ...c, suggestion: c.printings.length === 1 ? c.printings[0] : mine.length === 1 ? mine[0] : null };
   });
 }
-// The image model and the AI reading know Pokémon only: the One Piece scanner reads text on the device.
-registerScanReader('op', { identify: identifyOp, candidates: scanOpCandidates });
+// A picture gallery of our own card pictures (deploy/scan-service/gallery.py) names the card; the
+// device's OCR reads the code. No AI reading.
+registerScanReader('op', { identify: identifyOp, candidates: scanOpCandidates, image: true, picture: { of: opPicture, named: opNamed, candidates: opCandidates } });

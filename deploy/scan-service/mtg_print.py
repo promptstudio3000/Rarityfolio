@@ -34,13 +34,41 @@ def available(folder):
     )
 
 
+def session(path, threads=3):
+    so = ort.SessionOptions()
+    so.intra_op_num_threads = threads
+    so.inter_op_num_threads = 1
+    return ort.InferenceSession(path, so, providers=["CPUExecutionProvider"])
+
+
+def embed(recognizer, card):
+    """The Tithies picture embedding of a straightened card (DINOv2-small, 384 dimensions, unit length)."""
+    w, h = card.size
+    s = max(w, h)
+    square = Image.new("RGB", (s, s), (127, 127, 127))
+    square.paste(card, ((s - w) // 2, (s - h) // 2))
+    a = (np.asarray(square.resize((224, 224), Image.BICUBIC), np.float32) / 255 - MEAN) / STD
+    out = recognizer.run(None, {recognizer.get_inputs()[0].name: a.transpose(2, 0, 1)[None]})
+    v = out[1][0] if len(out) > 1 else out[0][0, 0]  # pooler_output (measured), else the CLS token
+    return v / (np.linalg.norm(v) or 1)
+
+
+def search(vectors, scales, keys, v, k=12):
+    """Best k [key, similarity] of an int8 index with one scale per row, scored in chunks."""
+    best_i, best_s = [], []
+    for start in range(0, len(keys), CHUNK):
+        s = (vectors[start : start + CHUNK].astype(np.float32) @ v) * scales[start : start + CHUNK]
+        top = np.argpartition(-s, min(k, len(s) - 1))[:k]
+        best_i.extend(top + start)
+        best_s.extend(s[top])
+    order = np.argsort(-np.array(best_s))[:k]
+    return [[keys[best_i[i]], round(float(best_s[i]), 4)] for i in order]
+
+
 class MtgPrints:
-    def __init__(self, folder, threads=3):
-        so = ort.SessionOptions()
-        so.intra_op_num_threads = threads
-        so.inter_op_num_threads = 1
-        self.detector = ort.InferenceSession(os.path.join(folder, "card-detector.onnx"), so, providers=["CPUExecutionProvider"])
-        self.recognizer = ort.InferenceSession(os.path.join(folder, "card-recognizer.onnx"), so, providers=["CPUExecutionProvider"])
+    def __init__(self, folder, threads=3, recognizer=None):
+        self.detector = session(os.path.join(folder, "card-detector.onnx"), threads)
+        self.recognizer = recognizer or session(os.path.join(folder, "card-recognizer.onnx"), threads)
         raw = open(newest(folder, "index-*.bin"), "rb").read()
         assert raw[:4] == b"TSIX", "not a Tithies index"
         n, dims = struct.unpack("<II", raw[8:16])
@@ -80,29 +108,9 @@ class MtgPrints:
         quad = (*tl, *bl, *br, *tr)
         return img.transform((w, h), Image.QUAD, tuple(float(v) for v in quad), Image.BICUBIC)
 
-    def embed(self, card):
-        w, h = card.size
-        s = max(w, h)
-        square = Image.new("RGB", (s, s), (127, 127, 127))
-        square.paste(card, ((s - w) // 2, (s - h) // 2))
-        a = (np.asarray(square.resize((224, 224), Image.BICUBIC), np.float32) / 255 - MEAN) / STD
-        out = self.recognizer.run(None, {self.recognizer.get_inputs()[0].name: a.transpose(2, 0, 1)[None]})
-        v = out[1][0] if len(out) > 1 else out[0][0, 0]  # pooler_output (measured), else the CLS token
-        return v / (np.linalg.norm(v) or 1)
-
-    def search(self, v, k=12):
-        best_i, best_s = [], []
-        for start in range(0, len(self.ids), CHUNK):
-            s = (self.vectors[start : start + CHUNK].astype(np.float32) @ v) * self.scales[start : start + CHUNK]
-            top = np.argpartition(-s, min(k, len(s) - 1))[:k]
-            best_i.extend(top + start)
-            best_s.extend(s[top])
-        order = np.argsort(-np.array(best_s))[:k]
-        return [[self.ids[best_i[i]], round(float(best_s[i]), 4)] for i in order]
-
     def match(self, img, crop=False):
         heat = None
         if not crop:
             pts, heat = self.corners(img)
             img = self.straighten(img, pts)
-        return {"top": self.search(self.embed(img)), "heat": None if heat is None else round(heat, 3)}
+        return {"top": search(self.vectors, self.scales, self.ids, embed(self.recognizer, img)), "heat": None if heat is None else round(heat, 3)}

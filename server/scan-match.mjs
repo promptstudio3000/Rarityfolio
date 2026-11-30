@@ -19,24 +19,32 @@ const MIN_PICTURE_PX = 420; // longer side of the card in the photo, px (about 3
 
 // Cached health probe (10 s) so GET /api/scan-match reports the true availability of scan-service.
 // For Magic the service must also hold the Tithies picture layer ("mtg": prints in its index).
-let healthCache = { at: 0, ok: false, mtg: false, url: '' };
+// Yu-Gi-Oh! and One Piece need their picture gallery ("galleries": pictures per game, gallery.py).
+let healthCache = { at: 0, ok: false, mtg: false, galleries: {}, url: '' };
 export async function matchHealthy(fetchImpl = fetch, game = 'pokemon') {
   if (!matchEnabled()) return false;
   const url = service();
   const now = Date.now();
   if (healthCache.url !== url || now - healthCache.at >= 10000) {
     let ok = false,
-      mtg = false;
+      mtg = false,
+      galleries = {};
     try {
       const res = await fetchImpl(url + '/health', { signal: AbortSignal.timeout(1500) });
       ok = res.ok;
-      if (ok) mtg = Number((await res.json().catch(() => ({}))).mtg) > 0;
+      if (ok) {
+        const h = await res.json().catch(() => ({}));
+        mtg = Number(h.mtg) > 0;
+        galleries = h.galleries && typeof h.galleries === 'object' ? h.galleries : {};
+      }
     } catch {
       ok = false;
     }
-    healthCache = { at: now, ok, mtg, url };
+    healthCache = { at: now, ok, mtg, galleries, url };
   }
-  return game === 'mtg' ? healthCache.ok && healthCache.mtg : healthCache.ok;
+  if (game === 'mtg') return healthCache.ok && healthCache.mtg;
+  if (game === 'pokemon') return healthCache.ok;
+  return healthCache.ok && Number(healthCache.galleries[game]) > 0;
 }
 
 // Per actor (member user id, or IP for guests) and 10 minutes: 600 identifications and 1,500 live frames.
@@ -53,7 +61,7 @@ function limit(actor, kind, max) {
 
 // How long each kind of call may take. The service gets the same figure (X-Deadline-Ms) and drops
 // a request that waited longer in its queue: nobody reads that answer any more.
-const BUDGET = { '/match': 30000, '/mtg/match': 20000, '/identify': 30000, '/embed-crops': 12000, '/read-number': 15000, '/detect': 6000 };
+const BUDGET = { '/match': 30000, '/mtg/match': 20000, '/gallery/match': 20000, '/identify': 30000, '/embed-crops': 12000, '/read-number': 15000, '/detect': 6000 };
 async function call(path, body, headers, fetchImpl, label, contentType = 'application/octet-stream') {
   const budget = BUDGET[path] || 30000;
   let res;
@@ -131,9 +139,10 @@ function cardsOf(enriched, r) {
     .filter(Boolean);
 }
 
-export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user, game = 'pokemon' } = {}) {
+export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user, game = 'pokemon', picture = null } = {}) {
   if (!matchEnabled()) fail('scan_model_unavailable', 503);
   if (game === 'mtg') return scanMtg(b, fetchImpl, rateKey);
+  if (picture) return scanGallery(game, picture, b, fetchImpl, rateKey);
   if (b.crops !== undefined) return scanCrops(user, b, fetchImpl, rateKey);
   const photo = Buffer.from(photoOf(b.image), 'base64');
   if (b.numberOnly) return scanNumberOnly(user, b, photo, fetchImpl, rateKey);
@@ -207,6 +216,61 @@ async function scanMtg(b, fetchImpl, rateKey) {
   };
   const lead = found.find((x) => x.card.id !== found[0]?.card.id)?.sim ?? null;
   console.log('scan-match mtg ' + JSON.stringify({ status: out.status, card: out.card || found[0]?.card.id || null, sim: out.sim, next: lead, n: candidates.length, ms: out.ms }));
+  return out;
+}
+
+// Yu-Gi-Oh! and One Piece: the same recogniser against a gallery of our own catalogue pictures
+// (deploy/scan-service/gallery.py). A gallery key is a picture: a One Piece code, a Yu-Gi-Oh!
+// artwork (passcode) that every set print of it shares. Thresholds from design/SKENER-OCR-MERENI.md.
+export const GALLERY = {
+  ygo: { key: { sim: 0.8, lead: 0.1 }, name: { sim: 0.72, lead: 0.08 } },
+  op: { key: { sim: 0.8, lead: 0.1 }, name: { sim: 0.72, lead: 0.08 } },
+};
+
+/**
+ * found: [{ key, sim, name, cards }] best first (reader.picture.of). A sure picture with one card is
+ * certain; a sure picture with several prints (Yu-Gi-Oh! sets) or a sure name hands its cards to
+ * the device's OCR, whose printed code picks one (identify with pool).
+ */
+export function decideGallery(found, th, named) {
+  const [best] = found;
+  if (!best) return { status: 'none', cards: [], pool: false };
+  const nextKey = found.find((x) => x.key !== best.key)?.sim ?? 0;
+  const keySure = best.sim >= th.key.sim && best.sim - nextKey >= th.key.lead;
+  if (keySure && best.cards.length === 1) return { status: 'certain', cards: best.cards, pool: false };
+  if (keySure) return { status: 'choose', cards: best.cards, pool: true };
+  if (best.sim < th.name.sim) return { status: 'none', cards: [], pool: false };
+  // A sure name, or up to 3 names whose pictures look alike (cards sharing a placeholder picture):
+  // all their cards, for the printed code (or the user) to pick from.
+  const names = [...new Set(found.filter((x) => x.sim >= best.sim - th.name.lead).map((x) => x.name))];
+  if (names.length > 3) return { status: 'none', cards: [], pool: false };
+  const cards = new Map(best.cards.map((c) => [c.id, c]));
+  for (const n of names) for (const c of named(n)) if (!cards.has(c.id)) cards.set(c.id, c);
+  return { status: 'choose', cards: [...cards.values()], pool: true };
+}
+
+async function scanGallery(game, picture, b, fetchImpl, rateKey) {
+  if (b.crops !== undefined || b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
+  const photo = Buffer.from(photoOf(b.image), 'base64');
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call('/gallery/match', photo, { 'X-Game': game, 'X-Crop': b.crop ? '1' : '0' }, fetchImpl, 'scan-match ' + game);
+  const found = picture.of(Array.isArray(r.top) ? r.top.slice(0, 20) : []);
+  const d = decideGallery(found, GALLERY[game] || GALLERY.op, picture.named);
+  const candidates = picture.candidates(d.cards.slice(0, 40));
+  const out = {
+    status: d.status,
+    card: d.status === 'certain' ? candidates[0]?.id || null : null,
+    candidates,
+    pool: d.pool,
+    via: 'model',
+    why: 'picture',
+    read: null,
+    sim: found[0]?.sim ?? null,
+    ms: Date.now() - started,
+  };
+  const next = found.find((x) => x.key !== found[0]?.key)?.sim ?? null;
+  console.log('scan-match ' + game + ' ' + JSON.stringify({ status: out.status, key: found[0]?.key || null, sim: out.sim, next, n: candidates.length, ms: out.ms }));
   return out;
 }
 
