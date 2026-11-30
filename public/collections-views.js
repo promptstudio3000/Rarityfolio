@@ -196,7 +196,7 @@ function row(it) {
   );
 }
 const addButton = (state_ = 'owned', cls = 'btn btn-primary') =>
-  anchor('c-edit', state_ === 'wanted' ? { state: 'wanted' } : {}, icon('plus', 18) + '<span>' + (state_ === 'wanted' ? t('Přidat hledaný', 'Add wanted') : t('Přidat do sbírky', 'Add to collection')) + '</span>', cls);
+  anchor(state_ === 'wanted' ? 'c-edit' : 'c-add', state_ === 'wanted' ? { state: 'wanted' } : {}, icon('plus', 18) + '<span>' + (state_ === 'wanted' ? t('Přidat hledaný', 'Add wanted') : t('Přidat do sbírky', 'Add to collection')) + '</span>', cls);
 
 /* ---------------- Overview ---------------- */
 export async function homeView() {
@@ -649,8 +649,81 @@ export async function captureReturnView(q) {
   }
 }
 
+/* ---------------- Přidat / Skenovat: one entry for an own collection ---------------- */
+/**
+ * The middle button of an own collection (#c-add): the ways to add what fit this collection.
+ * Coins: a photo recognised against the catalogue, or the catalogue search. Others: the barcode or
+ * ISBN (when the template has a barcode field), the label or box read on the device, photos first.
+ * The picked photo goes straight to the item form (c-edit?via=…), which runs the same step there.
+ * Card games keep their own scanner; nothing here talks to the card readers.
+ */
+let handoff = null;
+export async function addView() {
+  const d = await collectionData();
+  const coins = activeSpace().kind === 'coins';
+  const code = d.fields.some((x) => x.type === 'barcode' && !x.retired);
+  const body = (ic, title, sub) =>
+    '<span class="row-icon">' + icon(ic, 20) + '</span><span class="row-main"><span class="row-title">' + e(title) + '</span><span class="row-sub">' + e(sub) + '</span></span>' + icon('right', 18);
+  const file = (via, ic, title, sub, attrs = 'capture="environment"') =>
+    '<label class="row c-add-opt">' + body(ic, title, sub) + '<input type="file" accept="image/*" ' + attrs + ' data-c-add="' + via + '" hidden></label>';
+  const link = (q, ic, title, sub) => anchor('c-edit', q, body(ic, title, sub), 'row c-add-opt');
+  const rows = coins
+    ? [
+        file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Líc, případně i rub. Najde ji v katalogu a doplní údaje.', 'Obverse, optionally the reverse. It is found in the catalogue and the details filled in.'), 'multiple'),
+        link({ via: 'find' }, 'search', t('Najít v katalogu', 'Find in the catalogue'), t('Podle nominálu, roku a země.', 'By face value, year and country.')),
+      ]
+    : [
+        code ? file('barcode', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), t('Kniha nebo deska se doplní podle kódu.', 'A book or record is filled in from the code.')) : '',
+        file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), t('Číslo setu, počet dílků, rok a název. Čte se v telefonu.', 'Set number, piece count, year and title. Read on the device.')),
+        file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
+      ];
+  return (
+    pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), sub: e(t('Vyber, jak chceš začít.', 'Choose how to start.')), back: ['c-items', {}, nounTitle()] }) +
+    '<section class="panel"><div class="list c-add">' +
+    rows.join('') +
+    link({}, 'edit', t('Zadat ručně', 'Enter by hand'), t('Prázdný formulář.', 'An empty form.')) +
+    link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.')) +
+    '</div></section>'
+  );
+}
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-add]') || !el.files?.length) return;
+  handoff = { via: el.dataset.cAdd, files: [...el.files] };
+  location.hash = href('c-edit', { via: el.dataset.cAdd });
+});
+/** Runs the step picked on #c-add in the item form once it is on screen. */
+function applyHandoff(via) {
+  const h = handoff?.via === via ? handoff : null;
+  handoff = null;
+  const until = Date.now() + 3000;
+  const put = (input, files) => {
+    if (!input || !files.length) return;
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const tick = () => {
+    const form = document.querySelector('form[data-form=c-item]');
+    if (!form) return Date.now() < until && requestAnimationFrame(tick);
+    if (via === 'find') return form.querySelector('[data-c-coin-q]')?.focus();
+    if (!h) return;
+    if (via === 'photo') put(form.querySelector('.c-form-photo [data-c-photo]'), h.files);
+    if (via === 'label') put(form.querySelector('[data-c-label-file]'), h.files.slice(0, 1));
+    if (via === 'barcode') put(form.querySelector('[data-c-barcode-scan]'), h.files.slice(0, 1));
+    if (via === 'coin') {
+      put(form.querySelector('[data-c-photo][data-role=front]'), h.files.slice(0, 1));
+      put(form.querySelector('[data-c-photo][data-role=back]'), h.files.slice(1, 2));
+      setTimeout(() => form.querySelector('[data-c-coin-scan-go]:not([disabled])')?.click(), 50);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
 /* ---------------- Item form ---------------- */
 export async function editView(q) {
+  if (q.via && !q.id) applyHandoff(q.via);
   const d = await collectionData();
   const src = q.id || q.copy ? await api('v2/item?id=' + encodeURIComponent(q.id || q.copy)) : null;
   const it = src || { state: q.state === 'wanted' ? 'wanted' : 'owned', qty: 1, fields: {}, tags: [] };
