@@ -48,7 +48,9 @@ export const EXPORT = [
 const MAX_FRAMES = 72;
 const MAX_TOTAL = 150 * MB;
 const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'model/gltf-binary': 'glb' };
-const fileExt = (role, mime) => EXT[mime] || (role === 'mesh' ? 'glb' : role === 'splat' ? 'splat' : 'bin');
+export const captureExt = (role, mime) =>
+  EXT[mime] || (role === 'mesh' ? 'glb' : role === 'splat' ? 'splat' : 'bin');
+const fileExt = captureExt;
 class PreviewError extends Error {}
 export const capturePath = (hash, ext) => join(mediaRoot(), 'captures', hash.slice(0, 2), hash + '.' + ext);
 

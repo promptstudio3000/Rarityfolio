@@ -7,6 +7,7 @@ import { existsSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { db, one, all, run, transaction, fail, databaseFile } from './db.mjs';
 import { pathOf } from './collections-media.mjs';
+import { capturePath, captureExt } from './collections-captures.mjs';
 
 /** Version of the Terms of Use a new account accepts (data/legal/terms.cs.md). */
 export const TERMS_VERSION = '2026-11-29';
@@ -104,10 +105,45 @@ function removeFiles(u) {
   return files;
 }
 
-/** Collection photos are content-addressed and may be shared: only hashes no one else uses go. */
-function collectionPhotos(u) {
-  if (!tables().includes('item_photos') || !tables().includes('items')) return [];
-  return all('SELECT DISTINCT p.hash,p.mime FROM item_photos p JOIN items i ON i.id=p.item_id WHERE i.user_id=?', u);
+/**
+ * Collection photos and Spacesnaiper files are content-addressed and may be shared: only hashes no
+ * one else uses go. Besides the live rows, the change history may keep a removed photo for Undo;
+ * that history goes with the account, so those files go too (audit D11).
+ */
+function collectionFiles(u) {
+  const out = [];
+  const t = new Set(tables());
+  if (t.has('item_photos') && t.has('items'))
+    out.push(...all("SELECT DISTINCT p.hash,p.mime,'photo' kind FROM item_photos p JOIN items i ON i.id=p.item_id WHERE i.user_id=?", u));
+  if (t.has('item_capture_files') && t.has('item_captures'))
+    out.push(
+      ...all(
+        "SELECT DISTINCT f.hash,f.mime,f.role,'capture' kind FROM item_capture_files f JOIN item_captures c ON c.id=f.capture_id WHERE c.user_id=?",
+        u,
+      ),
+    );
+  if (t.has('journal_rows'))
+    for (const r of all(
+      "SELECT tbl,coalesce(old,new) j FROM journal_rows WHERE owner=? AND tbl IN ('item_photos','item_capture_files')",
+      u,
+    )) {
+      try {
+        const row = JSON.parse(r.j);
+        if (row?.hash) out.push({ hash: row.hash, mime: row.mime, role: row.role, kind: r.tbl === 'item_photos' ? 'photo' : 'capture' });
+      } catch {
+        /* not a row */
+      }
+    }
+  const seen = new Set();
+  return out.filter((f) => /^[0-9a-f]{64}$/.test(f.hash) && !seen.has(f.kind + f.hash) && seen.add(f.kind + f.hash));
+}
+/** True while any row or another member's history still points at the file. */
+function stillUsed(f) {
+  const t = new Set(tables());
+  const tbl = f.kind === 'photo' ? 'item_photos' : 'item_capture_files';
+  if (t.has(tbl) && one(`SELECT 1 FROM ${tbl} WHERE hash=?`, f.hash)) return true;
+  const like = '%' + f.hash + '%';
+  return t.has('journal_rows') && !!one('SELECT 1 FROM journal_rows WHERE tbl=? AND (old LIKE ? OR new LIKE ?)', tbl, like, like);
 }
 
 /** Deletes the account `u` and returns what was removed; the caller clears the session cookie. */
@@ -115,7 +151,7 @@ export function purgeUser(u) {
   if (!u || u === deletedUserId() || !one('SELECT id FROM users WHERE id=?', u)) fail('not_found', 404);
   const replacement = ensureDeletedUser();
   const files = removeFiles(u);
-  const photos = collectionPhotos(u);
+  const photos = collectionFiles(u);
   const direct = userColumns();
   const within = dependentTables(direct);
   const before = orphans(within);
@@ -125,6 +161,16 @@ export function purgeUser(u) {
     // Open trades end; finished ones stay for the other member, without this account.
     run("UPDATE trade2 SET state='cancelled',closed_by=?,updated=CURRENT_TIMESTAMP WHERE (a_user=? OR b_user=?) AND state IN ('proposed','accepted')", u, u, u);
     if (tables().includes('trade_reviews')) run('UPDATE trade_reviews SET comment=NULL WHERE author=?', u);
+    // A trade whose other member deleted the account earlier has nobody left to keep it for: both
+    // sides would become the same '[deleted]' user, which trade2 does not allow (audit D10). Its
+    // items, reviews and protection go with it as orphans below.
+    const gone = all('SELECT id FROM trade2 WHERE (a_user=? AND b_user=?) OR (a_user=? AND b_user=?)', u, replacement, replacement, u).map((r) => r.id);
+    for (const id of gone) {
+      // Rows keyed by trade and member would collide once both sides are '[deleted]'.
+      if (tables().includes('trade_reviews')) run('DELETE FROM trade_reviews WHERE trade_id=?', id);
+      run('DELETE FROM trade2 WHERE id=?', id);
+    }
+    if (tables().includes('trades')) run('DELETE FROM trades WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)', u, replacement, replacement, u);
     for (const [t, cols] of Object.entries(SHARED)) {
       if (!tables().includes(t)) continue;
       for (const c of cols) if (columns(t).includes(c)) run(`UPDATE ${ident(t)} SET ${ident(c)}=? WHERE ${ident(c)}=?`, replacement, u);
@@ -147,8 +193,11 @@ export function purgeUser(u) {
       }
     }
   });
-  for (const p of photos)
-    if (!one('SELECT 1 FROM item_photos WHERE hash=?', p.hash)) files.push(pathOf(p.hash, p.mime), pathOf(p.hash, p.mime, true));
+  for (const p of photos) {
+    if (stillUsed(p)) continue;
+    if (p.kind === 'photo') files.push(pathOf(p.hash, p.mime), pathOf(p.hash, p.mime, true));
+    else files.push(capturePath(p.hash, captureExt(p.role, p.mime)));
+  }
   for (const f of files) {
     try {
       if (existsSync(f)) unlinkSync(f);
