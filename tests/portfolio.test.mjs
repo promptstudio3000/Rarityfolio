@@ -143,3 +143,29 @@ test('a build with a failed group is fetched again and the missing group is save
   assert.equal(cardHistory('pf-1').series['pf-1:R'].at(-1)[1], 7);
   assert.equal((await refreshLive({ fetchImpl, pause: 0 })).skipped, 'current');
 });
+
+test('the day point does not depend on the Japanese switch and drops to zero after selling out (M02)', async () => {
+  const { withLanguages } = await import('../server/db.mjs');
+  const { snapshot } = await import('../server/portfolio.mjs');
+  upsertSet({ id: 'ja-pf', code: 'JPF', name: 'JP set', series: 'Test', released: '2026-01-01', source: src });
+  importRows('portfolio-test', [
+    { kind: 'card', id: 'ja-pf-1', set_id: 'ja-pf', number: '1', name: 'JP', source: src + '/j1' },
+    { kind: 'printing', id: 'ja-pf-1:N', card_id: 'ja-pf-1', variant: 'Normal', source: src + '/j1n' },
+  ]);
+  run("INSERT INTO users(handle,password) VALUES('M02','x:y')");
+  const u = one("SELECT id FROM users WHERE handle='M02'").id;
+  run("INSERT INTO albums(user_id,name) VALUES(?,'B')", u);
+  changeQuantity(u, 'pf-2:H', albumFor(u), 1);
+  changeQuantity(u, 'ja-pf-1:N', albumFor(u), 1);
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES('ja-pf-1:N',10,'USD','2026-02-02T00:00:00Z',?)", src);
+  const point = () => ({ ...one('SELECT usd,copies FROM portfolio_snapshots WHERE user_id=? AND day=?', u, pragueDay()) });
+  withLanguages(true, () => snapshot(u));
+  const withJp = point();
+  withLanguages(false, () => snapshot(u));
+  assert.deepEqual(point(), withJp);
+  assert.equal(withJp.copies, 2);
+  changeQuantity(u, 'pf-2:H', albumFor(u), -1);
+  changeQuantity(u, 'ja-pf-1:N', albumFor(u), -1);
+  withLanguages(false, () => snapshot(u));
+  assert.deepEqual(point(), { usd: 0, copies: 0 });
+});
