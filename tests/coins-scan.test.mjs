@@ -65,3 +65,11 @@ test('scan: only in a coin collection, both photos to the model, a card is "not 
   assert.equal(card.candidates.length, 0);
   assert.equal(one('SELECT count(*) n FROM items WHERE user_id=?', ann).n, 0, 'the scanner saves nothing');
 });
+
+test('the AI coin reader is limited to 20 readings an hour per collector', async () => {
+  const ben = Number(run("INSERT INTO users(handle,password,visible) VALUES('ben','x',1)").lastInsertRowid);
+  const sp = call('POST collections', ben, { name: 'Mince', preset: 'coins' }).id;
+  const ok = reply({ is_coin: false, what_else: 'other' });
+  for (let i = 0; i < 20; i++) await scanCoin(ben, { space: sp, front: jpeg }, { fetchImpl: ok });
+  await assert.rejects(scanCoin(ben, { space: sp, front: jpeg }, { fetchImpl: ok }), /try_later/);
+});

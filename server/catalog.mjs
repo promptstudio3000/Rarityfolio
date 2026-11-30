@@ -5,6 +5,7 @@ import { db, all, one, fail, jpShown, catalogVisible } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
+import { opCard } from './op-catalogue.mjs';
 import { gunzipSync } from 'node:zlib';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
@@ -402,7 +403,7 @@ export function cardDetail(user, id) {
   );
   if (!c) fail('card_not_found', 404);
   const printings = all(
-    'SELECT p.*,coalesce(sum(h.qty),0) qty FROM printings p LEFT JOIN holdings h ON h.printing_id=p.id AND h.user_id=? WHERE p.card_id=? GROUP BY p.id ORDER BY p.variant,p.edition',
+    'SELECT p.*,coalesce(sum(h.qty),0) qty FROM printings p LEFT JOIN holdings h ON h.printing_id=p.id AND h.user_id=? WHERE p.card_id=? GROUP BY p.id ORDER BY CASE WHEN p.id GLOB \'op-*\' THEN p.rowid END,p.variant,p.edition',
     user,
     id,
   );
@@ -413,6 +414,8 @@ export function cardDetail(user, id) {
     mtg: mtgCard(c.id),
     // Yu-Gi-Oh!: print code, rarities and their Cardmarket products (null otherwise).
     ygo: ygoCard(c.id),
+    // One Piece: printed code and every print with its Cardmarket product (null otherwise).
+    op: opCard(c.id),
     origins: cardOrigins(c.id),
     quotes: pricesForCards(db, [id]).get(id),
     printings,

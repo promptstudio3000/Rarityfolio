@@ -808,6 +808,34 @@ export const migrations = [
       addUserColumn(db, 'terms_accepted', 'TEXT');
     },
   },
+  {
+    // Own collections for anything (LEGO sets, objects): template fields of type dimensions
+    // (L × W × H in the field's unit, stored as {"l","w","h"} in items.fields), longtext and url.
+    // SQLite cannot change a CHECK, so space_fields is rebuilt with the same columns and rows.
+    // Nothing references space_fields; its journal triggers are TEMP and come back with
+    // installJournal() on start.
+    v: 24,
+    name: 'collection-field-types',
+    up(db) {
+      db.exec(`
+        CREATE TABLE space_fields_v24(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          key TEXT NOT NULL CHECK(key GLOB '[a-z]*'),
+          label TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('text','number','date','select','bool','dimensions','longtext','url')),
+          unit TEXT,
+          options TEXT CHECK(options IS NULL OR json_valid(options)),
+          position INTEGER NOT NULL DEFAULT 0,
+          retired TEXT,
+          PRIMARY KEY(space_id, key)
+        );
+        INSERT INTO space_fields_v24(space_id,key,label,type,unit,options,position,retired)
+          SELECT space_id,key,label,type,unit,options,position,retired FROM space_fields;
+        DROP TABLE space_fields;
+        ALTER TABLE space_fields_v24 RENAME TO space_fields;
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

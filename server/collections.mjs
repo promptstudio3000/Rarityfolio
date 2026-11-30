@@ -8,20 +8,27 @@
 import { one, all, run, str, int, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
+import { pragueDay } from './price-history.mjs';
 import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
-export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
-export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool'];
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url'];
+/** Units a dimensions field can measure in (L × W × H). */
+export const LENGTH_UNITS = ['mm', 'cm', 'm', 'in'];
 const MAX_SPACES = 50;
 const MAX_ITEMS = 20000;
 const PAGE = 60;
 
 /**
- * Presets of a custom collection: a few typical fields on top of the common ones.
+ * Presets of a custom collection (collection modes): a few typical fields on top of the common ones.
+ * group: where the "+ New collection" screen lists it (PRESET_GROUPS in collections-views.js);
+ * capture: the recording that suits the items best (photo, spin = turntable from a walk-around
+ * video, object = 3D from Spacesnaiper), for the later "Pořídit 3D / video" button.
+ * Jewellery and clothing stay on the universal "Předměty"; drinks have their own (Lubos, 2026-11-30).
  * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
  */
 export const PRESETS = {
@@ -42,8 +49,48 @@ export const PRESETS = {
       ['mintage', 'Náklad', 'number', 'ks'],
     ],
   },
-  blank: { name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
+  blank: { group: 'other', capture: 'photo', name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
+  // Anything that can be photographed, filmed or scanned (3D comes with item captures).
+  objects: {
+    group: 'other',
+    capture: 'object',
+    name: ['Předměty', 'Objects'],
+    palette: 'sand',
+    mark: 'box',
+    noun: { cs: ['předmět', 'předměty', 'předmětů'], en: ['object', 'objects'] },
+    fields: [
+      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
+      ['weight', 'Hmotnost', 'number', 'g'],
+      ['material', 'Materiál', 'text'],
+      ['maker', 'Výrobce / autor', 'text'],
+      ['description', 'Popis', 'longtext'],
+      ['link', 'Odkaz', 'url'],
+    ],
+  },
+  lego: {
+    group: 'toys',
+    capture: 'object',
+    name: ['LEGO sety', 'LEGO sets'],
+    palette: 'ruby',
+    mark: 'box',
+    noun: { cs: ['set', 'sety', 'setů'], en: ['set', 'sets'] },
+    fields: [
+      ['set_number', 'Číslo setu', 'text'],
+      ['theme', 'Série / téma', 'text'],
+      ['pieces', 'Počet dílků', 'number', 'ks'],
+      ['minifigs', 'Minifigurky', 'number', 'ks'],
+      ['build', 'Stav', 'select', null, ['postaveno', 'rozložené', 'v krabici', 'zapečetěno']],
+      ['box', 'Krabice', 'bool'],
+      ['instructions', 'Návod', 'bool'],
+      ['complete', 'Kompletní', 'bool'],
+      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
+      ['weight', 'Hmotnost', 'number', 'g'],
+      ['link', 'Odkaz (BrickLink, Brickset)', 'url'],
+    ],
+  },
   pins: {
+    group: 'other',
+    capture: 'photo',
     name: ['Odznaky', 'Pins'],
     palette: 'ruby',
     mark: 'award',
@@ -56,6 +103,8 @@ export const PRESETS = {
     ],
   },
   postcards: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Pohlednice', 'Postcards'],
     palette: 'post',
     mark: 'image',
@@ -68,18 +117,138 @@ export const PRESETS = {
     ],
   },
   figures: {
-    name: ['Figurky', 'Figures'],
+    group: 'toys',
+    capture: 'object',
+    name: ['Hračky a figurky', 'Toys and figures'],
     palette: 'coral',
     mark: 'star',
     noun: { cs: ['figurka', 'figurky', 'figurek'], en: ['figure', 'figures'] },
     fields: [
       ['series', 'Série', 'text'],
+      ['character', 'Postava', 'text'],
       ['maker', 'Výrobce', 'text'],
       ['height', 'Výška', 'number', 'cm'],
+      ['edition', 'Edice / limitace', 'text'],
       ['boxed', 'V krabici', 'bool'],
+      ['box_state', 'Stav krabice', 'select', null, ['neotevřená', 'otevřená', 'poškozená', 'bez krabice']],
+      ['code', 'EAN / kód', 'text'],
+    ],
+  },
+  cars: {
+    group: 'toys',
+    capture: 'spin',
+    name: ['Modely aut', 'Model cars'],
+    palette: 'steel',
+    mark: 'car',
+    noun: { cs: ['model', 'modely', 'modelů'], en: ['model', 'models'] },
+    fields: [
+      ['brand', 'Značka modelu', 'select', null, ['Hot Wheels', 'Matchbox', 'Majorette', 'Siku', 'Bburago', 'Maisto', 'Minichamps', 'Kaden', 'Igra', 'jiná']],
+      ['car', 'Vůz', 'text'],
+      ['scale', 'Měřítko', 'select', null, ['1:64', '1:43', '1:24', '1:18', '1:12', 'jiné']],
+      ['model_year', 'Rok modelu', 'number'],
+      ['colour', 'Barva', 'text'],
+      ['series', 'Série', 'text'],
+      ['sealed', 'Neotevřený blistr / krabice', 'bool'],
+      ['chase', 'Chase / Treasure Hunt', 'bool'],
+    ],
+  },
+  plush: {
+    group: 'toys',
+    capture: 'spin',
+    name: ['Plyšáci a designer toys', 'Plush and designer toys'],
+    palette: 'emerald',
+    mark: 'heart',
+    noun: { cs: ['kousek', 'kousky', 'kousků'], en: ['piece', 'pieces'] },
+    fields: [
+      ['maker', 'Značka', 'text'],
+      ['series', 'Série', 'text'],
+      ['variant', 'Varianta', 'text'],
+      ['secret', 'Secret / chase', 'bool'],
+      ['blind_box', 'Z blind boxu', 'bool'],
+      ['hang_tag', 'Visačka / karta', 'bool'],
+      ['height', 'Výška', 'number', 'cm'],
+    ],
+  },
+  music: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Hudba (LP, CD, kazety)', 'Music (LP, CD, tapes)'],
+    palette: 'night',
+    mark: 'disc',
+    noun: { cs: ['nosič', 'nosiče', 'nosičů'], en: ['record', 'records'] },
+    fields: [
+      ['artist', 'Interpret', 'text'],
+      ['album', 'Album', 'text'],
+      ['format', 'Formát', 'select', null, ['LP 12"', 'EP / SP 7"', '10"', 'CD', 'kazeta', 'box set', 'jiný']],
+      ['label', 'Label', 'text'],
+      ['catno', 'Katalogové číslo', 'text'],
+      ['pressing', 'Vydání / země', 'text'],
+      ['media_grade', 'Stav nosiče', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['sleeve_grade', 'Stav obalu', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['code', 'Čárový kód', 'text'],
+    ],
+  },
+  books: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Knihy a komiksy', 'Books and comics'],
+    palette: 'sand',
+    mark: 'book',
+    noun: { cs: ['kniha', 'knihy', 'knih'], en: ['book', 'books'] },
+    fields: [
+      ['author', 'Autor', 'text'],
+      ['publisher', 'Vydavatel', 'text'],
+      ['series', 'Série / číslo', 'text'],
+      ['edition', 'Vydání', 'text'],
+      ['isbn', 'ISBN', 'text'],
+      ['binding', 'Vazba', 'select', null, ['vázaná', 'brožovaná', 'sešit', 'jiná']],
+      ['signed', 'Podpis autora', 'bool'],
+      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'poškozená']],
+    ],
+  },
+  games: {
+    group: 'media',
+    capture: 'object',
+    name: ['Videohry a konzole', 'Video games and consoles'],
+    palette: 'indigo',
+    mark: 'gamepad',
+    noun: { cs: ['hra', 'hry', 'her'], en: ['game', 'games'] },
+    fields: [
+      ['platform', 'Platforma', 'text'],
+      ['region', 'Region', 'select', null, ['PAL', 'NTSC-U', 'NTSC-J', 'bez regionu']],
+      ['completeness', 'Kompletnost', 'select', null, ['zapečetěno', 'kompletní (CIB)', 'bez návodu', 'jen hra / konzole']],
+      ['edition', 'Edice', 'text'],
+      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční']],
+      ['code', 'EAN / kód', 'text'],
+    ],
+  },
+  drinks: {
+    group: 'other',
+    capture: 'spin',
+    name: ['Lahve a nápoje', 'Bottles and drinks'],
+    palette: 'forest',
+    mark: 'bottle',
+    noun: { cs: ['láhev', 'láhve', 'lahví'], en: ['bottle', 'bottles'] },
+    fields: [
+      ['drink', 'Druh', 'select', null, ['víno', 'šumivé víno', 'whisky', 'rum', 'koňak / brandy', 'gin', 'vodka', 'likér', 'pálenka', 'pivo', 'jiný']],
+      ['producer', 'Výrobce / palírna / pivovar', 'text'],
+      ['brand', 'Značka / řada', 'text'],
+      ['vintage', 'Ročník', 'number'],
+      ['age', 'Stáří', 'number', 'let'],
+      ['volume', 'Objem', 'number', 'ml'],
+      ['abv', 'Alkohol', 'number', '%'],
+      ['bottle_no', 'Číslo lahve / náklad', 'text'],
+      ['cask', 'Sud / zrání', 'text'],
+      ['sealed', 'Neotevřená', 'bool'],
+      ['box', 'Krabice / tuba', 'bool'],
+      ['drink_from', 'Pít od', 'number'],
+      ['drink_to', 'Pít do', 'number'],
+      ['code', 'Čárový kód', 'text'],
     ],
   },
   coasters: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Pivní tácky', 'Beer coasters'],
     palette: 'sand',
     mark: 'tag',
@@ -91,6 +260,8 @@ export const PRESETS = {
     ],
   },
   sports: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Sportovní karty', 'Sports cards'],
     palette: 'night',
     mark: 'cards',
@@ -107,6 +278,8 @@ export const PRESETS = {
     ],
   },
   stickers: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Samolepky do alba', 'Album stickers'],
     palette: 'forest',
     mark: 'pack',
@@ -296,7 +469,7 @@ export function saveField(u, b) {
   const s = ownSpace(u, b.space);
   const label = str(String(b.label ?? ''), 40);
   const type = pick(b.type, FIELD_TYPES) || 'text';
-  const unit = opt(b.unit, 12);
+  const unit = type === 'dimensions' ? pick(b.unit || 'cm', LENGTH_UNITS) : opt(b.unit, 12);
   let options = null;
   if (type === 'select') {
     const raw = Array.isArray(b.options) ? b.options : String(b.options || '').split(/[\n,]/);
@@ -399,9 +572,54 @@ const COMMON = new Set([
   'location', 'note', 'tags', 'ident',
 ]);
 
+/**
+ * A dimensions value: {l, w, h} in the field's unit, from an object, from the form's
+ * f_<key>__l / __w / __h inputs or from text like "38 x 26 x 19". Missing sides stay out;
+ * an all-empty value clears the field. Returns undefined when the input does not mention it.
+ */
+function dimensionsOf(key, input) {
+  let v = input['f_' + key] ?? input.fields?.[key];
+  const parts = ['l', 'w', 'h'].map((k) => input['f_' + key + '__' + k]);
+  if (v === undefined && parts.every((p) => p === undefined)) return undefined;
+  if (v === undefined || v === '') v = { l: parts[0], w: parts[1], h: parts[2] };
+  else if (typeof v === 'string') {
+    const n = v.split(/\s*[x×*]\s*/i);
+    if (n.length > 3) fail('invalid_dimensions');
+    v = { l: n[0], w: n[1], h: n[2] };
+  } else if (typeof v !== 'object' || v === null || Array.isArray(v)) fail('invalid_dimensions');
+  const out = {};
+  for (const k of ['l', 'w', 'h']) {
+    const n = num(v[k], 0, 1e6);
+    if (n != null) out[k] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** "38 × 26 × 19" (sides that are missing show as "?"); empty for no value. */
+export const dimensionsText = (d) =>
+  d && typeof d === 'object' ? ['l', 'w', 'h'].map((k) => (d[k] == null ? '?' : String(d[k]))).join(' × ') : d ?? null;
+/** http(s) links only, so a stored value can never become a javascript: link. */
+function urlOf(v) {
+  const text = str(String(v).trim(), 500);
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text);
+  } catch {
+    fail('invalid_url');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') fail('invalid_url');
+  return u.href;
+}
+
 function templateValues(s, input, before = {}) {
   const out = { ...before };
   for (const f of fieldsOf(s.id)) {
+    if (f.type === 'dimensions') {
+      const d = dimensionsOf(f.key, input);
+      if (d === undefined) continue;
+      if (d === null) delete out[f.key];
+      else out[f.key] = d;
+      continue;
+    }
     const v = input['f_' + f.key] ?? input.fields?.[f.key];
     if (v === undefined) continue;
     if (v === '' || v == null) {
@@ -412,6 +630,8 @@ function templateValues(s, input, before = {}) {
     else if (f.type === 'bool') out[f.key] = v === true || v === 'on' || v === '1' || v === 'true';
     else if (f.type === 'date') out[f.key] = day(v);
     else if (f.type === 'select') out[f.key] = f.options.includes(v) ? v : fail('invalid_choice');
+    else if (f.type === 'url') out[f.key] = urlOf(v);
+    else if (f.type === 'longtext') out[f.key] = str(String(v), 4000);
     else out[f.key] = str(String(v), 500);
   }
   return out;
@@ -606,13 +826,8 @@ export function spaceDetail(u, sp) {
   };
 }
 
-/**
- * Value of a collection: estimates × pieces converted to the shown currency. An item without an
- * estimate does not count as zero; "priced 34 of 120" says how many are valued.
- */
-export function spaceValue(u, sp, currency = 'CZK') {
-  const s = ownSpace(u, sp);
-  const cur = CURRENCIES.includes(currency) ? currency : 'CZK';
+/** Estimates × pieces of the owned items of collection `s`, in `cur`. */
+function valueIn(u, s, cur) {
   const rows = all(
     `SELECT id,title,qty,est_amount,est_currency,paid_amount,paid_currency,album_id FROM items
      WHERE space_id=? AND user_id=? AND removed IS NULL AND state='owned'`,
@@ -634,29 +849,64 @@ export function spaceValue(u, sp, currency = 'CZK') {
     }
     priced++;
     amount += one_ * r.qty;
-    top.push({ id: r.id, title: r.title, qty: r.qty, amount: Math.round(one_ * r.qty * 100) / 100 });
+    top.push({ id: r.id, title: r.title, qty: r.qty, amount: round2(one_ * r.qty) });
   }
   top.sort((a, b) => b.amount - a.amount);
-  const round = (n) => Math.round(n * 100) / 100;
-  const history = all('SELECT day,amount,currency,priced,items FROM space_snapshots WHERE space_id=? ORDER BY day', s.id);
-  return { space: summary(u, s), currency: cur, amount: round(amount), paid: round(paid), priced, items: rows.length, unconverted, top: top.slice(0, 10), history };
+  return { amount: round2(amount), paid: round2(paid), priced, items: rows.length, unconverted, top };
+}
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Stores the day's value point of a collection (space_snapshots, in CZK, Prague day like the
+ * Pokémon portfolio). Only for registered accounts, and only once the collection holds something
+ * or already has a history (a collection emptied later still records its zero). Without a fresh
+ * ČNB rate an estimate in € or $ cannot be counted, so the day keeps its last full point instead
+ * of a partial sum.
+ */
+function recordPoint(s, czk, day = pragueDay()) {
+  if (czk.unconverted) return;
+  if (!one('SELECT 1 FROM users WHERE id=? AND password IS NOT NULL', s.user_id)) return;
+  if (!czk.items && !one('SELECT 1 FROM space_snapshots WHERE space_id=?', s.id)) return;
+  run(
+    `INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,?,?,?,?,?)
+     ON CONFLICT(space_id,day) DO UPDATE SET amount=excluded.amount,priced=excluded.priced,items=excluded.items`,
+    s.id,
+    day,
+    czk.amount,
+    'CZK',
+    czk.priced,
+    czk.items,
+  );
 }
 
-/** One value snapshot per collection and day (called with the daily portfolio snapshot). */
-export function snapshotSpaces(dayIso = new Date().toISOString().slice(0, 10)) {
-  for (const s of all('SELECT id,user_id FROM spaces WHERE archived IS NULL')) {
-    const v = spaceValue(s.user_id, s.id, 'CZK');
-    run(
-      `INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(space_id,day) DO UPDATE SET amount=excluded.amount,priced=excluded.priced,items=excluded.items`,
-      s.id,
-      dayIso,
-      v.amount,
-      'CZK',
-      v.priced,
-      v.items,
-    );
+/**
+ * Value of a collection: estimates × pieces converted to the shown currency. An item without an
+ * estimate does not count as zero; "priced 34 of 120" says how many are valued. Opening it stores
+ * today's point, so the history grows with use and not only with the daily job; the history is
+ * shown in the chosen currency at today's rate.
+ */
+export function spaceValue(u, sp, currency = 'CZK') {
+  const s = ownSpace(u, sp);
+  const cur = CURRENCIES.includes(currency) ? currency : 'CZK';
+  const v = valueIn(u, s, cur);
+  recordPoint(s, cur === 'CZK' ? v : valueIn(u, s, 'CZK'));
+  const history = all('SELECT day,amount,currency,priced,items FROM space_snapshots WHERE space_id=? ORDER BY day', s.id)
+    .map((h) => ({ ...h, amount: h.currency === cur ? h.amount : convert(h.amount, h.currency, cur), currency: cur }))
+    .filter((h) => h.amount != null)
+    .map((h) => ({ ...h, amount: round2(h.amount) }));
+  return { space: summary(u, s), currency: cur, ...v, top: v.top.slice(0, 10), history };
+}
+
+/** One value point per collection and day, for every registered account (the daily job in main.mjs). */
+export function snapshotSpaces(day = pragueDay()) {
+  let n = 0;
+  for (const s of all(
+    'SELECT s.id,s.user_id FROM spaces s JOIN users u ON u.id=s.user_id WHERE s.archived IS NULL AND u.password IS NOT NULL',
+  )) {
+    recordPoint(s, valueIn(s.user_id, s, 'CZK'), day);
+    n++;
   }
+  return n;
 }
 
 /** Overview of a collection: totals, newest items, by album / tag / country / period. */
@@ -715,7 +965,8 @@ export function exportCsv(u, sp) {
       [
         r.id, r.state === 'wanted' ? 'hledám' : 'vlastním', r.title, r.qty, r.year_from, r.year_to, r.country, r.condition,
         r.face_value, r.face_unit, r.est_amount, r.est_currency, r.est_source, r.est_date, r.paid_amount, r.paid_currency,
-        r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note, ...fields.map((x) => f[x.key]),
+        r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note,
+        ...fields.map((x) => (x.type === 'dimensions' ? dimensionsText(f[x.key]) : f[x.key])),
       ]
         .map(csvCell)
         .join(','),
@@ -758,5 +1009,8 @@ register({
 });
 
 function presetList() {
-  return Object.entries(PRESETS).map(([key, p]) => ({ key, kind: p.kind || 'custom', name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]) }));
+  return Object.entries(PRESETS).map(([key, p]) => ({
+    key, kind: p.kind || 'custom', group: p.group || 'other', capture: p.capture || 'photo',
+    name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]),
+  }));
 }

@@ -1,0 +1,162 @@
+// The scanner's text reader for One Piece (design/SBIRKY-VRSTVY.md kap. 12). Works on the device's OCR
+// text only: no image model, no AI, no paid request.
+// Every One Piece card prints its code bottom right ("OP01-001", "ST10-014", "EB01-061", "PRB01-001",
+// "P-001"), and that code names exactly one card of our catalogue; the name confirms it. A code has
+// several prints (regular, parallel, reprints, Asian), which look alike in text, so the collector picks
+// the print unless only one fits the printed language. A name without a readable code lists its codes.
+// The reader reads only "op-…" cards, so a One Piece scan never answers with another game's card.
+import { all, one, str } from './db.mjs';
+import { norm, nameScore } from './scan.mjs';
+import { ensureTables } from './op-catalogue.mjs';
+import { registerScanReader } from './scan-games.mjs';
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'don', 'leader', 'character', 'event', 'stage', 'counter', 'trigger', 'power', 'life', 'bandai']);
+// OCR confusions in the number part: O→0, I/l/|→1, S→5, B→8, Z→2.
+const digits = (s) => s.replace(/[Oo]/g, '0').replace(/[IlL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+// … and in the letter part 0→O, 1→I, 5→S, 8→B.
+const letters = (s) => s.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B');
+/** Japanese text on the card (kana or kanji): the Asian print. */
+const JAPANESE = /[぀-ヿ一-鿿]/;
+
+let index = null;
+function catalogue() {
+  ensureTables();
+  const stamp = one("SELECT count(*) n,max(rowid) m FROM cards WHERE id GLOB 'op-*'");
+  const key = stamp.n + ':' + stamp.m;
+  if (index && index.stamp === key) return index;
+  const sets = new Map(all("SELECT id,code,name,series,released FROM sets WHERE id GLOB 'op-*'").map((s) => [s.id, s]));
+  const byCode = new Map();
+  const byName = new Map();
+  for (const c of all("SELECT id,name,number,image,rarity,set_id FROM cards WHERE id GLOB 'op-*' AND set_id<>'op-don'")) {
+    const set = sets.get(c.set_id);
+    if (!set) continue;
+    const card = { ...c, set, code: set.code + '-' + c.number };
+    byCode.set(card.code, card);
+    const n = norm(c.name);
+    if (!byName.has(n)) byName.set(n, []);
+    byName.get(n).push(card);
+  }
+  const words = new Map();
+  for (const n of byName.keys())
+    for (const w of n.split(' '))
+      if (w.length > 2 && !STOP.has(w)) {
+        if (!words.has(w)) words.set(w, []);
+        words.get(w).push(n);
+      }
+  index = { stamp: key, byCode, byName, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
+  return index;
+}
+
+/**
+ * Codes in OCR text that exist in the catalogue: "OP01-001", "0P01-0O1", "OPO1 001", "op01–001", "P-001".
+ * The dash may come out as –, —, _, ~, a dot, a space or nothing.
+ */
+export function readOpCodes(text, known = catalogue().byCode, prefixes = catalogue().prefixes) {
+  const out = [];
+  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{1,5})\s*[-–—_~.]?\s*([0-9OoIlL|SBZ]{3})(?![0-9A-Za-z])/g;
+  for (const m of String(text ?? '').matchAll(re)) {
+    const raw = m[1].toUpperCase();
+    const number = digits(m[2]);
+    if (!/^\d{3}$/.test(number)) continue;
+    // The prefix is 1–3 letters and 0–2 digits ("P", "OP01", "PRB01"); try each split.
+    for (let k = 1; k <= Math.min(3, raw.length); k++) {
+      const prefix = letters(raw.slice(0, k)) + digits(raw.slice(k));
+      if (!prefixes.has(prefix)) continue;
+      const code = prefix + '-' + number;
+      if (known.has(code) && !out.includes(code)) out.push(code);
+    }
+  }
+  return out;
+}
+
+const CERTAIN_NAME = 0.6;
+
+/** Like identify() in scan.mjs, for One Piece: { certain, twins, candidates, read }. */
+export function identifyOp(text, hints = {}, filter = {}) {
+  const { byCode, byName, words } = catalogue();
+  const raw = str(String(text ?? ''), 16000, false);
+  const lang = JAPANESE.test(raw) ? 'ja' : 'en';
+  const codes = readOpCodes([hints.code, raw].filter(Boolean).join(' '));
+  const nameText = [hints.name, raw].filter(Boolean).join(' ');
+  const pool = new Map();
+  const consider = (c) => {
+    if (!c || (filter.set && c.set_id !== filter.set)) return;
+    pool.set(c.id, c);
+  };
+  for (const code of codes) consider(byCode.get(code));
+  const textWords = new Set(norm(nameText).split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
+  const names = new Set();
+  for (const w of textWords) for (const n of words.get(w) || []) names.add(n);
+  const named = [...names]
+    .map((n) => ({ n, s: nameScore(n, nameText) }))
+    .filter((x) => x.s >= 0.6)
+    .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
+    .slice(0, 4);
+  for (const { n } of named) for (const c of byName.get(n)) consider(c);
+
+  const scored = [...pool.values()].map((c) => {
+    const code = codes.includes(c.code);
+    const name = nameScore(c.name, nameText);
+    return { c, code, name, score: (code ? 70 : 0) + name * 30 };
+  });
+  scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
+  // Certain: one code read that fits the name; a code read alone, when it is the only one, too.
+  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || codes.length === 1));
+  const sure = located.length === 1 ? located[0] : null;
+  const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
+  const top = scored.slice(0, 8);
+  if (sure && !top.includes(sure)) top.unshift(sure);
+  const prints = printingsOf(top.map((s) => s.c), lang);
+  const candidates = top.map((s) => candidate(s.c, s, prints.get(s.c.id) || []));
+  return {
+    certain: sure ? candidates.find((c) => c.id === sure.c.id) : null,
+    twins,
+    candidates,
+    read: { numbers: [], codes, lang },
+  };
+}
+
+/** Prints of each card, those in the printed language first, each in the catalogue's order. */
+function printingsOf(cards, lang) {
+  const out = new Map();
+  if (!cards.length) return out;
+  for (const p of all(
+    'SELECT id,card_id,variant,edition,lang FROM printings WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY (lang<>?),rowid',
+    JSON.stringify(cards.map((c) => c.id)),
+    lang,
+  )) {
+    if (!out.has(p.card_id)) out.set(p.card_id, []);
+    out.get(p.card_id).push({ id: p.id, variant: p.variant, edition: p.edition, lang: p.lang });
+  }
+  return out;
+}
+
+function candidate(c, s, printings) {
+  return {
+    id: c.id,
+    name: c.name,
+    number: c.number,
+    image: c.image,
+    rarity: c.rarity,
+    set_id: c.set_id,
+    set_name: c.set.name,
+    code: c.set.code,
+    print_code: c.code,
+    released: c.set.released,
+    total: null,
+    score: Math.round(s.score),
+    evidence: { number: s.code, total: null, code: s.code, name: Math.round(s.name * 100) / 100 },
+    printings,
+  };
+}
+
+/** The manual search box's list (scanCandidates in scan.mjs); one print in the read language is the suggestion. */
+export function scanOpCandidates(raw, filter = {}) {
+  const r = identifyOp(raw, {}, filter);
+  return r.candidates.map((c) => {
+    const mine = c.printings.filter((p) => p.lang === r.read.lang);
+    return { ...c, suggestion: c.printings.length === 1 ? c.printings[0] : mine.length === 1 ? mine[0] : null };
+  });
+}
+// The image model and the AI reading know Pokémon only: the One Piece scanner reads text on the device.
+registerScanReader('op', { identify: identifyOp, candidates: scanOpCandidates });

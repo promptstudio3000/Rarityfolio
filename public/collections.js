@@ -11,6 +11,7 @@
 
 import { state, localStore, t, e, icon, spaceLink, api, plural } from './ui.js';
 import { PALETTES, paletteCss } from './collections-palettes.js';
+import { skinOf } from './collections-skins.js';
 
 const STORE = 'rf-space';
 
@@ -94,6 +95,29 @@ registerSpace({
     market: true, trades: true, wishlist: true,
     catalog: true,
     cardSize: [59, 86],
+  },
+});
+
+// One Piece Card Game (design §12, server/op-catalogue.mjs): catalogue and prices from Cardmarket's public
+// files (one card per printed code like "OP01-001", one printing per Cardmarket product: regular,
+// parallel, reprint, Asian print), refreshed daily. No pictures (no licence), no import yet. The scanner
+// reads the printed code on the device (server/op-scan.mjs), with no AI and no paid request.
+// The server loads the catalogue with RARITYFOLIO_GAMES=…,op.
+registerSpace({
+  key: 'op',
+  kind: 'tcg',
+  game: 'op',
+  name: ['One Piece Card Game', 'One Piece Card Game'],
+  short: ['One Piece', 'One Piece'],
+  palette: 'coral',
+  mark: 'cards',
+  noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
+  caps: {
+    owned: true, missing: true, value: true, copies: true, binder: true, scan: true,
+    grading: true,
+    market: true, trades: true, wishlist: true,
+    catalog: true,
+    cardSize: [63, 88],
   },
 });
 
@@ -199,6 +223,7 @@ export function syncSpace(q) {
   // The picture of an empty list (ui.js empty()): Poké Ball only in Pokémon.
   spaceLink.icon = next.key === 'pokemon' ? 'pokeball' : next.kind === 'tcg' ? 'cards' : next.kind === 'coins' ? 'coin' : 'box';
   document.documentElement.dataset.space = next.key;
+  document.documentElement.dataset.skin = skinOf(next);
   if (next.palette) document.documentElement.dataset.palette = next.palette;
   else delete document.documentElement.dataset.palette;
   if (changed || !document.querySelector('link[rel=icon][data-space]')) setFavicon(next);
@@ -264,6 +289,10 @@ function setFavicon(s) {
   css.rel = 'stylesheet';
   css.href = '/collections.css';
   document.head.append(css);
+  const skins = document.createElement('link');
+  skins.rel = 'stylesheet';
+  skins.href = '/skins.css';
+  document.head.append(skins);
   const style = document.createElement('style');
   style.id = 'collection-palettes';
   // Palette marks in the switcher show their own colours whatever collection is active.
