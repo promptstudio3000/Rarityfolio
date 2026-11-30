@@ -49,7 +49,7 @@ import { seed, priceRow, saveMarketObservations } from './seed.mjs';
 import { importHistoryFile, historyFromPrices, cardHistory, refreshLive } from './price-history.mjs';
 import { refreshCardmarket, cardmarketInfo, pickCardmarket } from './cardmarket.mjs';
 import { refreshMtgPrices, mtgEnabled } from './mtg-catalogue.mjs';
-import { refreshYgoPrices, ygoEnabled } from './ygo-catalogue.mjs';
+import { refreshYgoPrices, refreshYgoTcg, ygoEnabled } from './ygo-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
 import { snapshotSpaces } from './collections.mjs';
@@ -583,7 +583,12 @@ if (process.env.NODE_ENV === 'production') {
     // Cardmarket EUR references; a failed download must not stop the TCGplayer refresh.
     const cardmarket = await refreshCardmarket().catch((e) => ({ failed: e.message }));
     const mtg = mtgEnabled() ? await refreshMtgPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
-    const ygo = ygoEnabled() ? await refreshYgoPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
+    const ygo = ygoEnabled()
+      ? {
+          cardmarket: await refreshYgoPrices().catch((e) => ({ failed: e.message })),
+          tcgplayer: await refreshYgoTcg().catch((e) => ({ failed: e.message })),
+        }
+      : { skipped: 'off' };
     const shops = await syncAllConfiguredShops().catch((e) => ({ failed: e.message }));
     const users = snapshotAll();
     // Own collections and coins: one value point per day for the Hodnota chart (space_snapshots).

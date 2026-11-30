@@ -9,7 +9,9 @@
 // Cardmarket prices both under one product.
 //
 // Prices: Cardmarket's public daily price guide for Yu-Gi-Oh! (game 3), one product per rarity of a
-// print. Older rows are kept only for printings someone holds, wants, offers or watches (as Magic).
+// print, in EUR where the pairing is sure; TCGplayer's market price (TCGCSV, category 2) in USD,
+// paired exactly by the code and rarity TCGplayer prints on each product, so most printings have
+// at least that one. Both are kept, the app shows them like Pokémon's Cardmarket and TCGplayer. Older rows are kept only for printings someone holds, wants, offers or watches (as Magic).
 //
 // Images: YGOPRODeck forbids hotlinking, so small thumbnails are mirrored once by
 // scripts/ygo-images.mjs into public/assets/card-fronts/ygo/<passcode>.jpg (Lubos, 29. 11. 2026).
@@ -27,7 +29,9 @@ export const productUrl = (id) => 'https://www.cardmarket.com/en/YuGiOh/Products
 export const CARD_SIZE_MM = [59, 86];
 /** Loader version: bump when loadYgoCatalogue writes the same data differently. */
 export const YGO_LOADER = 'ygo-loader-1';
-const ROWS = `printing_id LIKE 'ygo-%' AND source LIKE '${GUIDE_URL}%'`;
+export const TCG = 'https://tcgcsv.com/tcgplayer/2/';
+export const tcgProductUrl = (id) => 'https://www.tcgplayer.com/product/' + id;
+const ROWS = `printing_id LIKE 'ygo-%' AND (source LIKE '${GUIDE_URL}%' OR source LIKE '${TCG}%')`;
 
 export const isYgo = (id) => gameOf(id) === GAME;
 /** "LOB-EN001" → "ygo-lob-en001"; the set is the part before the dash. */
@@ -56,7 +60,13 @@ export function ensureTables() {
       rarity_code TEXT NOT NULL, cardmarket_id INTEGER, candidates TEXT);
     CREATE INDEX IF NOT EXISTS ygo_prints_cm ON ygo_prints(cardmarket_id);
     CREATE INDEX IF NOT EXISTS ygo_prints_card ON ygo_prints(card_id);
-    CREATE TABLE IF NOT EXISTS ygo_guide(product_id INTEGER PRIMARY KEY, metric TEXT, amount REAL, observed TEXT NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS ygo_guide(product_id INTEGER PRIMARY KEY, metric TEXT, amount REAL, observed TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS ygo_tcg(product_id INTEGER PRIMARY KEY, subtype TEXT NOT NULL, amount REAL NOT NULL, observed TEXT NOT NULL);`);
+  // TCGplayer columns came after the first catalogue (a database that has ygo_prints without them).
+  const cols = new Set(all('PRAGMA table_info(ygo_prints)').map((c) => c.name));
+  if (!cols.has('tcgplayer_id')) db.exec('ALTER TABLE ygo_prints ADD COLUMN tcgplayer_id INTEGER');
+  if (!cols.has('tcg_group')) db.exec('ALTER TABLE ygo_prints ADD COLUMN tcg_group INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS ygo_prints_tcg ON ygo_prints(tcgplayer_id)');
   ready = true;
 }
 
@@ -107,7 +117,7 @@ export function loadYgoCatalogue(raw) {
         String(type || ''),
       );
       const used = new Set();
-      for (const [rarity, rc, cm, cands] of rarities) {
+      for (const [rarity, rc, cm, cands, tcg, group] of rarities) {
         // Two rarities with the same short code in one print get "SR", "SR2".
         let short = String(rc || '?').replace(/[^A-Za-z0-9]/g, '') || '?';
         for (let i = 2; used.has(short); i++) short = short.replace(/\d+$/, '') + i;
@@ -122,36 +132,66 @@ export function loadYgoCatalogue(raw) {
           source,
         );
         run(
-          `INSERT INTO ygo_prints VALUES(?,?,?,?,?) ON CONFLICT(printing_id) DO UPDATE SET rarity_code=excluded.rarity_code,
-           cardmarket_id=excluded.cardmarket_id,candidates=excluded.candidates`,
+          `INSERT INTO ygo_prints(printing_id,card_id,rarity_code,cardmarket_id,candidates,tcgplayer_id,tcg_group) VALUES(?,?,?,?,?,?,?)
+           ON CONFLICT(printing_id) DO UPDATE SET rarity_code=excluded.rarity_code,cardmarket_id=excluded.cardmarket_id,
+           candidates=excluded.candidates,tcgplayer_id=excluded.tcgplayer_id,tcg_group=excluded.tcg_group`,
           pid,
           id,
           short,
           Number.isInteger(cm) ? cm : null,
           Array.isArray(cands) && cands.length ? JSON.stringify(cands.filter(Number.isInteger)) : null,
+          Number.isInteger(tcg) ? tcg : null,
+          Number.isInteger(group) ? group : null,
         );
       }
     }
   });
 }
 
-const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE '${GUIDE_URL}%' ORDER BY observed DESC,id DESC LIMIT 1`;
-function writePrices(created, rows) {
+const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency=? AND source LIKE ? ORDER BY observed DESC,id DESC LIMIT 1`;
+/** rows: { printing_id, amount, source, seller }; currency EUR (Cardmarket) or USD (TCGplayer). */
+function writePrices(created, rows, currency = 'EUR') {
   let saved = 0;
+  const feed = currency === 'EUR' ? GUIDE_URL + '%' : TCG + '%';
   for (const p of rows) {
-    if (!(p.amount > 0) || one(LATEST, p.printing_id)?.amount === p.amount) continue;
+    if (!(p.amount > 0) || one(LATEST, p.printing_id, currency, feed)?.amount === p.amount) continue;
     run(
-      `INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,'EUR',?,?,?)
+      `INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,?,?,?,?)
        ON CONFLICT DO UPDATE SET amount=excluded.amount,seller=excluded.seller`,
       p.printing_id,
       p.amount,
+      currency,
       created,
-      GUIDE_URL + '#' + p.metric,
-      productUrl(p.cardmarket_id),
+      p.source,
+      p.seller,
     );
     saved++;
   }
   return saved;
+}
+const cmRows = () =>
+  all(`SELECT y.printing_id,y.cardmarket_id,g.metric,g.amount FROM ygo_prints y
+    JOIN ygo_guide g ON g.product_id=y.cardmarket_id WHERE y.cardmarket_id IS NOT NULL`).map((r) => ({
+    ...r,
+    source: GUIDE_URL + '#' + r.metric,
+    seller: productUrl(r.cardmarket_id),
+  }));
+const tcgRows = () =>
+  all(`SELECT y.printing_id,y.tcgplayer_id,y.tcg_group,t.subtype,t.amount FROM ygo_prints y
+    JOIN ygo_tcg t ON t.product_id=y.tcgplayer_id WHERE y.tcgplayer_id IS NOT NULL`).map((r) => ({
+    ...r,
+    source: TCG + r.tcg_group + '/prices#' + encodeURIComponent(r.subtype),
+    seller: tcgProductUrl(r.tcgplayer_id),
+  }));
+/** TCGplayer quotes { created, tcg: [[productId, subType, market]] } → ygo_tcg and prices. */
+function saveTcg(created, quotes) {
+  const save = db.prepare(
+    `INSERT INTO ygo_tcg VALUES(?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET subtype=excluded.subtype,amount=excluded.amount,
+     observed=excluded.observed WHERE excluded.observed>=ygo_tcg.observed`,
+  );
+  for (const [id, sub, amount] of quotes) if (Number.isInteger(id) && amount > 0) save.run(id, String(sub), amount, created);
+  run("INSERT INTO meta VALUES('ygo-tcg-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
+  return writePrices(created, tcgRows(), 'USD');
 }
 
 /** Superseded guide rows go at once for printings nobody follows, after 45 days for followed ones. */
@@ -159,7 +199,7 @@ export function pruneYgoPrices(now = Date.now()) {
   return run(
     `DELETE FROM prices WHERE ${ROWS}
      AND id NOT IN (SELECT base_price FROM watches WHERE base_price IS NOT NULL)
-     AND id NOT IN (SELECT max(id) FROM prices WHERE ${ROWS} GROUP BY printing_id)
+     AND id NOT IN (SELECT max(id) FROM prices WHERE ${ROWS} GROUP BY printing_id,currency)
      AND (observed<? OR printing_id NOT IN (
        SELECT printing_id FROM holdings UNION SELECT printing_id FROM wish_items UNION SELECT printing_id FROM listings
        UNION SELECT target FROM watches UNION SELECT p.id FROM printings p JOIN watches w ON w.target=p.card_id))`,
@@ -178,9 +218,8 @@ export function saveYgoPrices(snapshot) {
        observed=excluded.observed WHERE excluded.observed>=ygo_guide.observed`,
     );
     for (const [id, metric, amount] of snapshot.prices) save.run(id, metric, amount, created);
-    const rows = all(`SELECT y.printing_id,y.cardmarket_id,g.metric,g.amount FROM ygo_prints y
-      JOIN ygo_guide g ON g.product_id=y.cardmarket_id WHERE y.cardmarket_id IS NOT NULL`);
-    const saved = writePrices(created, rows);
+    let saved = writePrices(created, cmRows());
+    if (Array.isArray(snapshot.tcg) && snapshot.tcgCreated) saved += saveTcg(snapshot.tcgCreated, snapshot.tcg);
     const pruned = pruneYgoPrices();
     run("INSERT INTO meta VALUES('ygo-prices-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
     return { observed: created, saved, pruned };
@@ -226,6 +265,46 @@ export async function refreshYgoPrices({ fetchImpl = fetch } = {}) {
 }
 
 /**
+ * Daily TCGplayer refresh: the prices of every group holding a linked product (~650 small files from
+ * TCGCSV, one build a day), the same edition rule as scripts/ygo-catalog.mjs.
+ */
+export async function refreshYgoTcg({ fetchImpl = fetch, pause = 100 } = {}) {
+  ensureTables();
+  const text = async (url) => {
+    const r = await fetchImpl(url, { headers: { 'User-Agent': 'Rarityfolio/1.0' }, signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw Error('TCGCSV HTTP ' + r.status);
+    return r.text();
+  };
+  const groups = all('SELECT DISTINCT tcg_group g FROM ygo_prints WHERE tcg_group IS NOT NULL').map((r) => r.g);
+  if (!groups.length) return { skipped: 'no-catalogue' };
+  const created = new Date((await text('https://tcgcsv.com/last-updated.txt')).trim()).toISOString();
+  if (one("SELECT value FROM meta WHERE key='ygo-tcg-live'")?.value === created) return { skipped: 'current' };
+  const wanted = new Set(all('SELECT tcgplayer_id id FROM ygo_prints WHERE tcgplayer_id IS NOT NULL').map((r) => r.id));
+  const best = new Map();
+  let failed = 0;
+  for (const g of groups) {
+    try {
+      const data = JSON.parse(await text(TCG + g + '/prices'));
+      for (const x of data.results || []) {
+        const rank = TCG_EDITIONS.indexOf(x.subTypeName);
+        if (!wanted.has(x.productId) || rank < 0 || !(x.marketPrice > 0)) continue;
+        const had = best.get(x.productId);
+        if (!had || rank < had[0]) best.set(x.productId, [rank, x.subTypeName, Math.round(x.marketPrice * 100) / 100]);
+      }
+    } catch {
+      failed++;
+    }
+    if (pause) await new Promise((r) => setTimeout(r, pause));
+  }
+  return transaction(() => {
+    const saved = saveTcg(created, [...best].map(([id, [, sub, v]]) => [id, sub, v]));
+    return { observed: created, saved, groups: groups.length, failed, pruned: pruneYgoPrices() };
+  });
+}
+/** TCGplayer edition preference for the one printing we keep per rarity. */
+export const TCG_EDITIONS = ['Unlimited', '1st Edition', 'Limited', 'Normal'];
+
+/**
  * Cards whose print code matches, for the scanner and search: "LOB-EN001", "lob en001", "LOB-E001".
  * Returns [{ card_id, code, name, set_id, printings: [{ id, variant, cardmarket }] }].
  */
@@ -250,7 +329,7 @@ export function ygoCard(card) {
   const c = one('SELECT y.*,k.set_id,k.number,k.source FROM ygo_cards y JOIN cards k ON k.id=y.card_id WHERE y.card_id=?', card);
   if (!c) return null;
   const prints = all(
-    'SELECT p.id,p.variant,y.rarity_code,y.cardmarket_id,y.candidates FROM printings p JOIN ygo_prints y ON y.printing_id=p.id WHERE p.card_id=? ORDER BY p.rowid',
+    'SELECT p.id,p.variant,y.rarity_code,y.cardmarket_id,y.candidates,y.tcgplayer_id FROM printings p JOIN ygo_prints y ON y.printing_id=p.id WHERE p.card_id=? ORDER BY p.rowid',
     card,
   );
   return {
@@ -264,9 +343,10 @@ export function ygoCard(card) {
       rarity: p.variant,
       code: p.rarity_code,
       cardmarket: p.cardmarket_id ? productUrl(p.cardmarket_id) : null,
+      tcgplayer: p.tcgplayer_id ? tcgProductUrl(p.tcgplayer_id) : null,
       unsure: !p.cardmarket_id && !!p.candidates,
     })),
     size_mm: CARD_SIZE_MM,
-    credit: 'Data: YGOPRODeck · Ceny: Cardmarket',
+    credit: 'Data: YGOPRODeck · Ceny: Cardmarket, TCGplayer',
   };
 }
