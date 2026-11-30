@@ -60,7 +60,7 @@
   --skin-pattern-repeat: repeat;
 }
 @media (hover: hover) {
-  :root[data-skin='spark'] .tile:not([data-tier='secret']):hover {
+  :root[data-skin='spark'] .tile:not([data-tier='secret'], [data-tier='ultra']):hover {
     border-color: transparent;
     background:
       linear-gradient(var(--surface), var(--surface)) padding-box,
@@ -74,13 +74,16 @@
   --skin-pattern-size: min(520px, 90%) auto;
   --skin-pattern-pos: 108% 40%;
 }
-:root[data-skin='arcane'] :is(h1, .section-head h2, .panel-head h2, .tile-name, .c-tile-body b) {
+/* The serif belongs to headings; names in lists stay in the text face, which reads better small. */
+:root[data-skin='arcane'] :is(h1, .section-head h2, .panel-head h2) {
   font-family: var(--font-serif);
   font-weight: 700;
   letter-spacing: 0;
 }
 :root[data-skin='arcane'] .tile {
   border-radius: 12px;
+}
+:root[data-skin='arcane'] .tile:not([data-tier='ultra'], [data-tier='secret']) {
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface) 60%);
 }
@@ -91,7 +94,7 @@
     0 0 0 3px var(--surface),
     0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-:root[data-skin='arcane'] .tile-meta {
+:root[data-skin='arcane'] :is(.tile-meta, .tile-num) {
   font-variant: small-caps;
   letter-spacing: 0.04em;
 }
@@ -124,7 +127,7 @@
 :root[data-skin='duel'] .tile-art {
   border-radius: 3px;
 }
-:root[data-skin='duel'] .tile-meta {
+:root[data-skin='duel'] :is(.tile-meta, .tile-num) {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }

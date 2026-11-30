@@ -25,6 +25,10 @@ export function ygoCredit(c) {
   );
 }
 
+// A rarity whose Cardmarket product could not be told apart from its neighbours: no price rather
+// than a wrong one. The row shows "~" and the note under the list says why.
+const unsure = (r, usd) => !r.cardmarket && r.unsure && !usd;
+const UNSURE = () => t('Rarita, kterou na Cardmarketu nejde bezpečně odlišit od ostatních, proto bez ceny.', 'A rarity that cannot be told apart safely on Cardmarket, so no price is shown.');
 /**
  * Latest price of every rarity: Cardmarket in EUR where the product is sure, TCGplayer in USD
  * (paired by the printed code and rarity, so exact), each with its product link.
@@ -48,12 +52,14 @@ export function ygoPrices(c) {
       '</span>' +
       (r.cardmarket ? link(r.cardmarket, 'Cardmarket') : '') +
       (r.tcgplayer ? link(r.tcgplayer, 'TCGplayer') : '') +
-      (!r.cardmarket && r.unsure && !usd ? ' <span class="fineprint">' + t('produkt na Cardmarketu nejistý', 'Cardmarket product unsure') + '</span>' : '') +
-      '</div><b>' +
-      (amounts.length ? amounts.map(e).join(' · ') : '—') +
+      '</div><b' +
+      (unsure(r, usd) ? ' title="' + e(UNSURE()) + '"' : '') +
+      '>' +
+      (amounts.length ? amounts.map(e).join(' · ') : unsure(r, usd) ? '~' : '—') +
       '</b></div>'
     );
   });
+  const anyUnsure = y.rarities.some((r) => unsure(r, latest.get(r.printing + '|USD')));
   return (
     '<div class="mtg-prices">' +
     rows.join('') +
@@ -62,6 +68,7 @@ export function ygoPrices(c) {
       'Cardmarket: denní ceník (trend v EUR), 1st Edition i Unlimited dohromady. TCGplayer: tržní cena v USD, edice Unlimited, jinak 1st Edition.',
       'Cardmarket: daily price guide (EUR trend), 1st Edition and Unlimited together. TCGplayer: USD market price, Unlimited, else 1st Edition.',
     ) +
+    (anyUnsure ? ' ~ ' + e(UNSURE()) : '') +
     '</p>'
   );
 }

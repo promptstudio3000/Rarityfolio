@@ -3,6 +3,7 @@ import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
 import { catalogueControls, pickGroups } from './catalogue-controls.js';
 import { pickSheet } from './picker.js';
+import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
@@ -575,6 +576,8 @@ function setHero(s) {
 export async function catalogue(name, q) {
   const mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
   const params = { ...q, mode };
+  // Missing opens on the sets already started; "scope=all" widens it to the whole catalogue.
+  if (name === 'missing' && ['missing', 'missingPrints'].includes(mode) && !q.set && !q.series && q.scope !== 'all') params.started = '1';
   const scoped = name === 'collection' && mode === 'owned' && q.album;
   const [list, allSets] = await Promise.all([
     api('cards?' + new URLSearchParams(params)),
@@ -702,6 +705,7 @@ export async function catalogue(name, q) {
         dim: !!s && !mode,
         album: name === 'collection' ? q.album : undefined,
         missing: mode === 'missingPrints' ? c.missing : null,
+        bare: bySet || !!s,
       }),
     );
   });
@@ -746,7 +750,7 @@ export async function catalogue(name, q) {
   return (
     head +
     (tabs ? '<div class="view-switch">' + tabs + '</div>' : '') +
-    catalogueControls(name, q, mode, list.total) +
+    catalogueControls(name, q, mode, list.total, { started: !!list.started }) +
     (list.rows.length ? grid(tiles) : list.ja ? '' : noResults) +
     pager(name, q, list.page, pages) +
     jaBlock +
@@ -851,10 +855,11 @@ export function printingsEditor(c, album, { lone = false, tail = '' } = {}) {
             : '') +
           '</span>') +
       '</div>' +
-      (lone ? albumPick : '') +
+      // One printing: binder and buttons travel together, so a long name sends them to a line of their own.
+      (lone ? '<div class="print-tools">' + albumPick : '') +
       // One tap for a pulled copy: adds it with origin "pack" (V2 copies), undo in the toast.
       action('pull', icon('pack', 18), 'icon-btn sm pull-btn', attrs + ' aria-label="' + e(t('Vylosoval jsem: ', 'I pulled: ') + name) + '" title="' + e(t('Vylosoval jsem', 'I pulled this')) + '"') +
-      (lone ? tail : stepper(c, p, album)) +
+      (lone ? tail + '</div>' : stepper(c, p, album)) +
       '</div>'
     );
   });

@@ -993,21 +993,15 @@ a.stat:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Tablet: five to six cards in a row; a desktop keeps the picture a little larger. */
 @media (min-width: 768px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
-    gap: var(--s-4);
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
   }
 }
 @media (min-width: 1100px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-    gap: var(--s-4);
-  }
-}
-@media (min-width: 1280px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: var(--s-4);
   }
 }
@@ -1026,8 +1020,12 @@ a.stat:hover {
     box-shadow var(--dur-2) var(--ease),
     border-color var(--dur-2) var(--ease);
 }
+/* Rare cards wear a foil edge: gold for ultra, the full holo for secret. */
 .tile[data-tier='ultra'] {
-  border-color: color-mix(in srgb, var(--tier-ultra) 30%, var(--border));
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--tier-ultra), color-mix(in srgb, var(--tier-ultra) 25%, var(--surface)) 45%, var(--tier-ultra)) border-box;
 }
 .tile[data-tier='secret'] {
   border: 1.5px solid transparent;
@@ -1109,8 +1107,47 @@ a.stat:hover {
 }
 .tile-body {
   display: grid;
-  gap: 2px;
-  padding: 8px 10px 6px;
+  gap: 1px;
+  padding: 7px 10px 9px;
+  min-width: 0;
+}
+/* Price, then the number. A number that does not fit next to a long price wraps to a second
+   line, which the fixed height hides: better no number than a clipped one. */
+.tile-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s-2);
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+}
+.tile-num {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Owned printings of the card, bottom left of the picture. */
+.tile-prints {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text-2);
+  box-shadow: 0 1px 4px rgba(20, 10, 40, 0.18);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
 }
 .tile-meta {
   display: flex;
@@ -1133,26 +1170,16 @@ a.stat:hover {
   color: var(--warning);
 }
 .tile-name {
-  display: -webkit-box;
   overflow: hidden;
   font-size: 14px;
   font-weight: var(--fw-semibold);
-  line-height: 1.28;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.tile-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: auto;
-  padding: 2px 10px 10px;
-  min-width: 0;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tile-price {
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text);
   font-size: var(--fs-sm);
@@ -1167,11 +1194,44 @@ a.stat:hover {
   gap: 4px;
   padding: 0 10px 8px;
 }
+.tile-price.is-none {
+  color: var(--text-3);
+  font-weight: var(--fw-medium);
+}
+/* The actions lie over the picture (the box repeats its place and shape), bottom right. With a
+   mouse they show on hover or focus; on touch "+" stays and a long press lists the rest. */
 .tile-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
   display: flex;
-  flex: none;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: flex-end;
   gap: 4px;
+  padding: 6px;
+  aspect-ratio: 63 / 88;
+  pointer-events: none;
+}
+.tile-actions > * {
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .tile-actions > * {
+    opacity: 0;
+  }
+  .tile:hover .tile-actions > *,
+  .tile:focus-within .tile-actions > * {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .tile-actions > .tile-pull {
+    display: none;
+  }
+}
+.tile-link {
+  -webkit-touch-callout: none;
 }
 .tile-add {
   display: grid;
@@ -1179,12 +1239,15 @@ a.stat:hover {
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   border-radius: 50%;
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(20, 10, 40, 0.2);
+  backdrop-filter: blur(6px);
   transition:
     transform var(--dur-2) var(--spring),
+    opacity var(--dur-2) var(--ease),
     border-color var(--dur-2) var(--ease),
     background var(--dur-2) var(--ease),
     color var(--dur-2) var(--ease);
@@ -8046,12 +8109,20 @@ label:has(select:not([data-native])) {
   flex: none;
 }
 .prints-lone .print-row {
+  flex-wrap: wrap;
   gap: var(--s-2);
   padding: var(--s-1) 0 0;
 }
 .prints-lone .print-main {
-  flex: 0 0 auto;
-  max-width: 45%;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.prints-lone .print-tools {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
 }
 .prints-lone .album-pick {
   flex: 1 1 0;
