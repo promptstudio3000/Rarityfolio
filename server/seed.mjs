@@ -10,7 +10,7 @@ import { loadMapping, saveCardmarket, storeGuide } from './cardmarket.mjs';
 import { loadJpCatalogue, mergeJpHoldings, JP_LOADER } from './jp-catalogue.mjs';
 import { loadMtgCatalogue, saveMtgPrices, mtgEnabled, MTG_LOADER } from './mtg-catalogue.mjs';
 import { loadYgoCatalogue, saveYgoPrices, ygoEnabled, ygoLoaderVersion } from './ygo-catalogue.mjs';
-import { loadOpCatalogue, saveOpPrices, opEnabled, OP_LOADER } from './op-catalogue.mjs';
+import { loadOpCatalogue, saveOpPrices, opEnabled, opLoaderVersion } from './op-catalogue.mjs';
 export function priceRow(p) {
   const target = p.printing_id || p.product_id;
   if (
@@ -251,7 +251,7 @@ export function seed() {
     } else if (name === 'ygo-prices') {
       version += '@' + versionOf('ygo-catalog');
     } else if (name === 'op-catalog') {
-      version += '@' + OP_LOADER;
+      version += '@' + opLoaderVersion();
     } else if (name === 'op-prices') {
       version += '@' + versionOf('op-catalog');
     } else if (name === 'card-images') {

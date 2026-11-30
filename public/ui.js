@@ -78,6 +78,14 @@ export async function setLang(lang) {
 /** The English text in the dictionary's language, or the English text itself. */
 export const tr = (en) => (dict && dictLang === state.lang && typeof en === 'string' && dict[en]) || en;
 export const t = (cs, en) => (state.lang === 'cs' ? cs : state.lang === 'en' ? en : tr(en));
+/** A goal's name: the server names an unnamed goal "<set> · všechny karty" (or English); the part after the dot follows the viewer's language. */
+const GOAL_MODES = [['základní set', 'base set'], ['všechny karty', 'all cards'], ['master set', 'master set'], ['vlastní výběr', 'custom selection']];
+export function goalName(name = '') {
+  const at = String(name).lastIndexOf(' · ');
+  if (at < 0) return name;
+  const mode = GOAL_MODES.find((m) => m.includes(name.slice(at + 3)));
+  return mode ? name.slice(0, at) + ' · ' + t(...mode) : name;
+}
 /** A country's name in the language: the app's own Czech and English names, the browser's for the rest. */
 export function countryLabel(code, own = '') {
   if (state.lang === 'cs' || state.lang === 'en' || !/^[A-Z]{2}$/.test(code || '')) return own || code || '';

@@ -4,6 +4,7 @@ import {
   t,
   e,
   f,
+  goalName,
   icon,
   api,
   href,
@@ -75,13 +76,13 @@ function goalCard(g) {
     'v2-goal',
     { id: g.id },
     '<span class="v2-goal-top"><span><b>' +
-      e(g.name) +
+      e(goalName(g.name)) +
       '</b><small>' +
       e([MODE()[g.mode][0], g.set?.code, g.album].filter(Boolean).join(' · ')) +
       '</small></span><span class="v2-goal-pct">' +
       pct(g.owned, g.total) +
       '</span></span>' +
-      bar(g.owned, g.total, g.name) +
+      bar(g.owned, g.total, goalName(g.name)) +
       '<small class="muted">' +
       f(g.owned) +
       ' / ' +
@@ -144,7 +145,7 @@ export async function goalView(q) {
     pageHead({
       back: ['v2-goals', {}, t('Cíle sbírky', 'Collection goals')],
       eyebrow: e(MODE()[g.mode][0] + (g.album ? ' · ' + g.album : '')),
-      title: g.name,
+      title: goalName(g.name),
       sub: e(MODE()[g.mode][1] + (g.variants.length ? ': ' + g.variants.join(', ') : '')),
       actions:
         anchor('cards', { set: g.set.id }, t('Otevřít edici', 'Open set'), 'btn btn-secondary') +
@@ -159,7 +160,7 @@ export async function goalView(q) {
     '</small></span><span class="v2-goal-pct">' +
     pct(g.owned, g.total) +
     '</span></div>' +
-    bar(g.owned, g.total, g.name) +
+    bar(g.owned, g.total, goalName(g.name)) +
     '</section><section class="panel"><div class="panel-head"><h2>' +
     t('Chybí', 'Missing') +
     ' · ' +

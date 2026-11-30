@@ -442,6 +442,18 @@ export function profileView(opts = {}) {
     '</a> · <a href="/terms" target="_blank" rel="noopener">' +
     t('Podmínky použití', 'Terms of Use') +
     '</a></span></span></div>' +
+    // Required notice (docs/appstore/licence-dat.md): unofficial, rights stay with the owners, sources named.
+    '<div class="row"><span class="row-main"><span class="row-title">' +
+    t('Zdroje a práva', 'Sources and rights') +
+    '</span><span class="row-sub" style="white-space:normal;overflow:visible">' +
+    t(
+      'Rarityfolio je neoficiální aplikace a nemá vazbu na The Pokémon Company, Nintendo, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation ani další vydavatele. Ochranné známky a obrázky karet patří jejich vlastníkům; Rarityfolio je neprodává. Katalog a obrázky: TCGdex, Scryfall, YGOPRODeck, oficiální seznam karet One Piece. Ceny: Cardmarket, TCGplayer.',
+      'Rarityfolio is an unofficial app, not affiliated with The Pokémon Company, Nintendo, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation or other publishers. Trademarks and card images belong to their owners; Rarityfolio does not sell them. Catalogue and images: TCGdex, Scryfall, YGOPRODeck, the official One Piece card list. Prices: Cardmarket, TCGplayer.',
+    ) +
+    ' ' +
+    // Wizards' Fan Content Policy wants this text word for word, in English.
+    'Rarityfolio is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.' +
+    '</span></span></div>' +
     '</section><section class="panel section list" style="margin-top:16px">' +
     link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
     link('trade', 'trade', t('Výměny', 'Trades'), t('Nabídky, sběratelé a návrhy', 'Listings, collectors and proposals')) +

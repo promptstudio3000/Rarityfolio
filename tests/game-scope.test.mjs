@@ -65,6 +65,12 @@ test('offers, listings and matches hold cards of the active game only', () => {
   const hub = (game) => call(game, 'GET market-hub', me.id, { channel: 'p2p' });
   assert.ok(!JSON.stringify(hub('pokemon')).includes('mtg-tst'));
   assert.ok(!JSON.stringify(hub('mtg')).includes('me01-001'));
+  // The marketplace links search the active game, not always Pokémon.
+  const link = (game, id) => hub(game).platforms.find((p) => p.id === id).url;
+  assert.match(link('pokemon', 'cardmarket'), /cardmarket\.com\/en\/Pokemon\//);
+  assert.match(link('mtg', 'cardmarket'), /cardmarket\.com\/en\/Magic\//);
+  assert.match(link('op', 'tcgplayer'), /productLineName=one-piece-card-game/);
+  assert.ok(!link('ygo', 'ebay').includes('pokemon'));
   const listed = (game) => [...new Set(inGame(game, () => listings(me.id)).rows.map((r) => r.printing_id))];
   assert.deepEqual(listed('pokemon'), [P]);
   assert.deepEqual(listed('mtg'), [M]);

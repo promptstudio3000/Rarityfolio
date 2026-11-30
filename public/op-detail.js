@@ -16,7 +16,19 @@ export function opCredit(c) {
     t('Data a ceny: ', 'Data and prices: ') +
     '<a href="' +
     e(o.source) +
-    '" target="_blank" rel="noopener noreferrer">Cardmarket</a></p>'
+    '" target="_blank" rel="noopener noreferrer">Cardmarket</a>' +
+    // The picture is the publisher's: credited, linked to the official card list, never sold (Lubos, 30. 11. 2026).
+    (o.image
+      ? '<br>' +
+        t('Obrázek: ', 'Picture: ') +
+        '<a href="' +
+        e(o.card_list) +
+        '" target="_blank" rel="noopener noreferrer">' +
+        t('oficiální seznam karet', 'official card list') +
+        '</a> · ©Eiichiro Oda/Shueisha, Toei Animation · ©BANDAI. ' +
+        t('Rarityfolio není oficiální aplikace.', 'Rarityfolio is not an official app.')
+      : '') +
+    '</p>'
   );
 }
 

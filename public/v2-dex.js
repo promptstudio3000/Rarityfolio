@@ -1,5 +1,5 @@
 // P4 · Pokédex binder, collecting by Pokémon and illustrator, binder page planner.
-import { state, t, e, f, icon, api, href, anchor, select, field, modal, close, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
+import { state, t, e, f, goalName, icon, api, href, anchor, select, field, modal, close, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
 import { jpSpeciesSection } from './v2-jp.js';
 
 const cur = () => sourceCurrency();
@@ -230,7 +230,7 @@ export async function binderView(q) {
   const sources = [
     ...(pokemon ? [['dex', 'Pokédex 1–1025']] : []),
     ...(state.opts?.albums || []).map((a) => ['album:' + a.id, t('Album: ', 'Binder: ') + a.name]),
-    ...goals.map((g) => ['goal:' + g.id, t('Cíl: ', 'Goal: ') + g.name]),
+    ...goals.map((g) => ['goal:' + g.id, t('Cíl: ', 'Goal: ') + goalName(g.name)]),
     ...(state.opts?.sets || []).map((s) => ['set:' + s.id, t('Edice: ', 'Set: ') + s.name + ' (' + s.code + ')']),
   ];
   if (current !== 'none' && !sources.some(([k]) => k === current)) sources.unshift([current, p.title]);

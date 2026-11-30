@@ -62,6 +62,7 @@ const dimsText = (v, unit) =>
 function tplValue(x, v) {
   if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
   if (x.type === 'date') return e(date(v));
+  if (x.type === 'select') return e(optionText(x, String(v)));
   if (x.type === 'dimensions') return e(dimsText(v, x.unit));
   if (x.type === 'barcode') return '<span class="c-code">' + e(formatBarcode(v)) + '</span>';
   if (x.type === 'longtext') return '<span class="c-longtext">' + e(String(v)).replace(/\n/g, '<br>') + '</span>';
@@ -75,6 +76,36 @@ function tplValue(x, v) {
   return e(String(v) + (x.unit ? ' ' + x.unit : ''));
 }
 const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
+/** Stored option → the shown text, and any language's text → the stored option, per field key. */
+const OPTION_ALIAS = new Map();
+/**
+ * The collection with its preset fields in the viewer's language (server presetTexts()): labels,
+ * units and option texts are shown translated, stored values stay as they are. The field actions
+ * in the settings fetch the collection again, untranslated, so a rename starts from the stored text.
+ */
+async function collectionData() {
+  const d = await api('v2/collection?sp=' + sp());
+  for (const x of [...(d.fields || []), ...(d.retired || [])]) {
+    const tr_ = x.i18n;
+    if (!tr_) continue;
+    if (tr_.label) x.label = t(...tr_.label);
+    if (tr_.unit) x.unit = t(...tr_.unit);
+    if (tr_.options && x.options) {
+      const shown = new Map();
+      const alias = new Map();
+      x.options.forEach((o, i) => {
+        const pair = tr_.options[i];
+        if (!pair) return;
+        shown.set(o, t(...pair));
+        for (const v of pair) alias.set(v, o);
+      });
+      x.optionText = (o) => shown.get(o) ?? o;
+      OPTION_ALIAS.set('f_' + x.key, alias);
+    }
+  }
+  return d;
+}
+const optionText = (x, o) => (x.optionText ? x.optionText(o) : o);
 const go = (name, q = {}) => {
   const h = href(name, q);
   if (location.hash === h) refresh();
@@ -210,7 +241,7 @@ const group = (title, rows) =>
 const VIEW_KEY = 'rf-items-view';
 export async function itemsView(q, wanted = false) {
   const [d, r] = await Promise.all([
-    api('v2/collection?sp=' + sp()),
+    collectionData(),
     api('v2/items?' + new URLSearchParams({ ...clean(q), sp: sp(), state: wanted ? 'wanted' : 'owned' })),
   ]);
   const view = q.view || (localStorage.getItem?.(VIEW_KEY) ?? 'grid');
@@ -272,7 +303,7 @@ function listFilters(d) {
         key: 'f_' + x.key,
         caption: x.label,
         all: t('Vše', 'All'),
-        rows: x.type === 'bool' ? (used && !used.length ? [] : [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]]) : (x.options || []).filter(has).map((o) => [o, o]),
+        rows: x.type === 'bool' ? (used && !used.length ? [] : [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]]) : (x.options || []).filter(has).map((o) => [o, optionText(x, o)]),
         always: true,
       };
     }),
@@ -339,7 +370,7 @@ function pickFilter(btn) {
 
 /* ---------------- Detail ---------------- */
 export async function itemView(q) {
-  const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), api('v2/collection?sp=' + sp())]);
+  const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), collectionData()]);
   const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + state.lang).catch(() => null))?.coin : null;
   const rows = (pairs) =>
     pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
@@ -615,7 +646,7 @@ export async function captureReturnView(q) {
 
 /* ---------------- Item form ---------------- */
 export async function editView(q) {
-  const d = await api('v2/collection?sp=' + sp());
+  const d = await collectionData();
   const src = q.id || q.copy ? await api('v2/item?id=' + encodeURIComponent(q.id || q.copy)) : null;
   const it = src || { state: q.state === 'wanted' ? 'wanted' : 'owned', qty: 1, fields: {}, tags: [] };
   const val = (k) => (it[k] == null ? '' : e(String(it[k])));
@@ -625,7 +656,7 @@ export async function editView(q) {
     const v = it.fields?.[x.key];
     const name = 'f_' + x.key;
     if (x.type === 'bool') return '<input type="hidden" name="' + name + '" value="">' + toggle(name, x.label, !!v);
-    if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
+    if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, optionText(x, o)]), v ?? '', '—', x.label));
     if (x.type === 'longtext')
       return field(x.label, '<textarea class="input c-textarea" name="' + name + '" rows="4" maxlength="4000">' + e(v ?? '') + '</textarea>');
     if (x.type === 'barcode') return barcodeField(x, v);
@@ -779,6 +810,8 @@ async function fillFromMusic(box) {
     const el = form.elements[name];
     if (!el || v == null || v === '' || el.value) return;
     // A choice is set only to one of its own options.
+    // A preset option may come in the other language (MusicBrainz → "kazeta" in an English collection).
+    if (el.tagName === 'SELECT') v = OPTION_ALIAS.get(name)?.get(String(v)) ?? v;
     if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(v))) return;
     el.value = v;
     filled.push(name);
@@ -1045,8 +1078,9 @@ document.addEventListener('click', (ev) => {
       const el = form.elements[k];
       if (!el || v == null || v === '') continue;
       // Selects only take one of their options (Materiál); the rest are text and number inputs.
-      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(v))) continue;
-      el.value = v;
+      const val = el.tagName === 'SELECT' ? OPTION_ALIAS.get(k)?.get(String(v)) ?? v : v;
+      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(val))) continue;
+      el.value = val;
     }
     for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=note]')) d.open = true;
     use.remove();
@@ -1255,7 +1289,7 @@ export async function valueView(q) {
 
 /* ---------------- Albums ---------------- */
 export async function albumsView() {
-  const d = await api('v2/collection?sp=' + sp());
+  const d = await collectionData();
   return (
     pageHead({ title: t('Alba', 'Albums'), sub: e(t('Album je místo uvnitř sbírky: zásobník, krabice, šanon.', 'An album is a place inside the collection: a binder, a box, a folder.')) }) +
     '<form class="panel c-inline-form" data-form="c-album"><input class="input" name="name" maxlength="60" required placeholder="' + e(t('Nové album', 'New album')) + '"><button class="btn btn-primary" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat', 'Add') + '</span></button></form>' +
@@ -1272,7 +1306,7 @@ export async function albumsView() {
 
 /* ---------------- Collection settings ---------------- */
 export async function settingsView() {
-  const [d, storage] = await Promise.all([api('v2/collection?sp=' + sp()), api('v2/collection/storage').catch(() => null)]);
+  const [d, storage] = await Promise.all([collectionData(), api('v2/collection/storage').catch(() => null)]);
   const s = d.space;
   const noun = s.noun?.cs || ['', '', ''];
   const types = FIELD_TYPES();
@@ -1288,7 +1322,7 @@ export async function settingsView() {
     e(t('Společná pole (název, rok, země, stav, hodnota, pořízení, umístění, poznámka) má každá sbírka. Tady přidáš vlastní. Typ pole s daty už změnit nejde, popisek ano.', 'Every collection has the common fields (title, year, country, condition, value, acquisition, location, note). Add your own here. A field holding data keeps its type; its label can change.')) +
     '</p><div class="list">' +
     d.fields.map((x) =>
-      '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + (x.private ? ' <small class="muted">' + icon('lock', 12) + ' ' + t('soukromé', 'private') + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.join(', ') : '')) + '</span></span>' +
+      '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + (x.private ? ' <small class="muted">' + icon('lock', 12) + ' ' + t('soukromé', 'private') + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.map((o) => optionText(x, o)).join(', ') : '')) + '</span></span>' +
       '<span class="row-end"><button type="button" class="icon-btn sm" data-c-action="field-edit" data-key="' + e(x.key) + '" aria-label="' + e(t('Upravit pole', 'Edit field')) + '">' + icon('edit', 16) + '</button>' +
       '<button type="button" class="icon-btn sm" data-c-action="field-private" data-key="' + e(x.key) + '" aria-pressed="' + !!x.private + '" aria-label="' + e(x.private ? t('Zrušit soukromé', 'Make not private') : t('Označit jako soukromé', 'Mark as private')) + '">' + icon(x.private ? 'lock' : 'shield', 16) + '</button>' +
       '<button type="button" class="icon-btn sm" data-c-action="field-retire" data-key="' + e(x.key) + '" aria-label="' + e(t('Skrýt pole', 'Hide field')) + '">' + icon('eyeoff', 16) + '</button></span></div>').join('') +

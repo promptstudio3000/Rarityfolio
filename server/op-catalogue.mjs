@@ -13,7 +13,15 @@
 // someone holds, wants, offers or watches (as Magic and Yu-Gi-Oh!). Nothing is ever deleted from the
 // catalogue, so a collection never loses a card.
 //
-// Images: Cardmarket's lists have none and Bandai grants no licence, so the app shows its placeholder.
+// Images: Cardmarket's lists have none. Lubos decided (30. 11. 2026) to show the official card pictures
+// as other collector apps do: never sold, credited to their owners with a link to Bandai's card list, the
+// app marked unofficial, removed at once if the owner asks. scripts/op-images.mjs downloads one small
+// picture per printed code from the official card list into public/assets/card-fronts/op/<CODE>.jpg
+// (gitignored, shipped like Pokémon art); a card links its picture only when the file is there, so
+// deleting the folder takes them all down.
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { db, one, all, run, transaction, gameOf } from './db.mjs';
 import { env } from './env.mjs';
 import { buildOpCatalogue, compactOpGuide, GUIDE_URL, SINGLES_URL, NONSINGLES_URL } from './op-build.mjs';
@@ -24,7 +32,14 @@ export const PREFIX = 'op-';
 export const productUrl = (id) => 'https://www.cardmarket.com/en/OnePiece/Products?idProduct=' + id;
 export const CARD_SIZE_MM = [63, 88];
 /** Loader version: bump when loadOpCatalogue writes the same data differently. */
-export const OP_LOADER = 'op-loader-1';
+export const OP_LOADER = 'op-loader-2';
+export const IMAGES = '/assets/card-fronts/op/';
+/** The official card list the pictures come from (credited under each card). */
+export const CARD_LIST_URL = 'https://en.onepiece-cardgame.com/cardlist/';
+const imageDir = () => join(fileURLToPath(new URL('..', import.meta.url)), 'public', IMAGES);
+const imageFiles = () => (existsSync(imageDir()) ? new Set(readdirSync(imageDir()).filter((f) => f.endsWith('.jpg'))) : new Set());
+/** seed() version suffix: the loader and how many pictures are present, so new pictures reload the catalogue. */
+export const opLoaderVersion = () => OP_LOADER + '@' + imageFiles().size;
 const ROWS = `printing_id LIKE 'op-%' AND source LIKE '${GUIDE_URL}%'`;
 const UA = { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json' };
 
@@ -57,6 +72,7 @@ export function ensureTables() {
 export function loadOpCatalogue(raw) {
   ensureTables();
   const counts = { sets: 0, cards: 0, printings: 0 };
+  const images = imageFiles();
   transaction(() => {
     const known = new Set();
     for (const [prefix, name, released] of raw.sets || []) {
@@ -89,16 +105,17 @@ export function loadOpCatalogue(raw) {
       if (!known.has(prefix) || !number || !prints?.length) continue;
       const id = cardId(code);
       const shown = don.get(code) || number;
+      const image = !don.has(code) && images.has(code + '.jpg') ? IMAGES + code + '.jpg' : null;
       run(
         `INSERT INTO cards VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET set_id=excluded.set_id,number=excluded.number,
-         name=excluded.name,source=excluded.source`,
+         name=excluded.name,image=excluded.image,source=excluded.source`,
         id,
         setId(prefix),
         shown,
         String(name || code),
         '',
         '',
-        null,
+        image,
         productUrl((prints.find((p) => p[2] !== 'ja') || prints[0])[0]),
       );
       counts.cards++;
@@ -256,6 +273,7 @@ export function opCard(card) {
     source: c.source,
     prints: printsOf(card).map((p) => ({ printing: p.id, label: p.variant, lang: p.lang, cardmarket: p.cardmarket })),
     size_mm: CARD_SIZE_MM,
-    credit: 'Data a ceny: Cardmarket',
+    image: !!one('SELECT image FROM cards WHERE id=?', card)?.image,
+    card_list: CARD_LIST_URL,
   };
 }

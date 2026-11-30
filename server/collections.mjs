@@ -74,12 +74,12 @@ export const PRESETS = {
     mark: 'box',
     noun: { cs: ['předmět', 'předměty', 'předmětů'], en: ['object', 'objects'] },
     fields: [
-      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
-      ['weight', 'Hmotnost', 'number', 'g'],
-      ['material', 'Materiál', 'text'],
-      ['maker', 'Výrobce / autor', 'text'],
-      ['description', 'Popis', 'longtext'],
-      ['link', 'Odkaz', 'url'],
+      ['dimensions', { cs: 'Rozměry', en: 'Dimensions' }, 'dimensions', 'cm'],
+      ['weight', { cs: 'Hmotnost', en: 'Weight' }, 'number', 'g'],
+      ['material', { cs: 'Materiál', en: 'Material' }, 'text'],
+      ['maker', { cs: 'Výrobce / autor', en: 'Maker / author' }, 'text'],
+      ['description', { cs: 'Popis', en: 'Description' }, 'longtext'],
+      ['link', { cs: 'Odkaz', en: 'Link' }, 'url'],
     ],
   },
   lego: {
@@ -90,17 +90,17 @@ export const PRESETS = {
     mark: 'box',
     noun: { cs: ['set', 'sety', 'setů'], en: ['set', 'sets'] },
     fields: [
-      ['set_number', 'Číslo setu', 'text'],
-      ['theme', 'Série / téma', 'text'],
-      ['pieces', 'Počet dílků', 'number', 'ks'],
-      ['minifigs', 'Minifigurky', 'number', 'ks'],
-      ['build', 'Stav', 'select', null, ['postaveno', 'rozložené', 'v krabici', 'zapečetěno']],
-      ['box', 'Krabice', 'bool'],
-      ['instructions', 'Návod', 'bool'],
-      ['complete', 'Kompletní', 'bool'],
-      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
-      ['weight', 'Hmotnost', 'number', 'g'],
-      ['link', 'Odkaz (BrickLink, Brickset)', 'url'],
+      ['set_number', { cs: 'Číslo setu', en: 'Set number' }, 'text'],
+      ['theme', { cs: 'Série / téma', en: 'Theme' }, 'text'],
+      ['pieces', { cs: 'Počet dílků', en: 'Pieces' }, 'number', { cs: 'ks', en: 'pcs' }],
+      ['minifigs', { cs: 'Minifigurky', en: 'Minifigures' }, 'number', { cs: 'ks', en: 'pcs' }],
+      ['build', { cs: 'Stav', en: 'Condition' }, 'select', null, { cs: ['postaveno', 'rozložené', 'v krabici', 'zapečetěno'], en: ['Built', 'Disassembled', 'In the box', 'Sealed'] }],
+      ['box', { cs: 'Krabice', en: 'Box' }, 'bool'],
+      ['instructions', { cs: 'Návod', en: 'Instructions' }, 'bool'],
+      ['complete', { cs: 'Kompletní', en: 'Complete' }, 'bool'],
+      ['dimensions', { cs: 'Rozměry', en: 'Dimensions' }, 'dimensions', 'cm'],
+      ['weight', { cs: 'Hmotnost', en: 'Weight' }, 'number', 'g'],
+      ['link', { cs: 'Odkaz (BrickLink, Brickset)', en: 'Link (BrickLink, Brickset)' }, 'url'],
     ],
   },
   pins: {
@@ -111,10 +111,10 @@ export const PRESETS = {
     mark: 'award',
     noun: { cs: ['odznak', 'odznaky', 'odznaků'], en: ['pin', 'pins'] },
     fields: [
-      ['material', 'Materiál', 'select', null, ['kov', 'smalt', 'plast', 'látka', 'jiný']],
-      ['fastening', 'Uchycení', 'select', null, ['špendlík', 'šroubek', 'magnet', 'jiné']],
-      ['size', 'Velikost', 'number', 'mm'],
-      ['theme', 'Téma', 'text'],
+      ['material', { cs: 'Materiál', en: 'Material' }, 'select', null, { cs: ['kov', 'smalt', 'plast', 'látka', 'jiný'], en: ['Metal', 'Enamel', 'Plastic', 'Fabric', 'Other'] }],
+      ['fastening', { cs: 'Uchycení', en: 'Fastening' }, 'select', null, { cs: ['špendlík', 'šroubek', 'magnet', 'jiné'], en: ['Pin', 'Screw back', 'Magnet', 'Other'] }],
+      ['size', { cs: 'Velikost', en: 'Size' }, 'number', 'mm'],
+      ['theme', { cs: 'Téma', en: 'Theme' }, 'text'],
     ],
   },
   postcards: {
@@ -125,10 +125,10 @@ export const PRESETS = {
     mark: 'image',
     noun: { cs: ['pohlednice', 'pohlednice', 'pohlednic'], en: ['postcard', 'postcards'] },
     fields: [
-      ['place', 'Místo', 'text'],
-      ['publisher', 'Vydavatel', 'text'],
-      ['sent', 'Prošlá poštou', 'bool'],
-      ['postmark', 'Razítko', 'text'],
+      ['place', { cs: 'Místo', en: 'Place' }, 'text'],
+      ['publisher', { cs: 'Vydavatel', en: 'Publisher' }, 'text'],
+      ['sent', { cs: 'Prošlá poštou', en: 'Postally used' }, 'bool'],
+      ['postmark', { cs: 'Razítko', en: 'Postmark' }, 'text'],
     ],
   },
   figures: {
@@ -139,14 +139,14 @@ export const PRESETS = {
     mark: 'star',
     noun: { cs: ['figurka', 'figurky', 'figurek'], en: ['figure', 'figures'] },
     fields: [
-      ['series', 'Série', 'text'],
-      ['character', 'Postava', 'text'],
-      ['maker', 'Výrobce', 'text'],
-      ['height', 'Výška', 'number', 'cm'],
-      ['edition', 'Edice / limitace', 'text'],
-      ['boxed', 'V krabici', 'bool'],
-      ['box_state', 'Stav krabice', 'select', null, ['neotevřená', 'otevřená', 'poškozená', 'bez krabice']],
-      ['code', 'EAN / kód', 'barcode'],
+      ['series', { cs: 'Série', en: 'Series' }, 'text'],
+      ['character', { cs: 'Postava', en: 'Character' }, 'text'],
+      ['maker', { cs: 'Výrobce', en: 'Maker' }, 'text'],
+      ['height', { cs: 'Výška', en: 'Height' }, 'number', 'cm'],
+      ['edition', { cs: 'Edice / limitace', en: 'Edition / limited' }, 'text'],
+      ['boxed', { cs: 'V krabici', en: 'Boxed' }, 'bool'],
+      ['box_state', { cs: 'Stav krabice', en: 'Box condition' }, 'select', null, { cs: ['neotevřená', 'otevřená', 'poškozená', 'bez krabice'], en: ['Unopened', 'Opened', 'Damaged', 'No box'] }],
+      ['code', { cs: 'EAN / kód', en: 'EAN / code' }, 'barcode'],
     ],
   },
   cars: {
@@ -157,14 +157,14 @@ export const PRESETS = {
     mark: 'car',
     noun: { cs: ['model', 'modely', 'modelů'], en: ['model', 'models'] },
     fields: [
-      ['brand', 'Značka modelu', 'select', null, ['Hot Wheels', 'Matchbox', 'Majorette', 'Siku', 'Bburago', 'Maisto', 'Minichamps', 'Kaden', 'Igra', 'jiná']],
-      ['car', 'Vůz', 'text'],
-      ['scale', 'Měřítko', 'select', null, ['1:64', '1:43', '1:24', '1:18', '1:12', 'jiné']],
-      ['model_year', 'Rok modelu', 'number'],
-      ['colour', 'Barva', 'text'],
-      ['series', 'Série', 'text'],
-      ['sealed', 'Neotevřený blistr / krabice', 'bool'],
-      ['chase', 'Chase / Treasure Hunt', 'bool'],
+      ['brand', { cs: 'Značka modelu', en: 'Brand' }, 'select', null, { cs: ['Hot Wheels', 'Matchbox', 'Majorette', 'Siku', 'Bburago', 'Maisto', 'Minichamps', 'Kaden', 'Igra', 'jiná'], en: ['Hot Wheels', 'Matchbox', 'Majorette', 'Siku', 'Bburago', 'Maisto', 'Minichamps', 'Kaden', 'Igra', 'Other'] }],
+      ['car', { cs: 'Vůz', en: 'Car' }, 'text'],
+      ['scale', { cs: 'Měřítko', en: 'Scale' }, 'select', null, { cs: ['1:64', '1:43', '1:24', '1:18', '1:12', 'jiné'], en: ['1:64', '1:43', '1:24', '1:18', '1:12', 'Other'] }],
+      ['model_year', { cs: 'Rok modelu', en: 'Model year' }, 'number'],
+      ['colour', { cs: 'Barva', en: 'Colour' }, 'text'],
+      ['series', { cs: 'Série', en: 'Series' }, 'text'],
+      ['sealed', { cs: 'Neotevřený blistr / krabice', en: 'Sealed blister / box' }, 'bool'],
+      ['chase', { cs: 'Chase / Treasure Hunt', en: 'Chase / Treasure Hunt' }, 'bool'],
     ],
   },
   plush: {
@@ -175,13 +175,13 @@ export const PRESETS = {
     mark: 'heart',
     noun: { cs: ['kousek', 'kousky', 'kousků'], en: ['piece', 'pieces'] },
     fields: [
-      ['maker', 'Značka', 'text'],
-      ['series', 'Série', 'text'],
-      ['variant', 'Varianta', 'text'],
-      ['secret', 'Secret / chase', 'bool'],
-      ['blind_box', 'Z blind boxu', 'bool'],
-      ['hang_tag', 'Visačka / karta', 'bool'],
-      ['height', 'Výška', 'number', 'cm'],
+      ['maker', { cs: 'Značka', en: 'Brand' }, 'text'],
+      ['series', { cs: 'Série', en: 'Series' }, 'text'],
+      ['variant', { cs: 'Varianta', en: 'Variant' }, 'text'],
+      ['secret', { cs: 'Secret / chase', en: 'Secret / chase' }, 'bool'],
+      ['blind_box', { cs: 'Z blind boxu', en: 'From a blind box' }, 'bool'],
+      ['hang_tag', { cs: 'Visačka / karta', en: 'Hang tag / card' }, 'bool'],
+      ['height', { cs: 'Výška', en: 'Height' }, 'number', 'cm'],
     ],
   },
   music: {
@@ -192,15 +192,15 @@ export const PRESETS = {
     mark: 'disc',
     noun: { cs: ['nosič', 'nosiče', 'nosičů'], en: ['record', 'records'] },
     fields: [
-      ['artist', 'Interpret', 'text'],
-      ['album', 'Album', 'text'],
-      ['format', 'Formát', 'select', null, ['LP 12"', 'EP / SP 7"', '10"', 'CD', 'kazeta', 'box set', 'jiný']],
-      ['label', 'Label', 'text'],
-      ['catno', 'Katalogové číslo', 'text'],
-      ['pressing', 'Vydání / země', 'text'],
-      ['media_grade', 'Stav nosiče', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
-      ['sleeve_grade', 'Stav obalu', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
-      ['code', 'Čárový kód', 'barcode'],
+      ['artist', { cs: 'Interpret', en: 'Artist' }, 'text'],
+      ['album', { cs: 'Album', en: 'Album' }, 'text'],
+      ['format', { cs: 'Formát', en: 'Format' }, 'select', null, { cs: ['LP 12"', 'EP / SP 7"', '10"', 'CD', 'kazeta', 'box set', 'jiný'], en: ['LP 12"', 'EP / SP 7"', '10"', 'CD', 'Cassette', 'Box set', 'Other'] }],
+      ['label', { cs: 'Label', en: 'Label' }, 'text'],
+      ['catno', { cs: 'Katalogové číslo', en: 'Catalogue number' }, 'text'],
+      ['pressing', { cs: 'Vydání / země', en: 'Pressing / country' }, 'text'],
+      ['media_grade', { cs: 'Stav nosiče', en: 'Media grade' }, 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['sleeve_grade', { cs: 'Stav obalu', en: 'Sleeve grade' }, 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
   books: {
@@ -211,14 +211,14 @@ export const PRESETS = {
     mark: 'book',
     noun: { cs: ['kniha', 'knihy', 'knih'], en: ['book', 'books'] },
     fields: [
-      ['author', 'Autor', 'text'],
-      ['publisher', 'Vydavatel', 'text'],
-      ['series', 'Série / číslo', 'text'],
-      ['edition', 'Vydání', 'text'],
-      ['isbn', 'ISBN', 'barcode'],
-      ['binding', 'Vazba', 'select', null, ['vázaná', 'brožovaná', 'sešit', 'jiná']],
-      ['signed', 'Podpis autora', 'bool'],
-      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'poškozená']],
+      ['author', { cs: 'Autor', en: 'Author' }, 'text'],
+      ['publisher', { cs: 'Vydavatel', en: 'Publisher' }, 'text'],
+      ['series', { cs: 'Série / číslo', en: 'Series / number' }, 'text'],
+      ['edition', { cs: 'Vydání', en: 'Edition' }, 'text'],
+      ['isbn', { cs: 'ISBN', en: 'ISBN' }, 'barcode'],
+      ['binding', { cs: 'Vazba', en: 'Binding' }, 'select', null, { cs: ['vázaná', 'brožovaná', 'sešit', 'jiná'], en: ['Hardcover', 'Paperback', 'Booklet', 'Other'] }],
+      ['signed', { cs: 'Podpis autora', en: 'Signed by the author' }, 'bool'],
+      ['grade', { cs: 'Stav', en: 'Condition' }, 'select', null, { cs: ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'poškozená'], en: ['Like new', 'Very good', 'Good', 'Worn', 'Damaged'] }],
     ],
   },
   games: {
@@ -229,12 +229,12 @@ export const PRESETS = {
     mark: 'gamepad',
     noun: { cs: ['hra', 'hry', 'her'], en: ['game', 'games'] },
     fields: [
-      ['platform', 'Platforma', 'text'],
-      ['region', 'Region', 'select', null, ['PAL', 'NTSC-U', 'NTSC-J', 'bez regionu']],
-      ['completeness', 'Kompletnost', 'select', null, ['zapečetěno', 'kompletní (CIB)', 'bez návodu', 'jen hra / konzole']],
-      ['edition', 'Edice', 'text'],
-      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční']],
-      ['code', 'EAN / kód', 'barcode'],
+      ['platform', { cs: 'Platforma', en: 'Platform' }, 'text'],
+      ['region', { cs: 'Region', en: 'Region' }, 'select', null, { cs: ['PAL', 'NTSC-U', 'NTSC-J', 'bez regionu'], en: ['PAL', 'NTSC-U', 'NTSC-J', 'Region free'] }],
+      ['completeness', { cs: 'Kompletnost', en: 'Completeness' }, 'select', null, { cs: ['zapečetěno', 'kompletní (CIB)', 'bez návodu', 'jen hra / konzole'], en: ['Sealed', 'Complete (CIB)', 'No manual', 'Loose (game / console only)'] }],
+      ['edition', { cs: 'Edice', en: 'Edition' }, 'text'],
+      ['grade', { cs: 'Stav', en: 'Condition' }, 'select', null, { cs: ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční'], en: ['Like new', 'Very good', 'Good', 'Worn', 'Not working'] }],
+      ['code', { cs: 'EAN / kód', en: 'EAN / code' }, 'barcode'],
     ],
   },
   drinks: {
@@ -245,20 +245,20 @@ export const PRESETS = {
     mark: 'bottle',
     noun: { cs: ['láhev', 'láhve', 'lahví'], en: ['bottle', 'bottles'] },
     fields: [
-      ['drink', 'Druh', 'select', null, ['víno', 'šumivé víno', 'whisky', 'rum', 'koňak / brandy', 'gin', 'vodka', 'likér', 'pálenka', 'pivo', 'jiný']],
-      ['producer', 'Výrobce / palírna / pivovar', 'text'],
-      ['brand', 'Značka / řada', 'text'],
-      ['vintage', 'Ročník', 'number'],
-      ['age', 'Stáří', 'number', 'let'],
-      ['volume', 'Objem', 'number', 'ml'],
-      ['abv', 'Alkohol', 'number', '%'],
-      ['bottle_no', 'Číslo lahve / náklad', 'text'],
-      ['cask', 'Sud / zrání', 'text'],
-      ['sealed', 'Neotevřená', 'bool'],
-      ['box', 'Krabice / tuba', 'bool'],
-      ['drink_from', 'Pít od', 'number'],
-      ['drink_to', 'Pít do', 'number'],
-      ['code', 'Čárový kód', 'barcode'],
+      ['drink', { cs: 'Druh', en: 'Type' }, 'select', null, { cs: ['víno', 'šumivé víno', 'whisky', 'rum', 'koňak / brandy', 'gin', 'vodka', 'likér', 'pálenka', 'pivo', 'jiný'], en: ['Wine', 'Sparkling wine', 'Whisky', 'Rum', 'Cognac / brandy', 'Gin', 'Vodka', 'Liqueur', 'Fruit brandy', 'Beer', 'Other'] }],
+      ['producer', { cs: 'Výrobce / palírna / pivovar', en: 'Producer / distillery / brewery' }, 'text'],
+      ['brand', { cs: 'Značka / řada', en: 'Brand / line' }, 'text'],
+      ['vintage', { cs: 'Ročník', en: 'Vintage' }, 'number'],
+      ['age', { cs: 'Stáří', en: 'Age' }, 'number', { cs: 'let', en: 'years' }],
+      ['volume', { cs: 'Objem', en: 'Volume' }, 'number', 'ml'],
+      ['abv', { cs: 'Alkohol', en: 'Alcohol' }, 'number', '%'],
+      ['bottle_no', { cs: 'Číslo lahve / náklad', en: 'Bottle number / outturn' }, 'text'],
+      ['cask', { cs: 'Sud / zrání', en: 'Cask / maturation' }, 'text'],
+      ['sealed', { cs: 'Neotevřená', en: 'Sealed' }, 'bool'],
+      ['box', { cs: 'Krabice / tuba', en: 'Box / tube' }, 'bool'],
+      ['drink_from', { cs: 'Pít od', en: 'Drink from' }, 'number'],
+      ['drink_to', { cs: 'Pít do', en: 'Drink until' }, 'number'],
+      ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
   coasters: {
@@ -269,9 +269,9 @@ export const PRESETS = {
     mark: 'tag',
     noun: { cs: ['tácek', 'tácky', 'tácků'], en: ['coaster', 'coasters'] },
     fields: [
-      ['brewery', 'Pivovar', 'text'],
-      ['shape', 'Tvar', 'select', null, ['kulatý', 'čtvercový', 'jiný']],
-      ['sides', 'Potisk', 'select', null, ['jednostranný', 'oboustranný']],
+      ['brewery', { cs: 'Pivovar', en: 'Brewery' }, 'text'],
+      ['shape', { cs: 'Tvar', en: 'Shape' }, 'select', null, { cs: ['kulatý', 'čtvercový', 'jiný'], en: ['Round', 'Square', 'Other'] }],
+      ['sides', { cs: 'Potisk', en: 'Print' }, 'select', null, { cs: ['jednostranný', 'oboustranný'], en: ['Single-sided', 'Double-sided'] }],
     ],
   },
   sports: {
@@ -282,14 +282,14 @@ export const PRESETS = {
     mark: 'cards',
     noun: { cs: ['karta', 'karty', 'karet'], en: ['card', 'cards'] },
     fields: [
-      ['sport', 'Sport', 'select', null, ['fotbal', 'hokej', 'basketbal', 'baseball', 'F1', 'jiný']],
-      ['player', 'Hráč', 'text'],
-      ['team', 'Tým', 'text'],
-      ['set', 'Sada / série', 'text'],
-      ['number', 'Číslo karty', 'text'],
-      ['parallel', 'Paralela / číslování', 'text'],
-      ['autograph', 'Podpis', 'bool'],
-      ['relic', 'Kus dresu', 'bool'],
+      ['sport', { cs: 'Sport', en: 'Sport' }, 'select', null, { cs: ['fotbal', 'hokej', 'basketbal', 'baseball', 'F1', 'jiný'], en: ['Football', 'Ice hockey', 'Basketball', 'Baseball', 'F1', 'Other'] }],
+      ['player', { cs: 'Hráč', en: 'Player' }, 'text'],
+      ['team', { cs: 'Tým', en: 'Team' }, 'text'],
+      ['set', { cs: 'Sada / série', en: 'Set / series' }, 'text'],
+      ['number', { cs: 'Číslo karty', en: 'Card number' }, 'text'],
+      ['parallel', { cs: 'Paralela / číslování', en: 'Parallel / numbering' }, 'text'],
+      ['autograph', { cs: 'Podpis', en: 'Autograph' }, 'bool'],
+      ['relic', { cs: 'Kus dresu', en: 'Relic (jersey piece)' }, 'bool'],
     ],
   },
   stickers: {
@@ -300,9 +300,9 @@ export const PRESETS = {
     mark: 'pack',
     noun: { cs: ['samolepka', 'samolepky', 'samolepek'], en: ['sticker', 'stickers'] },
     fields: [
-      ['album', 'Album', 'text'],
-      ['number', 'Číslo', 'text'],
-      ['special', 'Speciální (lesklá, legenda…)', 'bool'],
+      ['album', { cs: 'Album', en: 'Album' }, 'text'],
+      ['number', { cs: 'Číslo', en: 'Number' }, 'text'],
+      ['special', { cs: 'Speciální (lesklá, legenda…)', en: 'Special (shiny, legend…)' }, 'bool'],
     ],
   },
   watches: {
@@ -421,11 +421,38 @@ export function ownSpace(u, sp) {
   if (!s) fail('collection_not_found', 404);
   return s;
 }
-const fieldsOf = (spaceId, retired = false) =>
-  all(
+const fieldsOf = (spaceId, retired = false) => {
+  const preset = PRESETS[one('SELECT preset FROM spaces WHERE id=?', spaceId)?.preset];
+  return all(
     `SELECT key,label,type,unit,options,position,retired,private FROM space_fields WHERE space_id=?${retired ? '' : ' AND retired IS NULL'} ORDER BY position,key`,
     spaceId,
-  ).map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null, private: !!f.private }));
+  ).map((f) => {
+    const out = { ...f, options: f.options ? JSON.parse(f.options) : null, private: !!f.private };
+    const i18n = presetTexts(preset, out);
+    return i18n ? { ...out, i18n } : out;
+  });
+};
+/** Both languages of a preset text: { cs, en } → [cs, en]; a plain text has one language only. */
+const both = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? [v.cs, v.en] : null);
+/**
+ * A field still as its preset made it keeps the preset's Czech and English texts, so the app shows
+ * it in the viewer's language and not in the language the collection was made in (a coin
+ * collection made in Czech showed "Kvalita ražby" to an English collector). Stored values do not
+ * change; options are paired by position. A label or options the collector changed are their own.
+ */
+export function presetTexts(preset, f) {
+  const def = preset?.fields.find((x) => x[0] === f.key && x[2] === f.type);
+  if (!def) return null;
+  const out = {};
+  const label = both(def[1]);
+  if (label && label.includes(f.label)) out.label = label;
+  const unit = both(def[3]);
+  if (unit && unit.includes(f.unit)) out.unit = unit;
+  const opts = both(def[4]);
+  if (opts && f.options && opts.some((list) => list.length === f.options.length && list.every((o, i) => o === f.options[i])))
+    out.options = opts[0].map((cs, i) => [cs, opts[1][i]]);
+  return Object.keys(out).length ? out : null;
+}
 
 function summary(u, s) {
   const c = one(
