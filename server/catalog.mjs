@@ -1,7 +1,7 @@
 import { cardOrigins } from './card-origins.mjs';
 import { pricesForCards } from './market-data.mjs';
 import { fxRates } from './portfolio.mjs';
-import { db, all, one, fail, jpShown, catalogVisible } from './db.mjs';
+import { db, all, one, fail, jpShown, activeGame, catalogVisible } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
@@ -445,8 +445,21 @@ export function cardDetail(user, id) {
     ),
   };
 }
-export function options(user) {
-  return {
+// The catalogue part of options (sets, rarities, finishes) is the same for everyone in one game and
+// language choice and changes only with a catalogue refresh, but costs full scans of cards and
+// printings (Magic alone has 111k cards). Every start and every game switch asks for it, so it is
+// kept for a few minutes per game; the binders below stay per collector and fresh.
+const OPTIONS_TTL = 10 * 60 * 1000;
+const catalogueOptions = new Map();
+export const clearOptionsCache = () => catalogueOptions.clear();
+function catalogueOptionsFor() {
+  const key = activeGame() + (jpShown() ? ':ja' : '');
+  // A new set, card or printing (catalogue refresh, import) changes this stamp at once; max(rowid) is O(1).
+  const f = one('SELECT (SELECT count(*) FROM sets) s,(SELECT max(rowid) FROM cards) c,(SELECT max(rowid) FROM printings) p');
+  const stamp = f.s + ':' + f.c + ':' + f.p;
+  const hit = catalogueOptions.get(key);
+  if (hit && hit.stamp === stamp && Date.now() - hit.at < OPTIONS_TTL) return hit.value;
+  const value = {
     distributions: all(
       "SELECT variant,count(*) printings,count(DISTINCT card_id) cards FROM printings WHERE variant IN ('Trick or Trade','Holiday Calendar','Prize Pack','Battle Academy') GROUP BY variant ORDER BY variant",
     ),
@@ -458,6 +471,13 @@ export function options(user) {
     variants: all(`SELECT DISTINCT variant FROM printings WHERE variant<>'' AND ${catalogVisible('card_id')} ORDER BY variant`).map(
       (x) => x.variant,
     ),
+  };
+  catalogueOptions.set(key, { at: Date.now(), stamp, value });
+  return value;
+}
+export function options(user) {
+  return {
+    ...catalogueOptionsFor(),
     albums: all('SELECT id,name FROM albums WHERE user_id=? ORDER BY id', user),
     // Binders that hold a card of the active game: the binder filter offers these, adding offers all.
     albums_used: all(
