@@ -3,7 +3,7 @@
 import { env } from '../env.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { all, root } from '../db.mjs';
+import { all, root, pokemonOnly } from '../db.mjs';
 import { register } from './routes.mjs';
 
 export const KINDS = ['set', 'special-set', 'prerelease', 'product', 'event'];
@@ -81,7 +81,8 @@ export function calendarEvents({ from, to, regions = REGIONS, kinds = KINDS, now
   const today = pragueNow(now).date;
   from ||= addDays(today, -45);
   to ||= addDays(today, 400);
-  const sets = new Map(all('SELECT id,code,name,series,released FROM sets').map((s) => [s.id, s]));
+  // The calendar is Pokémon's: sets of the other games stay out of it.
+  const sets = new Map(all(`SELECT id,code,name,series,released FROM sets WHERE ${pokemonOnly('id')}`).map((s) => [s.id, s]));
   const covered = new Set();
   const list = curated().events.map((ev) => {
     // A curated EN set links to the catalogue as soon as the set appears there (id = code).

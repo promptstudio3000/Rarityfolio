@@ -147,12 +147,21 @@ export async function calendarView(q) {
   ]);
   const today = cal.today;
   const next = cal.events.find((ev) => ev.precision === 'day' && ev.date >= today && ['set', 'special-set'].includes(ev.kind) && ev.status !== 'rumor');
-  const months = new Map();
-  for (const ev of cal.events) {
-    const key = ev.date.slice(0, 7);
-    if (!months.has(key)) months.set(key, []);
-    months.get(key).push(ev);
-  }
+  // What is ahead comes first; what already took place folds away under it, newest first.
+  const gone = (ev) => (ev.precision === 'day' ? (ev.end || ev.date) < today : ev.date.slice(0, 7) < today.slice(0, 7));
+  const byMonth = (list) => {
+    const months = new Map();
+    for (const ev of list) {
+      const key = ev.date.slice(0, 7);
+      if (!months.has(key)) months.set(key, []);
+      months.get(key).push(ev);
+    }
+    return [...months.entries()];
+  };
+  const ahead = cal.events.filter((ev) => !gone(ev)),
+    behind = cal.events.filter(gone).reverse();
+  const month = ([m, list]) =>
+    '<section class="panel v2-cal-month"><div class="panel-head"><h2>' + e(monthTitle(m)) + '</h2></div><div class="list">' + list.map(row).join('') + '</div></section>';
   const regions = [
     ['v2-calendar', { all: q.all }, t('Vše', 'All'), !region],
     ['v2-calendar', { region: 'en', all: q.all }, t('Anglické', 'English'), region === 'en'],
@@ -233,9 +242,16 @@ export async function calendarView(q) {
     segmented(scope, t('Rozsah', 'Scope')) +
     '</div>' +
     (cal.events.length
-      ? [...months.entries()]
-          .map(([m, list]) => '<section class="panel v2-cal-month"><div class="panel-head"><h2>' + e(monthTitle(m)) + '</h2></div><div class="list">' + list.map(row).join('') + '</div></section>')
-          .join('')
+      ? (ahead.length ? byMonth(ahead).map(month).join('') : '<p class="muted v2-note">' + e(t('Nic ohlášeného. Jakmile vydavatel oznámí termín, objeví se tady.', 'Nothing announced. A date shows up here as soon as the publisher confirms it.')) + '</p>') +
+        (behind.length
+          ? '<details class="v2-cal-past"><summary class="btn btn-ghost">' +
+            icon('clock', 18) +
+            '<span>' +
+            e(t('Už proběhlo', 'Already out') + ' · ' + f(behind.length)) +
+            '</span></summary>' +
+            byMonth(behind).map(month).join('') +
+            '</details>'
+          : '')
       : empty(t('Nic v kalendáři', 'Nothing in the calendar'), jpOn() ? t('Zkus jiný region.', 'Try another region.') : '', '', 'clock')) +
     '<p class="fineprint v2-note">' +
     e(t('Kalendář aktualizován ', 'Calendar updated ') + (cal.updated ? shortDate(cal.updated) + '. ' : '') + t('Termíny se mohou změnit, rozhoduje oznámení vydavatele.', 'Dates may change; the publisher’s announcement prevails.')) +

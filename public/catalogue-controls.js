@@ -313,10 +313,14 @@ export async function openSetPicker() {
       t('Najít edici nebo kód', 'Find a set or code') +
       '" aria-label="' +
       t('Najít edici', 'Find an expansion') +
-      '"></label><div class="chip-scroll set-pick-series">' +
-      action('set-pick-series', t('Všechny série', 'All series'), 'pill-link is-active', 'data-series="" aria-pressed="true"') +
-      series.map((x) => action('set-pick-series', e(x), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
-      '</div><div class="set-pick-list">' +
+      '"></label>' +
+      (series.length < 2
+        ? ''
+        : '<div class="chip-scroll set-pick-series">' +
+          action('set-pick-series', t('Všechny série', 'All series'), 'pill-link is-active', 'data-series="" aria-pressed="true"') +
+          series.map((x) => action('set-pick-series', e(x), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
+          '</div>') +
+      '<div class="set-pick-list">' +
       anchor(
         name,
         { ...q, set: undefined, series: undefined, page: undefined },

@@ -198,7 +198,7 @@ function hero({ d, q, owned, sel }) {
     '<section class="history-hero night on-dark"><div class="history-hero-top"><div class="history-title"><span class="eyebrow">Pokémon TCG · 1996–' +
     e(last.date.slice(0, 4)) +
     '</span><h1>' +
-    t('Historie', 'History') +
+    t('Časová osa', 'Timeline') +
     '</h1><p>' +
     t('Edice, mechaniky, rarity a balení na jedné ose. Klepni na éru nebo táhni po pruhu.', 'Sets, mechanics, rarities and products on one timeline. Tap an era or drag along the strip.') +
     '</p></div><div class="history-stats">' +
