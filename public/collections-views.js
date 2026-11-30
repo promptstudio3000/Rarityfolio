@@ -38,6 +38,31 @@ const sp = () => activeSpace().id;
 const word = (n) => nounOf(activeSpace(), n);
 /** "128 odznaků" in the collection's own words. */
 const count = (n) => f(n) + ' ' + word(n);
+/** Template field types offered in the settings (server/collections.mjs FIELD_TYPES). */
+const FIELD_TYPES = () => [
+  ['text', t('Text', 'Text')], ['longtext', t('Delší text', 'Long text')], ['number', t('Číslo', 'Number')],
+  ['dimensions', t('Rozměry D × Š × V', 'Dimensions L × W × H')], ['date', t('Datum', 'Date')],
+  ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')], ['url', t('Odkaz', 'Link')],
+];
+const DIMS = [['l', ['D', 'L']], ['w', ['Š', 'W']], ['h', ['V', 'H']]];
+/** "38 × 26 × 19 cm"; a missing side shows as "?". */
+const dimsText = (v, unit) =>
+  v && typeof v === 'object' ? DIMS.map(([k]) => (v[k] == null ? '?' : f(v[k]))).join(' × ') + (unit ? ' ' + unit : '') : '';
+/** A template value as HTML for the item detail. */
+function tplValue(x, v) {
+  if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
+  if (x.type === 'date') return e(date(v));
+  if (x.type === 'dimensions') return e(dimsText(v, x.unit));
+  if (x.type === 'longtext') return '<span class="c-longtext">' + e(String(v)).replace(/\n/g, '<br>') + '</span>';
+  if (x.type === 'url' && /^https?:\/\//.test(v)) {
+    let host = v;
+    try {
+      host = new URL(v).host.replace(/^www\./, '');
+    } catch {}
+    return '<a href="' + e(v) + '" target="_blank" rel="noopener noreferrer nofollow">' + e(host) + icon('external', 14) + '</a>';
+  }
+  return e(String(v) + (x.unit ? ' ' + x.unit : ''));
+}
 const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
 const go = (name, q = {}) => {
   const h = href(name, q);
@@ -214,7 +239,7 @@ export async function itemView(q) {
     .map((x) => {
       const v = it.fields[x.key];
       if (v == null || v === '') return [x.label, ''];
-      return [x.label, e(x.type === 'bool' ? (v ? t('Ano', 'Yes') : t('Ne', 'No')) : x.type === 'date' ? date(v) : String(v) + (x.unit ? ' ' + x.unit : ''))];
+      return [x.label, tplValue(x, v)];
     });
   const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, t('Předměty', 'Items')];
   return (
@@ -294,6 +319,17 @@ export async function editView(q) {
     const name = 'f_' + x.key;
     if (x.type === 'bool') return '<input type="hidden" name="' + name + '" value="">' + toggle(name, x.label, !!v);
     if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
+    if (x.type === 'longtext')
+      return field(x.label, '<textarea class="input c-textarea" name="' + name + '" rows="4" maxlength="4000">' + e(v ?? '') + '</textarea>');
+    if (x.type === 'url') return field(x.label, input(name, 'url', 'value="' + e(v ?? '') + '" inputmode="url" autocomplete="off" placeholder="https://…"'));
+    if (x.type === 'dimensions')
+      // The empty f_<key> tells the server the field was in the form, so clearing all three sides clears it.
+      return (
+        '<fieldset class="field c-dims"><legend class="field-label">' + e(x.label + ' (' + t('D × Š × V', 'L × W × H') + (x.unit ? ', ' + x.unit : '') + ')') + '</legend>' +
+        '<input type="hidden" name="' + name + '" value=""><div class="c-dims-row">' +
+        DIMS.map(([k, l]) => input(name + '__' + k, 'number', 'value="' + e(v?.[k] ?? '') + '" step="any" min="0" inputmode="decimal" placeholder="' + e(t(...l)) + '" aria-label="' + e(t(...l)) + '"')).join('') +
+        '</div></fieldset>'
+      );
     const type = x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text';
     return field(x.label + (x.unit ? ' (' + x.unit + ')' : ''), input(name, type, 'value="' + e(v ?? '') + '"' + (type === 'number' ? ' step="any" inputmode="decimal"' : '')));
   };
@@ -725,7 +761,7 @@ export async function settingsView() {
   const [d, storage] = await Promise.all([api('v2/collection?sp=' + sp()), api('v2/collection/storage').catch(() => null)]);
   const s = d.space;
   const noun = s.noun?.cs || ['', '', ''];
-  const types = [['text', t('Text', 'Text')], ['number', t('Číslo', 'Number')], ['date', t('Datum', 'Date')], ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')]];
+  const types = FIELD_TYPES();
   return (
     pageHead({ title: t('Nastavení sbírky', 'Collection settings'), sub: e(s.name) }) +
     '<form class="panel form-grid" data-form="c-space"><input type="hidden" name="id" value="' + s.id + '">' +
@@ -744,7 +780,7 @@ export async function settingsView() {
     d.retired.map((x) => '<div class="row is-muted"><span class="row-main"><span class="row-title">' + e(x.label) + '</span><span class="row-sub">' + t('skryté, data zůstávají', 'hidden, data kept') + '</span></span><span class="row-end"><button type="button" class="btn btn-sm btn-ghost" data-c-action="field-restore" data-key="' + e(x.key) + '">' + t('Vrátit', 'Restore') + '</button></span></div>').join('') +
     '</div><form class="form-grid c-field-form" data-form="c-field">' +
     '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
-    '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
+    '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
