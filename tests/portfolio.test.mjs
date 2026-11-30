@@ -114,3 +114,32 @@ test('live refresh stores the day, adds a changed current price and is idempoten
   assert.equal(again.skipped, 'current');
   assert.equal(calls, 3);
 });
+
+test('a build with a failed group is fetched again and the missing group is saved (M06)', async () => {
+  writeFileSync(join(dir, 'market-ids.json.gz'), gzipSync(JSON.stringify({ 777: [['pf-2', 'Holo', 4242]], 888: [['pf-1', 'Reverse', 5151]] })));
+  let down = true;
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    if (url.endsWith('last-updated.txt')) return new Response('2026-03-02T20:00:00Z', { status: 200 });
+    if (url.includes('/888/') && down) return new Response('busy', { status: 503 });
+    const results = url.includes('/888/')
+      ? [{ productId: 5151, subTypeName: 'Reverse Holofoil', marketPrice: 7 }]
+      : [{ productId: 4242, subTypeName: 'Holofoil', marketPrice: 130 }];
+    return new Response(JSON.stringify({ success: true, results }), { status: 200 });
+  };
+  const first = await refreshLive({ fetchImpl, pause: 0 });
+  assert.equal(first.failed, 1);
+  const holoRows = () => one("SELECT count(*) n FROM prices WHERE printing_id='pf-2:H' AND source LIKE 'https://tcgcsv.com/%'").n;
+  const before = holoRows();
+  down = false;
+  urls.length = 0;
+  const second = await refreshLive({ fetchImpl, pause: 0 });
+  assert.notEqual(second.skipped, 'current');
+  assert.equal(second.failed, 0);
+  // Only the missing group was fetched again; the saved one got no second price row.
+  assert.ok(!urls.some((u) => u.includes('/777/')));
+  assert.equal(holoRows(), before);
+  assert.equal(cardHistory('pf-1').series['pf-1:R'].at(-1)[1], 7);
+  assert.equal((await refreshLive({ fetchImpl, pause: 0 })).skipped, 'current');
+});

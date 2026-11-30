@@ -186,6 +186,16 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
   if (!existsSync(mappingPath)) return { skipped: 'no-mapping' };
   const observed = new Date((await get('https://tcgcsv.com/last-updated.txt', fetchImpl)).trim()).toISOString();
   if (one("SELECT value FROM meta WHERE key='tcgcsv-live'")?.value === observed) return { skipped: 'current' };
+  // Groups of this build already saved by an earlier run that had failures (audit M06): the build
+  // counts as done only when every group came through, and a retry fetches just the rest.
+  let partial = { observed, done: [] };
+  try {
+    const p = JSON.parse(one("SELECT value FROM meta WHERE key='tcgcsv-live-partial'")?.value || 'null');
+    if (p?.observed === observed && Array.isArray(p.done)) partial = p;
+  } catch {
+    /* a new build */
+  }
+  const doneBefore = new Set(partial.done.map(String));
   const mapping = readData(mappingPath);
   const exactPath = join(dataDir(), 'market-ids-exact.json.gz');
   const exact = existsSync(exactPath) ? readData(exactPath) : {};
@@ -202,7 +212,9 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
     current = [],
     sealed = [];
   let failed = 0;
+  const doneNow = [];
   for (const group of groups) {
+    if (doneBefore.has(String(group))) continue;
     const source = 'https://tcgcsv.com/tcgplayer/3/' + group + '/prices';
     try {
       const data = JSON.parse(await get(source, fetchImpl));
@@ -227,12 +239,13 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
         if (amount > 0 && Number.isFinite(amount))
           sealed.push({ product_id: p.id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + id });
       }
+      doneNow.push(String(group));
     } catch {
       failed++;
     }
     if (pause) await delay(pause);
   }
-  if (!history.length) return { failed, saved: 0 };
+  if (!history.length && !doneNow.length) return { failed, saved: 0 };
   transaction(() => {
     recordHistory(history);
     for (const p of current) {
@@ -242,7 +255,13 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
       );
       if (last?.amount !== p.amount) priceRow(p);
     }
-    for (const p of sealed) priceRow(p);
+    for (const p of sealed) {
+      const last = one(
+        "SELECT amount,observed FROM prices WHERE product_id=? AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC,id DESC LIMIT 1",
+        p.product_id,
+      );
+      if (last?.observed !== p.observed) priceRow(p);
+    }
     // History is kept in price_history; drop superseded TCGCSV rows unless a watch uses them as its baseline.
     run(
       `DELETE FROM prices WHERE printing_id IS NOT NULL AND source LIKE 'https://tcgcsv.com/%' AND observed<?
@@ -250,10 +269,15 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
        AND id NOT IN (SELECT max(id) FROM prices WHERE printing_id IS NOT NULL AND source LIKE 'https://tcgcsv.com/%' GROUP BY printing_id,currency)`,
       new Date(Date.now() - 45 * 86400000).toISOString(),
     );
-    run(
-      "INSERT INTO meta VALUES('tcgcsv-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-      observed,
-    );
+    if (failed) {
+      run(
+        "INSERT INTO meta VALUES('tcgcsv-live-partial',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        JSON.stringify({ observed, done: [...doneBefore, ...doneNow] }),
+      );
+    } else {
+      run("DELETE FROM meta WHERE key='tcgcsv-live-partial'");
+      run("INSERT INTO meta VALUES('tcgcsv-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", observed);
+    }
   });
   return { observed, failed, saved: history.length, sealed: sealed.length };
 }
