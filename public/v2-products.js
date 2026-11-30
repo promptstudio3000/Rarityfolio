@@ -1,5 +1,5 @@
 // V2 · richer sealed-product pages (panel inside the V1 product detail) and P7 pull statistics.
-import { state, t, e, f, icon, api, anchor, href, pageHead, toast, money, photo, bar, cardTile, date } from './ui.js';
+import { state, t, e, f, icon, api, anchor, href, pageHead, toast, money, photo, bar, cardTile, date, decSep } from './ui.js';
 
 const ITEM = () => ({
   sleeves: t('obaly na karty', 'card sleeves'),
@@ -20,7 +20,7 @@ const ITEM = () => ({
   deck: t('hrací balíček', 'ready-to-play deck'),
   other: t('další', 'other'),
 });
-const pctText = (p) => (p == null ? '—' : p >= 0.1 ? Math.round(p * 100) + ' %' : (p * 100).toFixed(1).replace('.', state.lang === 'en' ? '.' : ',') + ' %');
+const pctText = (p) => (p == null ? '—' : p >= 0.1 ? Math.round(p * 100) + ' %' : (p * 100).toFixed(1).replace('.', decSep()) + ' %');
 const oneIn = (n) => (n ? t('1 z ', '1 in ') + f(n) : '—');
 
 /* ---------- Product detail panel ---------- */

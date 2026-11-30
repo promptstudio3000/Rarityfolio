@@ -1,4 +1,5 @@
 // Browser ES module for catalog tiles, owned-print tiles and card detail. Returns plain text and safe links.
+import { tr } from './ui.js';
 const strings = {
   cs: {
     market: 'Tržní cena',
@@ -48,7 +49,10 @@ function httpUrl(v) {
   }
 }
 function locals(lang) {
-  return lang === 'en' ? ['en-US', strings.en] : ['cs-CZ', strings.cs];
+  if (!lang || lang === 'cs') return ['cs-CZ', strings.cs];
+  if (lang === 'en') return ['en-US', strings.en];
+  // Other languages: the English texts through the language's dictionary (ui.js).
+  return [lang, Object.fromEntries(Object.entries(strings.en).map(([k, v]) => [k, tr(v)]))];
 }
 function display(row, lang, now) {
   const [locale, l] = locals(lang);
@@ -70,9 +74,9 @@ function display(row, lang, now) {
     condition: row.condition || '',
     conditionLabel:
       row.condition === 'Scanned Card'
-        ? lang === 'en'
-          ? 'Condition shown in photos'
-          : 'Stav na fotografiích'
+        ? lang === 'cs'
+          ? 'Stav na fotografiích'
+          : tr('Condition shown in photos')
         : row.condition || '',
     sku: row.sku || '',
     observed: row.observed,

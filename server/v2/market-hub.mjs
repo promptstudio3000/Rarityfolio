@@ -69,7 +69,7 @@ function marketHub(q, viewer = 0) {
            JOIN sets s ON s.id=c.set_id
            LEFT JOIN seller_offer_meta m ON m.source=o.source
            LEFT JOIN retail_shops rs ON rs.name=o.seller
-           WHERE o.available=1 AND julianday(o.observed)>=julianday('now','-72 hours')
+           WHERE o.available=1 AND julianday(o.observed)>=julianday('now','-72 hours') AND lang_hidden(o.printing_id)=0
              ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(o.seller) LIKE ? ESCAPE '\\')" : ''}
            ORDER BY o.observed DESC, o.amount ASC
            LIMIT 200`,
@@ -93,7 +93,7 @@ function marketHub(q, viewer = 0) {
            JOIN printings p ON p.id=l.printing_id
            JOIN illustrated_cards c ON c.id=p.card_id
            JOIN sets s ON s.id=c.set_id
-           WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL
+           WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL AND lang_hidden(l.printing_id)=0
              ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(u.handle) LIKE ? ESCAPE '\\')" : ''}
            LIMIT 120`,
           ...(hasTerm ? [like, term, term, like] : []),

@@ -444,6 +444,8 @@ export function removeSpace(u, b) {
   transaction(() => {
     run('DELETE FROM item_tags WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
     run('DELETE FROM item_photos WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
+    run('DELETE FROM item_capture_files WHERE capture_id IN (SELECT c.id FROM item_captures c JOIN items i ON i.id=c.item_id WHERE i.space_id=?)', s.id);
+    run('DELETE FROM item_captures WHERE item_id IN (SELECT id FROM items WHERE space_id=?)', s.id);
     run('DELETE FROM items WHERE space_id=?', s.id);
     run('DELETE FROM space_albums WHERE space_id=?', s.id);
     run('DELETE FROM space_fields WHERE space_id=?', s.id);
@@ -736,6 +738,8 @@ export function saveItem(u, b) {
   });
 }
 
+/** Set by server/collections-captures.mjs, which imports this module (no import cycle). */
+export const captureHook = { list: () => [] };
 export function itemView(u, iid) {
   const i = ownItem(u, iid);
   return {
@@ -745,6 +749,8 @@ export function itemView(u, iid) {
     tags: all('SELECT tag FROM item_tags WHERE item_id=? ORDER BY tag', i.id).map((r) => r.tag),
     album: i.album_id ? one('SELECT name FROM space_albums WHERE id=?', i.album_id)?.name : null,
     photos: all('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? ORDER BY position,id', i.id),
+    // Spacesnaiper records with their previews (server/collections-captures.mjs fills the hook).
+    captures: captureHook.list(i.id),
   };
 }
 
@@ -777,7 +783,7 @@ const SORTS = {
   value: 'i.est_amount IS NULL,i.est_amount*i.qty DESC,i.id DESC',
 };
 
-/** GET v2/items?sp=&q=&state=&album=&tag=&country=&ident=&sort=&page= */
+/** GET v2/items?sp=&q=&state=&album=&tag=&country=&ident=&decade=&face=&sort=&page= */
 export function listItems(u, q) {
   const s = ownSpace(u, q.sp);
   const where = ['i.user_id=?', 'i.space_id=?', 'i.removed IS NULL'],
@@ -790,6 +796,17 @@ export function listItems(u, q) {
   if (q.country) (where.push('i.country=?'), args.push(str(q.country, 60)));
   if (q.ident) (where.push('i.ident=?'), args.push(pick(q.ident, ['unknown', 'identified', 'verified'])));
   if (q.unpriced) where.push('i.est_amount IS NULL');
+  // ?decade=1990 is the ten years from it; ?face=200 Kč is a face value with its unit.
+  const decade = Number(q.decade);
+  if (q.decade != null && q.decade !== '') {
+    if (Number.isInteger(decade) && decade % 10 === 0) (where.push('i.year_from>=? AND i.year_from<?'), args.push(decade, decade + 10));
+    else where.push('0');
+  }
+  if (q.face) {
+    const [, value, unit] = /^(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(String(q.face).trim()) || [];
+    if (value == null) where.push('0');
+    else (where.push("i.face_value=? AND coalesce(i.face_unit,'')=?"), args.push(Number(value), str(unit, 20) || ''));
+  }
   if (q.q) {
     // Plain text: LIKE wildcards in the query are escaped (same rule as the card search).
     const like = '%' + String(q.q).slice(0, 80).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
@@ -837,6 +854,36 @@ export function spaceDetail(u, sp) {
     countries: all(
       `SELECT country,count(*) n FROM items WHERE space_id=? AND user_id=? AND removed IS NULL AND country IS NOT NULL
        GROUP BY country ORDER BY n DESC LIMIT 50`,
+      s.id,
+      u,
+    ),
+    // Values the template's select and yes/no fields really hold: a filter offers only those.
+    field_values: Object.fromEntries(
+      fieldsOf(s.id)
+        .filter((f) => ['select', 'bool'].includes(f.type))
+        .map((f) => [
+          f.key,
+          all(
+            `SELECT DISTINCT json_extract(fields,'$.' || ?) v FROM items WHERE space_id=? AND user_id=? AND removed IS NULL
+             AND json_extract(fields,'$.' || ?) IS NOT NULL AND json_extract(fields,'$.' || ?)<>'' LIMIT 60`,
+            f.key,
+            s.id,
+            u,
+            f.key,
+            f.key,
+          ).map((r) => r.v),
+        ]),
+    ),
+    // Face values and decades the collection really has: the list filters by them.
+    faces: all(
+      `SELECT face_value,face_unit,count(*) n FROM items WHERE space_id=? AND user_id=? AND removed IS NULL AND face_value IS NOT NULL
+       GROUP BY face_value,face_unit ORDER BY face_unit,face_value LIMIT 60`,
+      s.id,
+      u,
+    ),
+    decades: all(
+      `SELECT (year_from/10)*10 decade,count(*) n FROM items WHERE space_id=? AND user_id=? AND removed IS NULL AND year_from IS NOT NULL
+       GROUP BY decade ORDER BY decade`,
       s.id,
       u,
     ),

@@ -251,12 +251,13 @@ const OWN_ROUTES = {
 /** Views app.js adds to its route table: "+ New collection" always, the rest in an own collection. */
 export function spaceViews(q) {
   const lazy = (fn) => () => import('./collections-views.js').then((m) => m[fn](q));
-  const out = state.user ? { 'c-new': lazy('newView') } : {};
+  // c-capture: the answer from Spacesnaiper (rarityfolio://capture, ios SceneDelegate), whichever collection is open.
+  const out = state.user ? { 'c-new': lazy('newView'), 'c-capture': lazy('captureReturnView') } : {};
   if (isOwn()) for (const [route, fn] of Object.entries(OWN_ROUTES)) out[route] = lazy(fn);
   return out;
 }
 /** A c-… screen outside an own collection (an old link) has nothing to show. */
-export const misplaced = (name) => /^c-/.test(name) && name !== 'c-new' && !isOwn();
+export const misplaced = (name) => /^c-/.test(name) && name !== 'c-new' && name !== 'c-capture' && !isOwn();
 /** Navigation entry of the own screens that are not tabs. */
 export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-new': 'dashboard' })[name] || null;
 

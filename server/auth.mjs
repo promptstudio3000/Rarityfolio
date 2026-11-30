@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { one, run, transaction, str, fail, hash } from './db.mjs';
 import { cleanText } from './text-filter.mjs';
 import { TERMS_VERSION } from './account.mjs';
+import { knownLang } from './langs.mjs';
 const scrypt = promisify(derive);
 const expiry = () => Math.floor(Date.now() / 1000) + 30 * 86400;
 const cookie = (token, age) =>
@@ -57,7 +58,7 @@ export function guest(req, res, b = {}) {
   // New guest collections are cheap but persistent: cap how fast one client can create them.
   rate('guest:' + clientAddress(req), 120);
   return transaction(() => {
-    const id = Number(run('INSERT INTO users(lang) VALUES(?)', b?.lang === 'cs' ? 'cs' : 'en').lastInsertRowid);
+    const id = Number(run('INSERT INTO users(lang) VALUES(?)', knownLang(b?.lang) ? b.lang : 'en').lastInsertRowid);
     run("INSERT INTO albums(user_id,name) VALUES(?,'Binder 01')", id);
     issue(req, res, id);
     return profile(one('SELECT * FROM users WHERE id=?', id));

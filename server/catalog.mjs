@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
 import { opCard } from './op-catalogue.mjs';
-import { energyTypes, kindClause } from './card-kinds.mjs';
+import { energyTypes, gameClauses } from './card-kinds.mjs';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
   try {
@@ -173,10 +173,9 @@ export function cardList(user, q, only = null) {
   else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
   exact(q.rarity, 'c.rarity=?');
-  const kind = kindClause(q.kind);
-  if (kind) {
-    clauses.push(kind.sql);
-    args.push(...kind.args);
+  for (const own of gameClauses(q)) {
+    clauses.push(own.sql);
+    args.push(...own.args);
   }
   if (q.q) {
     const text = q.q.trim().slice(0, 120);
@@ -243,6 +242,18 @@ export function cardList(user, q, only = null) {
     case 'missingPrints':
       clauses.push('coalesce(o.owned_prints,0)<' + nprints);
       break;
+  }
+  // Missing opens on the sets the collector has started: a first card in a set is a decision to
+  // collect it, thousands of cards of untouched sets are not "missing". Nothing started = all sets.
+  const startedSets = 'SELECT ic.set_id FROM card_holdings hs JOIN illustrated_cards ic ON ic.id=hs.card_id WHERE hs.user_id=?';
+  const started =
+    q.started === '1' &&
+    (q.mode === 'missing' || q.mode === 'missingPrints') &&
+    !q.set &&
+    !!one('SELECT 1 x FROM (' + startedSets + ') z WHERE lang_hidden(z.set_id)=0 LIMIT 1', user);
+  if (started) {
+    clauses.push('c.set_id IN (' + startedSets + ')');
+    args.push(user);
   }
   const from =
     ' FROM illustrated_cards c JOIN sets s ON s.id=c.set_id LEFT JOIN owned o ON o.card_id=c.id ' +
@@ -392,7 +403,7 @@ export function cardList(user, q, only = null) {
     !only && q.q && !q.set && !jpShown() && page === 1 && (!q.mode || q.mode === 'owned')
       ? cardList(user, { ...q, page: 1, limit: Math.min(limit, 24) }, 'ja')
       : null;
-  return { rows, total, page, limit, ...(ja && ja.total ? { ja: { rows: ja.rows, total: ja.total } } : {}) };
+  return { rows, total, page, limit, ...(started ? { started: true } : {}), ...(ja && ja.total ? { ja: { rows: ja.rows, total: ja.total } } : {}) };
 }
 export function cardDetail(user, id) {
   const c = one(

@@ -29,6 +29,7 @@ import {
   verifySecret,
 } from './auth.mjs';
 import { dashboard, cardDetail, cardList, setList, options, exportInventory } from './catalog.mjs';
+import { today } from './today.mjs';
 import { listings, listing, propose, settle, products, watch, radar, advisor } from './market.mjs';
 import { importRows, resolveReview } from './importer.mjs';
 import { wishlist, decide, checkWishes } from './wishlist.mjs';
@@ -64,6 +65,7 @@ import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
 import { screenreview } from './screenreview.mjs';
+import { knownLang } from './langs.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -214,7 +216,7 @@ async function api(req, res, path, q) {
       pricesForCards(db, [...new Set((q.ids || '').split(',').filter(Boolean))].slice(0, 24)),
     );
   if (!post && path === 'dashboard')
-    return { ...dashboard(u), portfolio: portfolioSummary(u, displayCurrency(q.currency)) };
+    return { ...dashboard(u), portfolio: portfolioSummary(u, displayCurrency(q.currency)), today: today(u, { member: !!user?.password }) };
   if (!post && path === 'portfolio')
     return portfolioHistory(u, displayCurrency(q.currency), Number(q.days) || 3650);
   if (!post && path === 'card-history') {
@@ -350,7 +352,7 @@ async function api(req, res, path, q) {
     return;
   }
   if (post && path === 'profile') {
-    if (!['cs', 'en'].includes(b.lang)) fail('invalid_language');
+    if (!knownLang(b.lang)) fail('invalid_language');
     run(
       'UPDATE users SET lang=?,visible=? WHERE id=?',
       b.lang,

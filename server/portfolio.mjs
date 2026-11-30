@@ -2,9 +2,9 @@
 // converted Cardmarket EUR reference), daily snapshots of the real value and a history of the
 // current holdings priced day by day from price_history.
 import { readFileSync } from 'node:fs';
-import { all, one, run } from './db.mjs';
+import { all, one, run, activeGame, withLanguages, GAMES } from './db.mjs';
 import { convertFx, refreshFx } from './cnb-fx.mjs';
-import { pragueDay, lastHistoryDay } from './price-history.mjs';
+import { pragueDay, lastHistoryDay, steady } from './price-history.mjs';
 
 let fx = null;
 try {
@@ -69,26 +69,44 @@ export function valueNow(user) {
   return { usd: Math.round(usd * 100) / 100, priced, copies, observed: latest || null };
 }
 
+/**
+ * Today's value of the active game's cards. Pokémon keeps portfolio_snapshots (one row per user
+ * and day); every other game has its rows in portfolio_game_snapshots (migration 28), so looking
+ * at a Magic collection no longer overwrites the day's Pokémon value.
+ */
 export function snapshot(user, value = valueNow(user)) {
   if (!value.copies) return value;
-  run(
-    'INSERT INTO portfolio_snapshots VALUES(?,?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET usd=excluded.usd,priced=excluded.priced,copies=excluded.copies',
-    user,
-    pragueDay(),
-    value.usd,
-    value.priced,
-    value.copies,
-  );
+  const game = activeGame();
+  if (game === 'pokemon')
+    run(
+      'INSERT INTO portfolio_snapshots VALUES(?,?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET usd=excluded.usd,priced=excluded.priced,copies=excluded.copies',
+      user,
+      pragueDay(),
+      value.usd,
+      value.priced,
+      value.copies,
+    );
+  else
+    run(
+      `INSERT INTO portfolio_game_snapshots(user_id,game,day,usd,priced,copies) VALUES(?,?,?,?,?,?)
+       ON CONFLICT(user_id,game,day) DO UPDATE SET usd=excluded.usd,priced=excluded.priced,copies=excluded.copies`,
+      user,
+      game,
+      pragueDay(),
+      value.usd,
+      value.priced,
+      value.copies,
+    );
   return value;
 }
 
-/** Snapshot every account that owns something (members) — used by the daily job. */
+/** Snapshot every account that owns something (members), game by game — used by the daily job. */
 export function snapshotAll() {
   let n = 0;
   for (const { user_id } of all(
     'SELECT DISTINCT h.user_id FROM holdings h JOIN users u ON u.id=h.user_id WHERE u.password IS NOT NULL',
   )) {
-    snapshot(user_id);
+    for (const game of GAMES) withLanguages(false, () => snapshot(user_id), game);
     n++;
   }
   return n;
@@ -118,6 +136,8 @@ export function portfolioSummary(user, currency) {
     ...now,
     value: shown,
     change30: d30 && { ...d30, amount: d30.usd * shown.rate, currency: shown.currency },
+    // The last 30 days for the dashboard's small chart (the shape only, so no conversion).
+    spark: ready ? ready.slice(-30).map((p) => Math.round(p.usd * 100) / 100) : null,
   };
 }
 
@@ -127,8 +147,11 @@ export function portfolioSummary(user, currency) {
  * day, in batches that yield to other requests, and is then patched incrementally when the
  * collection changes (only the changed printings are re-read).
  */
+// One series per collector and game: the held printings differ, and a build started while looking
+// at one game must never answer a request made in another.
 const states = new Map(),
   building = new Map();
+const seriesKey = (user) => user + ':' + activeGame();
 const heldQty = (user) =>
   new Map(all('SELECT printing_id,sum(qty) qty FROM holdings WHERE user_id=? AND lang_hidden(printing_id)=0 GROUP BY printing_id', user).map((h) => [h.printing_id, h.qty]));
 const pointsFor = (ids) =>
@@ -140,8 +163,12 @@ const pointsFor = (ids) =>
     : [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-/** Adds qty × price(day) of one printing to every day of the state (price carried forward). */
-function apply(state, points, qty) {
+/**
+ * Adds qty × price(day) of one printing to every day of the state (price carried forward).
+ * Short-lived jumps of the source are left out first (steady, price-history.mjs).
+ */
+function apply(state, raw, qty) {
+  const points = steady(raw);
   let at = -1;
   for (let i = 0; i < state.days.length; i++) {
     while (at + 1 < points.length && points[at + 1].day <= state.days[i]) at++;
@@ -175,13 +202,13 @@ async function build(user) {
       }
     await tick();
   }
-  states.set(user, state);
-  if (states.size > 200) states.delete(states.keys().next().value);
+  states.set(seriesKey(user), state);
+  if (states.size > 400) states.delete(states.keys().next().value);
   return state;
 }
 /** Brings a ready state up to date with the collection; null when a (re)build is needed. */
 function patch(user) {
-  const state = states.get(user);
+  const state = states.get(seriesKey(user));
   if (!state || state.last !== lastHistoryDay()) return null;
   const now = heldQty(user);
   const changed = [];
@@ -210,13 +237,14 @@ function readySeries(user) {
 async function ensureSeries(user) {
   const ready = readySeries(user);
   if (ready) return ready;
-  if (!building.has(user))
+  const key = seriesKey(user);
+  if (!building.has(key))
     building.set(
-      user,
-      build(user).finally(() => building.delete(user)),
+      key,
+      build(user).finally(() => building.delete(key)),
     );
-  await building.get(user);
-  return readySeries(user) || toSeries(states.get(user));
+  await building.get(key);
+  return readySeries(user) || toSeries(states.get(key));
 }
 /** Rebuilds the series of every member after start-up, a history import or the daily refresh. */
 export async function warmSeries() {
@@ -229,11 +257,11 @@ export async function warmSeries() {
 async function historySeries(user, days) {
   const since = pragueDay(new Date(Date.now() - days * 86400000));
   const current = (await ensureSeries(user)).filter((p) => p.day >= since);
-  const actual = all(
-    'SELECT day,usd,priced,copies FROM portfolio_snapshots WHERE user_id=? AND day>=? ORDER BY day',
-    user,
-    since,
-  );
+  const game = activeGame();
+  const actual =
+    game === 'pokemon'
+      ? all('SELECT day,usd,priced,copies FROM portfolio_snapshots WHERE user_id=? AND day>=? ORDER BY day', user, since)
+      : all('SELECT day,usd,priced,copies FROM portfolio_game_snapshots WHERE user_id=? AND game=? AND day>=? ORDER BY day', user, game, since);
   return { current, actual };
 }
 

@@ -298,7 +298,7 @@ function origin(req) {
 export function previewOf(handle) {
   const m = member(handle);
   if (!m) return null;
-  const cs = m.lang !== 'en';
+  const cs = m.lang === 'cs';
   const n = (x) => new Intl.NumberFormat(cs ? 'cs' : 'en').format(x);
   const title = '@' + m.handle + ' · Rarityfolio';
   if (!m.visible) return { title, description: cs ? 'Sběratel Pokémon TCG na Rarityfoliu.' : 'Pokémon TCG collector on Rarityfolio.', image: null };

@@ -20,7 +20,7 @@ export function listings(user) {
   );
   const rows = all(
     `SELECT l.*,u.handle,c.name,c.image,c.id card_id,c.number,s.code,p.variant FROM listings l JOIN users u ON u.id=l.user_id
- JOIN printings p ON p.id=l.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE u.visible=1 OR u.id=? ORDER BY u.handle,c.name`,
+ JOIN printings p ON p.id=l.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE (u.visible=1 OR u.id=?) AND lang_hidden(l.printing_id)=0 ORDER BY u.handle,c.name`,
     user,
   );
   const trades = all(
