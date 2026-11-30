@@ -54,6 +54,7 @@ import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.j
 import { offlineCatalogue } from './offline.js';
 import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
 import { mountCharts, setRange, updateChart } from './chart.js';
+import { fabSvg, fabVars } from './fab-skins.js';
 import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
 import { cardmarketActions } from './cardmarket-pick.js';
 // Screens that are not part of the first paint load the first time they open. The scanner
@@ -291,7 +292,7 @@ const themeName = () =>
 let shellKey = '';
 function ensureShell() {
   const u = state.user;
-  const key = [state.lang, u.id, u.member, u.admin, !!u.externalProfile, u.handle, jpOn(), activeSpace().key].join('|');
+  const key = [state.lang, u.id, u.member, u.admin, !!u.externalProfile, u.handle, jpOn(), activeSpace().key, activeSpace().palette].join('|');
   if (key === shellKey && $('.app')) return;
   shellKey = key;
   document.body.classList.remove('auth-page');
@@ -367,14 +368,16 @@ function ensureShell() {
     action('language', icon('globe', 18) + e(state.lang.toUpperCase()), 'icon-btn lang', 'aria-haspopup="dialog" aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
     iconAction('theme', themeIcon(), themeName(), 'theme') +
     anchor('profile', {}, avatar(u), 'icon-btn account-btn', 'aria-label="' + e(t('Profil a nastavení', 'Profile & settings')) + '"') +
-    '</div></header><main id="main" tabindex="-1" aria-busy="true"></main></div><nav class="tabbar" aria-label="' +
+    '</div></header><main id="main" tabindex="-1" aria-busy="true"></main></div><nav class="tabbar" style="' +
+    e(fabVars(activeSpace())) +
+    '" aria-label="' +
     t('Rychlá navigace', 'Quick navigation') +
     '">' +
     tab('dashboard', 'home', t('Přehled', 'Home')) +
     tab('collection', 'binder', t('Sbírka', 'Collection')) +
     (isOwn()
-      ? anchor('c-edit', {}, '<span class="fab">' + icon('plus', 26) + '</span><span>' + t('Přidat', 'Add') + '</span>', 'tab-fab', 'data-tab="scanner"')
-      : anchor('scanner', {}, '<span class="fab">' + icon('scan', 26) + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
+      ? anchor('c-edit', {}, '<span class="fab">' + fabSvg(activeSpace(), 'add') + '</span><span>' + t('Přidat', 'Add') + '</span>', 'tab-fab', 'data-tab="scanner"')
+      : anchor('scanner', {}, '<span class="fab">' + fabSvg(activeSpace(), 'scan') + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
     // Always five places: the fourth is Market where the collection has one, else its wanted list
     // (F1b), so the bar never changes shape.
     (can('market')
