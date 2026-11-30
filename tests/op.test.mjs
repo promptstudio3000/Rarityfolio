@@ -238,6 +238,9 @@ test('the One Piece reader: printed code with OCR noise, name confirms, print le
   assert.deepEqual(readOpCodes('OPO1001'), ['OP01-001'], 'no dash');
   assert.deepEqual(readOpCodes('Monkey.D.Luffy P-001'), ['P-001']);
   assert.deepEqual(readOpCodes('Power 5000 Counter +1000 OP99-001'), []);
+  assert.deepEqual(readOpCodes('Sanji Kingdom/StrawHatCrew opo611909'), ['OP06-119'], 'as OCR reads it: no dash, marks glued after');
+  assert.deepEqual(readOpCodes('Power P001 Counter'), [], 'P and digits without a dash is noise');
+  assert.equal(identifyOp('Monkey.D.Luffy Supernovas/StrawHatCrew Leader opo6119 Counter Trigger').certain, null, 'a code read in a photo needs the name to agree');
   const r = identifyOp('Roronoa Zoro\nLeader\nOP01-001');
   assert.equal(r.certain.id, 'op-op01-001');
   assert.deepEqual(r.certain.printings.map((p) => p.variant), ['Romance Dawn', 'Romance Dawn V.2', 'Romance Dawn V.3'], 'regular and parallels (V.3 came with the refresh): the collector picks');

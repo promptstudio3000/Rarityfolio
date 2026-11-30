@@ -55,6 +55,12 @@ test('reads the set code with its language and the collector number, despite OCR
   assert.deepEqual(readMtgNumbers('0224 R'), [{ key: '224', total: null }]);
   assert.deepEqual(readMtgNumbers('l17/332 U'), [{ key: '117', total: 332 }]);
   assert.deepEqual(readMtgNumbers('TM & © 2024 Wizards'), [], 'the copyright year is no number');
+  // As OCR reads a real card's bottom line: code, language and artist in one word, the rarity on the number.
+  assert.deepEqual(readMtgCodes('232/269C 2014WizardsoftheCoast BLBENSAMBURLEY q', known), [{ code: 'BLB', lang: 'en' }]);
+  assert.deepEqual(readMtgCodes('1KOENYEONGHAOHAN', new Set(['IKO'])), [{ code: 'IKO', lang: 'en' }], 'a one read as I');
+  assert.deepEqual(readMtgNumbers('R0315 BLBEN'), [{ key: '315', total: null }]);
+  assert.deepEqual(readMtgNumbers('Ss 3/3 0224 R'), [{ key: '224', total: null }], 'power/toughness is no number');
+  assert.deepEqual(readMtgNumbers('007/008R'), [{ key: '7', total: 8 }], 'a small set keeps its leading zeros');
 });
 
 test('set code, number and name make the card certain; the code keeps reprints apart', () => {
@@ -69,6 +75,16 @@ test('set code, number and name make the card certain; the code keeps reprints a
   assert.equal(bare.certain, null);
   assert.equal(bare.candidates[0].id, 'mtg-2x2-117');
   assert.equal(bare.candidates[0].evidence.number, true);
+});
+
+test('2003–2014 cards print no set code: the name and the number settle the printing', () => {
+  // "117/332" with no code: only the 2X2 Lightning Bolt has number 117.
+  assert.equal(identifyMtg('Lightning Bolt\nIllus. Christopher Moeller 117/332 U').certain?.id, 'mtg-2x2-117');
+  assert.equal(identifyMtg('Lightning Bolt\n999/999').certain, null, 'a number no printing has decides nothing');
+});
+
+test('OCR noise never makes a short name, a token or a front card certain', () => {
+  assert.equal(identifyMtg('ee Ape ss').certain, null);
 });
 
 test('a card in another language gets that language printing', () => {

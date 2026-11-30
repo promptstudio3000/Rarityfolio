@@ -49,24 +49,49 @@ function catalogue() {
 
 /**
  * Codes in OCR text that exist in the catalogue: "OP01-001", "0P01-0O1", "OPO1 001", "op01–001", "P-001".
- * The dash may come out as –, —, _, ~, a dot, a space or nothing.
+ * The dash may come out as –, —, _, ~, a dot, a space or nothing, and OCR glues the rarity and other
+ * marks after the code ("opo211469" = OP02-114 + "69"), so every word is searched for a known prefix
+ * followed by three digits. A one-letter prefix ("P-001") needs its dash: "P" + digits is common noise.
  */
 export function readOpCodes(text, known = catalogue().byCode, prefixes = catalogue().prefixes) {
   const out = [];
-  const re = /(?<![A-Za-z0-9])([A-Za-z0-9]{1,5})\s*[-–—_~.]?\s*([0-9OoIlL|SBZ]{3})(?![0-9A-Za-z])/g;
-  for (const m of String(text ?? '').matchAll(re)) {
-    const raw = m[1].toUpperCase();
-    const number = digits(m[2]);
-    if (!/^\d{3}$/.test(number)) continue;
-    // The prefix is 1–3 letters and 0–2 digits ("P", "OP01", "PRB01"); try each split.
-    for (let k = 1; k <= Math.min(3, raw.length); k++) {
-      const prefix = letters(raw.slice(0, k)) + digits(raw.slice(k));
-      if (!prefixes.has(prefix)) continue;
-      const code = prefix + '-' + number;
-      if (known.has(code) && !out.includes(code)) out.push(code);
+  const add = (code) => known.has(code) && !out.includes(code) && out.push(code);
+  const raw = String(text ?? '');
+  // "OP01 001", "0P01 – 0O1": the prefix and the number as two words.
+  for (const m of raw.matchAll(/(?<![A-Za-z0-9])([A-Za-z0-9]{1,5})\s*[-–—_~.]?\s+([0-9OoIlL|SBZ]{3})(?![0-9A-Za-z])/g)) {
+    const prefix = matchPrefix(m[1].toUpperCase(), 0, prefixes, true);
+    if (prefix && prefix.end === m[1].length) add(prefix.code + '-' + digits(m[2]));
+  }
+  for (const word of raw.toUpperCase().split(/\s+/)) {
+    for (let i = 0; i < word.length; i++) {
+      const prefix = matchPrefix(word, i, prefixes, false);
+      if (!prefix) continue;
+      if (prefix.code.length === 1 && i && /[A-Z]/.test(word[i - 1])) continue; // "P" inside a word
+      let j = prefix.end;
+      const dash = /[-–—_~.]/.test(word[j] || '');
+      if (dash) j++;
+      if (prefix.code.length === 1 && !dash) continue;
+      const number = digits(word.slice(j, j + 3));
+      if (/^\d{3}$/.test(number)) add(prefix.code + '-' + number);
     }
   }
   return out;
+}
+
+/** The catalogue prefix ("OP01", "ST10", "EB01", "PRB01", "P") that the word spells at position i,
+ * with OCR confusions: letters read as digits and back. */
+function matchPrefix(word, i, prefixes, whole) {
+  let best = null;
+  for (const p of prefixes) {
+    if (i + p.length > word.length || (best && best.code.length >= p.length)) continue;
+    let ok = true;
+    for (let k = 0; k < p.length && ok; k++) {
+      const t = word[i + k];
+      ok = t === p[k] || letters(t) === p[k] || digits(t) === p[k];
+    }
+    if (ok && (!whole || i + p.length === word.length)) best = { code: p, end: i + p.length };
+  }
+  return best;
 }
 
 const CERTAIN_NAME = 0.6;
@@ -100,8 +125,11 @@ export function identifyOp(text, hints = {}, filter = {}) {
     return { c, code, name, score: (code ? 70 : 0) + name * 30 };
   });
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
-  // Certain: one code read that fits the name; a code read alone, when it is the only one, too.
-  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || codes.length === 1));
+  // Certain: one code read that fits the name; a typed code alone, when it is the only one, too.
+  // A code alone is enough only when it was typed (a short query): in a photo's text OCR can misread
+  // one digit of the set ("OPOS" for OP09) and the name must agree.
+  const typed = raw.length <= 40;
+  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || (typed && codes.length === 1)));
   const sure = located.length === 1 ? located[0] : null;
   const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
   const top = scored.slice(0, 8);
