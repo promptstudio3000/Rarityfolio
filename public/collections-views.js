@@ -16,7 +16,7 @@ import { chartBlock } from './chart.js';
 import { normalizeBarcode, formatBarcode } from './barcode.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
-const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle', 'watch', 'film', 'camera'];
 const ORIGINS = [
   ['shop', ['Obchod', 'Shop']],
   ['auction', ['Aukce', 'Auction']],
