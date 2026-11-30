@@ -1,12 +1,14 @@
 // The filter bar of card lists (search · order · set · quick filters · all filters), the set picker and the filter sheet.
 import { t, e, f, icon, select, field, anchor, href, route, state, modal, action, cardsWord, api, setSymbol } from './ui.js';
 import { pickSheet } from './picker.js';
+import { gameFilters, FILTER_KEYS } from './game-filters.js';
 
-const filters = ['series', 'set', 'variant', 'rarity', 'album'];
+const filters = ['series', 'set', ...FILTER_KEYS, 'album'];
 function filterName(k, value) {
   if (k === 'set') return state.opts.sets.find((s) => s.id === value)?.name || value;
   if (k === 'album') return state.opts.albums.find((a) => String(a.id) === value)?.name || value;
-  return value;
+  // The game's own word for the value ("mythic" → Mýtická, "grass" → Tráva).
+  return gameFilters().find((x) => x.key === k)?.rows.find(([v]) => v === value)?.[1] || value;
 }
 /** Default order: newest release first; owned cards group by series, then set (server/catalog.mjs). */
 function sortChoices(mode) {
@@ -37,23 +39,22 @@ function sortChoices(mode) {
 const lockedSet = (name, q) => !!q.set && name !== 'collection' && name !== 'missing';
 const implicit = (name, k, q) => k === 'set' && lockedSet(name, q);
 /** Filters inside the filter sheet (series and set have their own picker). */
-const sheetKeys = (name, q) => ['variant', 'rarity', 'album', ...(name === 'collection' && q.mode === 'missing' ? ['mode'] : [])];
+const sheetKeys = (name, q) => [...FILTER_KEYS, 'album', ...(name === 'collection' && q.mode === 'missing' ? ['mode'] : [])];
 
 /** Binders the binder filter offers: those holding a card of the active game. */
 const albumsHere = () => {
   const used = state.opts.albums_used;
   return used ? state.opts.albums.filter((a) => used.includes(a.id)) : state.opts.albums;
 };
-/** Quick filters of the bar: [key, caption, choices, "all" caption]. Each opens its own picker. */
-function quickFilters(name, mode) {
-  const list = [
-    ['rarity', t('Rarita', 'Rarity'), state.opts.rarities.map((v) => [v, v]), t('Všechny rarity', 'All rarities')],
-    ['variant', t('Varianta', 'Variant'), state.opts.variants.map((v) => [v, v]), t('Všechny varianty', 'All variants')],
-  ];
-  if (name === 'collection' && mode === 'owned' && albumsHere().length > 1)
-    list.push(['album', t('Album', 'Binder'), albumsHere().map((a) => [String(a.id), a.name]), t('Všechna alba', 'All binders')]);
-  return list.filter(([, , rows]) => rows.length > 1);
-}
+/** The binder filter, where the list is the collection and there is more than one binder to choose from. */
+const albumFilter = (name, mode) =>
+  name === 'collection' && mode === 'owned' && albumsHere().length > 1
+    ? [{ key: 'album', caption: t('Album', 'Binder'), all: t('Všechna alba', 'All binders'), rows: albumsHere().map((a) => [String(a.id), a.name]), quick: true }]
+    : [];
+/** Filters of this list: the game's own (game-filters.js), then the binder. A single choice is no filter. */
+const listFilters = (name, mode) => [...gameFilters(), ...albumFilter(name, mode)].filter((x) => x.rows.length > 1);
+/** Quick filters of the bar. Each opens its own picker. */
+const quickFilters = (name, mode) => listFilters(name, mode).filter((x) => x.quick);
 const without = (q, ...keys) => Object.fromEntries(Object.entries(q).filter(([k]) => !keys.includes(k) && k !== 'page'));
 /** A chip of the bar. With a value it shows the value and carries its own "remove". */
 function chip(act, attrs, text, name, cleared, value) {
@@ -96,7 +97,7 @@ export function catalogueControls(name, q, mode, total) {
           setName,
         )) +
     quickFilters(name, mode)
-      .map(([key, caption]) => {
+      .map(({ key, caption }) => {
         const value = q[key] ? filterName(key, q[key]) : '';
         return chip(
           'pick-filter',
@@ -164,13 +165,14 @@ export function pickSort(btn) {
 export function pickFilter(btn) {
   const { name, q } = route(),
     mode = q.mode || (name === 'collection' ? 'owned' : '');
-  const row = quickFilters(name, mode).find(([key]) => key === btn.dataset.key);
+  const row = quickFilters(name, mode).find((x) => x.key === btn.dataset.key);
   if (!row) return;
-  const [key, caption, rows, all] = row;
+  const { key, caption, rows, all } = row;
   pickSheet({
     title: caption,
-    options: [{ value: '', label: all }, ...rows.map(([value, label]) => ({ value, label }))],
+    options: [{ value: '', label: all }, ...rows.map(([value, label, group, lead]) => ({ value, label, group, lead }))],
     value: q[key] || '',
+    search: rows.length > 16,
     anchor: btn.closest('.filter-chip') || btn,
     pick: (o) => (location.hash = href(name, { ...q, [key]: o.value, page: undefined })),
   });
@@ -180,15 +182,15 @@ export function pickFilter(btn) {
 const CHIPS_MAX = 14;
 /** Short lists are chips to tap; long ones open the picker. */
 function choices(caption, key, rows, all, value) {
-  if (rows.length > CHIPS_MAX) return field(caption, select(key, rows, value, all, caption));
-  const one = (v, text) =>
-    '<label class="choice"><input type="radio" name="' + key + '" value="' + e(v) + '"' + (String(value || '') === String(v) ? ' checked' : '') + '><span>' + e(text) + '</span></label>';
+  if (rows.length > CHIPS_MAX) return field(caption, select(key, rows.map(([v, text]) => [v, text]), value, all, caption));
+  const one = (v, text, _group, lead = '') =>
+    '<label class="choice"><input type="radio" name="' + key + '" value="' + e(v) + '"' + (String(value || '') === String(v) ? ' checked' : '') + '><span>' + lead + e(text) + '</span></label>';
   return (
     '<fieldset class="field"><legend class="field-label">' +
     e(caption) +
     '</legend><div class="choice-group">' +
     one('', all) +
-    rows.map(([v, text]) => one(v, text)).join('') +
+    rows.map((row) => one(...row)).join('') +
     '</div></fieldset>'
   );
 }
@@ -205,13 +207,13 @@ export function openCatalogueFilters() {
           '</legend><div class="choice-group">' +
           choice('', t('Vlastním', 'Owned')) +
           choice('missing', t('Chybí ve sbírce', 'Missing from collection')) +
-          '</div></fieldset>' +
-          (mode === 'owned' && albumsHere().length > 1
-            ? choices(t('Album', 'Binder'), 'album', albumsHere().map((a) => [a.id, a.name]), t('Všechna alba', 'All binders'), q.album)
-            : '')
+          '</div></fieldset>'
         : '') +
-      choices(t('Rarita', 'Rarity'), 'rarity', state.opts.rarities.map((v) => [v, v]), t('Všechny', 'All'), q.rarity) +
-      choices(t('Varianta tisku', 'Printing variant'), 'variant', state.opts.variants.map((v) => [v, v]), t('Všechny', 'All'), q.variant) +
+      // The binder first (it is the collector's own sorting), then what the game filters by.
+      [...albumFilter(name, mode), ...gameFilters()]
+        .filter((x) => x.rows.length > 1)
+        .map((x) => choices(x.caption, x.key, x.rows, x.all, q[x.key]))
+        .join('') +
       '<div class="sheet-foot">' +
       action('filter-reset', t('Vymazat', 'Reset'), 'btn btn-secondary btn-lg') +
       '<button class="btn btn-primary btn-lg" data-filter-count>' +

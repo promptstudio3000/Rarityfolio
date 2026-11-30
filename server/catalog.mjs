@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
 import { opCard } from './op-catalogue.mjs';
-import { gunzipSync } from 'node:zlib';
+import { energyTypes, kindClause } from './card-kinds.mjs';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
   try {
@@ -16,16 +16,9 @@ const symbols = (() => {
   }
 })();
 const withSymbol = (s) => ({ ...s, symbol: symbols[s.id]?.asset || '' });
-// Pokémon energy type per card (data/card-types.json.gz); colours the scanner celebration.
-let energyTypes = null;
+// Pokémon energy type per card (server/card-kinds.mjs); colours the scanner celebration.
 function energyType(id) {
-  if (!energyTypes)
-    try {
-      energyTypes = JSON.parse(gunzipSync(readFileSync(new URL('../data/card-types.json.gz', import.meta.url)))).types || {};
-    } catch {
-      energyTypes = {};
-    }
-  const type = energyTypes[id];
+  const type = energyTypes()[id];
   return (Array.isArray(type) ? type[0] : type) || '';
 }
 const metric = `
@@ -180,6 +173,11 @@ export function cardList(user, q, only = null) {
   else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
   exact(q.rarity, 'c.rarity=?');
+  const kind = kindClause(q.kind);
+  if (kind) {
+    clauses.push(kind.sql);
+    args.push(...kind.args);
+  }
   if (q.q) {
     const text = q.q.trim().slice(0, 120);
     const term = '%' + escapeLike(text) + '%';
