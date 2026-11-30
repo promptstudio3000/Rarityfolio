@@ -1017,6 +1017,8 @@ document.addEventListener('click', (ev) => {
 const SET_GROUPS = [
   ['EU', ['Pamětní 2 €', '€2 commemoratives']],
   ['US', ['USA (U.S. Mint)', 'United States (U.S. Mint)']],
+  ['GB', ['Velká Británie (Royal Mint)', 'United Kingdom (Royal Mint)']],
+  ['CA', ['Kanada (Royal Canadian Mint)', 'Canada (Royal Canadian Mint)']],
   ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
   ['CS', ['Československo (1953–1993)', 'Czechoslovakia (1953–1993)']],
 ];
@@ -1034,7 +1036,7 @@ export async function missingView(q) {
   return (
     pageHead({
       title: t('Chybí mi', 'Missing'),
-      sub: e(t('Řady a pamětní mince: 2 € (ECB), USA (U.S. Mint), Česko a Československo (ČNB). Odškrtni, co máš, nebo přidej do Hledám.', 'Coin series and commemoratives: €2 (ECB), United States (U.S. Mint), Czechia and Czechoslovakia (ČNB). Tick what you have or add to Wanted.')),
+      sub: e(t('Řady a pamětní mince od mincoven a centrálních bank. Odškrtni, co máš, nebo přidej do Hledám.', 'Coin series and commemoratives from mints and central banks. Tick what you have or add to Wanted.')),
     }) +
     SET_GROUPS.map(([cc, name]) => {
       const sets = r.sets.filter((x) => x.country === cc);
