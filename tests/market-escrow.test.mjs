@@ -108,10 +108,34 @@ test('GET market-hub aggregates marketplace counts, direct links, e-shop stock a
   assert.ok(allHub.lots[0].preview[0].image);
 
   const cm = allHub.platforms.find((p) => p.id === 'cardmarket');
-  const bazaars = allHub.platforms.find((p) => p.id === 'bazaars-eu');
+  const bazaars = allHub.platforms.find((p) => p.id === 'bazaars');
   assert.equal(cm.count, CARDS.length);
   assert.ok(cm.url.includes('cardmarket.com'));
-  assert.equal(bazaars.links.length, 3);
+  // No country (no place, no language): every marketplace, no local bazaars.
+  assert.equal(bazaars, undefined);
+  assert.ok(allHub.platforms.find((p) => p.id === 'tcgplayer'));
+
+  // Czech interface: only the Czech bazaars that carry cards, eBay.de, Cardmarket, no TCGplayer.
+  const cz = call('GET market-hub', ash, {}, { lang: 'cs' });
+  assert.equal(cz.market.country, 'CZ');
+  assert.deepEqual(cz.platforms.find((p) => p.id === 'bazaars').links.map((l) => l.name), ['Vinted', 'Bazoš', 'Aukro']);
+  assert.ok(cz.platforms.find((p) => p.id === 'ebay').url.startsWith('https://www.ebay.de/'));
+  assert.ok(!cz.platforms.find((p) => p.id === 'tcgplayer'));
+  // Picked Germany: German classifieds searched in German, Cardmarket in German.
+  const de = call('GET market-hub', ash, {}, { lang: 'cs', country: 'DE' });
+  const deLinks = de.platforms.find((p) => p.id === 'bazaars').links;
+  assert.deepEqual(deLinks.map((l) => l.name), ['Kleinanzeigen', 'Vinted']);
+  assert.match(deLinks[0].url, /kleinanzeigen\.de\/s-pokemon-karte\//);
+  assert.match(de.platforms.find((p) => p.id === 'cardmarket').url, /cardmarket\.com\/en\//);
+  assert.ok(!JSON.stringify(de.platforms).includes('bazos.cz'));
+  // United States: TCGplayer, eBay.com and Mercari; no Cardmarket and no European bazaars.
+  const us = call('GET market-hub', ash, {}, { country: 'US', q: 'Charizard' });
+  assert.deepEqual(us.platforms.map((p) => p.id), ['tcgplayer', 'ebay', 'bazaars']);
+  assert.match(us.platforms[2].links[0].url, /mercari\.com\/search\/\?keyword=Charizard%20pokemon/);
+  // Whole world: no bazaars even with a Czech interface.
+  const all = call('GET market-hub', ash, {}, { lang: 'cs', country: 'ALL' });
+  assert.ok(!all.platforms.find((p) => p.id === 'bazaars'));
+  assert.ok(all.platforms.find((p) => p.id === 'cardmarket') && all.platforms.find((p) => p.id === 'tcgplayer'));
 
   const filtered = call('GET market-hub', ash, {}, { q: 'Charizard' });
   assert.equal(filtered.matchedCards.length, 1);

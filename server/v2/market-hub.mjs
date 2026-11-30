@@ -10,6 +10,10 @@ import { ebayEnabled } from '../ebay.mjs';
 import { convert } from './value.mjs';
 import { decorateOutboundUrl, getIngestToken } from '../affiliate.mjs';
 import { hiddenFor } from './safety.mjs';
+import { placeOf } from './market-geo.mjs';
+import { COUNTRIES } from '../../public/v2-geo.js';
+import { bazaarLinks, ebaySite, cardmarketLang, countryFromLang, BAZAARS } from '../bazaars.mjs';
+import { searchEbayListings } from '../ebay.mjs';
 
 const VALID_CONDS = new Set(['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO']);
 const VALID_CONTS = new Set(['EU', 'NA', 'ASIA', 'OC']);
@@ -244,75 +248,94 @@ function marketHub(q, viewer = 0) {
     : [];
 
   // The marketplaces search the game of the collection on screen (Magic, Yu-Gi-Oh! and One Piece went to Pokémon).
-  const g = MARKET_GAMES[activeGame()] || MARKET_GAMES.pokemon;
+  const game = MARKET_GAMES[activeGame()] ? activeGame() : 'pokemon';
+  const g = MARKET_GAMES[game];
   const qEnc = encodeURIComponent(hasTerm ? term : g.word);
-  const ebayQ = hasTerm ? qEnc + '+' + encodeURIComponent(g.word) : qEnc;
+  // Where the user buys: the country picked on the page, the profile's place, or a guess from the
+  // language. Without one (English, no place) every marketplace is shown and no local bazaars.
+  const lang = String(q.lang || '').toLowerCase();
+  const picked = String(q.country || '').toUpperCase();
+  const country = COUNTRIES[picked] ? picked : picked === 'ALL' ? '' : placeOf(viewer)?.country || countryFromLang(lang);
+  const region = country ? COUNTRIES[country]?.continent || '' : '';
+  const eb = ebaySite(country, region);
+  const ebayQ = encodeURIComponent(hasTerm ? term + ' ' + g.word : g.word);
+  const ebayUrl = (sold) =>
+    `https://${eb.host}/sch/i.html?_nkw=${ebayQ}${eb.category ? '&_sacat=183454' : ''}` +
+    (sold ? '&LH_Sold=1&LH_Complete=1&_sop=13' : '&_sop=15');
+  const cardmarket = {
+    id: 'cardmarket',
+    name: 'Cardmarket',
+    region: 'EU',
+    kind: 'marketplace',
+    count: cmCount,
+    countLabelCs: hasTerm ? 'karet v katalogu s EUR cenou' : 'tisků s denní EUR cenou',
+    countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
+    url: decorateOutboundUrl(
+      hasTerm
+        ? `https://www.cardmarket.com/${cardmarketLang(lang)}/${g.cardmarket}/Products/Search?searchString=${qEnc}`
+        : `https://www.cardmarket.com/${cardmarketLang(lang)}/${g.cardmarket}/Products/Singles`,
+      { platform: 'cardmarket' },
+    ),
+    badgeCs: 'Denní ceny EU',
+    badgeEn: 'Daily EU guide',
+  };
+  const tcgplayer = {
+    id: 'tcgplayer',
+    name: 'TCGplayer',
+    region: 'NA',
+    kind: 'marketplace',
+    count: tcgCount,
+    countLabelCs: hasTerm ? 'karet s USD tržní cenou' : 'tisků s denní USD cenou',
+    countLabelEn: hasTerm ? 'matching cards with USD market' : 'printings with daily USD market',
+    url: decorateOutboundUrl(
+      `https://www.tcgplayer.com/search/${g.tcgplayer}/product?productLineName=${g.tcgplayer}&q=${qEnc}&view=grid`,
+      { platform: 'tcgplayer' },
+    ),
+    badgeCs: 'Denní trh US',
+    badgeEn: 'Daily US market',
+  };
+  const ebay = {
+    id: 'ebay',
+    name: eb.name,
+    region: country || 'GLOBAL',
+    kind: 'auction',
+    count: null,
+    countLabelCs: ebayEnabled() ? 'Aukce i Kup teď, nabídky načteme přes oficiální API' : 'Aukce i Kup teď',
+    countLabelEn: ebayEnabled() ? 'Auctions and Buy It Now, listings via the official API' : 'Auctions and Buy It Now',
+    url: decorateOutboundUrl(ebayUrl(false), { platform: 'ebay' }),
+    soldUrl: decorateOutboundUrl(ebayUrl(true), { platform: 'ebay' }),
+    live: ebayEnabled() && hasTerm ? { marketplace: eb.marketplace, site: eb.host.replace(/^www\./, '') } : null,
+    badgeCs: 'Aukce',
+    badgeEn: 'Auctions',
+  };
+  const links = bazaarLinks(country, game, hasTerm ? term : '');
+  const bazaars = links.length
+    ? {
+        id: 'bazaars',
+        name: links.map((l) => l.name).join(' · '),
+        region: country,
+        kind: 'bazaar',
+        count: null,
+        countLabelCs: 'Inzeráty sběratelů ve tvé zemi, hledání v jazyce webu',
+        countLabelEn: "Collectors' classifieds in your country, searched in the site's language",
+        links,
+        badgeCs: 'Bazary',
+        badgeEn: 'Classifieds',
+      }
+    : null;
+  // Cardmarket sells within Europe and TCGplayer within North America: elsewhere they would only
+  // send the user to a shop that does not ship to them.
   const platforms = [
-    {
-      id: 'cardmarket',
-      name: 'Cardmarket',
-      region: 'EU',
-      kind: 'marketplace',
-      count: cmCount,
-      countLabelCs: hasTerm ? 'karet v katalogu s EUR cenou' : 'tisků s denní EUR cenou',
-      countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
-      url: decorateOutboundUrl(
-        hasTerm
-          ? `https://www.cardmarket.com/en/${g.cardmarket}/Products/Search?searchString=${qEnc}`
-          : `https://www.cardmarket.com/en/${g.cardmarket}/Products/Singles`,
-        { platform: 'cardmarket' },
-      ),
-      badgeCs: 'Denní ceny EU',
-      badgeEn: 'Daily EU guide',
-    },
-    {
-      id: 'tcgplayer',
-      name: 'TCGplayer',
-      region: 'NA',
-      kind: 'marketplace',
-      count: tcgCount,
-      countLabelCs: hasTerm ? 'karet s USD tržní cenou' : 'tisků s denní USD cenou',
-      countLabelEn: hasTerm ? 'matching cards with USD market' : 'printings with daily USD market',
-      url: decorateOutboundUrl(
-        `https://www.tcgplayer.com/search/${g.tcgplayer}/product?productLineName=${g.tcgplayer}&q=${qEnc}&view=grid`,
-        { platform: 'tcgplayer' },
-      ),
-      badgeCs: 'Denní trh US',
-      badgeEn: 'Daily US market',
-    },
-    {
-      id: 'ebay',
-      name: 'eBay (Aukce & BIN)',
-      region: 'GLOBAL',
-      kind: 'auction',
-      count: null,
-      countLabelCs: ebayEnabled() ? 'Oficiální eBay Browse API aktivní' : 'Přímý výpis + připravené eBay API',
-      countLabelEn: ebayEnabled() ? 'Official eBay Browse API active' : 'Direct listings + eBay API ready',
-      url: decorateOutboundUrl(`https://www.ebay.com/sch/i.html?_nkw=${ebayQ}&_sacat=183454&_sop=15`, { platform: 'ebay' }),
-      soldUrl: decorateOutboundUrl(
-        `https://www.ebay.com/sch/i.html?_nkw=${ebayQ}&_sacat=183454&LH_Sold=1&LH_Complete=1&_sop=13`,
-        { platform: 'ebay' },
-      ),
-      badgeCs: ebayEnabled() ? 'API aktivní' : 'Výpis + Sold',
-      badgeEn: ebayEnabled() ? 'API live' : 'Listings + Sold',
-    },
-    {
-      id: 'bazaars-eu',
-      name: 'Vinted · Bazoš · Sbazar',
-      region: 'EU',
-      kind: 'bazaar',
-      count: null,
-      countLabelCs: 'Sekundární bazary (1-klik hledání)',
-      countLabelEn: 'Secondary marketplaces (1-tap search)',
-      links: [
-        { name: 'Vinted', url: `https://www.vinted.cz/catalog?search_text=${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word + ' karta')}` },
-        { name: 'Bazoš', url: `https://www.bazos.cz/search.php?hledat=${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word)}` },
-        { name: 'Sbazar', url: `https://www.sbazar.cz/hledej/${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word)}` },
-      ],
-      badgeCs: 'Bazary CZ/EU',
-      badgeEn: 'CZ/EU Bazaars',
-    },
+    ...(!region || region === 'EU' ? [cardmarket] : []),
+    ...(!region || region === 'NA' ? [tcgplayer] : []),
+    ebay,
+    ...(bazaars ? [bazaars] : []),
   ];
+  const market = {
+    country,
+    region,
+    bazaarCountries: Object.keys(BAZAARS),
+  };
 
   // 4. Public collector sale/trade lots from lot_shares (enriched with card thumbnails).
   const rawLots = all(
@@ -375,12 +398,33 @@ function marketHub(q, viewer = 0) {
     filters: { continent: cont || 'ALL', channel, condition: condFilter || 'ALL', sort, minCzk, maxCzk },
     summary: { p2pListings, shopTotal, cmCount, tcgCount, lots: lots.length, shown: offers.length },
     platforms,
+    market,
     matchedCards,
     offers,
     shopOffers,
     lots,
     continents: dir.continents,
     shops,
+  };
+}
+
+/**
+ * Live eBay listings of the user's eBay site for a search, through the official Browse API only
+ * (no scraping of any bazaar). Each listing links back to eBay; the price stays in its own
+ * currency and the page converts it. Costs one call of the daily quota per uncached search.
+ */
+async function marketEbay(q, u) {
+  const term = String(q.q || '').trim().slice(0, 80);
+  if (term.length < 2) fail('invalid_choice');
+  const game = MARKET_GAMES[activeGame()] ? activeGame() : 'pokemon';
+  const picked = String(q.country || '').toUpperCase();
+  const country = COUNTRIES[picked] ? picked : placeOf(u)?.country || countryFromLang(q.lang);
+  const eb = ebaySite(country, COUNTRIES[country]?.continent || '');
+  const r = await searchEbayListings({ u, marketplace: eb.marketplace, category: eb.category, q: term + ' ' + MARKET_GAMES[game].word });
+  return {
+    ...r,
+    site: eb.host.replace(/^www\./, ''),
+    items: r.items.map((x) => ({ ...x, url: decorateOutboundUrl(x.url, { platform: 'ebay' }) })),
   };
 }
 
@@ -478,5 +522,6 @@ export function ingestOffers(req, user, b) {
 
 register({
   'GET market-hub': { auth: 'user', fn: ({ q, u }) => marketHub(q, u) },
+  'GET market-ebay': { auth: 'user', fn: ({ q, u }) => marketEbay(q, u) },
   'POST ingest-offers': { auth: 'none', fn: ({ req, user, b }) => ingestOffers(req, user, b) },
 });
