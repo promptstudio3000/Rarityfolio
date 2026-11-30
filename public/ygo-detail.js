@@ -25,25 +25,32 @@ export function ygoCredit(c) {
   );
 }
 
-/** Latest Cardmarket price of every rarity, each with its product link. */
+/**
+ * Latest price of every rarity: Cardmarket in EUR where the product is sure, TCGplayer in USD
+ * (paired by the printed code and rarity, so exact), each with its product link.
+ */
 export function ygoPrices(c) {
   const y = c.ygo;
   if (!y) return '';
   const latest = new Map();
-  for (const p of c.prices || []) if (p.currency === 'EUR' && !latest.has(p.printing_id)) latest.set(p.printing_id, p);
+  for (const p of c.prices || []) {
+    const k = p.printing_id + '|' + p.currency;
+    if ((p.currency === 'EUR' || p.currency === 'USD') && !latest.has(k)) latest.set(k, p);
+  }
+  const link = (href, label) => ' <a class="fineprint" href="' + e(href) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
   const rows = y.rarities.map((r) => {
-    const q = latest.get(r.printing);
+    const eur = latest.get(r.printing + '|EUR'),
+      usd = latest.get(r.printing + '|USD');
+    const amounts = [eur && approx(eur.amount, 'EUR'), usd && approx(usd.amount, 'USD')].filter(Boolean);
     return (
       '<div class="quote"><div class="row-main"><span class="row-title">' +
       e(r.rarity) +
       '</span>' +
-      (r.cardmarket
-        ? ' <a class="fineprint" href="' + e(r.cardmarket) + '" target="_blank" rel="noopener noreferrer">Cardmarket</a>'
-        : r.unsure
-          ? ' <span class="fineprint">' + t('produkt na Cardmarketu nejistý', 'Cardmarket product unsure') + '</span>'
-          : '') +
+      (r.cardmarket ? link(r.cardmarket, 'Cardmarket') : '') +
+      (r.tcgplayer ? link(r.tcgplayer, 'TCGplayer') : '') +
+      (!r.cardmarket && r.unsure && !usd ? ' <span class="fineprint">' + t('produkt na Cardmarketu nejistý', 'Cardmarket product unsure') + '</span>' : '') +
       '</div><b>' +
-      (q ? e(approx(q.amount, 'EUR')) : '—') +
+      (amounts.length ? amounts.map(e).join(' · ') : '—') +
       '</b></div>'
     );
   });
@@ -51,7 +58,10 @@ export function ygoPrices(c) {
     '<div class="mtg-prices">' +
     rows.join('') +
     '</div><p class="fineprint" style="margin:4px 0 12px">' +
-    t('Cardmarket, denní ceník (trend v EUR), 1st Edition i Unlimited dohromady.', 'Cardmarket daily price guide (EUR trend), 1st Edition and Unlimited together.') +
+    t(
+      'Cardmarket: denní ceník (trend v EUR), 1st Edition i Unlimited dohromady. TCGplayer: tržní cena v USD, edice Unlimited, jinak 1st Edition.',
+      'Cardmarket: daily price guide (EUR trend), 1st Edition and Unlimited together. TCGplayer: USD market price, Unlimited, else 1st Edition.',
+    ) +
     '</p>'
   );
 }
