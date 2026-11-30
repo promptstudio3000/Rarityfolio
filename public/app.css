@@ -8426,3 +8426,85 @@ label:has(select:not([data-native])) {
   flex: 1 1 220px;
   min-width: 0;
 }
+
+/* ---------- Zprávy (public/messages.js) ---------- */
+.msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 85%;
+}
+.msg.is-mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.msg-bubble {
+  padding: var(--s-2) var(--s-3);
+  border-radius: 16px 16px 16px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.msg.is-mine .msg-bubble {
+  border-radius: 16px 16px 4px 16px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.msg-meta {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 0.8em;
+}
+.msg-text {
+  min-height: 90px;
+  resize: vertical;
+}
+.msg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+.msg-closed svg,
+.msg-note svg,
+.msg-entry .row-icon svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+.msg-entry {
+  margin-bottom: var(--s-3);
+}
+.msg-count {
+  margin-right: var(--s-2);
+}
+.showcase-contact {
+  margin: 0 0 var(--s-3);
+}
+/* A message waits: a dot on the profile button (public/messages.js checkUnread). */
+html[data-unread] .account-btn {
+  position: relative;
+}
+html[data-unread] .account-btn::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg, #fff);
+}

@@ -1,0 +1,87 @@
+// Zprávy (server/messages.mjs, migration 34): writing to a showcase's owner, replies, what each side
+// sees of the other, unread counts, closing, blocks, reports and account deletion.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const dir = mkdtempSync(join(tmpdir(), 'rf-messages-'));
+process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
+const { db, run, one } = await import('../server/db.mjs');
+const { routes } = await import('../server/v2/routes.mjs');
+await import('../server/v2/index.mjs');
+
+const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
+let ann, ben, guest, mod, token;
+before(() => {
+  const user = (h, pw = 'x') => Number(run('INSERT INTO users(handle,password,visible) VALUES(?,?,1)', h, pw).lastInsertRowid);
+  ann = user('ann');
+  ben = user('ben');
+  mod = user('mod');
+  guest = user('guest-123', null);
+  run('INSERT INTO admins VALUES(?)', mod);
+  const sp = call('POST collections', ann, { name: 'Odznaky' }).id;
+  call('POST items', ann, { space: sp, title: 'Sokol' });
+  token = call('POST collection/showcase', ann, { sp }).token;
+});
+after(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+let fromGuest, fromBen;
+test('a visitor without an account writes to the owner; the owner sees only an external label', () => {
+  fromGuest = call('POST messages/start', guest, { showcase: token, body: '  Prodáte Sokola?  ' }).thread;
+  assert.equal(call('GET messages/unread', ann).n, 1);
+  const list = call('GET messages', ann).threads;
+  assert.equal(list.length, 1);
+  assert.match(list[0].with.label, /^external-\d{10}$/);
+  assert.equal(list[0].unread, true);
+  assert.equal(list[0].collection, 'Odznaky');
+  const th = call('GET messages/thread', ann, {}, { id: fromGuest });
+  assert.deepEqual(th.messages.map((m) => [m.text, m.mine]), [['Prodáte Sokola?', false]]);
+  assert.equal(call('GET messages/unread', ann).n, 0, 'reading marks it read');
+  const mine = call('GET messages', guest).threads[0];
+  assert.equal(mine.with.label, 'Odznaky', 'the visitor sees the collection, not the handle');
+  assert.ok(!JSON.stringify(call('GET messages/thread', guest, {}, { id: fromGuest })).includes('ann'));
+  assert.equal(call('POST messages/start', guest, { showcase: token, body: 'A ještě?' }).thread, fromGuest, 'one conversation per collection');
+});
+
+test('replies reach the visitor; members show as @handle; nobody else can read', () => {
+  call('POST messages/send', ann, { thread: fromGuest, body: 'Ne, ale můžu ukázat další.' });
+  assert.equal(call('GET messages/unread', guest).n, 1);
+  fromBen = call('POST messages/start', ben, { showcase: token, body: 'Ahoj' }).thread;
+  assert.equal(call('GET messages', ann).threads.find((x) => x.id === fromBen).with.label, '@ben');
+  assert.throws(() => call('GET messages/thread', ben, {}, { id: fromGuest }), /not_found/);
+  assert.throws(() => call('POST messages/send', ben, { thread: fromGuest, body: 'x' }), /not_found/);
+  assert.throws(() => call('POST messages/start', ann, { showcase: token, body: 'sám sobě' }), /invalid_choice/);
+  assert.throws(() => call('POST messages/send', ann, { thread: fromBen, body: '   ' }), /message_empty/);
+  assert.throws(() => call('POST messages/start', ben, { showcase: 'x'.repeat(20), body: 'x' }), /not_found/);
+});
+
+test('closing stops both sides; blocks hide the conversation', () => {
+  call('POST messages/close', ann, { thread: fromGuest });
+  assert.throws(() => call('POST messages/send', guest, { thread: fromGuest, body: 'Haló?' }), /conversation_closed/);
+  assert.throws(() => call('POST messages/start', guest, { showcase: token, body: 'Haló?' }), /conversation_closed|not_found/);
+  call('POST block', ann, { user: ben });
+  assert.throws(() => call('POST messages/send', ben, { thread: fromBen, body: 'x' }), /blocked/);
+  assert.ok(!call('GET messages', ann).threads.some((x) => x.id === fromBen));
+  call('POST unblock', ann, { user: ben });
+});
+
+test('a reported message is removed for both sides by a moderator', () => {
+  const msg = call('GET messages/thread', ann, {}, { id: fromBen }).messages[0].id;
+  assert.throws(() => call('POST report', ben, { kind: 'message', ref: String(msg), reason: 'spam' }), /not_found/, 'not one’s own message');
+  const rep = call('POST report', ann, { kind: 'message', ref: String(msg), reason: 'spam' });
+  call('POST moderation', mod, { id: rep.id, action: 'remove' });
+  const m = call('GET messages/thread', ben, {}, { id: fromBen }).messages[0];
+  assert.equal(m.text, null);
+  assert.equal(m.removed, true);
+});
+
+test('deleting an account removes its conversations', async () => {
+  const { purgeUser } = await import('../server/account.mjs');
+  purgeUser(ben);
+  assert.equal(one('SELECT count(*) n FROM dm_threads WHERE id=?', fromBen).n, 0);
+  assert.equal(one('SELECT count(*) n FROM dm_messages WHERE thread_id=?', fromBen).n, 0);
+});

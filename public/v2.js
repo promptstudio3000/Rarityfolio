@@ -30,6 +30,10 @@ const profileKey = (q) => (!q.handle || ownHandle(q.handle) ? 'profile' : 'trade
 export default {
   init() {
     if (/^#v2(\?|$)/.test(location.hash)) history.replaceState(null, '', '#dashboard');
+    // A dot on the profile button while a message is unread (public/messages.js).
+    const unread = () => load('./messages.js').then((m) => m.checkUnread()).catch(() => {});
+    setTimeout(unread, 2500);
+    setInterval(() => document.visibilityState === 'visible' && unread(), 120000);
     // Only load calendar module to migrate legacy /v2/ push subscriptions when PushManager exists.
     if ('serviceWorker' in navigator && 'PushManager' in window)
       setTimeout(() => {
@@ -70,8 +74,12 @@ export default {
       collector: () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       'v2-trader': () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       profile: async () => {
-        const [{ profileView }, panel] = await Promise.all([import('./features.js'), load('./v2-profile.js').then((m) => m.publicProfilePanel())]);
-        return profileView({ publicPanel: panel });
+        const [{ profileView }, panel, inbox] = await Promise.all([
+          import('./features.js'),
+          load('./v2-profile.js').then((m) => m.publicProfilePanel()),
+          load('./messages.js').then((m) => m.messagesRow()),
+        ]);
+        return profileView({ publicPanel: inbox + panel });
       },
       'v2-fakes': () => load('./v2-trades.js').then((m) => m.fakesView(q)),
       'v2-moderation': () => load('./v2-safety.js').then((m) => m.moderationView(q)),
@@ -92,6 +100,10 @@ export default {
       'forum-new': () => load('./forum.js').then((m) => m.newThreadView(q)),
       // Výloha: an own collection shared by a secret link (/s/<token>, server/showcase.mjs).
       showcase: () => load('./showcase.js').then((m) => m.showcaseView(q)),
+      // Zprávy (server/messages.mjs): Profile → Zprávy, a conversation, writing to a showcase's owner.
+      messages: () => load('./messages.js').then((m) => m.messagesView(q)),
+      message: () => load('./messages.js').then((m) => m.messageView(q)),
+      'message-new': () => load('./messages.js').then((m) => m.messageNewView(q)),
     };
   },
   activeKey(name, q = {}) {
@@ -113,6 +125,9 @@ export default {
       'v2-jp-set': 'v2-jp',
       'forum-thread': 'forum',
       'forum-new': 'forum',
+      messages: 'profile',
+      message: 'profile',
+      'message-new': 'profile',
     }[name];
   },
   change(el, app) {
@@ -131,6 +146,9 @@ export default {
     // Report / block on a public lot (lot-view.js renders the ⋯ button, v2-safety.js handles it).
     if (name === 'lot') load('./v2-safety.js').catch(console.error);
     if (name === 'showcase') load('./v2-safety.js').catch(console.error);
+    if (name === 'message') load('./v2-safety.js').catch(console.error);
+    // Reading a conversation or the inbox clears the dot on the profile button.
+    if (name === 'messages' || name === 'message' || name === 'profile') load('./messages.js').then((m) => m.checkUnread()).catch(() => {});
     if (name === 'forum-thread')
       Promise.all([load('./v2-safety.js'), load('./forum.js')]).then(([, m]) => main.isConnected && m.mountForum(main)).catch(console.error);
     if (name === 'products')
