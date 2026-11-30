@@ -57,7 +57,7 @@ export function ownSpace(u, sp) {
   if (!s) fail('collection_not_found', 404);
   return s;
 }
-const fieldsOf = (spaceId, retired = false) => {
+export const fieldsOf = (spaceId, retired = false) => {
   const preset = PRESETS[one('SELECT preset FROM spaces WHERE id=?', spaceId)?.preset];
   return all(
     `SELECT key,label,type,unit,options,position,retired,private FROM space_fields WHERE space_id=?${retired ? '' : ' AND retired IS NULL'} ORDER BY position,key`,

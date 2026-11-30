@@ -33,6 +33,7 @@ import './safety.mjs';
 import '../collections.mjs';
 import '../interests.mjs';
 import '../forum.mjs';
+import '../showcase.mjs';
 import '../coins-sets.mjs';
 import '../coins-scan.mjs';
 import '../numista.mjs';
