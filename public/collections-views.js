@@ -277,7 +277,7 @@ export async function itemView(q) {
         anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + t('Upravit', 'Edit') + '</span>', 'btn btn-primary') +
         (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
     }) +
-    '<div class="c-detail"><div class="c-detail-art">' + thumb(it, 'big') + gallery(it) + '</div><div class="c-detail-body">' +
+    '<div class="c-detail"><div class="c-detail-art">' + thumb(it, 'big') + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
     groupDl(t('Určení', 'Identity'), [
       [t('Rok', 'Year'), e(years(it))],
       [t('Země / původ', 'Country / origin'), e(countryName(it.country))],
@@ -330,6 +330,78 @@ function gallery(it) {
     photoButton(it.id, it.photos.length ? t('Přidat fotku', 'Add a photo') : t('Vyfotit nebo přidat fotku', 'Take or add a photo')) +
     '<p class="c-upload" aria-live="polite"></p>'
   );
+}
+
+/* ---------------- Spacesnaiper records (server/collections-captures.mjs) ---------------- */
+const CAPTURE_MODES = [
+  ['object', ['Obejít předmět', 'Walk around'], 'sparkles'],
+  ['video', ['Video', 'Video'], 'camera'],
+  ['spin', ['Otáčení na podložce', 'Turntable spin'], 'layers'],
+];
+const CAPTURE_STATUS = {
+  pending: ['Čeká na Spacesnaiper', 'Waiting for Spacesnaiper'],
+  captured: ['Nahráno', 'Recorded'],
+  exported: ['Připraveno', 'Ready'],
+  cancelled: ['Zrušeno', 'Cancelled'],
+  failed: ['Nepovedlo se', 'Failed'],
+};
+/** Only the iPhone app can hand over to Spacesnaiper and take its answer back (rarityfolio://). */
+const canCapture = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
+function capturesBox(it) {
+  const list = it.captures || [];
+  const modeName = (m) => t(...(CAPTURE_MODES.find(([k]) => k === m)?.[1] || ['', '']));
+  return (
+    '<section class="c-captures" data-c-captures="' + it.id + '"><h3>' + t('3D a video ve Spacesnaiperu', '3D and video in Spacesnaiper') + '</h3>' +
+    (list.length
+      ? '<ul class="c-capture-list">' +
+        list
+          .map((c) =>
+            '<li><span><b>' + e(modeName(c.mode)) + '</b> <span class="chip' + (c.status === 'failed' ? ' c-danger' : c.status === 'pending' ? '' : ' ok') + '">' + e(t(...CAPTURE_STATUS[c.status])) + '</span>' +
+            '<br><small class="muted">' + e(date(c.updated.slice(0, 10))) + (c.error ? ' · ' + e(c.error) : '') + '</small></span>' +
+            '<button type="button" class="icon-btn sm" data-c-capture-remove="' + c.id + '" aria-label="' + e(t('Odebrat záznam', 'Remove the record')) + '">' + icon('trash', 14) + '</button></li>')
+          .join('') +
+        '</ul>'
+      : '') +
+    (canCapture()
+      ? '<div class="c-capture-modes">' +
+        CAPTURE_MODES.map(([k, l, ic]) => '<button type="button" class="btn btn-ghost sm" data-c-capture="' + k + '">' + icon(ic, 16) + '<span>' + e(t(...l)) + '</span></button>').join('') +
+        '</div><small class="muted">' + t('Záznam vznikne ve Spacesnaiperu a originál zůstane tam. Sem se vrátí odkaz.', 'The record is made in Spacesnaiper and the original stays there. A link comes back here.') + '</small>'
+      : '<small class="muted">' + t('Záznam 3D nebo videa ve Spacesnaiperu jde spustit z aplikace Rarityfolio v iPhonu.', 'Recording 3D or video in Spacesnaiper starts from the Rarityfolio iPhone app.') + '</small>') +
+    '<p class="c-capture-note" aria-live="polite"></p></section>'
+  );
+}
+document.addEventListener('click', async (ev) => {
+  const start = ev.target.closest('[data-c-capture]');
+  const del = ev.target.closest('[data-c-capture-remove]');
+  if (!start && !del) return;
+  const box = (start || del).closest('[data-c-captures]');
+  const note = box.querySelector('.c-capture-note');
+  try {
+    if (start) {
+      const r = await api('v2/items/capture', { item: Number(box.dataset.cCaptures), mode: start.dataset.cCapture });
+      note.textContent = t('Otevírám Spacesnaiper…', 'Opening Spacesnaiper…');
+      location.href = r.link;
+      // Without Spacesnaiper on the phone nothing opens; say so instead of waiting silently.
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') note.textContent = t('Spacesnaiper se neotevřel. Je v tomto iPhonu nainstalovaný?', 'Spacesnaiper did not open. Is it installed on this iPhone?');
+      }, 2500);
+    } else {
+      await api('v2/items/capture-remove', { id: Number(del.dataset.cCaptureRemove) });
+      refresh();
+    }
+  } catch (err) {
+    note.textContent = message(err);
+  }
+});
+/** #c-capture?url=rarityfolio://capture?… (from ios SceneDelegate): saves the answer, opens the item. */
+export async function captureReturnView(q) {
+  try {
+    const r = await api('v2/items/capture-return', q.url ? { url: q.url } : q);
+    location.replace('#c-item?id=' + r.item + '&sp=' + encodeURIComponent(r.space));
+    return '';
+  } catch (err) {
+    return pageHead({ title: t('Záznam ze Spacesnaiperu', 'Record from Spacesnaiper') }) + '<p class="panel form-error">' + e(message(err)) + '</p>';
+  }
 }
 
 /* ---------------- Item form ---------------- */
