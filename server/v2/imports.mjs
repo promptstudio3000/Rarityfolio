@@ -8,6 +8,7 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, activeGame, pokemonOnly } from '../db.mjs';
 import { mtgFormat, isMtgRow, matchMtg } from '../mtg-import.mjs';
+import { isYgoRow, matchYgo } from '../ygo-import.mjs';
 import { register } from './routes.mjs';
 import { parseCsv } from './csv.mjs';
 import { cardmarketIndex, tcgplayerIndex, tcgplayerExact, setAliases, cardTraits } from './traits.mjs';
@@ -35,11 +36,11 @@ import {
 const SYNONYMS = {
   name: ['name', 'card name', 'product name', 'product-name', 'english name', 'card', 'cardname', 'pokemon'],
   set: ['set', 'set name', 'expansion', 'exp. name', 'expansion name', 'edition', 'setname', 'group', 'console-name'],
-  setCode: ['set code', 'exp.', 'exp', 'setcode', 'code', 'set id', 'abbreviation'],
+  setCode: ['set code', 'exp.', 'exp', 'setcode', 'code', 'set id', 'abbreviation', 'cardcode', 'card code', 'print code'],
   number: ['number', 'card number', 'collector number', 'no', 'no.', '#', 'num', 'card no', 'card #', 'nr'],
   variant: ['variant', 'variance', 'printing', 'card variant', 'finish', 'version', 'print', 'type'],
   foil: ['foil', 'foil?', 'is foil', 'isfoil', 'reverse', 'reverse holo', 'isreverseholo', 'reverse holo?', 'is reverse holo'],
-  qty: ['quantity', 'qty', 'amount', 'count', 'copies', 'pocet', 'počet', 'have'],
+  qty: ['quantity', 'qty', 'amount', 'count', 'copies', 'pocet', 'počet', 'have', 'cardq'],
   condition: ['condition', 'card condition', 'cond', 'stav', 'condition-string'],
   lang: ['language', 'lang', 'card language', 'jazyk'],
   price: ['average cost paid', 'purchase price', 'price paid', 'price bought', 'buy price', 'cost', 'paid', 'price', 'cena'],
@@ -57,6 +58,7 @@ const SYNONYMS = {
   watchlist: ['watchlist'],
   region: ['tcg region'],
   scryfall: ['scryfall id', 'scryfall_id', 'scryfallid'],
+  rarity: ['rarity', 'card rarity', 'cardrarity', 'set rarity', 'set_rarity'],
 };
 const norm = (s) =>
   String(s ?? '')
@@ -453,6 +455,7 @@ function matchJp(r, want) {
 export function matchRow(cat, r) {
   const out = (status, reason, extra = {}) => ({ status, reason, ...extra });
   if (r.game === 'mtg') return matchMtg(r);
+  if (r.game === 'ygo') return matchYgo(r);
   const want = wanted(r);
   if (r.lang === 'ja') return matchJp(r, want);
   if (r.lang && ASIAN.has(r.lang)) return out('unmatched', 'language');
@@ -579,7 +582,7 @@ export function normalise(cells, columns, format = 'generic') {
   else if (split.number && numberKey(split.number) !== numberKey(number)) tags.push(split.number); // a year: "Ultra Ball - 2013 (…)"
   const category = norm(get('category'));
   if (category) {
-    if (!/pokemon/.test(category) && !isMtgRow(format, category)) skip = skip || 'other_game';
+    if (!/pokemon/.test(category) && !isMtgRow(format, category) && !isYgoRow(category)) skip = skip || 'other_game';
     else if (/japan/.test(category) && (!lang || lang === 'en')) lang = 'ja';
   }
   if (/^(jp|ja|japan|japanese)$/i.test(get('region')) && (!lang || lang === 'en')) lang = 'ja';
@@ -625,7 +628,9 @@ export function normalise(cells, columns, format = 'generic') {
     scryfall: get('scryfall').slice(0, 40) || undefined,
     foilRaw: isMtgRow(format, category, activeGame()) ? get('foil').slice(0, 20) : undefined,
     langRaw: isMtgRow(format, category, activeGame()) ? langRaw.slice(0, 30) : undefined,
-    game: isMtgRow(format, category, activeGame()) ? 'mtg' : undefined,
+    game: isMtgRow(format, category, activeGame()) ? 'mtg' : isYgoRow(category, activeGame()) ? 'ygo' : undefined,
+    // Yu-Gi-Oh! rows (server/ygo-import.mjs) pick the printing by rarity.
+    rarity: isYgoRow(category, activeGame()) ? get('rarity').slice(0, 60) || undefined : undefined,
     skip,
   };
 }

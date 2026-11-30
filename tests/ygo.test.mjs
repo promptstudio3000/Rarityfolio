@@ -226,3 +226,38 @@ test('pruning keeps the latest price of each currency', () => {
   assert.equal(price('ygo-lob-en001:UR:', 'EUR'), 130, 'EUR kept');
   assert.equal(price('ygo-lob-001:UR:', 'EUR'), 130, 'an unfollowed printing keeps its latest EUR price too');
 });
+
+test('import: TCGplayer product id, print code + rarity, code alone; other games stay out', async () => {
+  const { mapColumns, normalise, matchRow } = await import('../server/v2/imports.mjs');
+  const { parseCsv } = await import('../server/v2/csv.mjs');
+  const match = (csv, game = 'pokemon') =>
+    withLanguages(false, () => {
+      const { header, rows } = parseCsv(csv);
+      const { columns, format } = mapColumns(header);
+      return rows.map((cells) => normalise(cells, columns, format)).map((r) => ({ r, m: r.game ? matchRow(null, r) : null }));
+    }, game);
+  // TCGplayer app export (product line Yu-Gi-Oh!), from any space.
+  const tcg = match(
+    [
+      'Quantity,Name,Simple Name,Set,Card Number,Set Code,Printing,Condition,Language,Rarity,Product ID,SKU,Product Line',
+      '2,Dark Magician,Dark Magician,Legend of Blue Eyes White Dragon,LOB-EN005,LOB,1st Edition,Near Mint,English,Secret Rare,502,1,YuGiOh',
+      '1,Dark Magician,Dark Magician,Legend of Blue Eyes White Dragon,LOB-EN005,LOB,Unlimited,Near Mint,English,Ultra Rare,,2,YuGiOh',
+      '1,Pikachu,Pikachu,Base Set,58,BS,Unlimited,Near Mint,English,Common,,3,Pokemon',
+    ].join('\n'),
+  );
+  assert.equal(tcg[0].r.game, 'ygo');
+  assert.deepEqual(tcg[0].m, { status: 'matched', reason: 'ygo_tcgplayer', printing: 'ygo-lob-en005:ScR:' });
+  assert.equal(tcg[0].r.qty, 2);
+  assert.deepEqual(tcg[1].m, { status: 'matched', reason: 'ygo_code_rarity', printing: 'ygo-lob-en005:UR:' });
+  assert.equal(tcg[2].r.game, undefined, 'the Pokémon row stays with the Pokémon matcher');
+  // YGOPRODeck collection export, inside the Yu-Gi-Oh! space (no product line column).
+  const ydk = match(
+    ['cardname,cardq,cardid,cardrarity,cardcondition,card_edition,cardset,cardcode', 'Blue-Eyes White Dragon,1,89631139,Ultra Rare,NM,1st Edition,Legend of Blue Eyes White Dragon,LOB-EN001', 'Dark Magician,1,46986414,,NM,,Legend of Blue Eyes White Dragon,LOB-EN005', 'Nope,1,1,,NM,,X,XXX-EN999'].join('\n'),
+    'ygo',
+  );
+  assert.deepEqual(ydk.map((x) => x.m.status), ['matched', 'ambiguous', 'unmatched']);
+  assert.equal(ydk[0].m.printing, 'ygo-lob-en001:UR:');
+  assert.deepEqual(ydk[1].m.candidates, ['ygo-lob-en005:UR:', 'ygo-lob-en005:ScR:'], 'two rarities and none given: the collector picks');
+  // In the Pokémon space a plain export without a product line is never read as Yu-Gi-Oh!.
+  assert.equal(match('Name,Number,Quantity\nDark Magician,LOB-EN005,1')[0].r.game, undefined);
+});
