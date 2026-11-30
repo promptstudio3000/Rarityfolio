@@ -473,11 +473,43 @@ function capturePreview(c) {
           ? '<img src="' + captureFile(poster.id) + '" alt="" loading="lazy">'
           : '') +
     (model
-      ? '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('box', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a>'
+      ? '<div class="c-3d" data-c-3d="' + model.id + '" data-kind="' + (model.role === 'splat' ? 'splat' : 'mesh') + '" hidden></div>' +
+        '<div class="c-3d-actions"><button type="button" class="btn btn-ghost sm" data-c-3d-open="' + model.id + '">' + icon('box', 16) + '<span>' + t('Prohlédnout ve 3D', 'View in 3D') + '</span></button>' +
+        '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('download', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a></div>'
       : '') +
     '</div>'
   );
 }
+/** "View in 3D" loads the viewer (and its libraries) only on demand; a second press closes it. */
+const closers = new WeakMap();
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest?.('[data-c-3d-open]');
+  if (!btn) return;
+  const box = btn.closest('.c-capture-preview')?.querySelector('[data-c-3d="' + btn.dataset.c3dOpen + '"]');
+  if (!box) return;
+  const label = btn.querySelector('span');
+  if (closers.has(box)) {
+    closers.get(box)();
+    closers.delete(box);
+    box.hidden = true;
+    box.replaceChildren();
+    label.textContent = t('Prohlédnout ve 3D', 'View in 3D');
+    return;
+  }
+  box.hidden = false;
+  box.textContent = t('Načítám 3D…', 'Loading 3D…');
+  btn.disabled = true;
+  try {
+    const { open3d } = await import('./capture-3d.js');
+    closers.set(box, await open3d(box, captureFile(box.dataset.c3d), box.dataset.kind));
+    label.textContent = t('Zavřít 3D', 'Close 3D');
+  } catch (err) {
+    console.warn('3d', err);
+    box.textContent = t('3D náhled se nepodařilo otevřít. Soubor jde stáhnout.', 'The 3D preview could not be opened. The file can be downloaded.');
+  } finally {
+    btn.disabled = false;
+  }
+});
 /** Dragging over a spin (or its slider) shows the next frame; frames load as they are reached. */
 function spinTo(fig, i) {
   const ids = fig.dataset.cSpin.split(',');
