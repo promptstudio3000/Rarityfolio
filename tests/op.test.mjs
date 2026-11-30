@@ -1,7 +1,7 @@
 // One Piece Card Game in the main catalogue (server/op-build.mjs, server/op-catalogue.mjs, design kap. 12).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -115,6 +115,31 @@ test('seed loads One Piece into its own game', () => {
     ['op-op01-016:cm690814:=Romance Dawn/en', 'op-op01-016:cm768256:=Romance Dawn (Asia)/ja', 'op-op01-016:cm799191:=The Best/en'],
   );
   assert.equal(one("SELECT number FROM cards WHERE id='op-don-691712'").number, '001');
+});
+
+test('a card links its official picture once the file is there; the credit names the source', () => {
+  const folder = new URL('../public/assets/card-fronts/op/', import.meta.url);
+  const file = new URL('OP01-004.jpg', folder);
+  const had = existsSync(file);
+  // Other tests read "card art present" from the card-fronts folder, so a folder made here goes away again.
+  const fronts = new URL('../public/assets/card-fronts/', import.meta.url);
+  const madeFronts = !existsSync(fronts);
+  mkdirSync(folder, { recursive: true });
+  if (!had) writeFileSync(file, Buffer.from([0xff, 0xd8, 0xff]));
+  try {
+    op.loadOpCatalogue({ sets: built.sets, cards: built.cards });
+    assert.equal(one("SELECT image FROM cards WHERE id='op-op01-004'").image, '/assets/card-fronts/op/OP01-004.jpg');
+    assert.equal(one("SELECT image FROM cards WHERE id='op-don-691712'").image, null, 'DON!! cards have no code on the card list');
+    const shown = op.opCard('op-op01-004');
+    assert.equal(shown.image, true);
+    assert.match(shown.card_list, /onepiece-cardgame\.com/);
+    assert.match(op.opLoaderVersion(), /^op-loader-2@\d+$/);
+  } finally {
+    if (!had) rmSync(file);
+    if (madeFronts) rmSync(fronts, { recursive: true, force: true });
+  }
+  op.loadOpCatalogue({ sets: built.sets, cards: built.cards });
+  assert.equal(one("SELECT image FROM cards WHERE id='op-op01-004'").image, had ? '/assets/card-fronts/op/OP01-004.jpg' : null, 'a removed picture is unlinked');
 });
 
 test('each game sees only its own catalogue', () => {
