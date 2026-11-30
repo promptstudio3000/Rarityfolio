@@ -14,7 +14,7 @@ import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
-const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad'];
 const ORIGINS = [
   ['shop', ['Obchod', 'Shop']],
   ['auction', ['Aukce', 'Auction']],
@@ -34,6 +34,13 @@ const label = (list, key) => {
   return x ? t(...x[1]) : '';
 };
 
+/** Groups of own-collection presets on "+ New collection" (preset.group in server/collections.mjs). */
+const PRESET_GROUPS = [
+  ['toys', ['Hračky a modely', 'Toys and models']],
+  ['media', ['Hudba, knihy a hry', 'Music, books and games']],
+  ['paper', ['Karty, pohlednice a samolepky', 'Cards, postcards and stickers']],
+  ['other', ['Cokoliv dalšího', 'Anything else']],
+];
 const sp = () => activeSpace().id;
 const word = (n) => nounOf(activeSpace(), n);
 /** "128 odznaků" in the collection's own words. */
@@ -824,9 +831,16 @@ export async function newView(q) {
         ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Katalog českých, československých a slovenských mincí s Numista N#, pamětní mince ČNB a 2 €, stupnice zachovalosti.', 'Catalogue of Czech, Czechoslovak and Slovak coins with Numista N#, ČNB and €2 commemoratives, grading scale.'), 'gold')
         : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
       kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
-      '</div><h2 class="c-subhead">' + t('Vlastní sbírka', 'Your own collection') + '</h2><div class="c-kinds">' +
-      presets.filter((x) => x.kind === 'custom').map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
-      '</div>'
+      '</div>' +
+      PRESET_GROUPS.map(([g, title]) => {
+        const list = presets.filter((x) => x.kind === 'custom' && (x.group || 'other') === g);
+        return list.length
+          ? '<h2 class="c-subhead">' + e(t(...title)) + '</h2><div class="c-kinds">' +
+              list.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
+              '</div>'
+          : '';
+      }).join('') +
+      '<p class="fineprint">' + e(t('Každou sbírku si upravíš: pole přidáš, přejmenuješ nebo skryješ v Nastavení sbírky.', 'Every collection can be adjusted: add, rename or hide fields in the collection settings.')) + '</p>'
     );
   return (
     pageHead({ title: t('Nová sbírka', 'New collection') + ' · ' + t(...p.name), back: ['c-new', {}, t('Zpět na výběr', 'Back to the choice')] }) +

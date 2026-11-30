@@ -13,7 +13,7 @@ import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
-export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
 export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url'];
@@ -24,7 +24,11 @@ const MAX_ITEMS = 20000;
 const PAGE = 60;
 
 /**
- * Presets of a custom collection: a few typical fields on top of the common ones.
+ * Presets of a custom collection (collection modes): a few typical fields on top of the common ones.
+ * group: where the "+ New collection" screen lists it (PRESET_GROUPS in collections-views.js);
+ * capture: the recording that suits the items best (photo, spin = turntable from a walk-around
+ * video, object = 3D from Spacesnaiper), for the later "Pořídit 3D / video" button.
+ * Jewellery, clothing and drinks stay on the universal "Předměty" (Lubos, 2026-11-30).
  * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
  */
 export const PRESETS = {
@@ -45,9 +49,11 @@ export const PRESETS = {
       ['mintage', 'Náklad', 'number', 'ks'],
     ],
   },
-  blank: { name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
+  blank: { group: 'other', capture: 'photo', name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
   // Anything that can be photographed, filmed or scanned (3D comes with item captures).
   objects: {
+    group: 'other',
+    capture: 'object',
     name: ['Předměty', 'Objects'],
     palette: 'sand',
     mark: 'box',
@@ -62,6 +68,8 @@ export const PRESETS = {
     ],
   },
   lego: {
+    group: 'toys',
+    capture: 'object',
     name: ['LEGO sety', 'LEGO sets'],
     palette: 'ruby',
     mark: 'box',
@@ -81,6 +89,8 @@ export const PRESETS = {
     ],
   },
   pins: {
+    group: 'other',
+    capture: 'photo',
     name: ['Odznaky', 'Pins'],
     palette: 'ruby',
     mark: 'award',
@@ -93,6 +103,8 @@ export const PRESETS = {
     ],
   },
   postcards: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Pohlednice', 'Postcards'],
     palette: 'post',
     mark: 'image',
@@ -105,18 +117,114 @@ export const PRESETS = {
     ],
   },
   figures: {
-    name: ['Figurky', 'Figures'],
+    group: 'toys',
+    capture: 'object',
+    name: ['Hračky a figurky', 'Toys and figures'],
     palette: 'coral',
     mark: 'star',
     noun: { cs: ['figurka', 'figurky', 'figurek'], en: ['figure', 'figures'] },
     fields: [
       ['series', 'Série', 'text'],
+      ['character', 'Postava', 'text'],
       ['maker', 'Výrobce', 'text'],
       ['height', 'Výška', 'number', 'cm'],
+      ['edition', 'Edice / limitace', 'text'],
       ['boxed', 'V krabici', 'bool'],
+      ['box_state', 'Stav krabice', 'select', null, ['neotevřená', 'otevřená', 'poškozená', 'bez krabice']],
+      ['code', 'EAN / kód', 'text'],
+    ],
+  },
+  cars: {
+    group: 'toys',
+    capture: 'spin',
+    name: ['Modely aut', 'Model cars'],
+    palette: 'steel',
+    mark: 'car',
+    noun: { cs: ['model', 'modely', 'modelů'], en: ['model', 'models'] },
+    fields: [
+      ['brand', 'Značka modelu', 'select', null, ['Hot Wheels', 'Matchbox', 'Majorette', 'Siku', 'Bburago', 'Maisto', 'Minichamps', 'Kaden', 'Igra', 'jiná']],
+      ['car', 'Vůz', 'text'],
+      ['scale', 'Měřítko', 'select', null, ['1:64', '1:43', '1:24', '1:18', '1:12', 'jiné']],
+      ['model_year', 'Rok modelu', 'number'],
+      ['colour', 'Barva', 'text'],
+      ['series', 'Série', 'text'],
+      ['sealed', 'Neotevřený blistr / krabice', 'bool'],
+      ['chase', 'Chase / Treasure Hunt', 'bool'],
+    ],
+  },
+  plush: {
+    group: 'toys',
+    capture: 'spin',
+    name: ['Plyšáci a designer toys', 'Plush and designer toys'],
+    palette: 'emerald',
+    mark: 'heart',
+    noun: { cs: ['kousek', 'kousky', 'kousků'], en: ['piece', 'pieces'] },
+    fields: [
+      ['maker', 'Značka', 'text'],
+      ['series', 'Série', 'text'],
+      ['variant', 'Varianta', 'text'],
+      ['secret', 'Secret / chase', 'bool'],
+      ['blind_box', 'Z blind boxu', 'bool'],
+      ['hang_tag', 'Visačka / karta', 'bool'],
+      ['height', 'Výška', 'number', 'cm'],
+    ],
+  },
+  music: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Hudba (LP, CD, kazety)', 'Music (LP, CD, tapes)'],
+    palette: 'night',
+    mark: 'disc',
+    noun: { cs: ['nosič', 'nosiče', 'nosičů'], en: ['record', 'records'] },
+    fields: [
+      ['artist', 'Interpret', 'text'],
+      ['album', 'Album', 'text'],
+      ['format', 'Formát', 'select', null, ['LP 12"', 'EP / SP 7"', '10"', 'CD', 'kazeta', 'box set', 'jiný']],
+      ['label', 'Label', 'text'],
+      ['catno', 'Katalogové číslo', 'text'],
+      ['pressing', 'Vydání / země', 'text'],
+      ['media_grade', 'Stav nosiče', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['sleeve_grade', 'Stav obalu', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
+      ['code', 'Čárový kód', 'text'],
+    ],
+  },
+  books: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Knihy a komiksy', 'Books and comics'],
+    palette: 'sand',
+    mark: 'book',
+    noun: { cs: ['kniha', 'knihy', 'knih'], en: ['book', 'books'] },
+    fields: [
+      ['author', 'Autor', 'text'],
+      ['publisher', 'Vydavatel', 'text'],
+      ['series', 'Série / číslo', 'text'],
+      ['edition', 'Vydání', 'text'],
+      ['isbn', 'ISBN', 'text'],
+      ['binding', 'Vazba', 'select', null, ['vázaná', 'brožovaná', 'sešit', 'jiná']],
+      ['signed', 'Podpis autora', 'bool'],
+      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'poškozená']],
+    ],
+  },
+  games: {
+    group: 'media',
+    capture: 'object',
+    name: ['Videohry a konzole', 'Video games and consoles'],
+    palette: 'indigo',
+    mark: 'gamepad',
+    noun: { cs: ['hra', 'hry', 'her'], en: ['game', 'games'] },
+    fields: [
+      ['platform', 'Platforma', 'text'],
+      ['region', 'Region', 'select', null, ['PAL', 'NTSC-U', 'NTSC-J', 'bez regionu']],
+      ['completeness', 'Kompletnost', 'select', null, ['zapečetěno', 'kompletní (CIB)', 'bez návodu', 'jen hra / konzole']],
+      ['edition', 'Edice', 'text'],
+      ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční']],
+      ['code', 'EAN / kód', 'text'],
     ],
   },
   coasters: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Pivní tácky', 'Beer coasters'],
     palette: 'sand',
     mark: 'tag',
@@ -128,6 +236,8 @@ export const PRESETS = {
     ],
   },
   sports: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Sportovní karty', 'Sports cards'],
     palette: 'night',
     mark: 'cards',
@@ -144,6 +254,8 @@ export const PRESETS = {
     ],
   },
   stickers: {
+    group: 'paper',
+    capture: 'photo',
     name: ['Samolepky do alba', 'Album stickers'],
     palette: 'forest',
     mark: 'pack',
@@ -873,5 +985,8 @@ register({
 });
 
 function presetList() {
-  return Object.entries(PRESETS).map(([key, p]) => ({ key, kind: p.kind || 'custom', name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]) }));
+  return Object.entries(PRESETS).map(([key, p]) => ({
+    key, kind: p.kind || 'custom', group: p.group || 'other', capture: p.capture || 'photo',
+    name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]),
+  }));
 }

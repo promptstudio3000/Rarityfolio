@@ -146,6 +146,33 @@ test('dimensions, long text and link fields (migration 24); LEGO and objects pre
   assert.ok(res.body.includes('69 × 43.5 × ?'), 'CSV writes dimensions as text');
 });
 
+test('collection modes: every preset has a group, a capture hint, a known mark and valid fields', async () => {
+  const { PRESETS, MARKS, FIELD_TYPES } = await import('../server/collections.mjs');
+  const list = call('GET collections', ann).presets;
+  for (const key of ['figures', 'cars', 'plush', 'music', 'books', 'games', 'lego', 'objects']) {
+    const p = list.find((x) => x.key === key);
+    assert.ok(p, key);
+    assert.equal(p.kind, 'custom');
+    assert.ok(['toys', 'media', 'paper', 'other'].includes(p.group), key);
+    assert.ok(['photo', 'spin', 'object'].includes(p.capture), key);
+  }
+  for (const [key, p] of Object.entries(PRESETS)) {
+    assert.ok(MARKS.includes(p.mark), key + ' mark');
+    const keys = p.fields.map((f) => f[0]);
+    assert.equal(new Set(keys).size, keys.length, key + ' duplicate field');
+    for (const [k, , type, , options] of p.fields) {
+      assert.match(k, /^[a-z][a-z0-9_]*$/, key + '.' + k);
+      assert.ok(FIELD_TYPES.includes(type), key + '.' + k);
+      if (type === 'select') assert.ok(options.length >= 2, key + '.' + k);
+    }
+  }
+  const music = call('POST collections', ann, { name: 'Desky', preset: 'music', mark: 'disc' });
+  assert.equal(music.mark, 'disc');
+  const lp = call('POST items', ann, { space: music.id, title: 'Abbey Road', f_artist: 'The Beatles', f_format: 'LP 12"', f_media_grade: 'VG+' });
+  assert.deepEqual(lp.fields, { artist: 'The Beatles', format: 'LP 12"', media_grade: 'VG+' });
+  assert.throws(() => call('POST items', ann, { space: music.id, title: 'X', f_media_grade: 'A+' }), /invalid_choice/);
+});
+
 test('value counts only priced items, converts currencies and reports how many are priced', () => {
   const sp = call('POST collections', ann, { name: 'Hodnota' }).id;
   call('POST items', ann, { space: sp, title: 'A', qty: 3, est_amount: 100, est_currency: 'CZK', paid_amount: 50, paid_currency: 'CZK' });
