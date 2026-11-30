@@ -22,7 +22,7 @@
 
   var ONLINE_ONLY =
     /^(v2\/market-hub|v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password)/;
-  var SESSION_CHANGE = /^(login|register|logout|reset-password)$/;
+  var SESSION_CHANGE = /^(login|register|logout|reset-password|account\/delete)$/;
   var MAX_RESPONSES = 600;
   var MAX_IMAGES = 4000;
   var REFRESH_RECENT = 40;

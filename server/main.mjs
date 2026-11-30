@@ -175,6 +175,9 @@ async function api(req, res, path, q) {
   if (post && path === 'reset-password') return resetPassword(req, res, b);
   if (post && path === 'recovery-code') return rotateRecoveryCode(req, user);
   if (post && path === 'logout') {
+    // This device's push subscription stops with the session (audit N03); other devices keep theirs.
+    if (u && typeof b.endpoint === 'string' && b.endpoint)
+      run('DELETE FROM push_subscriptions WHERE user_id=? AND endpoint=?', u, str(b.endpoint, 1000));
     logout(req, res);
     return { ok: true };
   }

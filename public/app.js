@@ -734,7 +734,22 @@ async function switchLanguage(lang) {
   return render(true);
 }
 
+/** Reloads the app at `hash`, dropping everything the previous account left in memory. */
+function restartAt(hash) {
+  history.replaceState(null, '', hash);
+  location.reload();
+  return new Promise(() => {});
+}
 async function boot() {
+  try {
+    const flash = sessionStorage.getItem('rf-flash');
+    if (flash) {
+      sessionStorage.removeItem('rf-flash');
+      setTimeout(() => toast(flash), 600);
+    }
+  } catch {
+    /* no storage */
+  }
   // A shared profile link /u/<handle> opens that collector's profile (#collector) in the app.
   const shared = /^\/u\/([^/]+)\/?$/.exec(location.pathname);
   if (shared) {
@@ -1378,13 +1393,19 @@ async function clicked(btn) {
     case 'export':
       download('Rarityfolio-inventory.json', JSON.stringify(await api('inventory'), null, 2));
       return toast(t('Inventář stažen', 'Inventory downloaded'));
-    case 'logout':
-      await api('logout', {});
+    case 'logout': {
+      // This device stops getting the account's notifications (other devices keep theirs), and
+      // the page starts anew so nothing of the account stays in memory: live-scan history and
+      // previews, Pokédex counts, the open card (audit N03).
+      const sub = await navigator.serviceWorker
+        ?.getRegistration('/')
+        .then((r) => r?.pushManager?.getSubscription())
+        .catch(() => null);
+      await api('logout', sub ? { endpoint: sub.endpoint } : {});
+      await sub?.unsubscribe().catch(() => {});
       localStore('poke-guest', null);
-      state.user = null;
-      shellKey = '';
-      history.replaceState(null, '', '#login');
-      return boot();
+      return restartAt('#login');
+    }
     case 'account-delete':
       return formModal(
         t('Smazat účet', 'Delete account'),
@@ -1652,11 +1673,12 @@ async function submitted(form) {
     await api('account/delete', state.user?.member ? { password: b.password || '' } : { confirm: !!b.confirm });
     close();
     localStore('poke-guest', null);
-    state.user = null;
-    shellKey = '';
-    toast(t('Účet byl smazán', 'Your account was deleted'));
-    history.replaceState(null, '', '#login');
-    return boot();
+    try {
+      sessionStorage.setItem('rf-flash', t('Účet byl smazán', 'Your account was deleted'));
+    } catch {
+      /* no storage: no message */
+    }
+    return restartAt('#login');
   }
   if (k === 'reset-password') {
     const res = await api('reset-password', b);
