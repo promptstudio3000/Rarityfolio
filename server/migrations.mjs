@@ -933,6 +933,15 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Private template fields (a watch serial number): masked in the detail, left out of the
+    // "without private fields" export. A plain added column, the type CHECK stays as in 25.
+    v: 29,
+    name: 'private-fields',
+    up(db) {
+      db.exec('ALTER TABLE space_fields ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

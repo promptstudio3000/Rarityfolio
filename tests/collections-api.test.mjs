@@ -125,7 +125,7 @@ test('fields: a similar field is offered instead of a second one; a used field k
 test('dimensions, long text and link fields (migration 24); LEGO and objects presets', () => {
   const lego = call('POST collections', ann, { name: 'LEGO', preset: 'lego' });
   const fields = call('GET collection', ann, {}, { sp: lego.id }).fields;
-  assert.deepEqual(fields.find((f) => f.key === 'dimensions'), { key: 'dimensions', label: 'Rozměry', type: 'dimensions', unit: 'cm', options: null, position: 8, retired: null });
+  assert.deepEqual(fields.find((f) => f.key === 'dimensions'), { key: 'dimensions', label: 'Rozměry', type: 'dimensions', unit: 'cm', options: null, position: 8, retired: null, private: false });
   assert.equal(fields.find((f) => f.key === 'link').type, 'url');
   // The form sends the three sides; other clients may send an object or "38 x 26 x 19".
   const a = call('POST items', ann, {
@@ -233,4 +233,27 @@ test('changes go to the history and Undo restores a deleted item and collection'
   undoLast(ann);
   assert.equal(one('SELECT name FROM spaces WHERE id=?', sp).name, 'Zpět');
   assert.equal(call('GET item', ann, {}, { id: it.id }).title, 'Vrať mě');
+});
+
+test('private fields: presets mark serial numbers, edits keep the flag, the export can leave them out', async () => {
+  const { exportCsv } = await import('../server/collections.mjs');
+  const w = call('POST collections', ann, { name: 'Hodinky', preset: 'watches', lang: 'cs' });
+  let fields = call('GET collection', ann, {}, { sp: w.id }).fields;
+  assert.equal(fields.find((f) => f.key === 'serial').private, true);
+  assert.equal(fields.find((f) => f.key === 'brand').private, false);
+  call('POST items', ann, { space: w.id, title: 'Speedmaster', fields: { brand: 'Omega', serial: 'SN-12345' } });
+  // A rename without the flag keeps it; an explicit flag changes it.
+  call('POST collection/field', ann, { space: w.id, key: 'serial', label: 'Výrobní číslo', type: 'text' });
+  assert.equal(call('GET collection', ann, {}, { sp: w.id }).fields.find((f) => f.key === 'serial').private, true);
+  const added = call('POST collection/field', ann, { space: w.id, label: 'Číslo pojistky', type: 'text', private: '1' });
+  assert.equal(added.fields.find((f) => f.key === added.key).private, true);
+  call('POST collection/field', ann, { space: w.id, key: added.key, label: 'Číslo pojistky', type: 'text', private: false });
+  fields = call('GET collection', ann, {}, { sp: w.id }).fields;
+  assert.equal(fields.find((f) => f.key === added.key).private, false);
+  const full = exportCsv(ann, w.id).csv;
+  assert.match(full, /SN-12345/);
+  assert.match(full, /Výrobní číslo/);
+  const shared = exportCsv(ann, w.id, { withPrivate: false }).csv;
+  assert.doesNotMatch(shared, /SN-12345|Výrobní číslo/);
+  assert.match(shared, /Omega/);
 });

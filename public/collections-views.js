@@ -351,6 +351,10 @@ export async function itemView(q) {
     .map((x) => {
       const v = it.fields[x.key];
       if (v == null || v === '') return [x.label, ''];
+      // Private values (a serial number) stay hidden until asked for, e.g. when the screen is shown to someone.
+      if (x.private)
+        return [x.label, '<span class="c-private" data-c-private><span class="c-private-mask" aria-hidden="true">••••••</span><span class="c-private-value" hidden>' + tplValue(x, v) + '</span>' +
+          '<button type="button" class="icon-btn sm" data-c-reveal aria-label="' + e(t('Ukázat soukromé pole', 'Show private field')) + '">' + icon('eye', 16) + '</button></span>'];
       return [x.label, tplValue(x, v)];
     });
   const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, nounTitle()];
@@ -480,6 +484,16 @@ function capturePreview(c) {
     '</div>'
   );
 }
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest?.('[data-c-reveal]');
+  if (!btn) return;
+  const box = btn.closest('[data-c-private]');
+  const shown = !box.querySelector('.c-private-value').hidden;
+  box.querySelector('.c-private-value').hidden = shown;
+  box.querySelector('.c-private-mask').hidden = !shown;
+  btn.setAttribute('aria-label', shown ? t('Ukázat soukromé pole', 'Show private field') : t('Skrýt soukromé pole', 'Hide private field'));
+  btn.innerHTML = icon(shown ? 'eye' : 'eyeoff', 16);
+});
 /** "View in 3D" loads the viewer (and its libraries) only on demand; a second press closes it. */
 const closers = new WeakMap();
 document.addEventListener('click', async (ev) => {
@@ -1212,16 +1226,19 @@ export async function settingsView() {
     e(t('Společná pole (název, rok, země, stav, hodnota, pořízení, umístění, poznámka) má každá sbírka. Tady přidáš vlastní. Typ pole s daty už změnit nejde, popisek ano.', 'Every collection has the common fields (title, year, country, condition, value, acquisition, location, note). Add your own here. A field holding data keeps its type; its label can change.')) +
     '</p><div class="list">' +
     d.fields.map((x) =>
-      '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.join(', ') : '')) + '</span></span>' +
+      '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + (x.private ? ' <small class="muted">' + icon('lock', 12) + ' ' + t('soukromé', 'private') + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.join(', ') : '')) + '</span></span>' +
       '<span class="row-end"><button type="button" class="icon-btn sm" data-c-action="field-edit" data-key="' + e(x.key) + '" aria-label="' + e(t('Upravit pole', 'Edit field')) + '">' + icon('edit', 16) + '</button>' +
+      '<button type="button" class="icon-btn sm" data-c-action="field-private" data-key="' + e(x.key) + '" aria-pressed="' + !!x.private + '" aria-label="' + e(x.private ? t('Zrušit soukromé', 'Make not private') : t('Označit jako soukromé', 'Mark as private')) + '">' + icon(x.private ? 'lock' : 'shield', 16) + '</button>' +
       '<button type="button" class="icon-btn sm" data-c-action="field-retire" data-key="' + e(x.key) + '" aria-label="' + e(t('Skrýt pole', 'Hide field')) + '">' + icon('eyeoff', 16) + '</button></span></div>').join('') +
     d.retired.map((x) => '<div class="row is-muted"><span class="row-main"><span class="row-title">' + e(x.label) + '</span><span class="row-sub">' + t('skryté, data zůstávají', 'hidden, data kept') + '</span></span><span class="row-end"><button type="button" class="btn btn-sm btn-ghost" data-c-action="field-restore" data-key="' + e(x.key) + '">' + t('Vrátit', 'Restore') + '</button></span></div>').join('') +
     '</div><form class="form-grid c-field-form" data-form="c-field">' +
     '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
     '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
+    '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé pole (např. sériové číslo): v detailu skryté, export bez soukromých polí ho vynechá', 'Private field (e.g. a serial number): hidden in the detail, left out of the export without private fields') + '</label>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
+    (d.fields.some((x) => x.private) ? '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('CSV bez soukromých polí', 'CSV without private fields') + '</span></a>' : '') +
     '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export ZIP s fotkami', 'ZIP with photos') + '</span></a>' +
     '<button type="button" class="btn btn-ghost" data-c-action="space-hide">' + icon('eyeoff', 18) + '<span>' + t('Skrýt sbírku', 'Hide collection') + '</span></button>' +
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
@@ -1485,6 +1502,13 @@ async function act(a, b) {
     if (!label_ || label_ === x.label) return;
     await api('v2/collection/field', { space: sp(), key: x.key, label: label_, type: x.type, unit: x.unit || '', options: x.options || '' });
     offerUndo(t('Pole přejmenováno', 'Field renamed'), ctx);
+    return refresh();
+  }
+  if (a === 'field-private') {
+    const d = await api('v2/collection?sp=' + sp());
+    const x = d.fields.find((y) => y.key === b.dataset.key);
+    await api('v2/collection/field', { space: sp(), key: x.key, label: x.label, type: x.type, unit: x.unit || '', options: x.options || '', private: !x.private });
+    offerUndo(x.private ? t('Pole už není soukromé', 'Field is no longer private') : t('Pole je soukromé', 'Field is private'), ctx);
     return refresh();
   }
   if (a === 'space-hide') {
