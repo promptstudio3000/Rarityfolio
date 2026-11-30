@@ -155,9 +155,20 @@ function complete(t) {
   for (const i of itemsOf(t.id)) {
     const from = i.side === 'a' ? t.a_user : t.b_user,
       to = i.side === 'a' ? t.b_user : t.a_user;
+    // Read the offer before take(): changeQuantity() drops an offer larger than what is left, and
+    // the rest of a listing must survive a partial handover (audit M04: 1 of 3 → 2 still offered).
+    const offered = one("SELECT qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", from, i.printing_id)?.qty || 0;
     take(from, i.printing_id, i.qty);
     changeQuantity(to, i.printing_id, albumFor(to), i.qty);
-    lowerListing(from, i.printing_id, 'offer', i.qty);
+    const left = Math.min(offered - i.qty, quantity(from, i.printing_id));
+    if (left > 0)
+      run(
+        "INSERT INTO listings(user_id,printing_id,kind,qty) VALUES(?,?,'offer',?) ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty",
+        from,
+        i.printing_id,
+        left,
+      );
+    else run("DELETE FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", from, i.printing_id);
     lowerListing(to, i.printing_id, 'want', i.qty);
   }
   run("UPDATE trade2 SET state='completed',completed=CURRENT_TIMESTAMP,updated=CURRENT_TIMESTAMP WHERE id=?", t.id);

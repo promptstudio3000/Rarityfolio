@@ -197,3 +197,27 @@ test('region, binder showcase and the public trader page', () => {
   run('DELETE FROM albums WHERE id=?', extra);
   assert.equal(call('GET trade-settings', ash).albums.filter((a) => a.shown).length, 1);
 });
+
+test('handing over part of an offered stack keeps the rest of both listings (M04)', () => {
+  const user = (h) => Number(run("INSERT INTO users(handle,password,visible) VALUES(?, 'x', 1)", h).lastInsertRowid);
+  const a = user('m04a'),
+    b = user('m04b');
+  const album = (u) => Number(run("INSERT INTO albums(user_id,name) VALUES(?,'Binder')", u).lastInsertRowid);
+  changeQuantity(a, P(6), album(a), 3);
+  changeQuantity(b, P(5), album(b), 2);
+  listing(a, { printing: P(6), kind: 'offer', qty: 3 });
+  listing(b, { printing: P(5), kind: 'offer', qty: 2 });
+  const { id } = call('POST trade', a, { partner: b, give: [{ printing: P(6), qty: 1 }], want: [{ printing: P(5), qty: 1 }] });
+  call('POST trade-action', b, { id, action: 'accept' });
+  call('POST trade-action', a, { id, action: 'done' });
+  assert.equal(call('POST trade-action', b, { id, action: 'done' }).state, 'completed');
+  const offer = (u, p) => one("SELECT qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", u, p)?.qty || 0;
+  assert.deepEqual([quantity(a, P(6)), quantity(b, P(5))], [2, 1]);
+  assert.deepEqual([offer(a, P(6)), offer(b, P(5))], [2, 1]);
+  // Handing over everything that is left ends the listing.
+  const t2 = call('POST trade', a, { partner: b, give: [{ printing: P(6), qty: 2 }], want: [{ printing: P(5), qty: 1 }] }).id;
+  call('POST trade-action', b, { id: t2, action: 'accept' });
+  call('POST trade-action', a, { id: t2, action: 'done' });
+  call('POST trade-action', b, { id: t2, action: 'done' });
+  assert.equal(offer(a, P(6)), 0);
+});
