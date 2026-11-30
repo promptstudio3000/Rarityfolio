@@ -120,7 +120,7 @@ self.addEventListener('fetch', (e) => {
   if (
     e.request.method !== 'GET' ||
     u.origin !== location.origin ||
-    (!shell.includes(u.pathname) && !u.pathname.startsWith('/assets/'))
+    (!shell.includes(u.pathname) && !u.pathname.startsWith('/assets/') && !u.pathname.startsWith('/i18n/'))
   )
     return;
   if (u.pathname.startsWith('/assets/ocr/')) return;
@@ -139,7 +139,9 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if (shell.includes(u.pathname)) {
+  // Dictionaries of other languages (/i18n/<lang>.json) are not precached: only the chosen one is
+  // fetched, then kept like a shell file.
+  if (shell.includes(u.pathname) || u.pathname.startsWith('/i18n/')) {
     // Entry shell files use Network-First so new deployments appear immediately on mobile PWAs,
     // while falling back cleanly to cache when offline.
     if (NETWORK_FIRST.has(u.pathname)) {

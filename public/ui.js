@@ -23,9 +23,7 @@ export const LANGS = [
   ['de', 'Deutsch'],
   ['es', 'Español'],
   ['fr', 'Français'],
-  ['it', 'Italiano'],
-  ['pl', 'Polski'],
-  ['ja', '日本語'],
+  // Next: ['it', 'Italiano'], ['pl', 'Polski'], ['ja', '日本語'] once their dictionaries exist.
 ];
 export const langName = (code) => LANGS.find(([c]) => c === code)?.[1] || code;
 const known = (code) => LANGS.some(([c]) => c === code);

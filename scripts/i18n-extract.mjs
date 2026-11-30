@@ -21,7 +21,7 @@ import { simple } from 'acorn-walk';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = path.join(root, 'public');
 const dictDir = path.join(pub, 'i18n');
-export const DICT_LANGS = ['de', 'es', 'fr', 'it', 'pl', 'ja'];
+export const DICT_LANGS = (process.env.I18N_LANGS || 'de,es,fr').split(',');
 const CZ = /[ěščřžýáíéůúťďňĚŠČŘŽÝÁÍÉŮÚŤĎŇ]/;
 
 const str = (n) =>

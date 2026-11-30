@@ -119,7 +119,7 @@
   /* ---------- Banner ---------- */
   var cs = function () {
     try {
-      return (localStorage.getItem('pokelandia-lang') || 'en') !== 'en';
+      return localStorage.getItem('pokelandia-lang') === 'cs';
     } catch (err) {
       return false;
     }
