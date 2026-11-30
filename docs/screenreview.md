@@ -40,7 +40,9 @@ node scripts/screenreview-capture.mjs \
 - Obrazovky se nepíšou ručně: skript projde boční menu každé sbírky na desktopu, takže nové obrazovky
   přibudou samy. Navíc stavy za kliknutím (`EXTRAS`): detail karty a edice, filtry, hledání, detail
   a nová položka, přepínač sbírek, menu na telefonu, přihlášení a registrace.
-- Mince a vlastní sbírka se berou z účtu (první sbírka mincí a první vlastní). Snímky jsou v jazyce účtu.
+- Mince a vlastní sbírka se berou z účtu (první sbírka mincí a první vlastní). Snímky jsou v jazyce účtu;
+  `--lang=en` přepne účet na dobu focení do angličtiny (i jazyk prohlížeče) a na konci vrátí původní jazyk.
+  Stejná volba platí pro `screenreview-ios.mjs`.
 - Volby: `--devices=desktop,tablet,mobile`, `--collections=pokemon,mtg,ygo,op,coins,custom,common`,
   `--dark=key|all|none` (výchozí `key`: tmavý jen u hlavních obrazovek), `--match=karta`, `--max-height=3`
   (výška snímku v násobcích obrazovky), `--out=…`. Bez `--upload` zůstane sada jen lokálně v `runtime/screenreview/<sada>`,

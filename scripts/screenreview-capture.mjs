@@ -11,6 +11,7 @@
 // Options: --devices=desktop,tablet,mobile  --collections=pokemon,mtg,ygo,op,coins,custom,common
 //          --dark=key|all|none (default key: dark only for the main screens)  --match=<substring of screen>
 //          --out=runtime/screenreview/<run>  --label="po PR #44"  --max-height=3 (page heights per picture)
+//          --lang=en (switches the account's language for the run, then back; also the browser locale)
 // The screens are not listed by hand: the desktop sidebar of each collection says which routes
 // exist (so new screens appear on their own); EXTRAS add states behind a click (detail, filters, menu).
 // Needs Playwright (PLAYWRIGHT_MODULE, optionally CHROME_BIN / PLAYWRIGHT_CHANNEL like wiki-screens.mjs).
@@ -19,6 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { uploadRun } from './screenreview-upload.mjs';
+import { localeOf, useAccountLang } from './screenreview-lang.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
@@ -242,8 +244,10 @@ const browser = await chromium.launch({
 });
 const token = await session(browser);
 if (!token) console.warn('Bez --token/--login: jen obrazovky bez přihlášení.');
+const lang = arg('lang', '');
+const restoreLang = token && lang ? await useAccountLang(base, token, lang) : async () => {};
 const contextFor = async (device, theme, signedIn = true) => {
-  const ctx = await browser.newContext({ ...DEVICES[device], colorScheme: theme, locale: 'cs-CZ' });
+  const ctx = await browser.newContext({ ...DEVICES[device], colorScheme: theme, locale: lang ? localeOf(lang) : 'cs-CZ' });
   if (token && signedIn) await ctx.addCookies([{ name: 'poke_session', value: token, url: base }]);
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
@@ -298,6 +302,7 @@ for (const device of wantDevices) {
   }
 }
 await browser.close();
+await restoreLang();
 
 let commit = '';
 try {
