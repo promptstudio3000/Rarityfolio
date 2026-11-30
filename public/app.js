@@ -1,4 +1,5 @@
-import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker } from './catalogue-controls.js';
+import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker, openListSearch, pickSort, pickFilter, countFiltered } from './catalogue-controls.js';
+import { installSelectPicker } from './picker.js';
 import { openCamera, closeCamera, captureCard, freeze } from './camera.js';
 let liveMod = null;
 const stopLive = () => liveMod?.stopLive();
@@ -44,6 +45,7 @@ import {
   setTips,
   jpOn,
   setJp, setShownCurrency,
+  spaceLink,
 } from './ui.js';
 import { wishView } from './wishlist.js';
 import { scanner, scanQuote, scanAddSummary } from './pack.js';
@@ -531,7 +533,10 @@ async function render(soft = false) {
     history.replaceState(null, '', '#profile');
     return render();
   }
+  // Sets, rarities and variants offered by the filters belong to one game: read them again when the game changes.
+  const game = spaceLink.headers['X-Collector-Game'] || '';
   syncSpace(q);
+  if ((spaceLink.headers['X-Collector-Game'] || '') !== game) state.opts = await api('options');
   // A screen the collection does not have (an old link, Pokédex in Magic…) opens its overview.
   if ((ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) || misplaced(name)) {
     history.replaceState(history.state, '', href('dashboard'));
@@ -1104,6 +1109,12 @@ async function clicked(btn) {
       return boot();
     case 'catalog-filters':
       return openCatalogueFilters();
+    case 'filter-search':
+      return openListSearch();
+    case 'pick-sort':
+      return pickSort(btn);
+    case 'pick-filter':
+      return pickFilter(btn);
     case 'filter-reset':
       return filterAction(a);
     case 'set-picker':
@@ -1590,6 +1601,7 @@ document.addEventListener('change', async (ev) => {
   const el = ev.target;
   if (ext.change?.(el, appContext)) return;
   if (el.name === 'origin-printing') return updateOriginFilter(el.value);
+  if (el.closest('[data-form=catalog-filters]')) return countFiltered();
   if (el.name === 'catalog-order') {
     location.hash = href(route().name, { ...route().q, sort: el.value, page: undefined });
     return;
@@ -1747,6 +1759,7 @@ $('#search').addEventListener('click', (ev) => {
     $('#search').close();
   }
 });
+installSelectPicker();
 $('#dialog').addEventListener('click', (ev) => {
   if (ev.target.id === 'dialog') close();
 });

@@ -445,8 +445,16 @@ export function options(user) {
     rarities: all(`SELECT DISTINCT rarity FROM cards WHERE rarity<>'' AND ${catalogVisible('id')} ORDER BY rarity`).map(
       (x) => x.rarity,
     ),
-    variants: all('SELECT id FROM variants ORDER BY id').map((x) => x.id),
+    // Only what the active game prints: the vocabulary table holds the finishes and rarities of every game.
+    variants: all(`SELECT DISTINCT variant FROM printings WHERE variant<>'' AND ${catalogVisible('card_id')} ORDER BY variant`).map(
+      (x) => x.variant,
+    ),
     albums: all('SELECT id,name FROM albums WHERE user_id=? ORDER BY id', user),
+    // Binders that hold a card of the active game: the binder filter offers these, adding offers all.
+    albums_used: all(
+      `SELECT DISTINCT h.album_id id FROM holdings h JOIN printings p ON p.id=h.printing_id WHERE h.user_id=? AND ${catalogVisible('p.card_id')}`,
+      user,
+    ).map((x) => x.id),
   };
 }
 export function exportInventory(user) {
