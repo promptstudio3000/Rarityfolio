@@ -109,7 +109,8 @@ test('seed loads One Piece into its own game', () => {
   const c = one("SELECT * FROM cards WHERE id='op-op01-001'");
   assert.equal(c.set_id, 'op-op01');
   assert.equal(c.number, '001');
-  assert.equal(c.image, null);
+  const pic = new URL('../public/assets/card-fronts/op/OP01-001.jpg', import.meta.url);
+  assert.equal(c.image, existsSync(pic) ? '/assets/card-fronts/op/OP01-001.jpg' : null, 'image only when the file exists');
   assert.deepEqual(
     all("SELECT id,variant,lang FROM printings WHERE card_id='op-op01-016' ORDER BY id").map((r) => r.id + '=' + r.variant + '/' + r.lang),
     ['op-op01-016:cm690814:=Romance Dawn/en', 'op-op01-016:cm768256:=Romance Dawn (Asia)/ja', 'op-op01-016:cm799191:=The Best/en'],
