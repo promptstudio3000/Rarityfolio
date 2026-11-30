@@ -5213,6 +5213,8 @@ prices) instead of widening the page. */
 /* Set picker sheet. */
 .set-picker {
   display: grid;
+  /* One column no wider than the sheet: a long chip row or set name must not push it out. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 .set-picker .chip-scroll {
@@ -5221,6 +5223,7 @@ prices) instead of widening the page. */
 }
 .set-pick-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .set-pick-head {
   display: flex;
@@ -7941,4 +7944,27 @@ label:has(select:not([data-native])) {
 .kind-dot[data-kind='colorless'] { --kind: #d9d6cf; }
 .choice .kind-dot {
   margin-right: 6px;
+}
+/* Magic's five colours, colourless and multicolour. */
+.kind-dot[data-kind='mtg-w'] { --kind: #f4ecd0; }
+.kind-dot[data-kind='mtg-u'] { --kind: #2f7fc1; }
+.kind-dot[data-kind='mtg-b'] { --kind: #2b2530; }
+.kind-dot[data-kind='mtg-r'] { --kind: #d3402b; }
+.kind-dot[data-kind='mtg-g'] { --kind: #2f8a4c; }
+.kind-dot[data-kind='mtg-c'] { --kind: #b9b4ae; }
+.kind-dot[data-kind='mtg-m'] { background: linear-gradient(135deg, #e9c64a, #c98a1c); }
+
+/* Editions: sets announced but not out yet fold away under the list. */
+.announced-sets {
+  margin-top: 20px;
+}
+.announced-sets > summary {
+  list-style: none;
+  width: fit-content;
+}
+.announced-sets > summary::-webkit-details-marker {
+  display: none;
+}
+.announced-sets[open] > summary {
+  margin-bottom: 12px;
 }
