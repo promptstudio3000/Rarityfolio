@@ -37,6 +37,7 @@ const shell = [
   '/lot-scan.js',
   '/lot-view.js',
   '/catalogue-controls.js',
+  '/picker.js',
   '/wishlist.js',
   '/price-view.js',
   '/cardmarket-pick.js',

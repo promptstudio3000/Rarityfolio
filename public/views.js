@@ -508,13 +508,14 @@ export async function catalogue(name, q) {
     }).replace('class="page-head"', 'class="page-head is-compact"');
   } else if (name === 'missing') {
     head = pageHead({
-      title: s ? s.name : t('Chybějící', 'Missing'),
+      title: s ? s.name : t('Chybí mi', 'Missing'),
       hint: s ? null : ['missing', t('Co ti chybí do kompletních edic. Přepni mezi kartami, tisky a rozpracovanými edicemi.', 'What you still need to complete your sets. Switch between cards, printings and sets in progress.')],
       sub: s
         ? t('Chybí', 'Missing') + ' ' + f(s.total - s.owned) + ' ' + cardsWord(s.total - s.owned) + ' · ' + t('do kompletu zbývá', 'to complete') + ' ' + f(s.printing_total - s.owned_printings) + ' ' + plural(s.printing_total - s.owned_printings, ['tisk', 'tisky', 'tisků'], ['printing', 'printings'])
         : '',
       back: s ? ['cards', { set: s.id }, s.name] : null,
     });
+    if (!s) head = head.replace('class="page-head"', 'class="page-head is-compact"');
     tabs = segmented(
       [
         ['missing', { ...q, mode: 'missing', page: undefined }, t('Karty', 'Cards'), mode === 'missing'],
@@ -522,7 +523,7 @@ export async function catalogue(name, q) {
         ['missing', { ...q, mode: 'partial', page: undefined }, t('Rozpracované', 'Partial'), mode === 'partial'],
         ['missing', { ...q, mode: 'complete', page: undefined }, t('Kompletní', 'Complete'), mode === 'complete'],
       ],
-      t('Chybějící', 'Missing'),
+      t('Chybí mi', 'Missing'),
     );
   } else if (s) {
     head = anchor('sets', { series: s.series }, icon('left', 18) + '<span>' + t('Edice', 'Expansions') + '</span>', 'back-link') + setHero(s);
@@ -540,7 +541,7 @@ export async function catalogue(name, q) {
       hint: jpOn()
         ? ['cards', t('Celý katalog anglických i japonských karet. Hledej podle názvu nebo čísla, „+“ přidá kartu do sbírky.', 'The full English and Japanese catalogue. Search by name or number; “+” adds a card to your collection.')]
         : ['cards', t('Celý katalog anglických karet. Hledej podle názvu nebo čísla, „+“ přidá kartu do sbírky.', 'The full English catalogue. Search by name or number; “+” adds a card to your collection.')],
-    });
+    }).replace('class="page-head"', 'class="page-head is-compact"');
     tabs = segmented(
       [
         ['cards', { ...q, mode: undefined, page: undefined }, t('Vše', 'All'), !mode],

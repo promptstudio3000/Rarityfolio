@@ -1,5 +1,6 @@
-// One-row catalogue toolbar (search · sets · filters · sort), the set picker and the filter sheet.
+// The filter bar of card lists (search · order · set · quick filters · all filters), the set picker and the filter sheet.
 import { t, e, f, icon, select, field, anchor, href, route, state, modal, action, cardsWord, api, setSymbol } from './ui.js';
+import { pickSheet } from './picker.js';
 
 const filters = ['series', 'set', 'variant', 'rarity', 'album'];
 function filterName(k, value) {
@@ -38,42 +39,88 @@ const implicit = (name, k, q) => k === 'set' && lockedSet(name, q);
 /** Filters inside the filter sheet (series and set have their own picker). */
 const sheetKeys = (name, q) => ['variant', 'rarity', 'album', ...(name === 'collection' && q.mode === 'missing' ? ['mode'] : [])];
 
+/** Binders the binder filter offers: those holding a card of the active game. */
+const albumsHere = () => {
+  const used = state.opts.albums_used;
+  return used ? state.opts.albums.filter((a) => used.includes(a.id)) : state.opts.albums;
+};
+/** Quick filters of the bar: [key, caption, choices, "all" caption]. Each opens its own picker. */
+function quickFilters(name, mode) {
+  const list = [
+    ['rarity', t('Rarita', 'Rarity'), state.opts.rarities.map((v) => [v, v]), t('Všechny rarity', 'All rarities')],
+    ['variant', t('Varianta', 'Variant'), state.opts.variants.map((v) => [v, v]), t('Všechny varianty', 'All variants')],
+  ];
+  if (name === 'collection' && mode === 'owned' && albumsHere().length > 1)
+    list.push(['album', t('Album', 'Binder'), albumsHere().map((a) => [String(a.id), a.name]), t('Všechna alba', 'All binders')]);
+  return list.filter(([, , rows]) => rows.length > 1);
+}
+const without = (q, ...keys) => Object.fromEntries(Object.entries(q).filter(([k]) => !keys.includes(k) && k !== 'page'));
+/** A chip of the bar. With a value it shows the value and carries its own "remove". */
+function chip(act, attrs, text, name, cleared, value) {
+  const open = action(act, text + (value ? '' : icon('down', 14)), value ? '' : 'pill-link filter-chip', 'aria-haspopup="dialog" ' + attrs);
+  if (!value) return open;
+  return (
+    '<span class="pill-link filter-chip is-on">' +
+    open +
+    anchor(name, cleared, icon('x', 14), 'filter-chip-x', 'aria-label="' + e(t('Odebrat filtr', 'Remove filter') + ' ' + value) + '"') +
+    '</span>'
+  );
+}
+
+/**
+ * The one filter bar of every card list: search, then chips for the order, the set and the quick
+ * filters, then the sheet with all filters. A line with the result count shows while something narrows the list.
+ */
 export function catalogueControls(name, q, mode, total) {
-  const active = filters.filter((k) => q[k] && !implicit(name, k, q));
-  const removable = [...active, ...(name === 'collection' && q.mode === 'missing' ? ['mode'] : [])];
-  const chips = removable
-    .map((k) => {
-      const next = { ...q, page: undefined, [k]: undefined };
-      if (k === 'series') next.set = undefined;
-      const label = k === 'mode' ? t('Chybí ve sbírce', 'Missing from collection') : filterName(k, q[k]);
-      return anchor(
-        name,
-        next,
-        (k === 'set' ? setSymbol(q.set, 16) : '') + e(label) + icon('x', 14),
-        'pill-link removable',
-        'aria-label="' + e(t('Odebrat filtr', 'Remove filter') + ' ' + label) + '"',
-      );
-    })
-    .join('');
   const sortName = sortChoices(mode).find(([v]) => v === (q.sort || ''))?.[1] || '';
   const inSheet = sheetKeys(name, q).filter((k) => q[k]).length;
   const setName = q.set ? filterName('set', q.set) : q.series || '';
-  const setButton = lockedSet(name, q)
-    ? ''
-    : action(
-        'set-picker',
-        (q.set ? setSymbol(q.set, 22) : icon('layers', 20)) + '<span class="set-btn-label">' + e(setName || t('Edice', 'Sets')) + '</span>',
-        'btn btn-secondary set-btn' + (setName ? ' is-active' : ''),
-        'aria-haspopup="dialog" aria-label="' +
-          e(t('Série a edice', 'Series & sets') + (setName ? ': ' + setName : '')) +
-          '" title="' +
-          e(t('Série a edice', 'Series & sets')) +
-          '"',
-      );
+  const missingMode = name === 'collection' && q.mode === 'missing';
+  const narrowed = filters.filter((k) => q[k] && !implicit(name, k, q)).length + (missingMode ? 1 : 0) + (q.q ? 1 : 0);
+  const chips =
+    action('filter-search', icon('search', 18), 'pill-link filter-chip only-phone', 'aria-label="' + t('Hledat v seznamu', 'Search this list') + '"') +
+    action(
+      'pick-sort',
+      icon('sort', 16) + '<span>' + e(sortName) + '</span>' + icon('down', 14),
+      'pill-link filter-chip' + (q.sort ? ' is-set' : ''),
+      'aria-haspopup="dialog" aria-label="' + e(t('Řazení', 'Sort') + ': ' + sortName) + '"',
+    ) +
+    (lockedSet(name, q)
+      ? ''
+      : chip(
+          'set-picker',
+          'aria-label="' + e(t('Série a edice', 'Series & sets') + (setName ? ': ' + setName : '')) + '"',
+          (q.set ? setSymbol(q.set, 16) : '') + '<span>' + e(setName || t('Edice', 'Sets')) + '</span>',
+          name,
+          without(q, 'set', 'series'),
+          setName,
+        )) +
+    quickFilters(name, mode)
+      .map(([key, caption]) => {
+        const value = q[key] ? filterName(key, q[key]) : '';
+        return chip(
+          'pick-filter',
+          'data-key="' + key + '" aria-label="' + e(caption + (value ? ': ' + value : '')) + '"',
+          '<span>' + e(value || caption) + '</span>',
+          name,
+          without(q, key),
+          value,
+        );
+      })
+      .join('') +
+    (missingMode ? chip('catalog-filters', '', '<span>' + t('Chybí ve sbírce', 'Missing from collection') + '</span>', name, without(q, 'mode'), t('Chybí ve sbírce', 'Missing from collection')) : '') +
+    action(
+      'catalog-filters',
+      icon('sliders', 16) + '<span>' + t('Filtry', 'Filters') + '</span>' + (inSheet ? '<span class="count">' + inSheet + '</span>' : ''),
+      'pill-link filter-chip',
+      'aria-haspopup="dialog"',
+    );
   return (
-    '<section class="catalog-controls" aria-label="' +
+    '<section class="filter-bar' +
+    (q.q ? ' is-searching' : '') +
+    '" data-filter-bar aria-label="' +
     t('Hledání a filtry', 'Search and filters') +
-    '"><div class="toolbar"><form data-form="catalog-search" class="searchbox" role="search">' +
+    '"><form data-form="catalog-search" class="searchbox filter-search" role="search">' +
     icon('search', 18) +
     '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" aria-label="' +
     t('Název nebo číslo karty', 'Card name or number') +
@@ -81,46 +128,73 @@ export function catalogueControls(name, q, mode, total) {
     t('Název nebo číslo', 'Name or number') +
     '" value="' +
     e(q.q) +
-    '"></form>' +
-    setButton +
-    action(
-      'catalog-filters',
-      icon('sliders', 20) + (inSheet ? '<span class="count">' + inSheet + '</span>' : ''),
-      'icon-btn outlined',
-      'aria-haspopup="dialog" aria-label="' + t('Filtry', 'Filters') + '" title="' + t('Filtry', 'Filters') + '"',
-    ) +
-    '<label class="icon-btn outlined sort-btn" title="' +
-    e(t('Řazení', 'Sort') + ': ' + sortName) +
-    '">' +
-    icon('sort', 20) +
-    '<select name="catalog-order" aria-label="' +
-    t('Řazení', 'Sort') +
-    '">' +
-    sortChoices(mode)
-      .map(([v, l]) => '<option value="' + v + '"' + ((q.sort || '') === v ? ' selected' : '') + '>' + e(l) + '</option>')
-      .join('') +
-    '</select></label></div><div class="toolbar-meta"><span class="result-count"><b>' +
-    f(total) +
-    '</b> ' +
-    cardsWord(total) +
-    (q.sort ? ' · ' + e(sortName) : '') +
-    '</span>' +
+    '"></form><div class="filter-chips chip-scroll">' +
     chips +
-    (removable.length > 1
-      ? anchor(
-          name,
-          Object.fromEntries(Object.entries(q).filter(([k]) => !removable.includes(k) && k !== 'page')),
-          t('Zrušit vše', 'Clear all'),
-          'link-more',
-        )
-      : '') +
-    '</div></section>'
+    '</div></section>' +
+    (narrowed
+      ? '<div class="toolbar-meta"><span class="result-count"><b>' +
+        f(total) +
+        '</b> ' +
+        cardsWord(total) +
+        '</span>' +
+        anchor(name, without(q, ...filters, 'q', ...(missingMode ? ['mode'] : [])), t('Zrušit filtry', 'Clear filters'), 'link-more') +
+        '</div>'
+      : '')
+  );
+}
+/** The search box of the bar is one chip on a phone; a tap opens it. */
+export function openListSearch() {
+  const bar = document.querySelector('[data-filter-bar]');
+  if (!bar) return;
+  bar.classList.add('is-searching');
+  bar.querySelector('input[name=q]')?.focus();
+}
+export function pickSort(btn) {
+  const { name, q } = route(),
+    mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
+  pickSheet({
+    title: t('Řazení', 'Sort'),
+    options: sortChoices(mode).map(([value, label]) => ({ value, label })),
+    value: q.sort || '',
+    anchor: btn,
+    search: false,
+    pick: (o) => (location.hash = href(name, { ...q, sort: o.value, page: undefined })),
+  });
+}
+export function pickFilter(btn) {
+  const { name, q } = route(),
+    mode = q.mode || (name === 'collection' ? 'owned' : '');
+  const row = quickFilters(name, mode).find(([key]) => key === btn.dataset.key);
+  if (!row) return;
+  const [key, caption, rows, all] = row;
+  pickSheet({
+    title: caption,
+    options: [{ value: '', label: all }, ...rows.map(([value, label]) => ({ value, label }))],
+    value: q[key] || '',
+    anchor: btn.closest('.filter-chip') || btn,
+    pick: (o) => (location.hash = href(name, { ...q, [key]: o.value, page: undefined })),
+  });
+}
+
+/* ---------- The sheet with all filters ---------- */
+const CHIPS_MAX = 14;
+/** Short lists are chips to tap; long ones open the picker. */
+function choices(caption, key, rows, all, value) {
+  if (rows.length > CHIPS_MAX) return field(caption, select(key, rows, value, all, caption));
+  const one = (v, text) =>
+    '<label class="choice"><input type="radio" name="' + key + '" value="' + e(v) + '"' + (String(value || '') === String(v) ? ' checked' : '') + '><span>' + e(text) + '</span></label>';
+  return (
+    '<fieldset class="field"><legend class="field-label">' +
+    e(caption) +
+    '</legend><div class="choice-group">' +
+    one('', all) +
+    rows.map(([v, text]) => one(v, text)).join('') +
+    '</div></fieldset>'
   );
 }
 export function openCatalogueFilters() {
   const { name, q } = route(),
     mode = q.mode || (name === 'collection' ? 'owned' : '');
-  const picker = (caption, key, rows, none) => field(caption, select(key, rows, q[key], none, caption));
   const choice = (value, text) =>
     '<label class="choice"><input type="radio" name="mode" value="' + value + '"' + ((q.mode || '') === value ? ' checked' : '') + '><span>' + text + '</span></label>';
   modal(
@@ -132,26 +206,47 @@ export function openCatalogueFilters() {
           choice('', t('Vlastním', 'Owned')) +
           choice('missing', t('Chybí ve sbírce', 'Missing from collection')) +
           '</div></fieldset>' +
-          (mode === 'owned' && state.opts.albums.length > 1
-            ? picker(t('Album', 'Binder'), 'album', state.opts.albums.map((a) => [a.id, a.name]), t('Všechna alba', 'All binders'))
+          (mode === 'owned' && albumsHere().length > 1
+            ? choices(t('Album', 'Binder'), 'album', albumsHere().map((a) => [a.id, a.name]), t('Všechna alba', 'All binders'), q.album)
             : '')
         : '') +
-      picker(t('Varianta tisku', 'Printing variant'), 'variant', state.opts.variants.map((v) => [v, v]), t('Všechny varianty', 'All variants')) +
-      picker(t('Rarita', 'Rarity'), 'rarity', state.opts.rarities.map((v) => [v, v]), t('Všechny rarity', 'All rarities')) +
+      choices(t('Rarita', 'Rarity'), 'rarity', state.opts.rarities.map((v) => [v, v]), t('Všechny', 'All'), q.rarity) +
+      choices(t('Varianta tisku', 'Printing variant'), 'variant', state.opts.variants.map((v) => [v, v]), t('Všechny', 'All'), q.variant) +
       '<div class="sheet-foot">' +
       action('filter-reset', t('Vymazat', 'Reset'), 'btn btn-secondary btn-lg') +
-      '<button class="btn btn-primary btn-lg">' +
-      t('Použít', 'Apply') +
+      '<button class="btn btn-primary btn-lg" data-filter-count>' +
+      t('Zobrazit', 'Show') +
       '</button></div></form>',
     { title: t('Filtry', 'Filters') },
   );
+  countFiltered();
+}
+/** What the sheet would show: the count goes on its button while the choices change. */
+let counting = 0;
+export async function countFiltered() {
+  const form = document.querySelector('[data-form=catalog-filters]');
+  const btn = form?.querySelector('[data-filter-count]');
+  if (!btn) return;
+  const { name, q } = route();
+  const b = Object.fromEntries(new FormData(form));
+  if (b.mode === 'missing') b.album = '';
+  const params = { ...q, ...b, page: 1, limit: 1 };
+  params.mode = params.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
+  const mine = ++counting;
+  try {
+    const list = await api('cards?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)));
+    if (mine !== counting || !btn.isConnected) return;
+    btn.textContent = t('Zobrazit', 'Show') + ' ' + f(list.total) + ' ' + cardsWord(list.total);
+  } catch {
+    if (mine === counting && btn.isConnected) btn.textContent = t('Zobrazit', 'Show');
+  }
 }
 export function filterAction(name) {
   const form = document.querySelector('[data-form=catalog-filters]');
   if (name === 'filter-reset' && form) {
     for (const s of form.querySelectorAll('select')) s.value = '';
-    const all = form.querySelector('input[name=mode][value=""]');
-    if (all) all.checked = true;
+    for (const r of form.querySelectorAll('input[type=radio][value=""]')) r.checked = true;
+    countFiltered();
   }
 }
 /* ---------- Set picker: series and sets with their symbols ---------- */
