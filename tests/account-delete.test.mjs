@@ -117,3 +117,63 @@ test('privacy and terms pages render from data/legal', () => {
   assert.equal(legalPage('../package.json'), null);
   assert.equal(markdownToHtml('a <b> **c**'), '<p>a &lt;b&gt; <strong>c</strong></p>');
 });
+
+test('the second member of a finished trade can delete the account too (D10)', () => {
+  const a = Number(run("INSERT INTO users(handle,password,visible) VALUES('d10a','hash',1)").lastInsertRowid);
+  const b = Number(run("INSERT INTO users(handle,password,visible) VALUES('d10b','hash',1)").lastInsertRowid);
+  const id = Number(run("INSERT INTO trade2(a_user,b_user,state) VALUES(?,?,'completed')", a, b).lastInsertRowid);
+  run("INSERT INTO trade2_items(trade_id,side,printing_id,qty) VALUES(?,'a','c1:N',1)", id);
+  run('INSERT INTO trade_reviews(trade_id,author,subject,rating) VALUES(?,?,?,5)', id, a, b);
+  run('INSERT INTO trade_reviews(trade_id,author,subject,rating) VALUES(?,?,?,4)', id, b, a);
+  purgeUser(a);
+  assert.ok(one('SELECT 1 x FROM trade2 WHERE id=?', id));
+  purgeUser(b);
+  assert.equal(one('SELECT 1 x FROM users WHERE id=?', b), undefined);
+  assert.equal(one('SELECT count(*) n FROM trade2 WHERE id=?', id).n, 0);
+  assert.equal(one('SELECT count(*) n FROM trade2_items WHERE trade_id=?', id).n, 0);
+  assert.equal(one('SELECT count(*) n FROM trade_reviews WHERE trade_id=?', id).n, 0);
+  assert.equal(all('PRAGMA foreign_key_check').length, 0);
+});
+
+test('a removed photo kept only for Undo and capture files go with the account; shared files stay (D11)', async () => {
+  const { installJournal } = await import('../server/journal.mjs');
+  const { pathOf } = await import('../server/collections-media.mjs');
+  const { capturePath } = await import('../server/collections-captures.mjs');
+  const { mkdirSync, writeFileSync, existsSync } = await import('node:fs');
+  installJournal();
+  const put = (f) => (mkdirSync(join(f, '..'), { recursive: true }), writeFileSync(f, 'x'), f);
+  const owner = Number(run("INSERT INTO users(handle,password,visible) VALUES('d11','hash',1)").lastInsertRowid);
+  const other = Number(run("INSERT INTO users(handle,password,visible) VALUES('d11b','hash',1)").lastInsertRowid);
+  const removed = '1'.repeat(64),
+    shared = '2'.repeat(64),
+    mesh = '3'.repeat(64);
+  // A photo the owner removed earlier: only the change history still knows it.
+  const fRemoved = put(pathOf(removed, 'image/jpeg'));
+  run(
+    "INSERT INTO journal_actions(id,user_id,kind) VALUES(900001,?,'item-photo-remove')",
+    owner,
+  );
+  run(
+    "INSERT INTO journal_rows(action_id,owner,tbl,k_old,k_new,old,new) VALUES(900001,?,'item_photos','[1]',NULL,?,NULL)",
+    owner,
+    JSON.stringify({ id: 1, hash: removed, mime: 'image/jpeg' }),
+  );
+  // A photo with the same content in both members' collections.
+  const fShared = put(pathOf(shared, 'image/jpeg'));
+  for (const u of [owner, other]) {
+    const sp = call('POST collections', u, { name: 'S' }).id;
+    const it = call('POST items', u, { space: sp, title: 'I' }).id;
+    run("INSERT INTO item_photos(item_id,role,hash,mime) VALUES(?,'front',?,'image/jpeg')", it, shared);
+    if (u === owner) {
+      const cap = Number(
+        run("INSERT INTO item_captures(item_id,user_id,mode,status,state,verifier) VALUES(?,?,'object','exported','d11-st','v')", it, u).lastInsertRowid,
+      );
+      run("INSERT INTO item_capture_files(capture_id,role,hash,mime,bytes) VALUES(?,'mesh',?,'model/gltf-binary',1)", cap, mesh);
+    }
+  }
+  const fMesh = put(capturePath(mesh, 'glb'));
+  purgeUser(owner);
+  assert.equal(existsSync(fRemoved), false);
+  assert.equal(existsSync(fMesh), false);
+  assert.equal(existsSync(fShared), true);
+});

@@ -201,7 +201,13 @@ export async function valueView(q) {
     '<div class="stats v2-stats">' +
     stat('binder', t('Hodnota sbírky', 'Collection value'), m(tt.value, c)) +
     (hasCost ? stat('tag', t('Nákupní ceny', 'Purchase cost'), m(tt.cost, c)) : '') +
-    (hasCost ? stat('up', t('Zisk / ztráta', 'Profit / loss'), signed(tt.pl, c) + pctOf(tt.plPct)) : '') +
+    (hasCost
+      ? stat(
+          'up',
+          t('Zisk / ztráta', 'Profit / loss'),
+          tt.pl == null ? e(t('Zisk zatím nelze určit', 'Profit cannot be determined yet')) : signed(tt.pl, c) + pctOf(tt.plPct),
+        )
+      : '') +
     stat('box', t('Neotevřená balení', 'Sealed'), m(r.sealed.value, c)) +
     '</div>' +
     chartSection +
@@ -210,6 +216,9 @@ export async function valueView(q) {
       // Separate t() parts around the numbers, so the other languages find them in their dictionary.
       t('Tržní cenu má', 'With a market price:') + ' ' + f(tt.priced) + ' / ' + f(tt.copies) + ' ' + t('kusů.', 'copies.') +
         (hasCost ? ' ' + t('Nákupní cenu má', 'With a purchase price:') + ' ' + f(tt.costCopies) + ' ' + t('kusů', 'copies') + ' (' + coverage + ' %).' : '') +
+        (hasCost && tt.plCopies < tt.costCopies
+          ? ' ' + t('Zisk počítán jen u kusů s nákupní i tržní cenou:', 'Profit counts only copies with both a purchase and a market price:') + ' ' + f(tt.plCopies) + '.'
+          : '') +
         (r.fx ? t(' Kurz ČNB ze dne ', ' ČNB rate of ') + date(r.fx.date) + '.' : '') +
         (r.unconverted ? ' ' + t('Nešlo převést cen:', 'Prices that could not be converted:') + ' ' + f(r.unconverted) + '.' : ''),
     ) +

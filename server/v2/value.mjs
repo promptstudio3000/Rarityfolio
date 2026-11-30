@@ -61,7 +61,9 @@ export function valueReport(u, currency = 'CZK') {
   );
   const unit = new Map(); // printing → value of one copy in the display currency
   for (const [id, p] of prices) unit.set(id, to(p.amount, p.currency, currency));
-  const group = () => ({ copies: 0, priced: 0, value: 0, costCopies: 0, cost: 0, costValue: 0 });
+  // cost: every recorded purchase price; plCopies/plCost: only copies that also have a market price,
+  // so a copy without one does not count as a 100 % loss (audit M01).
+  const group = () => ({ copies: 0, priced: 0, value: 0, costCopies: 0, cost: 0, costValue: 0, plCopies: 0, plCost: 0 });
   const totals = group(),
     albums = new Map(),
     sets = new Map();
@@ -95,7 +97,11 @@ export function valueReport(u, currency = 'CZK') {
     for (const g of [totals, albums.get(h.album_id), sets.get(h.set_id)]) {
       g.costCopies += 1;
       g.cost += cost;
-      if (v != null) g.costValue += v;
+      if (v != null) {
+        g.costValue += v;
+        g.plCopies += 1;
+        g.plCost += cost;
+      }
     }
     if (v != null)
       movers.push({
@@ -117,13 +123,14 @@ export function valueReport(u, currency = 'CZK') {
     value: round(g.value),
     cost: round(g.cost),
     costValue: round(g.costValue),
-    pl: round(g.costValue - g.cost),
-    plPct: g.cost ? (g.costValue - g.cost) / g.cost : null,
+    plCost: round(g.plCost),
+    pl: g.plCopies ? round(g.costValue - g.plCost) : null,
+    plPct: g.plCopies && g.plCost ? (g.costValue - g.plCost) / g.plCost : null,
   });
   // Sealed products count in their own section and in the grand total.
   const pp = productPrices();
   const sealedRows = all('SELECT * FROM sealed_items WHERE user_id=? AND qty>0', u);
-  const sealed = { items: 0, priced: 0, value: 0, cost: 0, costValue: 0 };
+  const sealed = { items: 0, priced: 0, value: 0, cost: 0, costValue: 0, costCopies: 0, plCopies: 0, plCost: 0 };
   for (const s of sealedRows) {
     const p = pp.get(s.product_id);
     const v = p ? to(p.amount, p.currency, currency) : null;
@@ -135,7 +142,12 @@ export function valueReport(u, currency = 'CZK') {
     }
     if (cost != null) {
       sealed.cost += s.qty * cost;
-      if (v != null) sealed.costValue += s.qty * v;
+      sealed.costCopies += s.qty;
+      if (v != null) {
+        sealed.costValue += s.qty * v;
+        sealed.plCopies += s.qty;
+        sealed.plCost += s.qty * cost;
+      }
     }
   }
   movers.sort((a, b) => b.pl - a.pl);

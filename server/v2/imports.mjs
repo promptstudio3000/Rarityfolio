@@ -1060,9 +1060,19 @@ function commitImport(u, b) {
       jp = 0,
       graded = 0,
       committed = 0;
+    // The difference to earlier imports is counted again now (audit D03): two previews of the same
+    // file made before either was confirmed must not both add the copies the source lists once.
+    const priorQty = (key) => (key ? one('SELECT qty FROM import_source_items WHERE user_id=? AND source=? AND source_key=?', u, imp.format, key)?.qty || 0 : 0);
+    let already = 0;
     for (const row of rows) {
       const r = JSON.parse(row.raw);
-      const qty = include && r.total ? r.total : row.qty;
+      let qty = include && r.total ? r.total : row.qty;
+      if (!include && r.key) {
+        const source = r.total || row.qty + (r.prev || 0);
+        const fresh = Math.max(0, source - priorQty(r.key));
+        already += Math.max(0, qty - fresh);
+        qty = Math.min(qty, fresh);
+      }
       if (qty < 1) continue;
       if (!row.printing_id) {
         if (!r.jp) continue;
@@ -1113,7 +1123,7 @@ function commitImport(u, b) {
         graded++;
       }
     }
-    const report = { album: fallback ?? sourceAlbums.values().next().value ?? null, albums: new Set([fallback, ...sourceAlbums.values()].filter(Boolean)).size, rows: committed, copies, described, jp, graded };
+    const report = { album: fallback ?? sourceAlbums.values().next().value ?? null, albums: new Set([fallback, ...sourceAlbums.values()].filter(Boolean)).size, rows: committed, copies, described, jp, graded, already };
     run("UPDATE user_imports SET state='committed',committed=CURRENT_TIMESTAMP,album_id=?,report=? WHERE id=?", report.album, JSON.stringify(report), imp.id);
     return report;
   });

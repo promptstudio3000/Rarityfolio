@@ -93,8 +93,8 @@ function marketHub(q, viewer = 0) {
       ? []
       : all(
           `SELECT l.user_id, l.printing_id, l.qty, u.handle,
-                  COALESCE(r.continent, 'EU') continent,
-                  COALESCE(r.country, 'CZ') country,
+                  r.continent continent,
+                  r.country country,
                   p.variant, p.edition,
                   c.id card_id, c.name, c.number, c.image,
                   s.code, s.name set_name
@@ -141,7 +141,8 @@ function marketHub(q, viewer = 0) {
       set_name: o.set_name,
       image: o.image,
       variant: [o.variant, o.edition].filter(Boolean).join(' · '),
-      condition: o.condition || 'NM',
+      // Unknown stays unknown (audit M05): no condition means none, not NM.
+      condition: o.condition || null,
       qty: 1,
       amount: o.amount,
       currency: o.currency,
@@ -170,13 +171,16 @@ function marketHub(q, viewer = 0) {
       set_name: o.set_name,
       image: o.image,
       variant: [o.variant, o.edition].filter(Boolean).join(' · '),
-      condition: 'NM',
+      // A collector's listing has no asking price, condition or (without a profile place) region:
+      // they stay empty instead of looking like the seller's data (audit M05). marketCzk is only
+      // the market estimate of the printing, shown as such.
+      condition: null,
       qty: o.qty,
-      amount: marketCzk,
-      currency: 'CZK',
-      czk: marketCzk,
+      amount: null,
+      currency: null,
+      czk: null,
       marketCzk,
-      dealPct: 0,
+      dealPct: null,
       observed: null,
     };
   });

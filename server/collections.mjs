@@ -200,6 +200,26 @@ export function removeSpace(u, b) {
     run('DELETE FROM space_albums WHERE space_id=?', s.id);
     run('DELETE FROM space_fields WHERE space_id=?', s.id);
     run('DELETE FROM space_snapshots WHERE space_id=?', s.id);
+    // Conversations about this collection's showcase stay (audit K02). The foreign key would set
+    // their space to NULL, which collides with a conversation of the same pair that already lost
+    // its showcase (one per pair and space): its messages join that one instead.
+    if (one("SELECT 1 FROM sqlite_master WHERE name='dm_threads'"))
+      for (const th of all('SELECT id,owner,visitor FROM dm_threads WHERE space_id=?', s.id)) {
+        const into = one('SELECT id FROM dm_threads WHERE owner=? AND visitor=? AND space_id IS NULL', th.owner, th.visitor);
+        if (!into) {
+          run('UPDATE dm_threads SET space_id=NULL WHERE id=?', th.id);
+          continue;
+        }
+        run('UPDATE dm_messages SET thread_id=? WHERE thread_id=?', into.id, th.id);
+        run(
+          `UPDATE dm_threads SET last_at=max(last_at,(SELECT last_at FROM dm_threads WHERE id=?1)),
+             owner_read=min(owner_read,(SELECT owner_read FROM dm_threads WHERE id=?1)),
+             visitor_read=min(visitor_read,(SELECT visitor_read FROM dm_threads WHERE id=?1)) WHERE id=?2`,
+          th.id,
+          into.id,
+        );
+        run('DELETE FROM dm_threads WHERE id=?', th.id);
+      }
     run('DELETE FROM spaces WHERE id=?', s.id);
   });
   return { ok: true, deleted: true };
@@ -427,6 +447,9 @@ export function saveItem(u, b) {
   if (op) {
     const done = one('SELECT id,removed FROM items WHERE user_id=? AND client_op=?', u, op);
     if (done && !done.removed) return itemView(u, done.id);
+    // Made by this same operation and deleted since (audit D08): saving again must neither revive
+    // it nor quietly make another one. A new, deliberate item comes with a new key.
+    if (done) fail('item_removed_since', 409);
   }
   const before = b.id ? ownItem(u, b.id) : null;
   const s = ownSpace(u, before ? before.space_id : b.space);
@@ -529,7 +552,7 @@ export function splitItem(u, b) {
     run('UPDATE items SET qty=qty-?,updated=CURRENT_TIMESTAMP WHERE id=?', n, i.id);
     const cols = all('PRAGMA table_info(items)')
       .map((c) => c.name)
-      .filter((c) => !['id', 'qty', 'created', 'updated'].includes(c));
+      .filter((c) => !['id', 'qty', 'created', 'updated', 'client_op'].includes(c)); // the key belongs to the creating save (D08)
     const nid = Number(
       run(`INSERT INTO items(${cols.join(',')},qty) SELECT ${cols.join(',')},? FROM items WHERE id=?`, n, i.id).lastInsertRowid,
     );

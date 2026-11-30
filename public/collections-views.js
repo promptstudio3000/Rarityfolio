@@ -1661,6 +1661,8 @@ async function save(form) {
     }
     // Empty number fields mean "not filled"; the server keeps types strict.
     const it = await api('v2/items', b);
+    // Undo in the toast reverts this save, not the last photo upload after it (audit D09).
+    const saved = state.lastChange;
     if (picked.length) {
       const out = form.querySelector('.form-error');
       const { uploadAll } = await import('./collections-photos.js');
@@ -1670,6 +1672,7 @@ async function save(form) {
       if (out) out.textContent = '';
     }
     form._op = form._sent = null;
+    state.lastChange = saved;
     offerUndo(b.id ? t('Uloženo', 'Saved') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     if (next === 'again') {
       form.reset();

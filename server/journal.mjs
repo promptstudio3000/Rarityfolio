@@ -64,6 +64,17 @@ const TABLES = {
     key: ['item_id', 'tag'],
     owner: (p) => `coalesce((SELECT user_id FROM items WHERE id=${p}.item_id),journal_actor())`,
   },
+  // Spacesnaiper records and the daily values of a collection (audit D09): deleting a collection
+  // removes them too, so Undo has to bring them back with the items. The files stay on disk.
+  item_captures: { key: ['id'] },
+  item_capture_files: {
+    key: ['id'],
+    owner: (p) => `coalesce((SELECT user_id FROM item_captures WHERE id=${p}.capture_id),journal_actor())`,
+  },
+  space_snapshots: {
+    key: ['space_id', 'day'],
+    owner: (p) => `coalesce((SELECT user_id FROM spaces WHERE id=${p}.space_id),journal_actor())`,
+  },
 };
 // Restored first: the holdings triggers (copies_trim, copies_drop) then find the copies already in
 // their earlier state and change nothing.

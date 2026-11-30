@@ -987,13 +987,42 @@ async function changeQuantity(btn) {
     album = Number(btn.dataset.album),
     delta = Number(btn.dataset.delta);
   const out = document.querySelector('[data-out="' + CSS.escape(printing) + '"]');
-  if (out) out.textContent = String(Math.max(0, Number(out.textContent) + delta));
+  const shown = out ? Number(out.textContent) : null;
+  if (out) {
+    out.textContent = String(Math.max(0, shown + delta));
+    out.setAttribute('aria-busy', 'true');
+  }
   state.bump = printing;
-  await api('holding', { printing, album, delta, key: crypto.randomUUID() });
+  // One press is one operation (audit D05): a lost answer is asked again with the same key, which
+  // the server recognises, so it never counts twice; a refused write puts the confirmed number back.
+  const body = { printing, album, delta, key: crypto.randomUUID() };
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await api('holding', body);
+        break;
+      } catch (err) {
+        const unsure = err instanceof TypeError || ['timeout', 'request_failed'].includes(err.message);
+        if (!unsure || attempt >= 2) throw err;
+        await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
+      }
+    }
+  } catch (err) {
+    if (out?.isConnected && shown != null) out.textContent = String(shown);
+    state.bump = null;
+    throw err;
+  } finally {
+    out?.removeAttribute('aria-busy');
+  }
   if (isQuickOpen()) quickDirty = true;
   // Undo reverts exactly this step through the change history (Historie změn).
   offerUndo((delta > 0 ? t('Přidán kus', 'Copy added') : t('Odebrán kus', 'Copy removed')) + ' · ' + btn.dataset.label, appContext);
+  // The new view must not throw away a note the collector is still writing on the same card.
+  const draft = $('#main form[data-form="note"] textarea');
+  const kept = draft && draft.value !== draft.defaultValue ? { card: draft.form.elements.card?.value, note: draft.value } : null;
   await refresh();
+  const again = kept && $('#main form[data-form="note"] textarea');
+  if (again && again.form.elements.card?.value === kept.card) again.value = kept.note;
 }
 /* "Vylosoval jsem": one more copy with origin "pack" through the V2 copies API; Undo removes
    exactly that copy again (copy-remove with reduce also lowers the holding). */
@@ -1209,7 +1238,7 @@ async function clicked(btn) {
       return refresh();
     }
     case 'refresh-prices': {
-      const result = await api('refresh-prices', { card: state.card.id });
+      const result = await api('refresh-prices', { card: btn.dataset.card || state.card.id });
       toast(
         result.cached
           ? t('Ceny byly ověřeny během posledních 6 hodin.', 'Prices were checked in the last 6 hours.')
@@ -1391,7 +1420,11 @@ function toggleRail() {
   const on = document.body.classList.toggle('nav-rail');
   localStore('poke-rail', on ? '1' : null);
 }
-function cardActions() {
+async function cardActions() {
+  // The menu acts on the card on screen (audit D04): the quick-add sheet or a late answer may have
+  // left another card in state.card.
+  const shown = $('#main [data-card-id]')?.dataset.cardId;
+  if (shown && state.card?.id !== shown) state.card = await api('card?id=' + encodeURIComponent(shown));
   const c = state.card;
   const item = (act, ic, title, sub, attrs = '') =>
     action(act, '<span class="row-icon">' + icon(ic, 18) + '</span><span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + icon('right', 18), 'row', attrs);
@@ -1411,7 +1444,7 @@ function cardActions() {
       item('list-dialog', 'trade', t('Nabídnout nebo hledat', 'Offer or request'), t('Zveřejnit pro výměny', 'List it for trading')) +
       grade +
       item('grade-dialog', 'award', t('Přidat certifikát', 'Add certificate'), t('PSA, CGC a další', 'PSA, CGC and more')) +
-      item('refresh-prices', 'refresh', t('Ověřit ceny u zdroje', 'Check prices at source'), t('Nejvýše jednou za 6 hodin', 'At most once per 6 hours')) +
+      item('refresh-prices', 'refresh', t('Ověřit ceny u zdroje', 'Check prices at source'), t('Nejvýše jednou za 6 hodin', 'At most once per 6 hours'), 'data-card="' + e(c.id) + '"') +
       '</div>',
     { title: c.name },
   );
@@ -1485,8 +1518,18 @@ async function submitted(form) {
     if (!printing) return toast(t('Vyberte tisk.', 'Choose a printing.'));
     // One copy can carry the scanned photo and its origin (V2 copy details); the rest are plain.
     const shot = b.photo ? (await scanMods()).flow.scanPhoto(state.scanCard.id) : null;
-    let copy = null;
-    if (state.user?.member && (shot || b.origin)) {
+    // One press of "Add" is one intent (audit D06): a copy created by an earlier, interrupted try of
+    // this form is reused, the rest goes with the form's own key (the server counts it once), and
+    // the photo is reported for what it is.
+    const intent = printing + '|' + album + '|' + qty;
+    if (form.dataset.intent !== intent) {
+      form.dataset.intent = intent;
+      delete form.dataset.copy;
+      delete form.dataset.photo;
+      form.dataset.key = crypto.randomUUID();
+    }
+    let copy = Number(form.dataset.copy) || null;
+    if (!copy && state.user?.member && (shot || b.origin)) {
       copy = await api('v2/copy', { printing, album, add: true, origin: b.origin || null })
         .then((r) => r.id)
         .catch((err) => {
@@ -1495,14 +1538,25 @@ async function submitted(form) {
           if (err?.message === 'timeout' || err instanceof TypeError) throw new Error('timeout');
           return null; // refused by the server: the copies are added as plain ones below
         });
-      if (copy && shot) await api('v2/copy-photo', { id: copy, photo: shot.b64 }).catch(() => toast(t('Fotku se nepodařilo uložit.', 'The photo could not be saved.'), { tone: 'error' }));
+      if (copy) form.dataset.copy = String(copy);
+      else form.dataset.copy = '0';
+    }
+    let photoSaved = form.dataset.photo === '1';
+    if (copy && shot && !photoSaved) {
+      photoSaved = await api('v2/copy-photo', { id: copy, photo: shot.b64 })
+        .then(() => true)
+        .catch(() => false);
+      if (photoSaved) form.dataset.photo = '1';
     }
     const rest = copy ? qty - 1 : qty;
     if (rest) await api('holding', { printing, album, delta: rest, key: form.dataset.key });
+    // Done: the next press of the same form is a new, deliberate addition.
+    delete form.dataset.intent;
     localStore('poke-album', String(album));
     if (b.origin != null) localStore('poke-origin', b.origin || null);
     const name = state.scanCard.name + ' · ' + form.querySelector('input[name=printing]:checked').closest('label').textContent.replace(/\s*\d+×$/, '');
-    toast(t('Přidáno', 'Added') + ' · ' + name + (copy && shot ? ' · ' + t('s fotkou', 'with photo') : ''), {
+    toast(t('Přidáno', 'Added') + ' · ' + name + (copy && shot ? ' · ' + (photoSaved ? t('s fotkou', 'with photo') : t('fotka se neuložila, přidej ji v detailu kusu', 'photo not saved, add it in the copy details')) : ''), {
+      tone: copy && shot && !photoSaved ? 'error' : undefined,
       action: {
         label: t('Vrátit', 'Undo'),
         run: async () => {
@@ -1512,7 +1566,7 @@ async function submitted(form) {
         },
       },
     });
-    if (copy && shot) shot.saved = true;
+    if (copy && shot && photoSaved) shot.saved = true;
     // Stay on the card so the new count is visible; keep the chosen printing.
     if (route().q.print !== printing) return nav('scanner', { ...route().q, print: printing });
     return render(true);
@@ -1583,7 +1637,7 @@ async function submitted(form) {
     const a = albumRows.find((x) => x.id === Number(b.album)) || { id: Number(b.album) };
     return albumDeleted(await api('album-delete', { album: a.id, into: Number(b.into) }), a);
   }
-  if (k === 'note') await api('note', { card: state.card.id, note: b.note });
+  if (k === 'note') await api('note', { card: b.card || state.card.id, note: b.note });
   if (k === 'listing') await api('listing', { ...b, qty: Number(b.qty) });
   if (k === 'track') await api('watch', { kind: 'printing', target: b.target, on: true });
   if (k === 'grade') {

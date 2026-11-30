@@ -306,3 +306,18 @@ test('NEAR Testnet RPC helpers: account lookup, yocto formatting, and on-chain t
 
   await assert.rejects(() => lookupNearAccount('bad account!!', mockFetch), { message: 'invalid_near_account' });
 });
+
+test('a collector offer without price, condition or place stays unknown in the market (M05)', () => {
+  const hub = call('GET market-hub', ash, {}, {});
+  const p2p = hub.offers.filter((o) => o.channel === 'p2p');
+  assert.ok(p2p.length);
+  for (const o of p2p) {
+    assert.equal(o.condition, null);
+    assert.equal(o.czk, null);
+    assert.equal(o.amount, null);
+    assert.equal(o.dealPct, null);
+  }
+  // An explicit NM filter does not count unknown condition as NM.
+  const nm = call('GET market-hub', ash, {}, { condition: 'NM' });
+  assert.equal(nm.offers.filter((o) => o.channel === 'p2p').length, 0);
+});

@@ -77,3 +77,26 @@ test('sealed products: add, value, open one, edit and remove', async () => {
   await call('sealed-remove', { id });
   assert.equal(sealedList(u, 'USD').length, 0);
 });
+
+test('a purchase without a market price is not a 100 % loss (M01)', () => {
+  const v = Number(run("INSERT INTO users(handle,password) VALUES('m01','x')").lastInsertRowid);
+  const album = Number(run("INSERT INTO albums(user_id,name) VALUES(?,'M')", v).lastInsertRowid);
+  importRows('fixture', [
+    { kind: 'card', id: 'vs-3', set_id: 'vs', number: '3', name: 'Unpriced', source: src },
+    { kind: 'printing', id: 'vs-3:N', card_id: 'vs-3', variant: 'Normal', source: src },
+  ]);
+  changeQuantity(v, 'vs-3:N', album, 1);
+  saveCopy(v, { printing: 'vs-3:N', album, price: 100, currency: 'USD' });
+  let r = valueReport(v, 'USD');
+  assert.equal(r.totals.cost, 100);
+  assert.equal(r.totals.costCopies, 1);
+  assert.equal(r.totals.plCopies, 0);
+  assert.equal(r.totals.pl, null);
+  assert.equal(r.totals.plPct, null);
+  // A mixed collection: profit only over the copy with both prices.
+  changeQuantity(v, 'vs-1:N', album, 1);
+  saveCopy(v, { printing: 'vs-1:N', album, price: 10, currency: 'USD' });
+  r = valueReport(v, 'USD');
+  assert.deepEqual([r.totals.costCopies, r.totals.plCopies, r.totals.cost, r.totals.plCost, r.totals.pl], [2, 1, 110, 10, 2]);
+  assert.equal(r.totals.plPct, 0.2);
+});
