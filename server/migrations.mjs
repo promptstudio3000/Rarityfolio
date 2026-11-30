@@ -1026,6 +1026,49 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Výloha (showcase, expansion plan phase 3): an own collection shared through a secret link,
+    // showing only the fields the owner picked. Revoking deletes the row; a new link gets a new
+    // token. Reports can target a showcase (server/showcase.mjs).
+    v: 33,
+    name: 'showcase',
+    up(db) {
+      db.exec(`
+        CREATE TABLE space_showcases(
+          space_id INTEGER PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id),
+          token TEXT NOT NULL UNIQUE,
+          intro TEXT CHECK(intro IS NULL OR length(intro)<=500),
+          fields TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(fields)),
+          show_value INTEGER NOT NULL DEFAULT 0,
+          show_photos INTEGER NOT NULL DEFAULT 1,
+          views INTEGER NOT NULL DEFAULT 0,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX space_showcases_user ON space_showcases(user_id);
+        CREATE TABLE ugc_reports_new(
+          id INTEGER PRIMARY KEY,
+          reporter INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade','forum_thread','forum_post','showcase')),
+          ref TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
+          note TEXT CHECK(note IS NULL OR length(note)<=500),
+          snapshot TEXT,
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
+          resolved_by INTEGER,
+          resolved TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO ugc_reports_new SELECT * FROM ugc_reports;
+        DROP TABLE ugc_reports;
+        ALTER TABLE ugc_reports_new RENAME TO ugc_reports;
+        CREATE INDEX ugc_reports_state ON ugc_reports(state, created);
+        CREATE INDEX ugc_reports_subject ON ugc_reports(subject, state);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

@@ -20,6 +20,7 @@ const KIND = () => ({
   trade: t('návrh výměny', 'trade proposal'),
   forum_thread: t('vlákno ve fóru', 'forum thread'),
   forum_post: t('příspěvek ve fóru', 'forum post'),
+  showcase: t('výlohu sbírky', 'collection showcase'),
 });
 const KIND_TITLE = () => ({
   user: t('Profil', 'Profile'),
@@ -29,6 +30,7 @@ const KIND_TITLE = () => ({
   trade: t('Návrh výměny', 'Trade proposal'),
   forum_thread: t('Vlákno ve fóru', 'Forum thread'),
   forum_post: t('Příspěvek ve fóru', 'Forum post'),
+  showcase: t('Výloha sbírky', 'Collection showcase'),
 });
 const errors = {
   blocked: ['S tímto sběratelem teď nemůžeš obchodovat.', 'You cannot trade with this collector.'],
@@ -82,9 +84,12 @@ function reportSheet(d) {
     '</div></fieldset><label class="field"><span class="field-label">' +
     e(t('Podrobnosti (nepovinné)', 'Details (optional)')) +
     '</span><textarea class="input" name="note" maxlength="500" rows="3"></textarea></label>' +
-    toggle('block', t('Zároveň zablokovat @', 'Also block @') + d.handle, false, t('Neuvidíte své nabídky, profily ani návrhy výměn.', 'You will not see each other’s offers, profiles or trade proposals.')) +
+    // A showcase does not name its owner: the same choices, without the handle.
+    toggle('block', d.handle ? t('Zároveň zablokovat @', 'Also block @') + d.handle : t('Zároveň zablokovat majitele', 'Also block the owner'), false, t('Neuvidíte své nabídky, profily ani návrhy výměn.', 'You will not see each other’s offers, profiles or trade proposals.')) +
     '<p class="fineprint">' +
-    e(t('Nahlášení vidí jen moderátor, @' + d.handle + ' se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; @' + d.handle + ' will not learn who sent it. We review within 24 hours.')) +
+    e(d.handle
+      ? t('Nahlášení vidí jen moderátor, @' + d.handle + ' se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; @' + d.handle + ' will not learn who sent it. We review within 24 hours.')
+      : t('Nahlášení vidí jen moderátor, majitel se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; the owner will not learn who sent it. We review within 24 hours.')) +
     '</p><p class="form-error" role="alert"></p><div class="sheet-foot"><button class="btn btn-primary btn-lg">' +
     e(t('Odeslat nahlášení', 'Send report')) +
     '</button></div></form>'

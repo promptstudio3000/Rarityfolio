@@ -90,6 +90,8 @@ export default {
       forum: () => load('./forum.js').then((m) => m.forumView(q)),
       'forum-thread': () => load('./forum.js').then((m) => m.threadView(q)),
       'forum-new': () => load('./forum.js').then((m) => m.newThreadView(q)),
+      // Výloha: an own collection shared by a secret link (/s/<token>, server/showcase.mjs).
+      showcase: () => load('./showcase.js').then((m) => m.showcaseView(q)),
     };
   },
   activeKey(name, q = {}) {
@@ -128,6 +130,7 @@ export default {
       load('./v2-trades.js').then((m) => main.isConnected && m.mountTrades(name, main)).catch(console.error);
     // Report / block on a public lot (lot-view.js renders the ⋯ button, v2-safety.js handles it).
     if (name === 'lot') load('./v2-safety.js').catch(console.error);
+    if (name === 'showcase') load('./v2-safety.js').catch(console.error);
     if (name === 'forum-thread')
       Promise.all([load('./v2-safety.js'), load('./forum.js')]).then(([, m]) => main.isConnected && m.mountForum(main)).catch(console.error);
     if (name === 'products')

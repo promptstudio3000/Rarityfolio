@@ -10,9 +10,10 @@ import { one, all, run, str, int, fail, transaction } from '../db.mjs';
 import { register } from './routes.mjs';
 import { deleteLot } from '../lots.mjs';
 import { hiddenDemo } from '../demo.mjs';
+import { showcaseTarget, removeShowcase } from '../showcase.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post'];
+export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post', 'showcase'];
 export const REPORT_REASONS = ['spam', 'scam', 'fake', 'offensive', 'sexual', 'other'];
 const REPORTS_PER_DAY = 30;
 const MAX_BLOCKS = 1000;
@@ -115,6 +116,8 @@ function resolveTarget(u, kind, b) {
     if (!r) fail('not_found', 404);
     return { subject: r.author, ref: r.trade_id + ':' + r.author, snapshot: { handle: r.handle, rating: r.rating, comment: r.comment || '' } };
   }
+  // Výloha (server/showcase.mjs): the link's token names it.
+  if (kind === 'showcase') return showcaseTarget(String(b.ref || ''));
   // Forum (server/forum.mjs): a thread's opening text or one reply; Rarityfolio's own posts have no author to report.
   if (kind === 'forum_thread' || kind === 'forum_post') {
     const table = kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
@@ -199,6 +202,7 @@ function removeContent(r) {
     const [trade, author] = r.ref.split(':').map(Number);
     return run('UPDATE trade_reviews SET comment=NULL WHERE trade_id=? AND author=?', trade, author).changes > 0;
   }
+  if (r.kind === 'showcase') return removeShowcase(r.ref);
   if (r.kind === 'forum_thread' || r.kind === 'forum_post') {
     const table = r.kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
     const x = one(`SELECT * FROM ${table} WHERE id=? AND hidden IS NULL`, Number(r.ref));

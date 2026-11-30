@@ -701,6 +701,9 @@ async function boot() {
     }
     history.replaceState(null, '', '/' + (location.hash || href('collector', { handle })));
   }
+  // Výloha (server/showcase.mjs): /s/<token> opens the shared collection.
+  const sharedShowcase = /^\/s\/([A-Za-z0-9_-]{16,32})\/?$/.exec(location.pathname);
+  if (sharedShowcase) history.replaceState(null, '', '/' + (location.hash || href('showcase', { t: sharedShowcase[1] })));
   const sharedLot = /^\/lot\/([a-zA-Z0-9_-]{4,24})\/?$/.exec(location.pathname);
   if (sharedLot) {
     history.replaceState(null, '', '/' + (location.hash || href('lot', { slug: sharedLot[1] })));

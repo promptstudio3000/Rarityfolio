@@ -59,7 +59,7 @@ const DIMS = [['l', ['D', 'L']], ['w', ['Š', 'W']], ['h', ['V', 'H']]];
 const dimsText = (v, unit) =>
   v && typeof v === 'object' ? DIMS.map(([k]) => (v[k] == null ? '?' : f(v[k]))).join(' × ') + (unit ? ' ' + unit : '') : '';
 /** A template value as HTML for the item detail. */
-function tplValue(x, v) {
+export function tplValue(x, v) {
   if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
   if (x.type === 'date') return e(date(v));
   if (x.type === 'select') return e(optionText(x, String(v)));
@@ -85,7 +85,12 @@ const OPTION_ALIAS = new Map();
  */
 async function collectionData() {
   const d = await api('v2/collection?sp=' + sp());
-  for (const x of [...(d.fields || []), ...(d.retired || [])]) {
+  localizeFields([...(d.fields || []), ...(d.retired || [])]);
+  return d;
+}
+/** Preset field labels, units and options in the viewer's language (also the showcase, showcase.js). */
+export function localizeFields(list) {
+  for (const x of list) {
     const tr_ = x.i18n;
     if (!tr_) continue;
     if (tr_.label) x.label = t(...tr_.label);
@@ -103,7 +108,7 @@ async function collectionData() {
       OPTION_ALIAS.set('f_' + x.key, alias);
     }
   }
-  return d;
+  return list;
 }
 const optionText = (x, o) => (x.optionText ? x.optionText(o) : o);
 const go = (name, q = {}) => {
@@ -1386,7 +1391,12 @@ export async function albumsView() {
 
 /* ---------------- Collection settings ---------------- */
 export async function settingsView() {
-  const [d, storage] = await Promise.all([collectionData(), api('v2/collection/storage').catch(() => null)]);
+  const [d, storage, sc, show] = await Promise.all([
+    collectionData(),
+    api('v2/collection/storage').catch(() => null),
+    api('v2/collection/showcase?sp=' + sp()).catch(() => null),
+    import('./showcase.js'),
+  ]);
   const s = d.space;
   const noun = s.noun?.cs || ['', '', ''];
   const types = FIELD_TYPES();
@@ -1412,6 +1422,7 @@ export async function settingsView() {
     '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
     '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé pole (např. sériové číslo): v detailu skryté, CSV k předání ho vynechá', 'Private field (e.g. a serial number): hidden in the detail, left out of the CSV to share') + '</label>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
+    (sc && state.user?.member ? show.showcaseSettings(s, sc) : '') +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('CSV k předání', 'CSV to share') + '</span></a>' +
@@ -1605,6 +1616,14 @@ async function save(form) {
     offerUndo(t('Pole přidáno', 'Field added'), ctx);
     return refresh();
   }
+  if (k === 'c-showcase') {
+    const fields = [...form.querySelectorAll('input[name=fields]:checked')].map((x) => x.value);
+    const r = await api('v2/collection/showcase', { sp: b.sp, intro: b.intro, fields, show_value: !!b.show_value, show_photos: !!b.show_photos });
+    toast(t('Výloha uložena', 'Showcase saved'));
+    await refresh();
+    if (r.path) document.getElementById('c-showcase')?.scrollIntoView({ block: 'start' });
+    return;
+  }
   if (k === 'c-field-edit') {
     await api('v2/collection/field', { space: sp(), ...b });
     document.querySelector('#dialog')?.close();
@@ -1776,6 +1795,16 @@ async function act(a, b) {
     const x = d.fields.find((y) => y.key === b.dataset.key);
     await api('v2/collection/field', { space: sp(), key: x.key, label: x.label, type: x.type, unit: x.unit || '', options: x.options || '', private: !x.private });
     offerUndo(x.private ? t('Pole už není soukromé', 'Field is no longer private') : t('Pole je soukromé', 'Field is private'), ctx);
+    return refresh();
+  }
+  if (a === 'showcase-copy') {
+    const { shareLink } = await import('./showcase.js');
+    return shareLink(b.dataset.link, spaceName());
+  }
+  if (a === 'showcase-revoke') {
+    if (!confirm(t('Zrušit odkaz? Kdo ho má, výlohu už neuvidí. Nový odkaz bude jiný.', 'Revoke the link? Anyone who has it will no longer see the showcase. A new link will be different.'))) return;
+    await api('v2/collection/showcase/revoke', { sp: sp() });
+    toast(t('Odkaz zrušen', 'Link revoked'));
     return refresh();
   }
   if (a === 'space-hide') {

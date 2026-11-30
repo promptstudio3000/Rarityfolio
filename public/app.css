@@ -8364,3 +8364,54 @@ label:has(select:not([data-native])) {
   border-radius: 3px;
   padding: 0 2px;
 }
+
+/* ---------- Výloha: shared own collection (public/showcase.js) ---------- */
+.showcase-head {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  margin: var(--s-4) 0 var(--s-3);
+}
+.showcase-head h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.showcase-head p {
+  margin: 0;
+}
+.showcase-kicker {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 0.85em;
+}
+.showcase-intro {
+  max-width: 60ch;
+  margin: 0 0 var(--s-3);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.showcase-own svg,
+.showcase-kicker svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+.showcase-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s-4);
+}
+.showcase-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.showcase-link .input {
+  flex: 1 1 220px;
+  min-width: 0;
+}

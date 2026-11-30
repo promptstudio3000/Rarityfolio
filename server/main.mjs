@@ -57,6 +57,7 @@ import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, wa
 import { v2 } from './v2/index.mjs';
 import { snapshotSpaces } from './collections.mjs';
 import { collectorPage } from './v2/profile.mjs';
+import { showcasePage } from './showcase.mjs';
 import { cardLiquidity, liquidityForCards, marketMovers } from './liquidity.mjs';
 import { createLot, getLot, userLots, deleteLot, sendLotPhoto, lotPage } from './lots.mjs';
 import { ensureShopsSeeded, shopDirectory, configureShopFeed, syncShopFeed, syncAllConfiguredShops } from './shops.mjs';
@@ -542,6 +543,13 @@ const server = createServer(async (req, res) => {
     if (/^\/u\/[^/]+\/?$/.test(uri.pathname)) {
       const page = collectorPage(uri.pathname, req);
       res.writeHead(page.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : page.html);
+      return;
+    }
+    // Výloha: an own collection shared by a secret link (server/showcase.mjs), never indexed.
+    if (/^\/s\/[A-Za-z0-9_-]{16,32}\/?$/.test(uri.pathname)) {
+      const page = showcasePage(uri.pathname);
+      res.writeHead(page.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
       res.end(req.method === 'HEAD' ? undefined : page.html);
       return;
     }
