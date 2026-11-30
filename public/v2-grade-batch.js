@@ -3,7 +3,7 @@
 // one after another on the centering screen (?batch=…); the AI jobs wait in the queue when the
 // hourly limit is used up. The batch page shows the progress and, for finished cards, the score,
 // the odds of a PSA 10 and the submission plan.
-import { state, t, e, icon, api, action, anchor, href, pageHead, toast, photo, money, date } from './ui.js';
+import { state, t, e, icon, api, action, anchor, href, pageHead, toast, photo, money, date, decSep } from './ui.js';
 import { centeringIcon, openPlanFor } from './v2-grade-centering.js';
 
 let pick = null; // { data, chosen: Set(printing) }
@@ -34,7 +34,7 @@ const statusText = (it) =>
 export async function batchView(q) {
   clearTimeout(timer);
   if (q.id) return detail(q.id);
-  const [list, cand] = await Promise.all([api('v2/grade-batches'), api('v2/grade-batch-candidates?' + new URLSearchParams({ currency: state.lang === 'en' ? 'EUR' : 'CZK', ...(q.set ? { set: q.set } : {}), ...(q.min ? { min: q.min } : {}) }))]);
+  const [list, cand] = await Promise.all([api('v2/grade-batches'), api('v2/grade-batch-candidates?' + new URLSearchParams({ currency: state.lang === 'cs' ? 'CZK' : 'EUR', ...(q.set ? { set: q.set } : {}), ...(q.min ? { min: q.min } : {}) }))]);
   pick = { data: cand, chosen: new Set(cand.items.slice(0, 20).map((x) => x.printing)) };
   return (
     pageHead({
@@ -148,7 +148,7 @@ async function detail(id) {
           e([x.card.set_name, '#' + x.card.number, [x.printing.variant, x.printing.edition].filter(Boolean).join(' · '), statusText(x)].filter(Boolean).join(' · ')) +
           '</span></span><span class="row-end">' +
           (x.score
-            ? '<span class="gc-odds-10">PSA ' + e(x.score.psa || '—') + ' · 10: ' + pctOf(x.score.p10) + '</span><span class="chip accent">' + e(String(x.score.score).replace('.', state.lang === 'en' ? '.' : ',')) + '</span>'
+            ? '<span class="gc-odds-10">PSA ' + e(x.score.psa || '—') + ' · 10: ' + pctOf(x.score.p10) + '</span><span class="chip accent">' + e(String(x.score.score).replace('.', decSep())) + '</span>'
             : x.status === 'draft'
               ? anchor('centering', { report: x.report, batch: b.id }, icon('camera', 16) + '<span>' + t('Vyfotit', 'Photograph') + '</span>', 'btn btn-secondary btn-sm')
               : '') +

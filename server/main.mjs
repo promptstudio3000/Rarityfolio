@@ -64,6 +64,7 @@ import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
 import { screenreview } from './screenreview.mjs';
+import { knownLang } from './langs.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -350,7 +351,7 @@ async function api(req, res, path, q) {
     return;
   }
   if (post && path === 'profile') {
-    if (!['cs', 'en'].includes(b.lang)) fail('invalid_language');
+    if (!knownLang(b.lang)) fail('invalid_language');
     run(
       'UPDATE users SET lang=?,visible=? WHERE id=?',
       b.lang,

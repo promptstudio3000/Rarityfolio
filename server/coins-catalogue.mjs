@@ -32,7 +32,7 @@ export const COUNTRY = {
 };
 /** A country's name: Czech or English, from the list above, else from the catalogue (Wikidata labels). */
 export const countryName = (code, lang = 'cs') => {
-  const i = lang === 'en' ? 1 : 0;
+  const i = lang === 'cs' ? 0 : 1;
   return COUNTRY[code]?.[i] || catalogue().countries[code]?.[i] || code;
 };
 /** The unit shown with the face value (items.face_unit). */
@@ -81,7 +81,7 @@ const fold = (s) =>
 
 /** What the client gets for one catalogue coin: ready to fill the item form. */
 export function coinView(c, lang = 'cs') {
-  const i = lang === 'en' ? 1 : 0;
+  const i = lang === 'cs' ? 0 : 1;
   return {
     ref: c.ref,
     // €2 coins: the ECB's feature is a long English sentence, so the title is "2 € Litva 2024".

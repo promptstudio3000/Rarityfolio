@@ -160,7 +160,7 @@ export async function scanCoin(u, b, { fetchImpl = fetch } = {}) {
   } catch (err) {
     console.error('coin-scan', err.message);
   }
-  const lang = b.lang === 'en' ? 'en' : 'cs';
+  const lang = b.lang === 'cs' ? 'cs' : 'en';
   const ms = Date.now() - started;
   console.log('coin-scan ' + JSON.stringify({ ok: !!read, coin: read?.is_coin ?? null, code: read?.code ?? null, value: read?.value ?? null, year: read?.year ?? null, ms }));
   if (!read) return { status: 'failed', read: null, form: {}, candidates: [], ms };

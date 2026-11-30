@@ -214,13 +214,22 @@ export function cleanPlace(b) {
 
 /** Name of one level of a place in the language (lang 'cs' or 'en'). */
 export function levelName(p, level, lang = 'cs') {
-  const i = lang === 'en' ? 1 : 0;
+  const i = lang === 'cs' ? 0 : 1;
   if (!p) return '';
   if (level === 'continent') return CONTINENTS[p.continent]?.[i] || '';
-  if (level === 'country') return COUNTRIES[p.country]?.[lang === 'en' ? 'en' : 'cs'] || '';
+  if (level === 'country') return localCountry(p.country, lang) || COUNTRIES[p.country]?.[lang === 'cs' ? 'cs' : 'en'] || '';
   if (level === 'area') return AREAS[p.country]?.[p.area]?.[i] || p.area || '';
   if (level === 'city') return p.city || '';
-  return lang === 'en' ? 'Whole world' : 'Celý svět';
+  return lang === 'cs' ? 'Celý svět' : 'Whole world';
+}
+/** Languages other than Czech and English name countries with the browser's (or Node's) own list. */
+function localCountry(code, lang) {
+  if (!code || lang === 'cs' || lang === 'en') return '';
+  try {
+    return new Intl.DisplayNames([lang], { type: 'region' }).of(code) || '';
+  } catch {
+    return '';
+  }
 }
 /** Short label: "Brno, Jihomoravský kraj, Česko" → the two most specific known levels. */
 export function placeLabel(p, lang = 'cs') {
