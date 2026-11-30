@@ -35,7 +35,7 @@
   var imagesPending = function () {
     return Array.prototype.some.call(document.querySelectorAll('main img'), function (img) {
       var r = img.getBoundingClientRect();
-      return !img.complete && r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+      return !img.complete && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
     });
   };
   async function ready() {
