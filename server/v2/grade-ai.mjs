@@ -10,7 +10,7 @@ import { env } from '../env.mjs';
 import { one, all, run, str, fail, transaction } from '../db.mjs';
 import { clientAddress } from '../auth.mjs';
 import { ollamaJson } from '../ollama.mjs';
-import { requireAiConsent } from '../account.mjs';
+import { requireAiConsent, hasAiConsent } from '../account.mjs';
 import { register } from './routes.mjs';
 import { estimate, mergeFindings, wearFindings, CORNER_IDS, EDGE_IDS, PENALTY } from '../../public/v2-grade-score.js';
 import { measureLines } from '../../public/v2-grade-standards.js';
@@ -245,6 +245,17 @@ export async function evaluate(inputs, metrics = {}) {
 
 /** Runs one claimed job: two model questions, findings, score. */
 export async function runJob(job) {
+  // Consent is checked again right before the photos leave (audit N05): a job may have waited in
+  // the queue while the collector withdrew it.
+  if (!hasAiConsent(job.user_id)) {
+    transaction(() => {
+      run("UPDATE grade_ai_jobs SET status='failed',error='ai_consent_withdrawn',finished=CURRENT_TIMESTAMP WHERE id=?", job.id);
+      run('DELETE FROM grade_ai_inputs WHERE job_id=?', job.id);
+      run("UPDATE grade_reports SET status='failed',updated=CURRENT_TIMESTAMP WHERE id=?", job.report_id);
+      if (job.charged) charge(job.user_id, -1);
+    });
+    return;
+  }
   const started = Date.now();
   const inputs = Object.fromEntries(all('SELECT kind,bytes FROM grade_ai_inputs WHERE job_id=?', job.id).map((x) => [x.kind, Buffer.from(x.bytes).toString('base64')]));
   const metrics = job.metrics ? JSON.parse(job.metrics) : {};

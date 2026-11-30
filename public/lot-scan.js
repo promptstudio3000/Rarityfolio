@@ -1286,8 +1286,8 @@ export async function startLot(root, opts = {}) {
         renderWorkbench(s);
         toast(
           t(`Přidáno do portfolia: ${f(added)} karet`, `Added to portfolio: ${f(added)} cards`) +
-            (guessed ? t(` · u ${f(guessed)} jsme tisk odhadli (běžný), zkontroluj je`, ` · ${f(guessed)} with a guessed (regular) printing, please check`) : '') +
-            (failed ? t(` · nepodařilo se u ${f(failed)}, stiskni znovu pro zbývající`, ` · ${f(failed)} failed, press again for the rest`) : ''),
+            (guessed ? ' · ' + t('Odhadnutý (běžný) tisk, zkontroluj:', 'Guessed (regular) printing, please check:') + ' ' + f(guessed) : '') +
+            (failed ? ' · ' + t('Nepodařilo se, stiskni znovu pro zbývající:', 'Failed, press again for the rest:') + ' ' + f(failed) : ''),
           failed || guessed ? { tone: 'warn' } : undefined,
         );
       }

@@ -153,3 +153,18 @@ test('without a key the AI is reported unavailable, measuring still works', asyn
     process.env.OLLAMA_API_KEY = key;
   }
 });
+
+test('a queued job whose owner withdrew consent sends no photo (N05)', async () => {
+  await kick();
+  const before = calls.length;
+  const r2 = Number(run("INSERT INTO grade_reports(user_id,status,centering,standards) SELECT user_id,'measured',centering,standards FROM grade_reports WHERE id=?", report).lastInsertRowid);
+  // A job that waited in the queue (capacity, limit) while the member withdrew consent.
+  const job = Number(run("INSERT INTO grade_ai_jobs(user_id,report_id,status,charged) VALUES(?,?,'queued',0)", member, r2).lastInsertRowid);
+  run("INSERT INTO grade_ai_inputs(job_id,kind,mime,bytes) VALUES(?,'front','image/jpeg',?)", job, Buffer.from('jpeg'));
+  run('DELETE FROM ai_consent WHERE user_id=?', member);
+  await kick();
+  assert.equal(calls.length, before);
+  assert.equal(one('SELECT status,error FROM grade_ai_jobs WHERE report_id=?', r2).error, 'ai_consent_withdrawn');
+  assert.equal(one('SELECT count(*) n FROM grade_ai_inputs').n, 0);
+  run('INSERT OR IGNORE INTO ai_consent(user_id) VALUES(?)', member);
+});

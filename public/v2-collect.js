@@ -1105,7 +1105,7 @@ export const collectForms = {
         t('Zapsáno ', 'Added ') +
           f(r.copies + (r.jp || 0)) +
           t(' kusů', ' copies') +
-          (r.already ? t(' · ' + f(r.already) + ' už přidal jiný import téhož zdroje', ' · ' + f(r.already) + ' already added by another import of the same source') : ''),
+          (r.already ? ' · ' + t('Už přidal jiný import téhož zdroje:', 'Already added by another import of the same source:') + ' ' + f(r.already) : ''),
       );
       await app.refresh();
     } catch (err) {
