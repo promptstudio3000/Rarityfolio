@@ -699,28 +699,32 @@ async function boot() {
   if (sharedLot) {
     history.replaceState(null, '', '/' + (location.hash || href('lot', { slug: sharedLot[1] })));
   }
-  ext = (await import('./v2.js').catch(() => null))?.default || {};
-  ext.init?.(appContext);
+  // Boot asks the server as few times in a row as it can: the extension module, the dictionary and
+  // the session go together, then everything that only needs the session goes together.
+  const extLoad = import('./v2.js').catch(() => null);
   try {
-    await loadLang();
-    state.user = await api('start', { lang: state.lang });
-    await setLang(state.user.lang || state.lang);
-    [state.opts, state.featured] = await Promise.all([
+    const [, user] = await Promise.all([loadLang(), api('start', { lang: state.lang })]);
+    ext = (await extLoad)?.default || {};
+    ext.init?.(appContext);
+    state.user = user;
+    const toLogin = !state.user.member && !localStore('poke-guest') && !location.hash;
+    let wish;
+    [state.opts, state.featured, wish] = await Promise.all([
       api('options'),
       fetch('/assets/featured.json', { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : { cards: [] }))
         .catch(() => ({ cards: [] })),
+      api('wish-count'),
+      setLang(state.user.lang || state.lang),
+      toLogin ? null : loadSpaces(),
     ]);
     state.art = state.featured.images || {};
-    state.wishCount = (await api('wish-count')).unread;
-    if (!state.user.member && !localStore('poke-guest') && !location.hash)
-      history.replaceState(null, '', '#login');
-    else {
-      await loadSpaces();
-      restoreSpace();
-    }
+    state.wishCount = wish.unread;
+    if (toLogin) history.replaceState(null, '', '#login');
+    else restoreSpace();
     await render();
   } catch {
+    if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
     document.body.classList.add('auth-page');
     $('#shell').innerHTML = '<main id="main" class="page"></main>';
     try {
@@ -1502,17 +1506,20 @@ async function submitted(form) {
     delete res.recoveryCode;
     state.user = res;
     localStore('poke-guest', null);
-    state.opts = await api('options');
-    await setLang(state.user.lang);
-    toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
-    shellKey = '';
     // A new account (or first sign-in with an empty collection) starts with the guided onboarding hub.
     const obKey = 'poke-onboarded:' + (state.user.handle || state.user.id);
     let showWelcome = k === 'register';
-    if (!showWelcome && !localStore(obKey)) {
-      const dash = await api('dashboard').catch(() => null);
-      if (dash && (dash.totals?.copies || 0) === 0) showWelcome = true;
-    }
+    // Options, dictionary, the account's own collections and the onboarding check go together.
+    const [opts, , , dash] = await Promise.all([
+      api('options'),
+      setLang(state.user.lang),
+      loadSpaces(),
+      !showWelcome && !localStore(obKey) ? api('dashboard').catch(() => null) : null,
+    ]);
+    state.opts = opts;
+    if (dash && (dash.totals?.copies || 0) === 0) showWelcome = true;
+    toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
+    shellKey = '';
     localStore(obKey, '1');
     await (showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
     if (code) showRecoveryCode(code);
