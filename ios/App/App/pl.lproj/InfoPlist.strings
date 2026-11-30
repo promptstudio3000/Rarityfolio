@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Rarityfolio używa aparatu, aby skanować twoje karty i fotografować je do oceny stanu.";
+"NSPhotoLibraryUsageDescription" = "Rarityfolio pozwala wybrać zdjęcia kart z biblioteki, aby je zeskanować lub dołączyć.";
+"NSPhotoLibraryAddUsageDescription" = "Rarityfolio może zapisywać zdjęcia kart i eksporty w twojej bibliotece zdjęć.";
