@@ -21,11 +21,18 @@ function catalogue() {
   const sets = new Map(all("SELECT id,code,name,series,released FROM sets WHERE id GLOB 'ygo-*'").map((s) => [s.id, s]));
   const byCode = new Map();
   const byName = new Map();
-  for (const c of all("SELECT id,name,number,image,rarity,set_id FROM cards WHERE id GLOB 'ygo-*'")) {
+  const byId = new Map();
+  const byPasscode = new Map();
+  for (const c of all("SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id,y.passcode FROM cards c LEFT JOIN ygo_cards y ON y.card_id=c.id WHERE c.id GLOB 'ygo-*'")) {
     const set = sets.get(c.set_id);
     if (!set) continue;
     const card = { ...c, set, code: set.code + '-' + c.number };
     byCode.set(card.code, card);
+    byId.set(card.id, card);
+    if (c.passcode != null) {
+      if (!byPasscode.has(String(c.passcode))) byPasscode.set(String(c.passcode), []);
+      byPasscode.get(String(c.passcode)).push(card);
+    }
     const n = norm(c.name);
     if (!byName.has(n)) byName.set(n, []);
     byName.get(n).push(card);
@@ -37,7 +44,7 @@ function catalogue() {
         if (!words.has(w)) words.set(w, []);
         words.get(w).push(n);
       }
-  index = { stamp: key, byCode, byName, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
+  index = { stamp: key, byCode, byName, byId, byPasscode, words, prefixes: new Set([...sets.values()].map((s) => s.code)) };
   return index;
 }
 
@@ -87,7 +94,7 @@ const CERTAIN_NAME = 0.6;
 
 /** Like identify() in scan.mjs, for Yu-Gi-Oh!: { certain, twins, candidates, read }. */
 export function identifyYgo(text, hints = {}, filter = {}) {
-  const { byCode, byName, words } = catalogue();
+  const { byCode, byName, byId, words } = catalogue();
   const raw = str(String(text ?? ''), 16000, false);
   const codes = readYgoCodes([hints.code, raw].filter(Boolean).join(' '));
   const nameText = [hints.name, raw].filter(Boolean).join(' ');
@@ -106,11 +113,14 @@ export function identifyYgo(text, hints = {}, filter = {}) {
     .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
     .slice(0, 4);
   for (const { n } of named) for (const c of byName.get(n)) consider(c);
+  // The prints the picture layer found (server/scan-match.mjs): the printed code picks one of them.
+  const picked = new Set((Array.isArray(hints.pool) ? hints.pool : []).filter((id) => byId.has(id)).slice(0, 40));
+  for (const id of picked) consider(byId.get(id));
 
   const scored = [...pool.values()].map((c) => {
     const code = codes.includes(c.code);
     const name = nameScore(c.name, nameText);
-    return { c, code, name, score: (code ? 70 : 0) + name * 30 };
+    return { c, code, name, score: (code ? 70 : 0) + name * 30 + (picked.has(c.id) ? 20 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
   // Certain: one code read that fits the name; a typed code alone, when it is the only one, too.
@@ -118,7 +128,12 @@ export function identifyYgo(text, hints = {}, filter = {}) {
   // one digit of the set ("OPOS" for OP09) and the name must agree.
   const typed = raw.length <= 40;
   const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || (typed && codes.length === 1)));
-  const sure = located.length === 1 ? located[0] : null;
+  let sure = located.length === 1 ? located[0] : null;
+  // The picture named the card: a read code that is one of its prints settles which.
+  if (!sure && picked.size) {
+    const byPicture = scored.filter((s) => picked.has(s.c.id) && s.code);
+    if (byPicture.length === 1) sure = byPicture[0];
+  }
   const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
   const top = scored.slice(0, 8);
   if (sure && !top.includes(sure)) top.unshift(sure);
@@ -164,9 +179,30 @@ function candidate(c, s, printings) {
   };
 }
 
+/** Picture layer (deploy/scan-service/gallery.py, key = passcode, the artwork): [{ key, sim, name, cards }]. */
+export function ygoPicture(top) {
+  const { byPasscode } = catalogue();
+  return top
+    .map(([key, sim]) => {
+      const cards = byPasscode.get(String(key)) || [];
+      const newest = [...cards].sort((a, b) => (b.set.released || '').localeCompare(a.set.released || '') || a.id.localeCompare(b.id));
+      return cards.length && { key: String(key), sim: Number(sim) || 0, name: cards[0].name, cards: newest };
+    })
+    .filter(Boolean);
+}
+/** Every print with that name (all its artworks), newest set first. */
+export const ygoNamed = (name) =>
+  [...(catalogue().byName.get(norm(name)) || [])].sort((a, b) => (b.set.released || '').localeCompare(a.set.released || '') || a.id.localeCompare(b.id));
+/** Scanner candidates of catalogue cards, with their printings. */
+export function ygoCandidates(cards) {
+  const prints = printingsOf(cards);
+  return cards.map((c) => candidate(c, { code: false, name: 1, score: 0 }, prints.get(c.id) || []));
+}
+
 /** The manual search box's list (scanCandidates in scan.mjs). */
 export function scanYgoCandidates(raw, filter = {}) {
   return identifyYgo(raw, {}, filter).candidates.map((c) => ({ ...c, suggestion: c.printings.length === 1 ? c.printings[0] : null }));
 }
-// The image model and the AI reading know Pokémon only: the Yu-Gi-Oh! scanner reads text on the device.
-registerScanReader('ygo', { identify: identifyYgo, candidates: scanYgoCandidates });
+// A picture gallery of our own card pictures (deploy/scan-service/gallery.py) names the card and its
+// artwork; the device's OCR reads the set code, which picks the print. No AI reading.
+registerScanReader('ygo', { identify: identifyYgo, candidates: scanYgoCandidates, image: true, picture: { of: ygoPicture, named: ygoNamed, candidates: ygoCandidates } });

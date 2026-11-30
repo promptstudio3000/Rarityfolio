@@ -265,3 +265,19 @@ test('import: TCGplayer product id, print code + rarity, code alone; other games
   // In the Pokémon space a plain export without a product line is never read as Yu-Gi-Oh!.
   assert.equal(match('Name,Number,Quantity\nDark Magician,LOB-EN005,1')[0].r.game, undefined);
 });
+
+test('the picture layer: an artwork shared by several prints hands them to the printed code', async () => {
+  const { identifyYgo, ygoPicture, ygoNamed } = await import('../server/ygo-scan.mjs');
+  const { decideGallery, GALLERY } = await import('../server/scan-match.mjs');
+  const found = ygoPicture([[89631139, 0.92], [99999999, 0.9], [46986414, 0.7]]);
+  assert.deepEqual(found.map((x) => x.name), ['Blue-Eyes White Dragon', 'Dark Magician'], 'artworks we do not know are dropped');
+  const d = decideGallery(found, GALLERY.ygo, ygoNamed);
+  assert.equal(d.status, 'choose');
+  assert.ok(d.pool);
+  const pool = d.cards.map((c) => c.id);
+  assert.ok(pool.includes('ygo-lob-en001') && pool.length >= 2, 'every set print of the artwork');
+  assert.equal(identifyYgo('blurry text LOB-EN001', { pool }).certain?.id, 'ygo-lob-en001', 'the read code picks the print');
+  assert.equal(identifyYgo('blurry text', { pool }).certain, null);
+  assert.equal(decideGallery(ygoPicture([[6983839, 0.93], [46986414, 0.6]]), GALLERY.ygo, ygoNamed).status, 'certain', 'one print: certain');
+  assert.equal(decideGallery(ygoPicture([[6983839, 0.7], [46986414, 0.66]]), GALLERY.ygo, ygoNamed).status, 'none');
+});

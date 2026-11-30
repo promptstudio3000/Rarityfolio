@@ -1,0 +1,11 @@
+[Unit]
+Description=Rarityfolio scanner: refresh the Yu-Gi-Oh! and One Piece picture galleries (only new pictures)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=SCAN_MODELS=/opt/ps3000/apps/rarityfolio-scan/models
+Environment=SCAN_THREADS=2
+Environment=OMP_NUM_THREADS=2
+Nice=10
+ExecStart=/opt/ps3000/apps/rarityfolio/current/deploy/scan-service/galleries.sh

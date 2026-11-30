@@ -282,7 +282,7 @@ async function api(req, res, path, q) {
   // The visual model (deploy/scan-service): every signed-in session; guests are rate-limited by IP.
   const scanActor = user.password ? u : 'ip:' + clientAddress(req);
   if (!post && path === 'scan-match') return { enabled: await matchHealthy(fetch, game) };
-  if (post && path === 'scan-match') return keepGame(await scanMatch(u, b, { rateKey: scanActor, game }), game);
+  if (post && path === 'scan-match') return keepGame(await scanMatch(u, b, { rateKey: scanActor, game, picture: reader.picture || null }), game);
   // Live view: every card in a camera frame (corners only; scan-match with crops/quads identifies them).
   if (post && path === 'scan-frame') return scanFrame(u, b, { rateKey: scanActor });
   if (post && path === 'scan-ai') {

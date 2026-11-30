@@ -12,7 +12,9 @@ Every POST may carry X-Langs: "en" (default) or "en,ja" when the collector has J
 the language model then picks between a card's English and Japanese print (ids "ja-..." in the index).
 POST /mtg/match   body = a photo of one Magic card (X-Crop: 1 when already straightened): the Tithies picture
                   layer (mtg_print.py), {"top": [[scryfall_id, similarity], ...]}. Only when SCAN_MTG_MODELS holds it.
-GET  /health      {"ok": true, "cards": <index size>, "mtg": <Magic prints, 0 without the layer>}
+POST /gallery/match  body = a photo of one Yu-Gi-Oh! or One Piece card, header X-Game: ygo | op (gallery.py):
+                  {"top": [[passcode or code, similarity], ...]}. Only for a game whose gallery is built.
+GET  /health      {"ok": true, "cards": <index size>, "mtg": <Magic prints, 0 without the layer>, "galleries": {"ygo": n, "op": n}}
 
 Models and the catalogue index live outside the releases (SCAN_MODELS); the catalogue data the decision
 uses (data/catalog.json.gz, data/set-totals.json) comes from the running release (RARITYFOLIO_ROOT, formerly POKELANDIA_ROOT).
@@ -26,6 +28,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cc_onnx import OnnxScanner, languages_of, portrait_rolls, straighten  # noqa: E402
+import gallery as galleries  # noqa: E402
 import mtg_print  # noqa: E402
 
 MODELS = os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/rarityfolio-scan/models")
@@ -42,6 +45,28 @@ MAX_WAITING = int(os.environ.get("SCAN_MAX_WAITING", "6"))  # requests queued pe
 scanner = OnnxScanner(f"{MODELS}/onnx", MODELS, f"{MODELS}/catalog-cc.npz", ROOT, threads=THREADS)
 MTG_MODELS = os.environ.get("SCAN_MTG_MODELS", f"{MODELS}/mtg")
 mtg = mtg_print.MtgPrints(MTG_MODELS, threads=THREADS) if mtg_print.available(MTG_MODELS) else None
+# Yu-Gi-Oh! and One Piece: the same recogniser against galleries of our own pictures (gallery.py).
+gallery = {g: galleries.Gallery(galleries.path_of(MODELS, g)) for g in galleries.GAMES if os.path.isfile(galleries.path_of(MODELS, g))}
+recognizer = mtg.recognizer if mtg else None
+if gallery and recognizer is None and os.path.isfile(f"{MTG_MODELS}/card-recognizer.onnx"):
+    recognizer = mtg_print.session(f"{MTG_MODELS}/card-recognizer.onnx", THREADS)
+if recognizer is None:
+    gallery = {}
+
+
+def gallery_match(game, img, crop):
+    """The card in the photo (the Pokémon detector finds any card), both upright turns, the better one."""
+    if crop:
+        cards = [img]
+    else:
+        found = scanner.det(img)
+        cards = [straighten(img, q) for q in portrait_rolls(found[0][1])] if found else [img]
+    best = None
+    for card in cards[:2]:
+        top = gallery[game].search(mtg_print.embed(recognizer, card))
+        if best is None or (top and top[0][1] > best[0][1]):
+            best = top
+    return {"top": best or [], "detected": crop or len(cards) > 1}
 busy = threading.Lock()  # one scan at a time: the CPU is shared with the web server
 spot = threading.Lock()  # detection has its own lane, so the live view keeps tracking while cards are identified
 MAX_QUADS = 12
@@ -75,13 +100,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self.reply(200, {"ok": True, "cards": len(scanner.ids), "japanese": int(scanner.ja.sum()), "languageModel": scanner.lang is not None, "mtg": len(mtg) if mtg else 0})
+            return self.reply(200, {"ok": True, "cards": len(scanner.ids), "japanese": int(scanner.ja.sum()), "languageModel": scanner.lang is not None, "mtg": len(mtg) if mtg else 0, "galleries": {g: len(x) for g, x in gallery.items()}})
         self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
-        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number", "/mtg/match"):
+        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number", "/mtg/match", "/gallery/match"):
             return self.reply(404, {"error": "not_found"})
         if self.path == "/mtg/match" and mtg is None:
+            return self.reply(404, {"error": "not_found"})
+        if self.path == "/gallery/match" and self.headers.get("X-Game") not in gallery:
             return self.reply(404, {"error": "not_found"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -124,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
         def job():
             if self.path == "/mtg/match":
                 return mtg.match(img, crop=self.headers.get("X-Crop") == "1")
+            if self.path == "/gallery/match":
+                return gallery_match(self.headers.get("X-Game"), img, self.headers.get("X-Crop") == "1")
             if self.path == "/match":
                 return scanner.scan(img, crop=self.headers.get("X-Crop") == "1", langs=langs)
             if self.path == "/detect":
@@ -177,5 +206,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"scan service: {len(scanner.ids)} cards, {len(mtg) if mtg else 0} Magic prints, 127.0.0.1:{PORT}", flush=True)
+    print(f"scan service: {len(scanner.ids)} cards, {len(mtg) if mtg else 0} Magic prints, galleries {({g: len(x) for g, x in gallery.items()})}, 127.0.0.1:{PORT}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
