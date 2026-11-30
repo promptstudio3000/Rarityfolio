@@ -8,11 +8,12 @@
 //   identify(text, hints, filter) → { certain, twins, candidates, read }   (shape of scan.mjs identify)
 //   candidates(text, filter)      → [candidate]                            (the manual search box)
 //   image / ai: whether the image model (scan-match) and the AI reading (scan-ai) know this game.
+//   live: whether the live view's frame detection (scan-frame, scan-match crops/quads) does.
 import { activeGame, gameOf } from './db.mjs';
 
 const readers = new Map();
 export function registerScanReader(game, reader) {
-  readers.set(game, { image: false, ai: false, ...reader });
+  readers.set(game, { image: false, ai: false, live: false, ...reader });
 }
 /** The reader of a game; null when the game has none or the request asked for another game. */
 export function scanReader(game = activeGame(), asked = game) {

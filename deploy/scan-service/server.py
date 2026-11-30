@@ -10,7 +10,9 @@ POST /read-number body = straightened card JPEG/WebP; X-Candidates = JSON [[id, 
                   Runs ONLY the CRNN number reader without re-running DINOv3.
 Every POST may carry X-Langs: "en" (default) or "en,ja" when the collector has Japanese cards switched on;
 the language model then picks between a card's English and Japanese print (ids "ja-..." in the index).
-GET  /health      {"ok": true, "cards": <index size>}
+POST /mtg/match   body = a photo of one Magic card (X-Crop: 1 when already straightened): the Tithies picture
+                  layer (mtg_print.py), {"top": [[scryfall_id, similarity], ...]}. Only when SCAN_MTG_MODELS holds it.
+GET  /health      {"ok": true, "cards": <index size>, "mtg": <Magic prints, 0 without the layer>}
 
 Models and the catalogue index live outside the releases (SCAN_MODELS); the catalogue data the decision
 uses (data/catalog.json.gz, data/set-totals.json) comes from the running release (RARITYFOLIO_ROOT, formerly POKELANDIA_ROOT).
@@ -24,6 +26,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cc_onnx import OnnxScanner, languages_of, portrait_rolls, straighten  # noqa: E402
+import mtg_print  # noqa: E402
 
 MODELS = os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/rarityfolio-scan/models")
 ROOT = os.environ.get("RARITYFOLIO_ROOT") or os.environ.get("POKELANDIA_ROOT") or "/opt/ps3000/apps/rarityfolio/current"
@@ -37,6 +40,8 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)
 MAX_WAITING = int(os.environ.get("SCAN_MAX_WAITING", "6"))  # requests queued per lane before new ones are turned away
 
 scanner = OnnxScanner(f"{MODELS}/onnx", MODELS, f"{MODELS}/catalog-cc.npz", ROOT, threads=THREADS)
+MTG_MODELS = os.environ.get("SCAN_MTG_MODELS", f"{MODELS}/mtg")
+mtg = mtg_print.MtgPrints(MTG_MODELS, threads=THREADS) if mtg_print.available(MTG_MODELS) else None
 busy = threading.Lock()  # one scan at a time: the CPU is shared with the web server
 spot = threading.Lock()  # detection has its own lane, so the live view keeps tracking while cards are identified
 MAX_QUADS = 12
@@ -70,11 +75,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self.reply(200, {"ok": True, "cards": len(scanner.ids), "japanese": int(scanner.ja.sum()), "languageModel": scanner.lang is not None})
+            return self.reply(200, {"ok": True, "cards": len(scanner.ids), "japanese": int(scanner.ja.sum()), "languageModel": scanner.lang is not None, "mtg": len(mtg) if mtg else 0})
         self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
-        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number"):
+        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number", "/mtg/match"):
+            return self.reply(404, {"error": "not_found"})
+        if self.path == "/mtg/match" and mtg is None:
             return self.reply(404, {"error": "not_found"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -115,6 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self.reply(400, {"error": "invalid_candidates"})
         def job():
+            if self.path == "/mtg/match":
+                return mtg.match(img, crop=self.headers.get("X-Crop") == "1")
             if self.path == "/match":
                 return scanner.scan(img, crop=self.headers.get("X-Crop") == "1", langs=langs)
             if self.path == "/detect":
@@ -168,5 +177,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"scan service: {len(scanner.ids)} cards, 127.0.0.1:{PORT}", flush=True)
+    print(f"scan service: {len(scanner.ids)} cards, {len(mtg) if mtg else 0} Magic prints, 127.0.0.1:{PORT}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

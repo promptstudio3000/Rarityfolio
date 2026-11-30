@@ -111,3 +111,36 @@ test('the scan routes follow the request game: Pokémon stays on its own reader'
   const r = withLanguages(false, () => identifyMtg('Black Lotus'), 'mtg');
   assert.equal(r.certain?.id, 'mtg-lea-232');
 });
+
+test('the picture layer: a clear print is certain, a clear name hands its prints to the number', async () => {
+  const { mtgPrintsOf } = await import('../server/mtg-scan.mjs');
+  const { decideMtg, scanMatch, matchHealthy } = await import('../server/scan-match.mjs');
+  const found = mtgPrintsOf([[SID(2), 0.9], ['ffffffff-0000-4000-8000-000000000000', 0.85], [SID(1), 0.7], [SID(6), 0.5]]);
+  assert.deepEqual(found.map((x) => x.card.id), ['mtg-2x2-117', 'mtg-lea-161', 'mtg-m20-117'], 'prints we do not know are dropped');
+  assert.equal(decideMtg(found).status, 'certain');
+  const close = decideMtg(mtgPrintsOf([[SID(2), 0.86], [SID(1), 0.83], [SID(6), 0.6]]));
+  assert.equal(close.status, 'choose', 'two Lightning Bolts: the picture is sure of the name only');
+  assert.ok(close.pool);
+  assert.deepEqual(close.cards.map((c) => c.id), ['mtg-2x2-117', 'mtg-lea-161']);
+  assert.equal(decideMtg(mtgPrintsOf([[SID(2), 0.7], [SID(6), 0.68]])).status, 'none', 'nothing sure');
+
+  // The number the device read picks the print among the prints the picture found.
+  const pool = ['mtg-2x2-117', 'mtg-lea-161'];
+  assert.equal(identifyMtg('noise 161 R', { pool }).certain?.id, 'mtg-lea-161');
+  assert.equal(identifyMtg('noise', { pool }).certain, null, 'no number: the user picks');
+  assert.equal(identifyMtg('noise 7', { pool }).certain, null);
+
+  // Through scan-match with a stand-in service: health needs the Magic layer, the live paths stay off.
+  const fetchImpl = async (url, opt) => {
+    if (url.endsWith('/health')) return new Response(JSON.stringify({ ok: true, cards: 1, mtg: 7 }));
+    assert.ok(url.endsWith('/mtg/match'));
+    assert.equal(opt.headers['X-Crop'], '0');
+    return new Response(JSON.stringify({ top: [[SID(4), 0.93], [SID(3), 0.6]] }));
+  };
+  assert.equal(await matchHealthy(fetchImpl, 'mtg'), true);
+  const image = Buffer.concat([Buffer.from([255, 216]), Buffer.alloc(2000)]).toString('base64');
+  const r = await scanMatch('u1', { image }, { fetchImpl, game: 'mtg' });
+  assert.equal(r.status, 'certain');
+  assert.equal(r.card, 'mtg-lea-232');
+  await assert.rejects(scanMatch('u1', { crops: [image] }, { fetchImpl, game: 'mtg' }), /scan_model_unavailable/);
+});

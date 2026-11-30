@@ -1,5 +1,5 @@
 [Unit]
-Description=Rarityfolio card scanner (CardCorpus Scanner, ONNX on CPU)
+Description=Rarityfolio card scanner (CardCorpus Scanner for Pokemon, Tithies for Magic; ONNX on CPU)
 After=network-online.target
 
 [Service]
@@ -14,7 +14,7 @@ Environment=OMP_NUM_THREADS=3
 ExecStart=/opt/ps3000/apps/rarityfolio-scan/venv/bin/python /opt/ps3000/apps/rarityfolio/current/deploy/scan-service/server.py
 Restart=on-failure
 RestartSec=5
-MemoryMax=1500M
+MemoryMax=1900M
 CPUQuota=300%
 UMask=0077
 NoNewPrivileges=yes

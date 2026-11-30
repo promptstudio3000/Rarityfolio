@@ -268,16 +268,20 @@ async function api(req, res, path, q) {
   if (post && path === 'scan') return reader ? keepGame(reader.candidates(b.text, { set: b.set, series: b.series }), game) : [];
   // Device OCR result → { certain, candidates, read }; the AI routes are for members only.
   if (post && path === 'identify')
-    return reader ? keepGame(reader.identify(b.text, {}, { set: b.set || '', series: b.series || '' }), game) : emptyIdentify();
+    // pool: the prints the picture layer found (scan-match "pool"), for the read number to pick from.
+    return reader
+      ? keepGame(reader.identify(b.text, { pool: Array.isArray(b.pool) ? b.pool.slice(0, 40).map((id) => str(id, 120)) : [] }, { set: b.set || '', series: b.series || '' }), game)
+      : emptyIdentify();
   // The image model and the AI reading know only the games whose reader says so (Pokémon).
-  if (!reader?.image && (path === 'scan-match' || path === 'scan-frame')) return post ? fail('scan_model_unavailable', 503) : { enabled: false };
+  // The live view's frame detection is the Pokémon model's (live: true); Magic has the single-card picture layer.
+  if ((!reader?.image && path === 'scan-match') || (!reader?.live && path === 'scan-frame')) return post ? fail('scan_model_unavailable', 503) : { enabled: false };
   if (!reader?.ai && (path === 'scan-ai' || path === 'scan-printing')) return post ? fail('scan_ai_unavailable', 503) : { enabled: false, consent: hasAiConsent(u) };
   // AI recognition needs the member's consent (account/ai-consent); without it the scanner uses OCR only.
   if (!post && path === 'scan-ai') return { enabled: aiEnabled() && !!user.password && hasAiConsent(u), consent: hasAiConsent(u) };
   // The visual model (deploy/scan-service): every signed-in session; guests are rate-limited by IP.
   const scanActor = user.password ? u : 'ip:' + clientAddress(req);
-  if (!post && path === 'scan-match') return { enabled: await matchHealthy() };
-  if (post && path === 'scan-match') return keepGame(await scanMatch(u, b, { rateKey: scanActor }), game);
+  if (!post && path === 'scan-match') return { enabled: await matchHealthy(fetch, game) };
+  if (post && path === 'scan-match') return keepGame(await scanMatch(u, b, { rateKey: scanActor, game }), game);
   // Live view: every card in a camera frame (corners only; scan-match with crops/quads identifies them).
   if (post && path === 'scan-frame') return scanFrame(u, b, { rateKey: scanActor });
   if (post && path === 'scan-ai') {

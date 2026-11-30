@@ -310,4 +310,4 @@ export function scanCandidates(raw, filter = {}) {
     suggestion: c.printings.length === 1 ? c.printings[0] : null,
   }));
 }
-registerScanReader('pokemon', { identify, candidates: scanCandidates, image: true, ai: true });
+registerScanReader('pokemon', { identify, candidates: scanCandidates, image: true, ai: true, live: true });
