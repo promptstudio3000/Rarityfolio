@@ -154,3 +154,31 @@ test('goal progress counts base set, master set and custom variants', () => {
   changeQuantity(u, 'sv03.5-002:Reverse:', one('SELECT id FROM albums WHERE user_id=? ORDER BY id', u).id, 1);
   assert.equal(progress(u, goal('custom', ['Reverse'])).owned, 2);
 });
+
+test('two previews of the same file confirmed one after the other add the copies once (D03)', async () => {
+  const u2 = Number(run("INSERT INTO users(handle,password) VALUES('d03','x')").lastInsertRowid);
+  const call = (path, b) => v2({ method: 'POST' }, {}, path, {}, b, { id: u2, password: 'x' });
+  const csv = ['Portfolio Name,Set,Product Name,Card Number,Variance,Quantity', 'Main,SV: Scarlet & Violet 151,Ivysaur,002/165,Normal,3'].join('\n');
+  const total = () => one("SELECT coalesce(sum(qty),0) n FROM holdings WHERE user_id=? AND printing_id='sv03.5-002:Normal:'", u2).n;
+  // Two devices open a preview before either confirms.
+  const a = addImportText(u2, { text: csv, filename: 'a.csv' });
+  const b = addImportText(u2, { text: csv, filename: 'b.csv' });
+  const ra = await call('import-commit', { id: a.id });
+  assert.equal(ra.copies, 3);
+  const rb = await call('import-commit', { id: b.id });
+  assert.equal(rb.copies, 0);
+  assert.equal(rb.already, 3);
+  assert.equal(total(), 3);
+  // The source grows to 5: a preview made before the growth was confirmed adds only the difference.
+  const grown = csv.replace(/,3$/, ',5');
+  const c = addImportText(u2, { text: grown });
+  const d = addImportText(u2, { text: grown });
+  assert.equal((await call('import-commit', { id: c.id })).copies, 2);
+  assert.equal((await call('import-commit', { id: d.id })).copies, 0);
+  assert.equal(total(), 5);
+  // "Include previous" still adds the whole source again on purpose.
+  const e = addImportText(u2, { text: grown });
+  const re = await call('import-commit', { id: e.id, include_previous: true });
+  assert.equal(re.copies, 5);
+  assert.equal(total(), 10);
+});

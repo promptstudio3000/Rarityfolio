@@ -1101,7 +1101,12 @@ export const collectForms = {
         include_previous: form.querySelector('[name="include_previous"]')?.checked || undefined,
       });
       state.opts = await api('options');
-      toast(t('Zapsáno ', 'Added ') + f(r.copies + (r.jp || 0)) + t(' kusů', ' copies'));
+      toast(
+        t('Zapsáno ', 'Added ') +
+          f(r.copies + (r.jp || 0)) +
+          t(' kusů', ' copies') +
+          (r.already ? t(' · ' + f(r.already) + ' už přidal jiný import téhož zdroje', ' · ' + f(r.already) + ' already added by another import of the same source') : ''),
+      );
       await app.refresh();
     } catch (err) {
       fail(form, err);
