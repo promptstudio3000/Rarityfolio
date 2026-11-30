@@ -257,7 +257,7 @@ export function restoreSpace() {
 
 /* ---------------- Screens of own collections (collections-views.js, loaded on demand) ---------------- */
 const OWN_ROUTES = {
-  dashboard: 'homeView', 'c-items': 'itemsView', 'c-wanted': 'wantedView', 'c-item': 'itemView', 'c-edit': 'editView',
+  dashboard: 'homeView', 'c-items': 'itemsView', 'c-wanted': 'wantedView', 'c-item': 'itemView', 'c-edit': 'editView', 'c-add': 'addView',
   'c-value': 'valueView', 'c-albums': 'albumsView', 'c-settings': 'settingsView', 'c-missing': 'missingView',
 };
 /** Views app.js adds to its route table: "+ New collection" always, the rest in an own collection. */
@@ -271,7 +271,7 @@ export function spaceViews(q) {
 /** A c-… screen outside an own collection (an old link) has nothing to show. */
 export const misplaced = (name) => /^c-/.test(name) && !['c-new', 'c-interests', 'c-capture'].includes(name) && !isOwn();
 /** Navigation entry of the own screens that are not tabs. */
-export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-new': 'dashboard', 'c-interests': 'dashboard' })[name] || null;
+export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-add': 'c-items', 'c-new': 'dashboard', 'c-interests': 'dashboard' })[name] || null;
 
 /* ---------------- Mark, favicon, palette CSS ---------------- */
 const isImage = (mark) => mark.includes('/');

@@ -376,7 +376,7 @@ function ensureShell() {
     tab('dashboard', 'home', t('Přehled', 'Home')) +
     tab('collection', 'binder', t('Sbírka', 'Collection')) +
     (isOwn()
-      ? anchor('c-edit', {}, '<span class="fab">' + fabSvg(activeSpace(), 'add') + '</span><span>' + t('Přidat', 'Add') + '</span>', 'tab-fab', 'data-tab="scanner"')
+      ? anchor('c-add', {}, '<span class="fab">' + fabSvg(activeSpace(), 'scan') + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')
       : anchor('scanner', {}, '<span class="fab">' + fabSvg(activeSpace(), 'scan') + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
     // Always five places: the fourth is Market where the collection has one, else its wanted list
     // (F1b), so the bar never changes shape.

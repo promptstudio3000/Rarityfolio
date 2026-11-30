@@ -8508,3 +8508,15 @@ html[data-unread] .account-btn::after {
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--bg, #fff);
 }
+
+/* #c-add: the ways to add to an own collection; a photo row is a label around a hidden file input. */
+.c-add-opt {
+  cursor: pointer;
+}
+.c-add-opt:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.c-add .row-title,
+.c-add .row-sub {
+  white-space: normal;
+}
