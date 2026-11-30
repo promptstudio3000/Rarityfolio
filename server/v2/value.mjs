@@ -1,30 +1,22 @@
 // P3 · value and profit: current reference prices against purchase prices of described copies,
 // broken down by binder and set, plus sealed products the collector owns.
 // The day-by-day value history stays in portfolio.mjs (shared with V1).
-import { readFileSync } from 'node:fs';
 import { one, all, run, str, int, fail, root } from '../db.mjs';
-import { convertFx, refreshFx } from '../cnb-fx.mjs';
+import { convertFx, freshFx } from '../cnb-fx.mjs';
+import { currentFx, refreshCurrentFx } from '../fx-store.mjs';
 import { register } from './routes.mjs';
 import { CURRENCIES } from './copies.mjs';
 
-let fx = null,
-  fxChecked = 0;
-try {
-  fx = JSON.parse(readFileSync(root + 'data/fixing.json', 'utf8'));
-} catch {
-  fx = null;
-}
+let fxChecked = 0;
 /** Keeps the ČNB fixing fresh in production without blocking a request. */
 function touchFx() {
   if (process.env.NODE_ENV !== 'production' || Date.now() - fxChecked < 6 * 3600000) return;
   fxChecked = Date.now();
-  refreshFx(fx)
-    .then((next) => (fx = next || fx))
-    .catch(() => {});
+  refreshCurrentFx().catch(() => {});
 }
 const round = (n) => Math.round(n * 100) / 100;
 /** Converts or returns null when no fresh rate exists. */
-const to = (amount, from, currency) => (amount == null ? null : (convertFx(amount, from, currency, fx)?.amount ?? null));
+const to = (amount, from, currency) => (amount == null ? null : (convertFx(amount, from, currency, currentFx())?.amount ?? null));
 export const convert = (amount, from, currency) => {
   touchFx();
   return to(amount, from, currency);
@@ -150,7 +142,7 @@ export function valueReport(u, currency = 'CZK') {
   const observed = [...prices.values()].reduce((m, p) => (p.observed > m ? p.observed : m), '');
   return {
     currency,
-    fx: fx ? { date: fx.date, source: fx.source } : null,
+    fx: currentFx() ? { date: currentFx().date, source: currentFx().source, stale: !freshFx(currentFx()) } : null,
     fxMissing: currency !== 'USD' && to(1, 'USD', currency) == null,
     observed: observed || null,
     totals: finish(totals),
