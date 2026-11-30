@@ -254,7 +254,7 @@ function filterRow(d, q, route_) {
 /* ---------------- Detail ---------------- */
 export async function itemView(q) {
   const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), api('v2/collection?sp=' + sp())]);
-  const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + t('cs', 'en')).catch(() => null))?.coin : null;
+  const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + state.lang).catch(() => null))?.coin : null;
   const rows = (pairs) =>
     pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
   const groupDl = (title, pairs) => {
@@ -518,7 +518,7 @@ function coinFinder(it) {
   return (
     '<section class="c-coin-find" data-c-coin>' +
     field(t('Najít v katalogu', 'Find in the catalogue'),
-      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 200 Kč Holub · 2 € 2024 Litva · 5 Kčs', 'e.g. 200 Kč Holub · €2 2024 Lithuania · 5 Kčs')) + '">') +
+      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 2 € 2024 Litva · 1 dollar Kanada · 100 yen', 'e.g. €2 2024 Lithuania · 1 dollar Canada · 100 yen')) + '">') +
     '<div class="c-coin-scan">' +
     '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotky ✦', 'Recognise from a photo ✦') + '</span>' +
     '<input type="file" accept="image/*" multiple data-c-coin-scan hidden></label>' +
@@ -535,9 +535,33 @@ async function findCoins(el) {
   const box = el.closest('[data-c-coin]').querySelector('.c-coin-results');
   const q = el.value.trim();
   if (q.length < 2) return (box.innerHTML = '');
-  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + t('cs', 'en'));
+  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + state.lang);
   if (el.value.trim() !== q) return; // a newer search is on its way
-  box.innerHTML = hitList(r.coins, r.total);
+  if (r.total || q.length < 3) return (box.innerHTML = hitList(r.coins, r.total));
+  // Nothing offline (the United States, the UK, Switzerland… are thin on Wikidata): what Numista
+  // answered to the same query before costs nothing; a new query only on a click (server/numista.mjs).
+  const n = await api('v2/coins/numista/search?q=' + encodeURIComponent(q)).catch(() => null);
+  if (el.value.trim() !== q) return;
+  box.innerHTML = n?.coins.length ? numistaHits(n) : hitList([], 0, noCoin(n?.can ? q : ''));
+}
+const noCoin = (q) =>
+  '<p class="muted">' + t('V offline katalogu nic.', 'Nothing in the offline catalogue.') + '</p>' +
+  (q
+    ? '<button type="button" class="btn btn-ghost sm" data-c-coin-numista="' + e(q) + '">' + icon('search', 16) + '<span>' + t('Hledat v Numistě', 'Search Numista') + '</span></button>'
+    : '<p class="muted">' + t('Zkus jinak napsat zemi nebo nominál, případně minci vyplň ručně.', 'Try another spelling of the country or face value, or fill the coin in by hand.') + '</p>');
+const numistaHits = (n) =>
+  hitList(n.coins, n.total) + '<p class="muted"><small>' + t('Výsledky z ', 'Results from ') + '<a href="https://en.numista.com/" target="_blank" rel="noopener">Numista</a></small></p>';
+async function searchNumista(b) {
+  const box = b.closest('.c-coin-results');
+  b.disabled = true;
+  try {
+    const n = await api('v2/coins/numista/search?fetch=1&q=' + encodeURIComponent(b.dataset.cCoinNumista));
+    box.innerHTML = n.coins.length ? numistaHits(n) : '<p class="muted">' + t('Numista nic nenašla. Minci vyplň ručně.', 'Numista found nothing. Fill the coin in by hand.') + '</p>';
+  } catch (err) {
+    box.innerHTML = '<p class="form-error">' + e(err.message === 'numista_budget' || err.message === 'try_later'
+      ? t('Na Numistu se dnes už ptát nemůžu (šetříme limit dotazů). Zkus to zítra, nebo minci vyplň ručně.', 'Numista can\'t be asked again today (we save its request quota). Try tomorrow or fill the coin in by hand.')
+      : message(err)) + '</p>';
+  }
 }
 function hitList(coins, total = coins.length, none = '') {
   coinHits = coins;
@@ -547,11 +571,11 @@ function hitList(coins, total = coins.length, none = '') {
         .map((c, i) =>
           '<li><button type="button" class="c-coin-hit" data-c-coin-pick="' + i + '"><b>' + e(c.title) + '</b><small>' +
           (c.ref.startsWith('ecb:') ? e(c.name) + '<br>' : '') +
-          e([countryName(c.country), c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
+          e([countryName(c.country), c.years && !c.year && c.years[0] ? c.years[0] + '–' + (c.years[1] || '') : '', c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
           '</small></button></li>')
         .join('') +
       '</ul>' + (total > coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + coins.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
-    : none || '<p class="muted">' + t('V katalogu nic. Minci vyplň ručně, katalog zatím pokrývá Česko, Československo, Slovensko a 2 € pamětní.', 'Nothing in the catalogue. Fill the coin in by hand; the catalogue covers Czechia, Czechoslovakia, Slovakia and €2 commemoratives so far.') + '</p>';
+    : none || '<p class="muted">' + t('V katalogu nic. Zkus jinak napsat zemi nebo nominál, případně minci vyplň ručně.', 'Nothing in the catalogue. Try another spelling of the country or face value, or fill the coin in by hand.') + '</p>';
 }
 /* Coin scanner (server/coins-scan.mjs): only in a coin collection, never the card scanner. */
 let coinRead = null;
@@ -581,7 +605,7 @@ async function scanCoin(input) {
     if (out) out.textContent = keep.files.length + ' ' + t('vybráno', 'selected');
   }
   const [front, back] = await Promise.all(files.map(shrink));
-  const r = await api('v2/coins/scan', { space: sp(), front, back, lang: t('cs', 'en') });
+  const r = await api('v2/coins/scan', { space: sp(), front, back, lang: state.lang });
   input.value = '';
   coinRead = r.form;
   if (r.status === 'not_coin')
@@ -619,6 +643,9 @@ function pickCoin(form, c) {
   if (c.year) {
     set('year_from', c.year, true);
     set('year_to', c.year, true);
+  } else if (c.years?.[0]) {
+    set('year_from', c.years[0]);
+    set('year_to', c.years[1]);
   }
   set('f_diameter', c.diameter);
   set('f_weight', c.weight);
@@ -646,6 +673,8 @@ document.addEventListener('keydown', (ev) => {
   if (coinHits[0]) pickCoin(ev.target.form, coinHits[0]);
 });
 document.addEventListener('click', (ev) => {
+  const nm = ev.target.closest('[data-c-coin-numista]');
+  if (nm) return searchNumista(nm);
   const pick = ev.target.closest('[data-c-coin-pick]');
   if (pick) return pickCoin(pick.form || pick.closest('form'), coinHits[Number(pick.dataset.cCoinPick)]);
   const use = ev.target.closest('[data-c-coin-use]');
@@ -764,7 +793,7 @@ export async function missingView(q) {
 }
 
 async function missingSet(q) {
-  const r = await api('v2/coins/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + t('cs', 'en'));
+  const r = await api('v2/coins/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + state.lang);
   const only = q.only === 'missing';
   const owned = r.coins.filter((c) => c.owned).length;
   const rows = r.coins.filter((c) => !only || !c.owned);
@@ -802,7 +831,7 @@ document.addEventListener('click', async (ev) => {
   ev.preventDefault();
   b.disabled = true;
   try {
-    const it = await api('v2/coins/mark', { space: sp(), ref: b.dataset.ref, state: b.dataset.cCoinMark, lang: t('cs', 'en') });
+    const it = await api('v2/coins/mark', { space: sp(), ref: b.dataset.ref, state: b.dataset.cCoinMark, lang: state.lang });
     if (it.id) offerUndo(b.dataset.cCoinMark === 'wanted' ? t('Přidáno do Hledám: ', 'Added to Wanted: ') + it.title : t('Přidáno: ', 'Added: ') + it.title, ctx);
     refresh();
   } catch (err) {
@@ -933,7 +962,7 @@ function markPicker(value, palette) {
 
 /* ---------------- New collection ---------------- */
 export async function newView(q) {
-  const r = await api('v2/collections');
+  const r = await api('v2/collections?lang=' + state.lang);
   const presets = r.presets;
   const p = presets.find((x) => x.key === q.preset);
   if (!p)
@@ -941,7 +970,7 @@ export async function newView(q) {
       pageHead({ title: t('Nová sbírka', 'New collection'), sub: e(t('Vyber, co sbíráš. Všechno půjde později změnit.', 'Pick what you collect. Everything can be changed later.')) }) +
       '<div class="c-kinds">' +
       (presets.find((x) => x.kind === 'coins')
-        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Katalog českých, československých a slovenských mincí s Numista N#, pamětní mince ČNB a 2 €, stupnice zachovalosti.', 'Catalogue of Czech, Czechoslovak and Slovak coins with Numista N#, ČNB and €2 commemoratives, grading scale.'), 'gold')
+        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Světový katalog mincí (přes 140 000 typů z 240 zemí) s Numista N#, pamětní 2 € a ČNB, rozpoznání z fotky.', 'World coin catalogue (over 140,000 types from 240 countries) with Numista N#, €2 and ČNB commemoratives, photo recognition.'), 'gold')
         : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
       kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
       '</div>' +
@@ -1023,7 +1052,7 @@ async function save(form) {
   }
   if (k === 'c-new') {
     // The server takes the kind from the preset (coins); the other presets are custom collections.
-    const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom' });
+    const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom', lang: state.lang });
     await loadSpaces();
     toast(t('Sbírka založena', 'Collection created'));
     location.hash = '#dashboard?sp=' + s.id;

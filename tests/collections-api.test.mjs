@@ -163,7 +163,9 @@ test('collection modes: every preset has a group, a capture hint, a known mark a
     for (const [k, , type, , options] of p.fields) {
       assert.match(k, /^[a-z][a-z0-9_]*$/, key + '.' + k);
       assert.ok(FIELD_TYPES.includes(type), key + '.' + k);
-      if (type === 'select') assert.ok(options.length >= 2, key + '.' + k);
+      // Options are a list, or { cs, en } lists of the same length (the coin scanner maps by position).
+      const lists = Array.isArray(options) ? [options] : options ? [options.cs, options.en] : [];
+      if (type === 'select') for (const o of lists) assert.ok(o.length >= 2 && o.length === lists[0].length, key + '.' + k);
     }
   }
   const music = call('POST collections', ann, { name: 'Desky', preset: 'music', mark: 'disc' });

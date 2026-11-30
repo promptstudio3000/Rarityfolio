@@ -32,6 +32,15 @@ const PAGE = 60;
  * Jewellery and clothing stay on the universal "Předměty"; drinks have their own (Lubos, 2026-11-30).
  * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
  */
+/** Coin metals as [English, Czech]: the order is the same in both languages (the coin scanner relies on it). */
+export const COIN_MATERIALS = [
+  ['silver', 'stříbro'], ['gold', 'zlato'], ['platinum', 'platina'], ['copper', 'měď'], ['brass', 'mosaz'],
+  ['bronze', 'bronz'], ['nickel', 'nikl'], ['copper-nickel', 'měďnikl'], ['steel', 'ocel'], ['aluminium', 'hliník'],
+  ['bimetal', 'bimetal'], ['zinc', 'zinek'], ['other', 'jiný'],
+];
+/** A preset text in the collector's language: { cs, en } → Czech for Czech, English for every other language. */
+const inLang = (v, lang) => (v && typeof v === 'object' && !Array.isArray(v) ? (lang === 'cs' ? v.cs : v.en) ?? v.en : v);
+
 export const PRESETS = {
   // Coins (design §5, §8): its own kind, so the catalogue, "Chybí mi" and the coin scanner find it.
   coins: {
@@ -40,14 +49,19 @@ export const PRESETS = {
     palette: 'gold',
     mark: 'coin',
     noun: { cs: ['mince', 'mince', 'mincí'], en: ['coin', 'coins'] },
+    // Labels and options in the collector's language when the collection is made (Czech, else
+    // English); the Czech grading scale is the Czech one, everyone else gets the international one.
     fields: [
-      ['quality', 'Kvalita ražby', 'select', null, ['oběžná', 'běžná (b.k.)', 'špičková (proof)']],
-      ['grade', 'Zachovalost', 'select', null, ['0 (UNC)', '0/1', '1 (aUNC)', '1/2', '2 (XF)', '2/3', '3 (VF)', '3/4', '4 (F)', '5']],
-      ['mint', 'Mincovna / značka', 'text'],
-      ['material', 'Materiál', 'select', null, ['stříbro', 'zlato', 'měď', 'mosaz', 'bronz', 'nikl', 'ocel', 'hliník', 'bimetal', 'jiný']],
-      ['diameter', 'Průměr', 'number', 'mm'],
-      ['weight', 'Hmotnost', 'number', 'g'],
-      ['mintage', 'Náklad', 'number', 'ks'],
+      ['quality', { cs: 'Kvalita ražby', en: 'Strike' }, 'select', null, { cs: ['oběžná', 'běžná (b.k.)', 'špičková (proof)'], en: ['Circulation', 'Brilliant uncirculated (BU)', 'Proof'] }],
+      ['grade', { cs: 'Zachovalost', en: 'Grade' }, 'select', null, {
+        cs: ['0 (UNC)', '0/1', '1 (aUNC)', '1/2', '2 (XF)', '2/3', '3 (VF)', '3/4', '4 (F)', '5'],
+        en: ['Uncirculated (UNC / MS)', 'About uncirculated (AU)', 'Extremely fine (XF)', 'Very fine (VF)', 'Fine (F)', 'Very good (VG)', 'Good (G)', 'About good (AG)', 'Fair (FR)', 'Poor (PO)'],
+      }],
+      ['mint', { cs: 'Mincovna / značka', en: 'Mint / mint mark' }, 'text'],
+      ['material', { cs: 'Materiál', en: 'Material' }, 'select', null, { cs: COIN_MATERIALS.map((m) => m[1]), en: COIN_MATERIALS.map((m) => m[0]) }],
+      ['diameter', { cs: 'Průměr', en: 'Diameter' }, 'number', 'mm'],
+      ['weight', { cs: 'Hmotnost', en: 'Weight' }, 'number', 'g'],
+      ['mintage', { cs: 'Náklad', en: 'Mintage' }, 'number', { cs: 'ks', en: 'pcs' }],
     ],
   },
   blank: { group: 'other', capture: 'photo', name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
@@ -398,15 +412,16 @@ export function saveSpace(u, b) {
         position,
       ).lastInsertRowid,
     );
+    const lang = b.lang === 'cs' ? 'cs' : 'en';
     p.fields.forEach(([key, label, type, unit, options], i) =>
       run(
         'INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(?,?,?,?,?,?,?)',
         sid,
         key,
-        label,
+        inLang(label, lang),
         type,
-        unit || null,
-        options ? JSON.stringify(options) : null,
+        inLang(unit, lang) || null,
+        options ? JSON.stringify(inLang(options, lang)) : null,
         i,
       ),
     );
@@ -979,7 +994,7 @@ export function exportCsv(u, sp) {
 
 /* ---------------- Routes ---------------- */
 register({
-  'GET collections': { auth: 'user', fn: ({ u, q }) => ({ ...listSpaces(u, { archived: q.archived === '1' }), presets: presetList() }) },
+  'GET collections': { auth: 'user', fn: ({ u, q }) => ({ ...listSpaces(u, { archived: q.archived === '1' }), presets: presetList(q.lang === 'cs' ? 'cs' : 'en') }) },
   'POST collections': { auth: 'user', fn: ({ u, b }) => saveSpace(u, b) },
   'POST collections/remove': { auth: 'user', fn: ({ u, b }) => removeSpace(u, b) },
   'POST collections/order': { auth: 'user', fn: ({ u, b }) => saveOrder(u, b) },
@@ -1010,9 +1025,9 @@ register({
   },
 });
 
-function presetList() {
+function presetList(lang) {
   return Object.entries(PRESETS).map(([key, p]) => ({
     key, kind: p.kind || 'custom', group: p.group || 'other', capture: p.capture || 'photo',
-    name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => f[1]),
+    name: p.name, palette: p.palette, mark: p.mark, noun: p.noun, fields: p.fields.map((f) => inLang(f[1], lang)),
   }));
 }
