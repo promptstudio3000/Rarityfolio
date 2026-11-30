@@ -3,7 +3,7 @@
 // the last word when they disagree. Nothing opens on its own when two of them name different cards. The photo stays in memory so it
 // can be saved with the copy. Nothing is added without the user confirming it.
 import { state, t, e, icon, api, anchor, photo, empty, href, spaceLink } from './ui.js';
-import { decodeImageFile } from './scan-detect.js';
+import { decodeImageFile, ensureLocalDetector, detectOnDevice, portraitQuad, warpQuad } from './scan-detect.js';
 
 let scanRevision = 0;
 let scanAbort = null; // ends the requests of the scan in progress when it is superseded or cancelled
@@ -99,14 +99,49 @@ function ocrWorker(status, current) {
   workerPromise.catch(() => (workerPromise = null));
   return workerPromise;
 }
-async function read(worker, canvas) {
-  // Number strip: bottom 13 % of the card, both corners (older cards print the number right).
-  await worker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' });
+async function read(worker, canvas, game = scanGame()) {
+  // Number strip: bottom 13 % of the card, both corners (older cards print the number right). The
+  // dash stays in: One Piece and Yu-Gi-Oh! codes are "OP01-001", "LOB-EN001".
+  await worker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' });
   const bottom = (await worker.recognize(strip(canvas, 0.86, 1, 2.2))).data.text;
+  // Yu-Gi-Oh! prints its code under the artwork, right ("LOB-EN001"), about 72 % down the card.
+  const middle = game === 'ygo' ? (await worker.recognize(strip(canvas, 0.69, 0.79, 2.2))).data.text : '';
   // Name strip: top 13 % (stage label, name, HP).
   await worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
   const top = (await worker.recognize(strip(canvas, 0, 0.13, 1.6))).data.text;
-  return { top: top.replace(/\s+/g, ' ').trim(), bottom: bottom.replace(/\s+/g, ' ').trim() };
+  const clean = (t) => t.replace(/\s+/g, ' ').trim();
+  return { top: clean(top), bottom: clean(bottom + ' ' + middle) };
+}
+
+/**
+ * The card found in the photo and straightened, so the reading strips fall on its top and bottom
+ * edge and not on the table around it (an uploaded photo, a card not filling the guide). The
+ * detector (scan-detect.js) misses a card that fills the whole picture, as the guide crop does, so
+ * the photo gets a grey margin first. Null when no card is found: the photo is read as it is.
+ */
+async function straighten(work) {
+  try {
+    if (!(await ensureLocalDetector())) return null;
+    const pad = Math.round(Math.max(work.width, work.height) * 0.35);
+    const framed = document.createElement('canvas');
+    framed.width = work.width + 2 * pad;
+    framed.height = work.height + 2 * pad;
+    const ctx = framed.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = 'rgb(114,114,114)';
+    ctx.fillRect(0, 0, framed.width, framed.height);
+    ctx.drawImage(work, pad, pad);
+    const found = await detectOnDevice(framed, framed.width, framed.height, 0.28, 640);
+    if (!found?.length) return null;
+    const q = portraitQuad(found[0].corners, framed.width, framed.height);
+    const side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const h = Math.round(Math.max(side(q[0], q[3]), side(q[1], q[2])));
+    // Too small to read: a fifth of the photo or less is a part of the card (the artwork), not the card.
+    if (h < 300 || h < 0.2 * Math.max(work.width, work.height)) return null;
+    return warpQuad(framed, q, Math.round((h * 63) / 88), h);
+  } catch (err) {
+    console.warn('scan straighten', err);
+    return null;
+  }
 }
 
 function say(status, text, busy = false) {
@@ -121,7 +156,9 @@ function say(status, text, busy = false) {
 function showRead(ai, ocr) {
   const field = document.querySelector('[data-form=scan-text] [name=text]');
   const line = document.querySelector('#scan-read');
-  const num = ai?.collector_number ? ai.collector_number + (ai.printed_total ? '/' + ai.printed_total : '') : (ocr.match(/\b([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{1,3})\b/) || []).slice(1, 3).join('/');
+  // In Magic not power/toughness ("3/3": both small, no leading zero), which looks like "117/332".
+  const slash = [...ocr.matchAll(/\b([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{1,3})\b/g)].find((m) => scanGame() === 'pokemon' || !(/^[1-9]\d?$/.test(m[1]) && /^\d{1,2}$/.test(m[2]) && +m[1] <= 20 && +m[2] <= 20));
+  const num = ai?.collector_number ? ai.collector_number + (ai.printed_total ? '/' + ai.printed_total : '') : (slash || []).slice(1, 3).join('/');
   const name = ai?.name && Number(ai.confidence?.name ?? 1) >= 0.5 ? String(ai.name) : '';
   const query = [name, num].filter(Boolean).join(' ').trim();
   if (field && query) field.value = query;
@@ -250,8 +287,8 @@ async function scanSteps(file) {
   say(status, t('Čtu číslo a název karty…', 'Reading the number and name…'), true);
   let text = '';
   try {
-    const worker = await ocrWorker(status, current);
-    const r = await read(worker, work);
+    const [worker, card] = await Promise.all([ocrWorker(status, current), straighten(work)]);
+    const r = await read(worker, card || work);
     text = r.top + '\n' + r.bottom;
   } catch (err) {
     console.error('ocr', err);

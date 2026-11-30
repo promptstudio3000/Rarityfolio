@@ -51,22 +51,36 @@ export function readYgoCodes(text, known = catalogue().byCode, prefixes = catalo
   for (const m of String(text ?? '').matchAll(re)) {
     const raw = m[1].toUpperCase();
     const tail = m[2].toUpperCase();
-    // The region is 0–3 letters, the rest the number; OCR turns 0 into O, so every split is tried ("ENOO1").
-    const suffixes = [];
-    for (let k = 0; k <= 3 && k < tail.length; k++) {
-      const region = tail.slice(0, k);
-      const num = digits(tail.slice(k));
-      if (/^[A-Z]*$/.test(region) && /^\d{2,4}$/.test(num)) suffixes.push(region + num);
-    }
-    for (const prefix of new Set([raw, raw.replace(/0/g, 'O'), raw.replace(/O/g, '0')])) {
-      if (!prefixes.has(prefix)) continue;
-      for (const suffix of suffixes) {
-        const code = prefix + '-' + suffix;
-        if (known.has(code) && !out.includes(code)) out.push(code);
-      }
-    }
+    const suffixes = suffixesOf(tail);
+    addCodes(out, raw, suffixes, known, prefixes);
+  }
+  // OCR also drops the dash and the spaces ("LOBEN001"): every split of such a word is tried.
+  for (const m of String(text ?? '').matchAll(/(?<![A-Za-z0-9])([A-Za-z0-9|]{6,12})(?![A-Za-z0-9])/g)) {
+    const word = m[1].toUpperCase();
+    for (let p = 2; p <= Math.min(6, word.length - 3); p++) addCodes(out, word.slice(0, p), suffixesOf(word.slice(p)), known, prefixes);
   }
   return out;
+}
+
+/** The region (0–3 letters) and number splits of a code's tail; OCR turns 0 into O, so every split is tried ("ENOO1"). */
+function suffixesOf(tail) {
+  const out = [];
+  for (let k = 0; k <= 3 && k < tail.length; k++) {
+    const region = tail.slice(0, k);
+    const num = digits(tail.slice(k));
+    if (/^[A-Z]*$/.test(region) && /^\d{2,4}$/.test(num)) out.push(region + num);
+  }
+  return out;
+}
+
+function addCodes(out, raw, suffixes, known, prefixes) {
+  for (const prefix of new Set([raw, raw.replace(/0/g, 'O'), raw.replace(/O/g, '0')])) {
+    if (!prefixes.has(prefix)) continue;
+    for (const suffix of suffixes) {
+      const code = prefix + '-' + suffix;
+      if (known.has(code) && !out.includes(code)) out.push(code);
+    }
+  }
 }
 
 const CERTAIN_NAME = 0.6;
@@ -99,8 +113,11 @@ export function identifyYgo(text, hints = {}, filter = {}) {
     return { c, code, name, score: (code ? 70 : 0) + name * 30 };
   });
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
-  // Certain: one code read that fits the name; a code typed or read alone, when it is the only one, too.
-  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || codes.length === 1));
+  // Certain: one code read that fits the name; a typed code alone, when it is the only one, too.
+  // A code alone is enough only when it was typed (a short query): in a photo's text OCR can misread
+  // one digit of the set ("OPOS" for OP09) and the name must agree.
+  const typed = raw.length <= 40;
+  const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || (typed && codes.length === 1)));
   const sure = located.length === 1 ? located[0] : null;
   const twins = !sure && scored[0] && !codes.length && scored[0].name >= 0.9 ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
   const top = scored.slice(0, 8);

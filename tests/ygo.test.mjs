@@ -182,6 +182,7 @@ test('the Yu-Gi-Oh! reader: print code with OCR noise, name confirms, rarity lef
   assert.deepEqual(readYgoCodes('Blue-Eyes White Dragon  LOB-ENOO1  1st Edition'), ['LOB-EN001']);
   assert.deepEqual(readYgoCodes('L0B – E N001'.replace(' N', 'N')), ['LOB-EN001'], 'zero for O in the prefix, a long dash');
   assert.deepEqual(readYgoCodes('ATK/3000 DEF/2500'), []);
+  assert.deepEqual(readYgoCodes('LOBENOO1 1stEdition'), ['LOB-EN001'], 'no dash and no space');
   const r = identifyYgo('Blue-Eyes White Dragon\nThis legendary dragon...\nLOB-EN001');
   assert.equal(r.certain.id, 'ygo-lob-en001');
   assert.deepEqual(r.certain.printings.map((p) => p.variant), ['Ultra Rare'], 'one rarity: that is the printing');

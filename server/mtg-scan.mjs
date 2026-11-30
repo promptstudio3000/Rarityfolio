@@ -31,7 +31,7 @@ function catalogue() {
   const byName = new Map();
   const byId = new Map();
   for (const c of all(
-    "SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id,m.artist FROM cards c JOIN mtg_cards m ON m.card_id=c.id WHERE c.id GLOB 'mtg-*'",
+    "SELECT c.id,c.name,c.number,c.image,c.rarity,c.set_id,c.type,m.artist FROM cards c JOIN mtg_cards m ON m.card_id=c.id WHERE c.id GLOB 'mtg-*'",
   )) {
     const set = sets.get(c.set_id);
     if (!set) continue;
@@ -57,16 +57,20 @@ function catalogue() {
   return index;
 }
 
-/** Set codes with the printed language ("BLB • EN", OCR often drops the dot or the space). */
+/** Set codes with the printed language ("BLB • EN"). OCR drops the dot and the spaces, so the code,
+ * the language and the artist often come as one word ("KTKENSAMBURLEY"): every length of code is
+ * tried before a language, and only codes in the catalogue count. */
 export function readMtgCodes(text, known) {
   const raw = String(text ?? '');
   const out = [];
-  const re = new RegExp('(?<![A-Za-z0-9])([A-Z0-9]{3,5}?)\\s*[•·*.,:-]?\\s*(' + LANG_RE + ')(?![A-Za-z])', 'g');
-  for (const m of raw.matchAll(re)) {
-    const code = m[1].toUpperCase();
-    // OCR reads a zero as the letter O in a code ("M2O"), and the letter as a zero.
-    const fixed = [code, code.replace(/0/g, 'O'), code.replace(/O/g, '0')].find((c) => known.has(c));
-    if (fixed && !out.some((x) => x.code === fixed)) out.push({ code: fixed, lang: PRINTED_LANGS[m[2]] });
+  for (let len = 2; len <= 5; len++) {
+    const re = new RegExp('(?<![A-Za-z0-9])([A-Z0-9]{' + len + '})\\s*[•·*.,:-]?\\s*(' + LANG_RE + ')', 'g');
+    for (const m of raw.matchAll(re)) {
+      const code = m[1].toUpperCase();
+      // OCR reads a zero as the letter O in a code ("M2O") and a one as I ("1KO"), and back.
+      const fixed = [code, code.replace(/0/g, 'O'), code.replace(/O/g, '0'), code.replace(/1/g, 'I'), code.replace(/I/g, '1')].find((c) => known.has(c));
+      if (fixed && !out.some((x) => x.code === fixed)) out.push({ code: fixed, lang: PRINTED_LANGS[m[2]] });
+    }
   }
   // Typed by hand ("bolt 2x2 117"): a known code next to a number counts too, in any case.
   if (raw.length <= 80)
@@ -77,21 +81,27 @@ export function readMtgCodes(text, known) {
   return out;
 }
 
-/** Collector numbers: "0280", "117/332", "280a", with OCR noise in the digits. Years are skipped. */
+/** Collector numbers: "0280", "117/332", "280a", with the rarity glued on ("R0280", "117/332U"),
+ * with OCR noise in the digits. Years are skipped, and so are power/toughness ("3/3": both small,
+ * no leading zero), which look like "117/332". */
 export function readMtgNumbers(text) {
   const out = [];
-  for (const m of String(text ?? '').matchAll(/(?<![A-Za-z0-9])([0-9OoIlSBZ|]{1,4})([a-z]?)(?:\s*\/\s*([0-9OoIlSBZ|]{1,4}))?(?![0-9A-Za-z])/g)) {
+  for (const m of String(text ?? '').matchAll(/(?<![A-Za-z0-9])(?:[CURMSTLP](?=[0-9OoIl|]))?([0-9OoIlSBZ|]{1,4})([a-z]?)(?:\s*\/\s*([0-9OoIlSBZ|]{1,4}))?(?:[CURMSTLP](?![0-9A-Za-z]))?(?![0-9A-Za-z])/g)) {
     if (!/\d/.test(m[1])) continue;
     const a = digits(m[1]);
     if (!/^\d+$/.test(a) || +a === 0) continue;
     if (!m[3] && /^(19[89]\d|20[0-4]\d)$/.test(a)) continue; // "© 2024 Wizards of the Coast"
+    const total = m[3] ? +digits(m[3]) || null : null;
+    if (total !== null && +a <= 20 && total <= 20 && !/^0/.test(a)) continue; // power/toughness
     const key = numberKey(a + m[2]);
-    if (!out.some((n) => n.key === key)) out.push({ key, total: m[3] ? +digits(m[3]) || null : null });
+    if (!out.some((n) => n.key === key)) out.push({ key, total });
   }
   return out;
 }
 
 const CERTAIN_NAME = 0.75;
+/** Not a token, a front or art card or a basic land: those are never certain from their name alone. */
+const plain = (c) => !/Token|^Card$|Basic Land/.test(c.type || '');
 
 /** Like identify() in scan.mjs, for Magic: { certain, twins, candidates, read }. */
 export function identifyMtg(text, hints = {}, filter = {}) {
@@ -126,10 +136,12 @@ export function identifyMtg(text, hints = {}, filter = {}) {
   const scored = [];
   for (const c of pool.values()) {
     const num = numbers.some((n) => n.key === c.key);
+    // "255/285" is read more reliably than a lone "5" picked out of the noise.
+    const withTotal = numbers.some((n) => n.key === c.key && n.total);
     const code = codeList.length ? codeList.includes(c.set.code) : null;
     const name = Math.max(...faces(c.name).map((f) => nameScore(f, nameText)));
     const artist = c.artist ? nameScore(c.artist, raw) : 0;
-    const score = (num && code ? 70 : num ? 15 : 0) + (code ? 25 : code === false ? -10 : 0) + name * 30 + (artist >= 0.8 ? 10 : 0);
+    const score = (num && code ? 70 : num ? 15 : 0) + (code ? 25 : code === false ? -10 : 0) + name * 30 + (artist >= 0.8 ? 10 : 0) + (withTotal ? 8 : 0);
     scored.push({ c, num, code, name, artist, score });
   }
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
@@ -138,9 +150,17 @@ export function identifyMtg(text, hints = {}, filter = {}) {
   // the name is stylised); or the name is read well and Magic printed it only once.
   const located = scored.filter((s) => s.num && s.code && (s.name >= CERTAIN_NAME || s.artist >= 0.8));
   let sure = located.length === 1 ? located[0] : null;
+  // 2003–2014 cards print "28/350" but no set code: a name read well and its number, when only one
+  // printing of that name has the number.
+  if (!sure && !located.length && !codeList.length) {
+    const byNumber = scored.filter((s) => s.num && s.name >= 0.9 && plain(s.c));
+    if (byNumber.length === 1) sure = byNumber[0];
+  }
+  // A name Magic printed only once is certain by itself, but only a real, long enough name: short
+  // words ("Ape", "Stab"), tokens and front cards turn up in OCR noise.
   if (!sure && !located.length && !codeList.length) {
     const top = scored[0];
-    if (top && top.name >= 0.9 && faces(top.c.name).some((f) => (byName.get(norm(f)) || []).length === 1)) {
+    if (top && top.name >= 0.9 && plain(top.c) && norm(top.c.name).length >= 8 && faces(top.c.name).some((f) => (byName.get(norm(f)) || []).length === 1)) {
       const others = scored.filter((s) => s !== top && s.name >= 0.9);
       if (!others.length) sure = top;
     }
