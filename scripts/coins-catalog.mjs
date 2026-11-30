@@ -27,7 +27,9 @@ const arg = (name, dflt) => {
   return i > 0 ? process.argv[i + 1] : dflt;
 };
 const UA = { 'User-Agent': 'Rarityfolio/1.0 (coin catalogue build; contact via promptstudio3000 on GitHub)' };
-const COUNTRIES = { Q213: 'CZ', Q33946: 'CS', Q214: 'SK' };
+// Wikidata's country items without an ISO code (P297) that stand for one: the Netherlands as a constituent
+// country, the island of Ireland, the eurozone (joint issues, same "EU" as the €2 sets).
+const COUNTRIES = { Q213: 'CZ', Q33946: 'CS', Q214: 'SK', Q55: 'NL', Q22890: 'IE', Q8268: 'EU' };
 const CNB = 'https://www.cnb.cz/cs/bankovky-a-mince/numizmatika/';
 const CNB_PAGES = {
   CZ: CNB + 'naklady-ceskych-pametnich-a-obchodnich-minci-od-roku-1993/',
@@ -83,8 +85,11 @@ const typesOf = (q) => `SELECT ?item ?nid ?len ?lcs ?val ?dia ?mass WHERE {
   OPTIONAL { ?item wdt:P2386 ?dia }
   OPTIONAL { ?item wdt:P2067 ?mass }
 }`;
-// Medals, tokens and "0 euro" souvenir notes carry a Numista ID too; they are not coins of the country.
-const NOT_A_COIN = /^(medal|token|0 euro|mint set token|jeton)\b|\beurop ceros\b/i;
+// Medals, tokens, play money and souvenir notes carry a Numista ID too; they are not coins of the country.
+// NOT_A_COIN goes always; MAYBE_NOT only without a face value ("Car Wash Token"), because real coins
+// can carry the word ("1 Dollar - Elizabeth II (Medal of Bravery)", "500 Tenge (Elk Plaque)").
+const NOT_A_COIN = /^(medal|token|0 euro|mint set token|jeton)\b|\beurop ceros\b|\b(play money|spielgeld|toy ?bank|fantasy|banknote|test note|souvenir note|notgeld|elongated|gaming token|casino)\b/i;
+const MAYBE_NOT = /\b(token|medal|medallion|m[eé]daille|medaile|jeton|plaque|badge|pin|counter|tag|ticket)\b/i;
 const MINOR = /hal[eé]ř|halier|cent/i;
 
 /** CZK, CSK, SKK and EUR as codes; elsewhere the unit as the label names it ("Mark", "Kopecks"). */
@@ -128,8 +133,8 @@ async function wikidataTypes(countries) {
       const id = r.item.value.split('/').pop();
       if (byItem.has(id)) continue; // one row per item; duplicates come from several values of a property
       const title = (r.len?.value || r.lcs?.value || '').replace(/\s*\[Num\d+\]\s*$/, '').trim();
-      if (!title || NOT_A_COIN.test(title)) continue;
       let value = r.val ? Number(r.val.value) : null;
+      if (!title || NOT_A_COIN.test(title) || (value == null && MAYBE_NOT.test(title))) continue;
       if (value != null && MINOR.test(title)) value = Math.round(value) / 100;
       byItem.set(id, ['wd:' + id, Number(r.nid.value), c.code, title, value, currencyOf(c.code, title), r.dia ? Number(r.dia.value) : null, r.mass ? Number(r.mass.value) : null]);
     }

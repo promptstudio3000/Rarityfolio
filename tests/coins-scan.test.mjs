@@ -36,7 +36,8 @@ test('unsure fields are dropped and haléře become crowns', () => {
   assert.equal(r.value, 0.5);
   assert.equal(r.currency, 'CZK');
   assert.equal(r.year, null, 'a year read with 0.3 stays empty');
-  assert.equal(r.material, 'bronz');
+  assert.equal(r.material, 'bronze', 'the scanner keeps the English name');
+  assert.equal(tidyCoin({ material: 'Cupronickel' }).material, 'copper-nickel');
   assert.equal(tidyCoin({ denomination: 2, unit: 'EURO', country_code: 'LT', confidence: { country: 1, denomination: 1 } }).currency, 'EUR');
 });
 
@@ -44,11 +45,22 @@ test('a read coin is matched in the catalogue and turned into form fields', () =
   const read = tidyCoin({ country_code: 'CZ', denomination: 200, unit: 'Kč', year: 1993, commemorative: true, motif: 'Constitution of the Czech Republic', legend: 'ÚSTAVA ČESKÉ REPUBLIKY', confidence: { country: 1, denomination: 1, year: 1 } });
   const m = matchCoins(read);
   assert.equal(m[0].ref, 'cnb:200-1993');
-  const form = formFrom(read);
+  const form = formFrom(read, 'cs');
   assert.equal(form.country, 'Česko');
   assert.equal(form.face_unit, 'Kč');
   assert.equal(form.year_from, 1993);
   assert.match(form.note, /Opis: ÚSTAVA/);
+  const en = formFrom(read);
+  assert.equal(en.country, 'Czechia', 'English is the default');
+  assert.match(en.note, /Legend: ÚSTAVA/);
+  assert.equal(formFrom(read, 'de').country, 'Tschechien', 'other languages through Intl');
+});
+
+test('the material lands in the language of the collection\'s Material field', () => {
+  const read = tidyCoin({ country_code: 'US', denomination: 1, unit: 'dollar', material: 'silver', confidence: { country: 1, denomination: 1 } });
+  assert.equal(formFrom(read, 'en', ['silver', 'gold']).f_material, 'silver');
+  assert.equal(formFrom(read, 'cs', ['stříbro', 'zlato']).f_material, 'stříbro');
+  assert.equal(formFrom(read, 'en', null).f_material, 'silver');
 });
 
 test('scan: only in a coin collection, both photos to the model, a card is "not a coin"', async () => {
@@ -59,7 +71,7 @@ test('scan: only in a coin collection, both photos to the model, a card is "not 
   assert.equal(reply.last.messages[1].images.length, 2);
   assert.equal(r.status, 'choose');
   assert.ok(r.candidates[0].ref.startsWith('ecb:2024-LT-'));
-  assert.equal(r.form.country, 'Litva');
+  assert.equal(r.form.country, 'Lithuania');
   const card = await scanCoin(ann, { space: coins, front: jpeg }, { fetchImpl: reply({ is_coin: false, what_else: 'card' }) });
   assert.equal(card.status, 'not_coin');
   assert.equal(card.candidates.length, 0);

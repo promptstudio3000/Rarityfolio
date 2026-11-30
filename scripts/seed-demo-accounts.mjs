@@ -304,7 +304,8 @@ function wish(u, a, catalogue) {
 }
 
 /* ---------- Own collections: coins and a custom one ---------- */
-const COIN_GRADES = ['0 (UNC)', '0/1', '1 (aUNC)', '1/2', '2 (XF)'];
+// The international grades of the English Coins template (PRESETS.coins in server/collections.mjs).
+const COIN_GRADES = ['Uncirculated (UNC / MS)', 'About uncirculated (AU)', 'Extremely fine (XF)', 'Very fine (VF)'];
 function coinPrice(v, r) {
   const face = Number(v.value) || 0;
   if (v.unit === '€') return Math.round(face * 25 * (1.2 + r() * 1.5));
@@ -315,12 +316,12 @@ function coinPrice(v, r) {
 function collectCoins(u, a) {
   if (!a.coins) return 0;
   const r = rng(a.handle + ':coins');
-  const space = saveSpace(u, { preset: 'coins', name: 'Mince', palette: 'gold', mark: 'coin' });
+  const space = saveSpace(u, { preset: 'coins', name: 'Coins', palette: 'gold', mark: 'coin', lang: 'en' });
   let n = 0;
   for (const [key, share] of a.coins) {
     let coins;
     try {
-      coins = setView(u, space.id, key, 'cs').coins;
+      coins = setView(u, space.id, key, 'en').coins;
     } catch {
       continue;
     }
@@ -332,9 +333,9 @@ function collectCoins(u, a) {
         id: item.id,
         est_amount: coinPrice(c, r),
         est_currency: 'CZK',
-        est_source: 'Demo odhad',
+        est_source: 'Demo estimate',
         f_grade: COIN_GRADES[Math.floor(r() * COIN_GRADES.length)],
-        f_quality: c.unit === '€' ? 'oběžná' : r() < 0.4 ? 'špičková (proof)' : 'běžná (b.k.)',
+        f_quality: c.unit === '€' ? 'Circulation' : r() < 0.4 ? 'Proof' : 'Brilliant uncirculated (BU)',
         origin: ['shop', 'auction', 'trade', 'gift'][Math.floor(r() * 4)],
       });
       n++;
