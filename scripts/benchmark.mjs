@@ -19,7 +19,7 @@ try {
     '',
     src,
   );
-  run("INSERT INTO variants VALUES('Normal')");
+  run("INSERT OR IGNORE INTO variants VALUES('Normal')"); // the importer's vocabulary may already have it
   run('INSERT INTO users DEFAULT VALUES');
   run("INSERT INTO albums(user_id,name) VALUES(1,'Bench')");
   let size = 0;

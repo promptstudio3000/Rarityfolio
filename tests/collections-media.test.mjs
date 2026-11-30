@@ -173,3 +173,21 @@ test('ZIP export holds the CSV and the photos and opens with unzip', () => {
   assert.throws(() => routes.get('GET collection/export-zip').fn({ u: ben, q: { sp }, res }), /collection_not_found/);
   assert.ok(zip([['a.txt', Buffer.from('a')]]).length > 0);
 });
+
+test('Premium ends at its moment whatever way the end was written (L02)', async () => {
+  const { setPlan, planOf } = await import('../server/plans.mjs');
+  const { run } = await import('../server/db.mjs');
+  const u = Number(run("INSERT INTO users(handle,password) VALUES('l02','x')").lastInsertRowid);
+  const at = (ms) => new Date(Date.now() + ms);
+  setPlan(u, 'premium', { until: at(-1000).toISOString() });
+  assert.equal(planOf(u), 'free', 'a second after the end');
+  setPlan(u, 'premium', { until: at(60000).toISOString() });
+  assert.equal(planOf(u), 'premium');
+  const plus2 = at(-1000 * 60 * 30).toISOString().replace('Z', '+00:00');
+  setPlan(u, 'premium', { until: plus2 });
+  assert.equal(planOf(u), 'free', 'an offset is understood');
+  // A row written as text before this fix is still compared as a moment.
+  run("UPDATE user_plans SET until=? WHERE user_id=?", at(-1000).toISOString(), u);
+  assert.equal(planOf(u), 'free');
+  assert.throws(() => setPlan(u, 'premium', { until: 'zítra' }), /invalid end time/);
+});

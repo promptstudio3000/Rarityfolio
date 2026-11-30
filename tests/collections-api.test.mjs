@@ -74,6 +74,10 @@ test('items: common fields, template fields, tags, filters, wanted list and vali
   assert.equal(call('GET items', ann, {}, { sp, face: '200 Kč' }).total, 1);
   assert.equal(call('GET items', ann, {}, { sp, face: '200 €' }).total, 0);
   assert.equal(call('GET items', ann, {}, { sp, face: 'dvě stě' }).total, 0);
+  // A face value without a unit gets the filter the list offers for it (L01): "10 " with an empty unit.
+  const ten = call('POST items', ann, { space: sp, title: 'Desítka', face_value: 10 });
+  assert.equal(call('GET items', ann, {}, { sp, face: '10 ' }).items[0].title, 'Desítka');
+  call('POST items/remove', ann, { id: ten.id });
   const meta = call('GET collection', ann, {}, { sp });
   assert.deepEqual(meta.decades.map((d) => d.decade), [1920, 1990]);
   assert.deepEqual(meta.faces.map((x) => [x.face_value, x.face_unit]), [[200, 'Kč']]);
