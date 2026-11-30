@@ -89,7 +89,8 @@ function createGoal(u, b) {
 register({
   'GET goals': {
     auth: 'user',
-    fn: ({ u }) => all('SELECT * FROM goals WHERE user_id=? ORDER BY id DESC', u).map((g) => progress(u, g)),
+    // A goal belongs to the game of its set; every game lists its own.
+    fn: ({ u }) => all('SELECT * FROM goals WHERE user_id=? AND lang_hidden(set_id)=0 ORDER BY id DESC', u).map((g) => progress(u, g)),
   },
   'GET goal': { auth: 'user', fn: ({ u, q }) => progress(u, ownGoal(u, q.id), 600) },
   'POST goal': { auth: 'user', fn: ({ u, b }) => createGoal(u, b) },
