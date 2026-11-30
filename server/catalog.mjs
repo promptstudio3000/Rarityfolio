@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
 import { opCard } from './op-catalogue.mjs';
-import { energyTypes, kindClause } from './card-kinds.mjs';
+import { energyTypes, gameClauses } from './card-kinds.mjs';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
   try {
@@ -173,10 +173,9 @@ export function cardList(user, q, only = null) {
   else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
   exact(q.rarity, 'c.rarity=?');
-  const kind = kindClause(q.kind);
-  if (kind) {
-    clauses.push(kind.sql);
-    args.push(...kind.args);
+  for (const own of gameClauses(q)) {
+    clauses.push(own.sql);
+    args.push(...own.args);
   }
   if (q.q) {
     const text = q.q.trim().slice(0, 120);

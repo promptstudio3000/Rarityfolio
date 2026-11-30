@@ -192,13 +192,15 @@ export function byShownValue(rows) {
 export function price(p, opts = {}) {
   if (!p || p.amount == null || !p.currency) return '<span class="muted">—</span>';
   const stale = p.observed ? Date.now() - Date.parse(p.observed) > 30 * 86400000 : false;
+  // A list shows one currency; the source amount and the day of the price wait in the tooltip.
+  // The day is spelled out only when the price is old.
   return (
     '<span class="price"' +
-    (opts.shown ? ' title="' + e(money(p.amount, p.currency)) + '"' : '') +
+    (opts.shown ? ' title="' + e(money(p.amount, p.currency) + (p.observed ? ' · ' + date(p.observed.slice(0, 10)) : '')) + '"' : '') +
     '><b>' +
-    e(opts.shown ? approx(p.amount, p.currency) : money(p.amount, p.currency)) +
+    e(opts.shown ? approx(p.amount, p.currency, { short: true }) : money(p.amount, p.currency)) +
     '</b>' +
-    (p.observed
+    (p.observed && (stale || !opts.shown)
       ? '<small>' +
         e(date(p.observed.slice(0, 10))) +
         (stale ? ' · <span class="stale">' + t('starší cena', 'older price') + '</span>' : '') +
@@ -414,6 +416,9 @@ const errors = {
   invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
   invalid_barcode: ['Čárový kód nesedí. Zkontroluj číslice (EAN, UPC nebo ISBN).', 'The barcode does not check out. Check the digits (EAN, UPC or ISBN).'],
   invalid_isbn: ['To není platné ISBN.', 'That is not a valid ISBN.'],
+  capture_not_found: ['Tento požadavek na záznam už neplatí. Spusť záznam znovu.', 'This record request is no longer valid. Start the recording again.'],
+  invalid_capture: ['Odpověď ze Spacesnaiperu nesedí.', 'The answer from Spacesnaiper does not match.'],
+  too_many_captures: ['Předmět už má 20 záznamů. Nějaký odeber.', 'The item already has 20 records. Remove one.'],
   isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
 };
 export const message = (err) =>

@@ -105,6 +105,47 @@ export function historyFromPrices() {
   return recordHistory(rows);
 }
 
+const JUMP = 3,
+  HOLD_DAYS = 90,
+  HOLD_POINTS = 3;
+const daysApart = (a, b) => (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000;
+/**
+ * One printing's change points ({ day, amount }, oldest first) without short-lived jumps.
+ * A thinly traded printing flips between two prices in the source (a 1st Edition Charizard: 300 USD
+ * one week, 10 000 USD the next, 300 again), and summed over a collection such flips draw blocks
+ * many times the real value. A point more than three times above or below the last accepted price
+ * is held back; when the price comes back within that band, the excursion is dropped and the
+ * accepted price carries on. A jump is a real move and stays when it lasted over 90 days and the
+ * price kept moving at the new level (three change points or more; one stale price sitting there
+ * for months is not a market), or when it is still there at the end of the history, so the last
+ * point always equals the current price.
+ */
+export function steady(points) {
+  const out = [];
+  let held = [];
+  const apart = (a, b) => a > b * JUMP || a < b / JUMP;
+  const far = (amount) => apart(amount, out.at(-1).amount);
+  for (const p of points) {
+    if (!out.length) out.push(p);
+    else if (!held.length) (far(p.amount) ? held : out).push(p);
+    else if (held.length >= HOLD_POINTS && daysApart(held[0].day, p.day) > HOLD_DAYS) {
+      // The jump lasted: it was real. This point is judged against the new level.
+      out.push(...held);
+      held = [];
+      (far(p.amount) ? held : out).push(p);
+    } else if (far(p.amount)) {
+      // Far from the accepted price and from the excursion as well: the excursion is over,
+      // a new one starts here.
+      if (apart(p.amount, held.at(-1).amount)) held = [p];
+      else held.push(p);
+    } else {
+      held = [];
+      out.push(p);
+    }
+  }
+  return out.concat(held);
+}
+
 /** Change points per printing, extended to the newest covered day so the line reaches "today". */
 export function cardHistory(cardId) {
   const rows = all(
@@ -113,9 +154,12 @@ export function cardHistory(cardId) {
   );
   const last = lastHistoryDay();
   const out = {};
-  for (const r of rows) (out[r.printing_id] ||= []).push([r.day, r.amount]);
-  for (const points of Object.values(out))
+  for (const r of rows) (out[r.printing_id] ||= []).push(r);
+  for (const id of Object.keys(out)) {
+    const points = steady(out[id]).map((r) => [r.day, r.amount]);
     if (last && points.at(-1)[0] < last) points.push([last, points.at(-1)[1]]);
+    out[id] = points;
+  }
   return { currency: 'USD', source: 'https://tcgcsv.com/', last, series: out };
 }
 

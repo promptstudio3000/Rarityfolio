@@ -2,6 +2,8 @@ import { historyLinks } from './history.js';
 import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
 import { catalogueControls, pickGroups } from './catalogue-controls.js';
+import { pickSheet } from './picker.js';
+import { seriesName, seriesOrder } from './game-filters.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
@@ -22,6 +24,7 @@ import {
   icon,
   api,
   anchor,
+  href,
   action,
   label,
   select,
@@ -97,6 +100,139 @@ function topValued(rows) {
   }
   return [...seen.values()].sort((a, b) => (inShown(b.amount, b.currency) ?? b.amount) - (inShown(a.amount, a.currency) ?? a.amount));
 }
+/** The last 30 days of the collection's value as a small line; decoration next to the number. */
+function sparkline(points) {
+  if (!points || points.length < 2) return '';
+  const min = Math.min(...points),
+    span = Math.max(...points) - min || 1,
+    w = 96,
+    h = 36;
+  const xy = points.map((v, i) => ((i * w) / (points.length - 1)).toFixed(1) + ',' + (h - 4 - ((v - min) / span) * (h - 8)).toFixed(1));
+  return (
+    '<svg class="spark ' +
+    (points.at(-1) < points[0] ? 'down' : 'up') +
+    '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' +
+    xy.join(' ') +
+    '"/></svg>'
+  );
+}
+/** One currency in a row of the dashboard; the source amount and its date wait in the tooltip. */
+const todayRow = (name, q, lead, title, sub, side = '') =>
+  anchor(
+    name,
+    q,
+    lead + '<span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + side + icon('right', 18),
+    'row today-row',
+  );
+const todayIcon = (name, cls = '') => '<span class="today-ic ' + cls + '">' + icon(name, 20) + '</span>';
+/**
+ * "Dnes": at most five things worth a look right now. What rose in my collection, an offer or a
+ * collector that matches my wishes, the goal (or set) closest to completion, a set about to come out.
+ */
+function todayBlock(d, started) {
+  const td = d.today || {},
+    rows = [];
+  if (td.traders)
+    rows.push(
+      todayRow(
+        'v2-trades',
+        { tab: 'matches' },
+        todayIcon('trade'),
+        f(td.traders) + ' ' + plural(td.traders, ['sběratel nabízí', 'sběratelé nabízejí', 'sběratelů nabízí'], ['collector offers', 'collectors offer']) + ' ' + t('karty, které hledáš', 'cards you are looking for'),
+        t('Shody ve výměnách', 'Trade matches'),
+      ),
+    );
+  if (td.alerts)
+    rows.push(
+      todayRow(
+        'wishlist',
+        {},
+        todayIcon('bell'),
+        f(td.alerts) + ' ' + plural(td.alerts, ['nová nabídka', 'nové nabídky', 'nových nabídek'], ['new offer', 'new offers']) + ' ' + t('na karty z tvých přání', 'for cards on your wishlist'),
+        t('Seznam přání', 'Wishlist'),
+      ),
+    );
+  for (const x of (td.risers || []).slice(0, 2))
+    rows.push(
+      todayRow(
+        'card',
+        { id: x.id },
+        '<span class="row-thumb">' + photo(x) + '</span>',
+        e(x.name),
+        '<span class="today-up">▲ ' + e(pct(x.now_usd - x.base_usd, x.base_usd)) + '</span> ' + t('za ', 'in ') + f(td.days) + t(' dní', ' days') + ' · ' + e(x.code),
+        '<span class="today-side" title="' + e(money(x.now_usd, 'USD') + ' · ' + x.variant) + '"><b>' + e(approx(x.now_usd, 'USD', { short: true })) + '</b></span>',
+      ),
+    );
+  const near = started[0];
+  if (td.goal) {
+    const g = td.goal,
+      left = g.total - g.owned;
+    rows.push(
+      todayRow(
+        'v2-goal',
+        { id: g.id },
+        ring(g.owned, g.total, 40, g.name),
+        e(g.name),
+        t('Do cíle chybí ', 'To the goal: ') + f(left) + ' ' + (g.unit === 'printings' ? plural(left, ['tisk', 'tisky', 'tisků'], ['printing', 'printings']) : cardsWord(left)),
+      ),
+    );
+  } else if (near) {
+    const left = near.total - near.owned;
+    rows.push(
+      todayRow(
+        'missing',
+        { set: near.id },
+        ring(near.owned, near.total, 40, near.name),
+        e(near.name),
+        t('Do kompletní edice chybí ', 'To a complete set: ') + f(left) + ' ' + cardsWord(left),
+      ),
+    );
+  }
+  if (td.release) {
+    const days = Math.round((Date.parse(td.release.date) - Date.parse(new Date().toISOString().slice(0, 10))) / 86400000);
+    rows.push(
+      todayRow(
+        td.release.set ? 'cards' : 'v2-calendar',
+        td.release.set ? { set: td.release.set } : {},
+        todayIcon('clock'),
+        e(td.release.name),
+        days <= 0 ? t('Vychází dnes', 'Out today') : days === 1 ? t('Vychází zítra', 'Out tomorrow') : t('Vychází za ', 'Out in ') + f(days) + ' ' + plural(days, ['den', 'dny', 'dní'], ['day', 'days']),
+      ),
+    );
+  }
+  if (d.totals.pending_copies)
+    rows.push(
+      todayRow(
+        'unidentified',
+        {},
+        todayIcon('layers'),
+        f(d.totals.pending_copies) + ' ' + plural(d.totals.pending_copies, ['kus čeká', 'kusy čekají', 'kusů čeká'], ['copy waits', 'copies wait']) + ' ' + t('na přiřazení', 'to be assigned'),
+        t('Přiřadit ke kartám katalogu', 'Assign to catalogue cards'),
+      ),
+    );
+  if (!rows.length) return '';
+  return '<section class="panel today">' + section(t('Dnes', 'Today')) + '<div class="list">' + rows.slice(0, 5).join('') + '</div></section>';
+}
+/** The other ways to add cards, behind the one main action (Skenovat). */
+function addMenu(btn) {
+  const lead = (name) => '<span class="q-icon">' + icon(name, 20) + '</span>';
+  pickSheet({
+    title: t('Přidat jinak', 'Other ways to add'),
+    anchor: btn,
+    search: false,
+    options: [
+      { value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('layers') },
+      { value: href('v2-import', { welcome: 1 }), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: t('Collectr, TCGplayer, Cardmarket, Tabulky Google', 'Collectr, TCGplayer, Cardmarket, Google Sheets'), lead: lead('upload') },
+      { value: href('cards'), label: t('Najít v katalogu', 'Find in the catalogue'), sub: t('Podle názvu, čísla nebo edice', 'By name, number or set'), lead: lead('search') },
+      { value: href('scanner', { mode: 'grade' }), label: t('AI Grading', 'AI Grading'), sub: t('Centrování, rohy a odhad známky', 'Centering, corners and a grade estimate'), lead: lead('award') },
+    ],
+    pick: (o) => (location.hash = o.value),
+  });
+}
+document.addEventListener('click', (ev) => {
+  const btn = ev.target instanceof Element && ev.target.closest('[data-home-add]');
+  if (btn) addMenu(btn);
+});
 export async function home() {
   const cur = shownCurrency();
   const [d, sets] = await Promise.all([api('dashboard?currency=' + cur), api('sets')]);
@@ -112,6 +248,7 @@ export async function home() {
     .map((c) => '<img src="' + e(art(c)) + '" alt="" loading="lazy">')
     .join('');
   const pf = d.portfolio;
+  // One currency here; the source currency and the date of the rate are on the Value page behind it.
   const valueRow =
     pf && pf.copies
       ? anchor(
@@ -124,69 +261,44 @@ export async function home() {
             '</b>' +
             delta(pf.change30, t('30 dní', '30 days')) +
             '</span>' +
+            sparkline(pf.spark) +
             icon('right', 20),
           'hero-value',
         )
       : '';
+  // Progress is measured by the sets the collector actually collects, never against the whole catalogue.
+  const inSets = sets.filter((s) => s.owned > 0).length;
+  const counts = n.copies
+    ? anchor(
+        'collection',
+        {},
+        '<b>' + f(n.copies) + '</b> ' + plural(n.copies, ['kus', 'kusy', 'kusů'], ['copy', 'copies']) +
+          ' · <b>' + f(n.owned) + '</b> ' + plural(n.owned, ['různá karta', 'různé karty', 'různých karet'], ['unique card', 'unique cards']) +
+          (inSets ? ' · <b>' + f(inSets) + '</b> ' + plural(inSets, ['edice', 'edice', 'edic'], ['set', 'sets']) : ''),
+        'hero-counts',
+        'title="' +
+          e(f(n.owned_prints) + ' ' + plural(n.owned_prints, ['tisk', 'tisky', 'tisků'], ['printing', 'printings']) +
+            (n.pending_copies ? ' · ' + t('včetně ', 'includes ') + f(n.pending_copies) + ' ' + t('čekajících na přiřazení', 'awaiting assignment') : '')) +
+          '"',
+      )
+    : '';
+  const actions = n.copies
+    ? '<div class="hero-actions">' +
+      anchor('scanner', {}, icon('scan', 20) + '<span>' + t('Skenovat', 'Scan') + '</span>', 'btn btn-primary') +
+      '<button type="button" class="btn btn-glass" data-home-add aria-haspopup="dialog">' + icon('plus', 20) + '<span>' + t('Přidat jinak', 'Other ways') + '</span></button></div>'
+    : '';
   const hero =
-    '<section class="hero night on-dark"><div class="stack"><div class="hero-top">' +
-    anchor(
-      'sets',
-      { owned: 1 },
-      ring(n.owned, n.total, 92, t('Kompletace katalogu', 'Catalogue completion')) +
-        '<span>' +
-        t('katalogu', 'of catalogue') +
-        '</span>',
-      'hero-ring',
-      'title="' +
-        e(t('Vlastníš aspoň jeden tisk u ', 'You own at least one printing of ') + f(n.owned) + t(' z ', ' of ') + f(n.total) + t(' karet katalogu', ' catalogue cards')) +
-        '"',
-    ) +
-    '<div><span class="hero-greet">' +
+    '<section class="hero night on-dark home-hero"><div class="stack"><div class="hero-top"><div><span class="hero-greet">' +
     (u.member ? t('Ahoj, ', 'Hi, ') + e(u.handle) : t('Vítej, sběrateli', 'Welcome, collector')) +
     '</span><h1>' +
     t('Moje sbírka', 'My collection') +
-    '</h1><p>' +
-    f(n.owned) +
-    ' / ' +
-    f(n.total) +
-    ' ' +
-    t('karet katalogu', 'catalogue cards') +
-    '</p></div></div>' +
+    '</h1></div></div>' +
     valueRow +
-    '<div class="hero-stats">' +
-    anchor(
-      'collection',
-      {},
-      '<b>' + f(n.copies) + '</b><span>' + t('Kusů', 'Copies') + '</span>',
-      'glass-stat',
-      n.pending_copies
-        ? 'title="' + e(t('Včetně ', 'Includes ') + f(n.pending_copies) + ' ' + t('čekajících na přiřazení', 'awaiting assignment')) + '"'
-        : '',
-    ) +
-    anchor('collection', {}, '<b>' + f(n.owned) + '</b><span>' + t('Různých karet', 'Unique cards') + '</span>', 'glass-stat') +
-    anchor('missing', { mode: 'missingPrints' }, '<b>' + f(n.owned_prints) + '</b><span>' + t('Tisků', 'Printings') + '</span>', 'glass-stat') +
-    '</div></div><div class="hero-fan" aria-hidden="true">' +
+    counts +
+    actions +
+    '</div><div class="hero-fan" aria-hidden="true">' +
     fan +
     '</div></section>';
-  const quick =
-    '<nav class="quick" aria-label="' +
-    t('Rychlé akce', 'Quick actions') +
-    '">' +
-    anchor('scanner', {}, '<span class="q-icon">' + icon('scan', 22) + '</span><span>' + t('Skenovat', 'Scan') + '</span>') +
-    anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, '<span class="q-icon">' + icon('layers', 22) + '</span><span>' + t('Hromada', 'Pile scan') + '</span>') +
-    '<a href="#cards" data-action="search"><span class="q-icon">' + icon('search', 22) + '</span><span>' + t('Hledat', 'Search') + '</span></a>' +
-    anchor('v2-import', { welcome: 1 }, '<span class="q-icon">' + icon('upload', 22) + '</span><span>' + t('Import', 'Import') + '</span>') +
-    '</nav>';
-  const scanHub =
-    '<section class="dash-tools" aria-label="' +
-    e(t('Skener a rychlé přidání do portfolia', 'Scanner & quick portfolio tools')) +
-    '">' +
-    anchor('scanner', {}, '<span class="dash-tool-ic is-grad">' + icon('scan', 18) + '</span><span><b>' + e(t('Skenovat kartu', 'Scan a card')) + '</b><small>' + e(t('Rychlé rozpoznání + cena', 'Instant match + price')) + '</small></span>', 'dash-tool') +
-    anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, '<span class="dash-tool-ic">' + icon('layers', 18) + '</span><span><b>' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Více karet z jedné fotky najednou', 'Add multiple cards from one photo')) + '</small></span>', 'dash-tool') +
-    anchor('v2-import', { welcome: 1 }, '<span class="dash-tool-ic">' + icon('upload', 18) + '</span><span><b>' + e(t('Import z odkazu / CSV', 'Import from link / CSV')) + '</b><small>' + e(t('Collectr, TCGplayer, Cardmarket, Sheets…', 'Collectr, TCGplayer, Cardmarket, Sheets…')) + '</small></span>', 'dash-tool') +
-    anchor('scanner', { mode: 'grade' }, '<span class="dash-tool-ic">' + icon('award', 18) + '</span><span><b>' + e(t('AI Grading', 'AI Grading')) + '</b><small>' + e(t('Centrování, rohy a odhad PSA', 'Centering, corners & PSA estimate')) + '</small></span>', 'dash-tool') +
-    '</section>';
   // Sets in progress: started but not complete, the closest to completion first.
   const started = sets
     .filter((s) => s.owned > 0 && s.owned < s.total)
@@ -200,13 +312,6 @@ export async function home() {
     ) +
     '<div class="progress-list">' +
     (started.length ? started : sets.slice(0, 5)).map(progressItem).join('') +
-    '</div></section>';
-  const missing =
-    '<section class="panel">' +
-    section(t('Co mi chybí', 'Still to collect'), more('missing', {}, t('Otevřít', 'Open'))) +
-    '<div class="miss-cards">' +
-    anchor('missing', { mode: 'missing' }, '<span>' + t('Chybějící karty', 'Missing cards') + '</span><b>' + f(n.total - n.owned) + '</b><span>' + t('z', 'of') + ' ' + f(n.total) + '</span>', 'miss-card') +
-    anchor('missing', { mode: 'missingPrints' }, '<span>' + t('Chybějící tisky', 'Missing printings') + '</span><b>' + f(n.printings - n.owned_prints) + '</b><span>' + t('z', 'of') + ' ' + f(n.printings) + '</span>', 'miss-card') +
     '</div></section>';
   const valuable =
     '<section class="panel">' +
@@ -230,7 +335,7 @@ export async function home() {
         '</p>') +
     '</section>';
   const recentBlock = recent.length
-    ? '<section class="section">' +
+    ? '<section class="section home-recent">' +
       section(t('Nejnovější přírůstky', 'Recent additions'), more('collection', {}, t('Celá sbírka', 'All'))) +
       '<div class="carousel">' +
       recent.map((c, i) => cardTile(c, { index: i })).join('') +
@@ -270,23 +375,11 @@ export async function home() {
     gallery.map((c, i) => cardTile(c, { index: i })).join('') +
     '</div></section>';
   // An empty collection gets one way in: the welcome panel (import, pile, scan), the newest sets
-  // and the catalogue. Quick actions would repeat the welcome panel, and the missing and most
-  // valuable panels have nothing to say yet. Series live in the catalogue (Edice).
+  // and the catalogue. The value, the actions and the Dnes block have nothing to say yet.
   if (!recent.length && !n.copies) return hero + recentBlock + '<div class="section">' + progress + '</div>' + highlights;
-  return (
-    hero +
-    quick +
-    scanHub +
-    recentBlock +
-    '<div class="split section">' +
-    '<div class="stack">' +
-    progress +
-    '</div><div class="stack">' +
-    missing +
-    valuable +
-    '</div></div>' +
-    highlights
-  );
+  // A phone reads top to bottom: Dnes, the newest cards, sets, the ranking. From a tablet up the
+  // panels sit in two columns and the carousel runs under them (app.css, .home-grid).
+  return hero + '<div class="home-grid">' + todayBlock(d, started) + recentBlock + progress.replace('class="panel"', 'class="panel home-sets"') + valuable.replace('class="panel"', 'class="panel home-top"') + '</div>' + highlights;
 }
 
 /* ================= Expansions ================= */
@@ -360,17 +453,22 @@ export async function editions(q) {
   const everything = await api('sets?ja=1' + (q.album ? '&album=' + encodeURIComponent(q.album) : ''));
   const hidden = everything.filter((s) => s.hidden);
   const sets = everything.filter((s) => !s.hidden && (q.lang !== 'ja' || s.lang === 'ja'));
-  const series = [...new Set(sets.map((s) => s.series))];
+  const series = seriesOrder([...new Set(sets.map((s) => s.series))]);
   const inScope = sets.filter((s) => !q.series || q.series === s.series);
   const list = inScope.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned));
-  const groups = q.series ? [[q.series, list]] : series.map((x) => [x, list.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  // Announced sets (release still ahead) wait in their own folded section: the list opens with what is out.
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = list.filter((s) => s.released > today);
+  const out = soon.length && soon.length < list.length ? list.filter((s) => !(s.released > today)) : list;
+  const announced = out === list ? [] : soon;
+  const groups = q.series ? [[q.series, out]] : series.map((x) => [x, out.filter((s) => s.series === x)]).filter(([, l]) => l.length);
   // One series (Yu-Gi-Oh!, One Piece) needs no chips to choose from.
   const pills =
     series.length < 2
       ? ''
       : '<div class="chip-scroll">' +
         anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
-        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
+        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(seriesName(x)), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
         '</div>';
   const dist = (state.opts.distributions || []).filter(() => !q.series && !q.owned && !q.missing);
   const have = inScope.filter((s) => s.owned > 0).length;
@@ -404,7 +502,7 @@ export async function editions(q) {
           .map(
             ([name, items]) =>
               '<section class="section" style="margin-top:20px">' +
-              section(e(name) + ' <span class="muted">' + f(items.length) + '</span>') +
+              section(e(seriesName(name)) + ' <span class="muted">' + f(items.length) + '</span>') +
               '<div class="set-grid">' +
               items.map((s) => setTile(s, index++)).join('') +
               '</div></section>',
@@ -415,6 +513,15 @@ export async function editions(q) {
           t('Přidej kartu a edice se objeví mezi tvými.', 'Add a card and its set will appear here.'),
           anchor('sets', {}, t('Všechny edice', 'All expansions'), 'btn btn-secondary'),
         )) +
+    (announced.length
+      ? '<details class="announced-sets"><summary class="btn btn-ghost">' +
+        icon('clock', 18) +
+        '<span>' +
+        e(t('Ohlášené edice', 'Announced sets') + ' · ' + f(announced.length)) +
+        '</span></summary><div class="set-grid">' +
+        announced.map((s) => setTile(s, index++)).join('') +
+        '</div></details>'
+      : '') +
     (q.series || q.lang ? '' : hiddenJapanese(hidden.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned)))) +
     (dist.length
       ? '<section class="section">' +
@@ -442,7 +549,7 @@ function setHero(s) {
     '<section class="set-hero night on-dark"><div class="stack"><div class="set-hero-top"><span class="set-hero-logo">' +
     setLogo(s) +
     '</span><div style="min-width:0"><span class="eyebrow" style="color:#d8c4ff">' +
-    e(s.series) +
+    e(seriesName(s.series)) +
     '</span><h1>' +
     e(s.name) +
     '</h1></div>' +
@@ -565,7 +672,7 @@ export async function catalogue(name, q) {
   list.rows.forEach((c, i) => {
     if (bySet && c.set_id !== lastSet) {
       const x = stat.get(c.set_id) || { id: c.set_id, name: c.set_name, code: c.code };
-      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(x.series) + '</span>' : '';
+      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(seriesName(x.series)) + '</span>' : '';
       tiles.push(
         '<h2 class="grid-group' +
           (series ? ' has-series' : '') +

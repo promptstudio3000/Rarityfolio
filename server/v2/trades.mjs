@@ -292,12 +292,15 @@ export function tradeList(u) {
   });
 }
 
-/** Two-way matches: their public offers ∩ my wants, their public wants ∩ my free cards. */
+/** Two-way matches inside the active game: their public offers ∩ my wants, their public wants ∩ my free cards. */
 export function matches(u, scope = 'world') {
   const me = placeOf(u);
   const wants = [
     ...new Set(
-      [...all('SELECT printing_id FROM wish_items WHERE user_id=?', u), ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want'", u)].map((r) => r.printing_id),
+      [
+        ...all('SELECT printing_id FROM wish_items WHERE user_id=? AND lang_hidden(printing_id)=0', u),
+        ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want' AND lang_hidden(printing_id)=0", u),
+      ].map((r) => r.printing_id),
     ),
   ];
   const offers = all(
@@ -308,7 +311,8 @@ export function matches(u, scope = 'world') {
   ).filter((o) => free(o.user_id, o.printing) > 0);
   const theirWants = all(
     `SELECT l.user_id,l.printing_id printing,l.qty FROM listings l JOIN users x ON x.id=l.user_id
-     WHERE l.kind='want' AND x.visible=1 AND x.password IS NOT NULL AND l.user_id<>? AND l.printing_id IN (SELECT DISTINCT printing_id FROM holdings WHERE user_id=?)`,
+     WHERE l.kind='want' AND x.visible=1 AND x.password IS NOT NULL AND l.user_id<>? AND lang_hidden(l.printing_id)=0
+       AND l.printing_id IN (SELECT DISTINCT printing_id FROM holdings WHERE user_id=?)`,
     u,
     u,
   ).filter((w) => free(u, w.printing) > 0);
