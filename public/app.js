@@ -1689,6 +1689,9 @@ document.addEventListener('input', (ev) => {
     }
     const n = document.querySelector('#set-count');
     if (n) n.textContent = f(shown);
+    // A match among the announced sets opens their folded section.
+    const later = document.querySelector('.announced-sets');
+    if (later && needle) later.open = !!later.querySelector('[data-set-name]:not([hidden])');
   }
 });
 document.addEventListener(
