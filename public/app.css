@@ -7914,7 +7914,9 @@ label:has(select:not([data-native])) {
   .page-head.is-compact .page-title p {
     margin: 0;
   }
-  .page-head.is-compact .page-head-row:not(:has(p, .page-actions)) {
+  .page-head.is-compact .page-head-row:not(:has(p, .page-actions)),
+  /* …and a head whose only action is one the phone keeps in its tab bar. */
+  .page-head.is-compact .page-head-row:not(:has(p, .page-actions > :not(.not-phone))) {
     display: none;
   }
 }

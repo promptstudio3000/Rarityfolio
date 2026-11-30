@@ -402,38 +402,6 @@
 .c-first h2 {
   margin: 0;
 }
-.c-filters {
-  display: grid;
-  gap: var(--s-2);
-  margin-bottom: var(--s-4);
-}
-.c-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-.c-filter-row .select {
-  min-width: 0;
-}
-.c-filter-row .select select {
-  height: var(--h-sm);
-  font-size: var(--fs-sm);
-}
-.c-more summary {
-  list-style: none;
-  cursor: pointer;
-}
-.c-more summary::-webkit-details-marker {
-  display: none;
-}
-.c-more[open] {
-  display: contents;
-}
-.c-more[open] > summary {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 .c-detail {
   display: grid;
   gap: var(--s-6);
