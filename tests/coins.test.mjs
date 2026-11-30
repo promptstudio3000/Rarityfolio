@@ -148,3 +148,22 @@ test('the catalogue covers the world: country names from Wikidata, euro and pfen
   const v = call('GET coins/catalog', ann, {}, { q: '50 pfennig', lang: 'cs' }).coins[0];
   assert.equal(v.country, 'Německo');
 });
+
+test('Missing: US Mint series (state quarters, America the Beautiful, American Women, Presidential $1)', () => {
+  const sp = call('POST collections', ann, { name: 'US coins', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets.filter((s) => s.country === 'US');
+  assert.deepEqual(sets.map((s) => [s.key, s.total]), [['usm-sq', 56], ['usm-atb', 56], ['usm-aw', 20], ['usm-pd', 40]]);
+  assert.equal(sets[0].from, 1999);
+  assert.equal(sets[0].by, 'U.S. Mint');
+  const set = call('GET coins/set', ann, {}, { sp, key: 'usm-sq' });
+  assert.equal(set.coins[0].name, 'Delaware');
+  assert.equal(set.coins[0].title, '$0.25 Delaware (1999)');
+  assert.equal(set.coins.at(-1).name, 'Northern Mariana Islands');
+  const got = call('POST coins/mark', ann, { space: sp, ref: 'usm:sq-1999-1' });
+  assert.equal(got.country, 'United States');
+  assert.equal(got.face_unit, '$');
+  assert.equal(got.face_value, 0.25);
+  assert.equal(call('GET coins/sets', ann, {}, { sp }).sets.find((s) => s.key === 'usm-sq').owned, 1);
+  assert.equal(searchCoins({ q: 'delaware quarter' }).coins[0].ref, 'usm:sq-1999-1');
+  for (const r of catalogue().byRef.keys()) assert.ok(REF.test(r), r);
+});
