@@ -952,9 +952,38 @@ a.c-set:hover {
 }
 .c-capture-list li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--s-2);
+}
+.c-capture-preview {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+.c-capture-preview video,
+.c-capture-preview img {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface-2, #0001);
+}
+.c-capture-preview .btn {
+  justify-self: start;
+}
+.c-spin {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+.c-spin input {
+  accent-color: var(--accent);
 }
 .c-capture-modes {
   display: flex;

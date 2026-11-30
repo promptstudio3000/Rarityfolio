@@ -888,6 +888,31 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Light previews of a Spacesnaiper record (server/collections-captures.mjs importPreviews):
+    // a poster, a short video, spin frames and a small splat or GLB, fetched once through
+    // Spacesnaiper's PKCE exchange. Files sit on disk like item photos (<media>/<2 hex>/<sha256>.<ext>).
+    v: 27,
+    name: 'item-capture-previews',
+    up(db) {
+      db.exec(`
+        ALTER TABLE item_captures ADD COLUMN remote_request TEXT;
+        ALTER TABLE item_captures ADD COLUMN remote_code TEXT;
+        ALTER TABLE item_captures ADD COLUMN preview TEXT CHECK(preview IN ('queued','ready','failed','none'));
+        ALTER TABLE item_captures ADD COLUMN preview_error TEXT;
+        CREATE TABLE IF NOT EXISTS item_capture_files(
+          id INTEGER PRIMARY KEY,
+          capture_id INTEGER NOT NULL REFERENCES item_captures(id) ON DELETE CASCADE,
+          role TEXT NOT NULL CHECK(role IN ('poster','video','frame','splat','mesh')),
+          position INTEGER NOT NULL DEFAULT 0,
+          hash TEXT NOT NULL,
+          mime TEXT NOT NULL,
+          bytes INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS item_capture_files_capture ON item_capture_files(capture_id, role, position);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
