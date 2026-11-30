@@ -50,6 +50,13 @@ Zdroj: https://ygoprodeck.com/api-guide/
   v popisu, screenshoty pro obchod bez oficiálních ilustrací, disclaimer v O aplikaci.
 - **Otevřené**: podmínky TCGdex (licence dat) a TCGCSV / TCGplayer API.
 
+### Vlastní sbírky – knihy, hudba, 3D
+- **Open Library** (ISBN): data volně k užití, API bez klíče; žádají User-Agent a nízkou frekvenci dotazů.
+- **MusicBrainz** (čárový kód nosiče): základní data CC0. Limit 1 dotaz/s na IP, User-Agent s kontaktem
+  (`Rarityfolio/1.0 ( https://rarityfolio.promptstudio3000.com )`). Obaly z **Cover Art Archive** mají licenci
+  podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.
+- **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
+
 ### Další (otevřené)
 CardCorpus (skener), Lorcast (Lorcana), optcgapi (One Piece), data Flesh and Blood (GitHub bez licenčního souboru),
 Wikidata (CC0, v pořádku), ČNB a ECB (veřejná data), Wikimedia Commons (licence podle souboru).
