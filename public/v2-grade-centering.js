@@ -1920,7 +1920,7 @@ function planHtml() {
           '"><span><b>' +
           e(r.card?.name || '—') +
           '</b><small>' +
-          e([r.card?.set_name, r.printing ? [r.printing.variant, r.printing.edition].filter(Boolean).join(' · ') : '', r.centeringOnly ? t('jen centrování', 'centering only') : ''].filter(Boolean).join(' · ')) +
+          e([r.card?.set_name, r.printing ? [r.printing.variant, r.printing.edition].filter(Boolean).join(' · ') : r.raw != null ? t('cena nejlevnějšího tisku', 'cheapest printing’s price') : '', r.centeringOnly ? t('jen centrování', 'centering only') : ''].filter(Boolean).join(' · ')) +
           '</small><small class="gc-plan-pot"></small></span><span>' +
           (r.raw == null ? '—' : money(r.raw, data.currency)) +
           '</span><span class="gc-plan-p10"></span><span><input class="input" type="number" min="0" step="any" inputmode="decimal" name="gc-plan-v10" data-id="' +

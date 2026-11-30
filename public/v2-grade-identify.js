@@ -33,6 +33,8 @@ export async function identify(S, update) {
 /** The card (and printing) the user or the identification picked. */
 async function choose(S, id, printing, update, manual = true) {
   const card = await api('card?id=' + encodeURIComponent(id));
+  // A copy from the collection belongs to the card it was picked for; another card drops it.
+  if (S.card?.id && S.card.id !== card.id) S.copy = null;
   S.card = card;
   S.printing = printing && card.printings?.some((p) => p.id === printing) ? printing : card.printings?.length === 1 ? card.printings[0].id : null;
   S.dirty = true;
