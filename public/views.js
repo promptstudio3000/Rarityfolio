@@ -6,7 +6,7 @@ import { pickSheet } from './picker.js';
 import { seriesName, seriesOrder } from './game-filters.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
-import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
+import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
 import { isOp, opCredit, opPrices } from './op-detail.js';
 import {
@@ -793,9 +793,31 @@ export function updateOriginFilter(printingId) {
   const results = document.querySelector('#origin-results');
   if (results && state.card) results.innerHTML = cardOriginsView(state.card.origins, state.lang, printingId || null);
 }
-/** Printings of a card with steppers for the chosen binder. Shared by detail page and quick-add sheet. */
-export function printingsEditor(c, album) {
+const printName = (p) => [p.variant, p.edition].filter(Boolean).join(' · ');
+const printAttrs = (p, album) => 'data-id="' + e(p.id) + '" data-album="' + album + '" data-label="' + e(printName(p)) + '"';
+/** − N + of one printing in one binder. */
+function stepper(c, p, album) {
+  const n = c.holdings.find((h) => h.printing_id === p.id && h.album_id === album)?.qty || 0,
+    name = printName(p),
+    attrs = printAttrs(p, album);
+  return (
+    '<div class="stepper">' +
+    action('quantity', icon('minus', 18), '', attrs + ' data-delta="-1" aria-label="' + e(t('Odebrat kus: ', 'Remove copy: ') + name) + '"' + (n ? '' : ' disabled')) +
+    '<output data-out="' + e(p.id) + '" aria-live="polite">' + f(n) + '</output>' +
+    action('quantity', icon('plus', 18), 'plus', attrs + ' data-delta="1" aria-label="' + e(t('Přidat kus: ', 'Add copy: ') + name) + '"') +
+    '</div>'
+  );
+}
+/**
+ * Printings of a card with steppers for the chosen binder. Shared by detail page and quick-add sheet.
+ * { lone: true } (the detail of a card with one printing): no heading and no list; the counter is
+ * up in the summary (stepper()), this row keeps the printing's name, the binder and `tail`.
+ */
+export function printingsEditor(c, album, { lone = false, tail = '' } = {}) {
   const albums = state.opts.albums;
+  const albumPick = albums.length
+    ? '<label class="album-pick">' + icon('binder', 16) + select('album-pick', albums.map((a) => [a.id, a.name]), album, '', t('Album', 'Binder'), '').replace('class="select"', 'class="select sm"') + '</label>'
+    : '';
   // Copies of a printing kept in other binders than the selected one: "2× v albu Binder 02".
   const elsewhere = (id) =>
     c.holdings
@@ -804,43 +826,43 @@ export function printingsEditor(c, album) {
       .join(', ');
   const rows = c.printings.map((p) => {
     const n = c.holdings.find((h) => h.printing_id === p.id && h.album_id === album)?.qty || 0;
-    const name = [p.variant, p.edition].filter(Boolean).join(' · ');
-    const attrs = 'data-id="' + e(p.id) + '" data-album="' + album + '" data-label="' + e(name) + '"';
+    const name = printName(p);
+    const attrs = printAttrs(p, album);
     return (
       '<div class="print-row' +
-      (p.qty ? ' is-owned' : '') +
+      (p.qty && !lone ? ' is-owned' : '') +
       '"><div class="print-main"><span class="print-name">' +
       e(p.variant) +
       (p.edition ? '<span class="mini-chip">' + e(p.edition) + '</span>' : '') +
-      '</span><span class="print-meta"><span>' +
-      (p.qty
-        ? t('Máš', 'Owned') + ' ' + f(p.qty) + '×' + (albums.length > 1 && p.qty !== n ? ' · ' + elsewhere(p.id) : '')
-        : t('Nemáš', 'Not owned')) +
       '</span>' +
-      source(p.source, t('Doklad', 'Source')) +
-      (n > 1
-        ? action('remove-printing', t('Odebrat vše', 'Remove all'), 'source', 'data-id="' + e(p.id) + '" data-album="' + album + '" data-qty="' + n + '"')
-        : '') +
-      '</span></div>' +
+      (lone
+        ? // The counter says how many; only copies kept in another binder need a line.
+          albums.length > 1 && p.qty !== n && p.qty
+          ? '<span class="print-meta"><span>' + elsewhere(p.id) + '</span></span>'
+          : ''
+        : '<span class="print-meta"><span>' +
+          (p.qty
+            ? t('Máš', 'Owned') + ' ' + f(p.qty) + '×' + (albums.length > 1 && p.qty !== n ? ' · ' + elsewhere(p.id) : '')
+            : t('Nemáš', 'Not owned')) +
+          '</span>' +
+          source(p.source, t('Doklad', 'Source')) +
+          (n > 1
+            ? action('remove-printing', t('Odebrat vše', 'Remove all'), 'source', 'data-id="' + e(p.id) + '" data-album="' + album + '" data-qty="' + n + '"')
+            : '') +
+          '</span>') +
+      '</div>' +
+      (lone ? albumPick : '') +
       // One tap for a pulled copy: adds it with origin "pack" (V2 copies), undo in the toast.
       action('pull', icon('pack', 18), 'icon-btn sm pull-btn', attrs + ' aria-label="' + e(t('Vylosoval jsem: ', 'I pulled: ') + name) + '" title="' + e(t('Vylosoval jsem', 'I pulled this')) + '"') +
-      '<div class="stepper">' +
-      action('quantity', icon('minus', 18), '', attrs + ' data-delta="-1" aria-label="' + e(t('Odebrat kus: ', 'Remove copy: ') + name) + '"' + (n ? '' : ' disabled')) +
-      '<output data-out="' + e(p.id) + '" aria-live="polite">' + f(n) + '</output>' +
-      action('quantity', icon('plus', 18), 'plus', attrs + ' data-delta="1" aria-label="' + e(t('Přidat kus: ', 'Add copy: ') + name) + '"') +
-      '</div></div>'
+      (lone ? tail : stepper(c, p, album)) +
+      '</div>'
     );
   });
   return (
-    '<div><div class="panel-head"><h2>' +
-    t('Tisky', 'Printings') +
-    ' <span class="muted">' +
-    f(c.printings.length) +
-    '</span></h2>' +
-    (albums.length
-      ? '<label class="album-pick">' + icon('binder', 16) + select('album-pick', albums.map((a) => [a.id, a.name]), album, '', t('Album', 'Binder'), '').replace('class="select"', 'class="select sm"') + '</label>'
-      : '') +
-    '</div>' +
+    '<div' + (lone ? ' class="prints-lone"' : '') + '>' +
+    (lone
+      ? ''
+      : '<div class="panel-head"><h2>' + t('Tisky', 'Printings') + ' <span class="muted">' + f(c.printings.length) + '</span></h2>' + albumPick + '</div>') +
     (c.pending || [])
       .map(
         (p) =>
@@ -894,7 +916,9 @@ function marketDetail(c) {
     )
     .join('');
 }
-const TABS = ['prices', 'origin', 'note'];
+const TABS = ['prices', 'copies', 'about'];
+/** Grading is offered on the page from this price up (USD or EUR; CZK counts 25 to one). */
+const GRADE_FROM = 20;
 const SHOP_STATUS = {
   synced_guide: ['Denní ceny', 'Daily guide'],
   synced_market: ['Denní trh', 'Daily market'],
@@ -1048,26 +1072,46 @@ export async function detail(q) {
       action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost') +
       '</div>' +
       (isMtg(c) ? mtgPrices(c) : isYgo(c) ? ygoPrices(c) : isOp(c) ? opPrices(c) : historyBlock(c, hist) + marketDetail(c) + cardmarketBlock(c) + continentalShopsBlock(c)),
-    origin:
-      '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>',
-    note:
-      '<form data-form="note" class="form-grid"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
+    // Filled by v2-copies.js (mountCopies): condition, price, date and origin of each copy.
+    copies: '<div data-v2-copies><div class="sk sk-block" style="height:72px"></div></div>',
+    // Everything about the card that is not a price or a copy: species and illustrator
+    // (v2-copies.js fills #card-traits), formats, where to get it, the private note.
+    about:
+      '<div class="chip-row v2-traits" id="card-traits" hidden></div>' +
+      mtgFormats(c) +
+      (c.printings.length === 1 && c.printings[0].source ? '<p class="fineprint about-source">' + source(c.printings[0].source, t('Doklad tisku', 'Source of the printing')) + '</p>' : '') +
+      '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>' +
+      '<form data-form="note" class="form-grid about-note"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
   };
-  const tabLabels = { prices: t('Ceny', 'Prices'), origin: t('Původ', 'Origin'), note: t('Poznámka', 'Note') + (c.note ? ' •' : '') };
+  const tabLabels = {
+    prices: t('Ceny', 'Prices'),
+    copies: t('Moje kusy', 'My copies') + (owned ? ' <span class="tab-count">' + f(owned) + '</span>' : ''),
+    about: t('O kartě', 'About') + (c.note ? ' •' : ''),
+  };
   const headline = summaryPrice(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
   const headlinePrice =
     headline.kind !== 'unavailable'
       ? '<span class="detail-price" title="' +
         e([headline.printLabel, headline.label, headline.amountText].filter(Boolean).join(' · ')) +
         '"><b>' +
-        e(headline.amount && headline.currency ? approx(headline.amount, headline.currency) : headline.amountText) +
+        e(headline.amount && headline.currency ? approx(headline.amount, headline.currency, { short: true }) : headline.amountText) +
         '</b><small>' +
         e(headline.printLabel || headline.label || '') +
         '</small></span>'
       : '';
+  // One way into grading on the page, and only where it can pay off: from a price up, or a top
+  // rarity without a known price. Every card still has it in the ⋯ sheet.
+  const perUnit = headline.amount && headline.currency ? headline.amount / (headline.currency === 'CZK' ? 25 : 1) : null;
+  const gradeWorthy = perUnit != null ? perUnit >= GRADE_FROM : ['secret', 'ultra'].includes(tier(c.rarity));
+  const lone = c.printings.length === 1;
+  // Watching a price is the everyday action; the rest (Radar, trade, grading, certificate,
+  // price check) is in the ⋯ sheet, so the page has no second row of the same buttons.
+  const more2 =
+    action('wish-dialog', icon('heart', 20), 'icon-btn outlined', 'aria-label="' + t('Hlídat cenu', 'Watch price') + '" title="' + t('Hlídat cenu', 'Watch price') + '"') +
+    action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"');
   return (
     detailBack(c) +
-    '<div class="detail"><div class="detail-art"><div class="card3d" data-tier="' +
+    '<div class="detail"' + (gradeWorthy ? ' data-grade' : '') + '><div class="detail-art"><div class="card3d" data-tier="' +
     tier(c.rarity) +
     '"><div class="card3d-inner">' +
     photo(c, true) +
@@ -1091,29 +1135,24 @@ export async function detail(q) {
       ? anchor('history', { rarity: c.rarity }, rarityChip(c.rarity).replace(/^<span class="chip chip-rarity"([^>]*)>/, '').replace(/<\/span>$/, '') + icon('clock', 12), 'chip chip-rarity', 'data-tier="' + tier(c.rarity) + '" title="' + e(t('Rarita v historii', 'Rarity in history')) + '"')
       : rarityChip(c.rarity)) +
     (c.type ? '<span class="chip">' + e(c.type) + '</span>' : '') +
+    mtgChips(c) +
     (isMtg(c) ? mtgLangChips(c) : '<span class="chip">' + (c.printings?.some((p) => p.lang === 'ja') ? (c.op && c.printings.some((p) => p.lang === 'en') ? 'EN · JA' : 'JA') : 'EN') + '</span>') +
     liquidityChip(c.liquidity) +
-    '</div><div class="chip-row v2-traits" id="card-traits" hidden></div><div class="own-summary' +
+    '</div></div><section class="panel own-panel"><div class="own-summary' +
     (owned ? ' is-owned' : '') +
     '"><span class="row-icon">' +
     icon(owned ? 'check' : isMtg(c) || isYgo(c) ? 'cards' : 'pokeball', 18) +
     '</span><span class="row-main"><b>' +
-    (owned ? f(owned) + ' ' + t('ks ve sbírce', 'in collection') : t('Zatím ji nemáš', 'Not in your collection yet')) +
+    (owned ? t('Mám ', 'I have ') + f(owned) : t('Zatím ji nemáš', 'Not in your collection yet')) +
     '</b>' +
-    f(ownedPrints) +
-    ' / ' +
-    f(c.printings.length) +
-    ' ' +
-    t('tisků', 'printings') +
-    (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '') +
+    (lone
+      ? ''
+      : f(ownedPrints) + ' / ' + f(c.printings.length) + ' ' + t('tisků', 'printings') + (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '')) +
     '</span>' +
-    // Watching a price is the everyday action; the rest (Radar, trade, grading, certificate,
-    // price check) is in the ⋯ sheet, so the page has no second row of the same buttons.
-    action('wish-dialog', icon('heart', 20), 'icon-btn outlined', 'aria-label="' + t('Hlídat cenu', 'Watch price') + '" title="' + t('Hlídat cenu', 'Watch price') + '"') +
-    action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"') +
-    '</div></div><section class="panel">' +
-    printingsEditor(c, album) +
-    '</section><section class="panel"><div class="segmented full" role="tablist">' +
+    (lone ? stepper(c, c.printings[0], album) : more2) +
+    '</div>' +
+    printingsEditor(c, album, { lone, tail: more2 }) +
+    '</section><section class="panel detail-tabs"><div class="segmented full" role="tablist">' +
     TABS.map((k) => '<button type="button" role="tab" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
     '</div>' +
     TABS.map((k) => '<div class="tab-panel" role="tabpanel" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +

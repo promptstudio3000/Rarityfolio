@@ -100,7 +100,10 @@ function copyRow(c, grades) {
     '</span><span class="row-sub">' +
     e(sub.join(' · ') || t('Doplň cenu, datum nebo původ', 'Add price, date or origin')) +
     '</span></span><span class="row-end">' +
-    anchor('centering', { card: last?.card, copy: c.id }, centeringIcon(18), 'icon-btn sm', 'aria-label="' + e(t('Změřit centrování kusu', 'Measure the centering of this copy')) + '" title="' + e(t('Změřit centrování', 'Measure centering')) + '"') +
+    // Measuring a copy is offered where grading can pay off (views.js detail, data-grade).
+    (document.querySelector('.detail[data-grade]')
+      ? anchor('centering', { card: last?.card, copy: c.id }, centeringIcon(18), 'icon-btn sm', 'aria-label="' + e(t('Změřit centrování kusu', 'Measure the centering of this copy')) + '" title="' + e(t('Změřit centrování', 'Measure centering')) + '"')
+      : '') +
     iconAction('v2-copy-edit', 'note', t('Upravit kus', 'Edit copy'), 'sm', 'data-id="' + c.id + '"') +
     '</span></div>'
   );
@@ -111,9 +114,8 @@ function panel(data) {
     icon('tag', 18) +
     t('Moje kusy', 'My copies') +
     '</h2>' +
+    // Grading has one way in on the page (the Grading panel, v2-grade-card.js) and the ⋯ sheet.
     '<span class="v2-head-actions">' +
-    anchor('v2-grading', { card: data.card }, icon('award', 16) + '<span>' + t('Grading', 'Grading') + '</span>', 'btn btn-sm btn-ghost', 'aria-label="' + e(t('Grading karty', 'Grading of the card')) + '"') +
-    anchor('centering', { card: data.card }, centeringIcon(16) + '<span>' + t('AI grading', 'AI grading') + '</span>', 'btn btn-sm btn-ghost', 'aria-label="' + e(t('AI grading a centrování', 'AI grading and centering')) + '"') +
     action('v2-request', t('Chybí tisk?', 'Missing printing?'), 'btn btn-sm btn-ghost') +
     '</span></div>';
   if (!data.holdings.length)
@@ -187,7 +189,9 @@ export async function mountCopies(main) {
       }
     }
   } catch {
-    el.remove();
+    // The block is a tab of the detail now: an empty tab would look broken.
+    if (el.closest('[data-panel]')) el.innerHTML = '<p class="muted">' + e(t('Kusy se nepodařilo načíst. Zkus to prosím znovu.', 'Your copies could not be loaded. Please try again.')) + '</p>';
+    else el.remove();
   }
 }
 

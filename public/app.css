@@ -7502,11 +7502,9 @@ button.nav-label:hover {
     grid-row: 3;
   }
   .detail .detail-head > .v2-traits,
-  .detail .detail-head > .own-summary,
   .detail > .stack > :not(.detail-head) {
     grid-column: 1 / -1;
   }
-  .detail .detail-head > .own-summary,
   .detail > .stack > section {
     margin-top: var(--s-2);
   }
@@ -8027,4 +8025,82 @@ label:has(select:not([data-native])) {
   border-radius: 12px;
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+
+/* ---------- Card detail: one ownership block, tabs Ceny · Moje kusy · O kartě ---------- */
+.own-panel {
+  padding-top: var(--s-3);
+}
+.own-panel .own-summary {
+  margin: 0 0 var(--s-2);
+}
+.own-panel .own-summary b {
+  font-size: var(--fs-lg);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.own-panel .panel-head {
+  margin-top: var(--s-3);
+}
+.own-panel .own-summary .stepper {
+  flex: none;
+}
+.prints-lone .print-row {
+  gap: var(--s-2);
+  padding: var(--s-1) 0 0;
+}
+.prints-lone .print-main {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+.prints-lone .album-pick {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  margin-right: auto;
+}
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+.detail-tabs [data-panel='about'] > * + * {
+  margin-top: var(--s-4);
+}
+.about-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+.chip.mtg-mana {
+  gap: 4px;
+}
+.chip.mtg-mana .kind-dot + span {
+  margin-left: 2px;
+}
+/* Tablet: the picture beside the text like on a desktop, not a full screen of picture. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .detail {
+    grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+  .detail-art {
+    position: sticky;
+    top: calc(var(--topbar-h) + 16px);
+  }
+  .detail .card3d {
+    width: 100%;
+  }
 }
