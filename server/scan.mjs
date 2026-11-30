@@ -106,7 +106,7 @@ function catalogue() {
   const file = join(dataDir(), 'set-totals.json');
   if (existsSync(file)) totals = JSON.parse(readFileSync(file, 'utf8')).totals || {};
   const sets = new Map();
-  // Other games ("mtg-…", "ygo-…") have readers of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
+  // Other games ("mtg-…", "ygo-…", "op-…") have readers of their own (design/SBIRKY-VRSTVY.md kap. 12); this one is Pokémon's.
   for (const s of all(`SELECT id,code,name,series,released FROM sets WHERE ${pokemonOnly('id')}`)) {
     sets.set(s.id, { ...s, total: totals[s.id] || printedCounts[s.id] || null, prefixes: new Map() });
   }

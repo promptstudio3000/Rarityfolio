@@ -5,15 +5,16 @@
 // Forms and buttons of these screens carry data-form="c-…" / data-c-action and are handled here
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
-  t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
+  state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
   pager, plural, message,
 } from './ui.js';
 import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
+import { chartBlock } from './chart.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
-const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
 const ORIGINS = [
   ['shop', ['Obchod', 'Shop']],
   ['auction', ['Aukce', 'Auction']],
@@ -33,10 +34,42 @@ const label = (list, key) => {
   return x ? t(...x[1]) : '';
 };
 
+/** Groups of own-collection presets on "+ New collection" (preset.group in server/collections.mjs). */
+const PRESET_GROUPS = [
+  ['toys', ['Hračky a modely', 'Toys and models']],
+  ['media', ['Hudba, knihy a hry', 'Music, books and games']],
+  ['paper', ['Karty, pohlednice a samolepky', 'Cards, postcards and stickers']],
+  ['other', ['Cokoliv dalšího', 'Anything else']],
+];
 const sp = () => activeSpace().id;
 const word = (n) => nounOf(activeSpace(), n);
 /** "128 odznaků" in the collection's own words. */
 const count = (n) => f(n) + ' ' + word(n);
+/** Template field types offered in the settings (server/collections.mjs FIELD_TYPES). */
+const FIELD_TYPES = () => [
+  ['text', t('Text', 'Text')], ['longtext', t('Delší text', 'Long text')], ['number', t('Číslo', 'Number')],
+  ['dimensions', t('Rozměry D × Š × V', 'Dimensions L × W × H')], ['date', t('Datum', 'Date')],
+  ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')], ['url', t('Odkaz', 'Link')],
+];
+const DIMS = [['l', ['D', 'L']], ['w', ['Š', 'W']], ['h', ['V', 'H']]];
+/** "38 × 26 × 19 cm"; a missing side shows as "?". */
+const dimsText = (v, unit) =>
+  v && typeof v === 'object' ? DIMS.map(([k]) => (v[k] == null ? '?' : f(v[k]))).join(' × ') + (unit ? ' ' + unit : '') : '';
+/** A template value as HTML for the item detail. */
+function tplValue(x, v) {
+  if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
+  if (x.type === 'date') return e(date(v));
+  if (x.type === 'dimensions') return e(dimsText(v, x.unit));
+  if (x.type === 'longtext') return '<span class="c-longtext">' + e(String(v)).replace(/\n/g, '<br>') + '</span>';
+  if (x.type === 'url' && /^https?:\/\//.test(v)) {
+    let host = v;
+    try {
+      host = new URL(v).host.replace(/^www\./, '');
+    } catch {}
+    return '<a href="' + e(v) + '" target="_blank" rel="noopener noreferrer nofollow">' + e(host) + icon('external', 14) + '</a>';
+  }
+  return e(String(v) + (x.unit ? ' ' + x.unit : ''));
+}
 const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
 const go = (name, q = {}) => {
   const h = href(name, q);
@@ -213,7 +246,7 @@ export async function itemView(q) {
     .map((x) => {
       const v = it.fields[x.key];
       if (v == null || v === '') return [x.label, ''];
-      return [x.label, e(x.type === 'bool' ? (v ? t('Ano', 'Yes') : t('Ne', 'No')) : x.type === 'date' ? date(v) : String(v) + (x.unit ? ' ' + x.unit : ''))];
+      return [x.label, tplValue(x, v)];
     });
   const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, t('Předměty', 'Items')];
   return (
@@ -251,6 +284,7 @@ export async function itemView(q) {
       [t('Album', 'Album'), it.album ? anchor('c-items', { album: it.album_id }, e(it.album)) : ''],
       [t('Kde', 'Where'), e(it.location || '')],
     ]) +
+    (coin?.numista ? numistaBox(coin.numista) : '') +
     (it.note ? '<section class="c-dl"><h3>' + t('Poznámka', 'Note') + '</h3><p class="c-note">' + e(it.note) + '</p></section>' : '') +
     '<div class="form-actions c-detail-actions">' +
     (it.qty > 1 ? '<button type="button" class="btn btn-ghost" data-c-action="split" data-id="' + it.id + '">' + icon('layers', 18) + '<span>' + t('Rozdělit', 'Split') + '</span></button>' : '') +
@@ -292,6 +326,17 @@ export async function editView(q) {
     const name = 'f_' + x.key;
     if (x.type === 'bool') return '<input type="hidden" name="' + name + '" value="">' + toggle(name, x.label, !!v);
     if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
+    if (x.type === 'longtext')
+      return field(x.label, '<textarea class="input c-textarea" name="' + name + '" rows="4" maxlength="4000">' + e(v ?? '') + '</textarea>');
+    if (x.type === 'url') return field(x.label, input(name, 'url', 'value="' + e(v ?? '') + '" inputmode="url" autocomplete="off" placeholder="https://…"'));
+    if (x.type === 'dimensions')
+      // The empty f_<key> tells the server the field was in the form, so clearing all three sides clears it.
+      return (
+        '<fieldset class="field c-dims"><legend class="field-label">' + e(x.label + ' (' + t('D × Š × V', 'L × W × H') + (x.unit ? ', ' + x.unit : '') + ')') + '</legend>' +
+        '<input type="hidden" name="' + name + '" value=""><div class="c-dims-row">' +
+        DIMS.map(([k, l]) => input(name + '__' + k, 'number', 'value="' + e(v?.[k] ?? '') + '" step="any" min="0" inputmode="decimal" placeholder="' + e(t(...l)) + '" aria-label="' + e(t(...l)) + '"')).join('') +
+        '</div></fieldset>'
+      );
     const type = x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text';
     return field(x.label + (x.unit ? ' (' + x.unit + ')' : ''), input(name, type, 'value="' + e(v ?? '') + '"' + (type === 'number' ? ' step="any" inputmode="decimal"' : '')));
   };
@@ -512,6 +557,67 @@ document.addEventListener('click', (ev) => {
   }
 });
 
+/* ---------------- Numista details (server/numista.mjs), asked by N# only ---------------- */
+/** A placeholder the detail fills from the cache; an uncached type waits for a click (2 000 calls a month). */
+const numistaBox = (n) => '<section class="c-dl c-numista" data-c-numista="' + n + '"><h3>Numista</h3><p class="muted">' + t('Načítám…', 'Loading…') + '</p></section>';
+function numistaHtml(r, n) {
+  const ty = r.type;
+  if (!ty)
+    return '<h3>Numista</h3>' + (r.can
+      ? '<p class="muted">' + t('Podrobnosti (opis, materiál, roky ražby, mincovny) se načtou z Numisty na vyžádání.', 'Details (legend, composition, years, mints) load from Numista on request.') + '</p>' +
+        '<button type="button" class="btn btn-ghost sm" data-c-numista-load="' + n + '">' + icon('download', 16) + '<span>' + t('Načíst z Numisty', 'Load from Numista') + '</span></button>'
+      : '<p class="muted"><a href="https://en.numista.com/catalogue/pieces' + n + '.html" target="_blank" rel="noopener">N# ' + n + '</a></p>');
+  const yrs = ty.years[0] ? ty.years[0] + (ty.years[1] && ty.years[1] !== ty.years[0] ? '–' + ty.years[1] : '') : '';
+  const sideHtml = (label, sd) =>
+    sd && (sd.lettering || sd.description || sd.thumbnail)
+      ? '<div class="c-dl-row"><dt>' + e(label) + '</dt><dd>' +
+        (sd.thumbnail ? '<figure class="c-nm-pic"><img src="' + e(sd.thumbnail) + '" alt="" loading="lazy"><figcaption><small>© ' + e(sd.copyright || 'Numista') + (sd.license ? ', ' + e(sd.license) : '') + '</small></figcaption></figure>' : '') +
+        (sd.lettering ? '<span class="c-nm-legend">' + e(sd.lettering) + '</span>' : '') +
+        (sd.translation && sd.translation !== sd.lettering ? '<br><small class="muted">' + e(sd.translation) + '</small>' : '') +
+        (sd.description ? '<br><small class="muted">' + e(sd.description) + '</small>' : '') +
+        '</dd></div>'
+      : '';
+  const row = (k, v) => (v ? '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + e(String(v)) + '</dd></div>' : '');
+  return (
+    '<h3>Numista</h3><dl>' +
+    row(t('Typ', 'Type'), ty.title) +
+    row(t('Vydavatel', 'Issuer'), ty.issuer) +
+    row(t('Roky ražby', 'Years'), yrs) +
+    row(t('Panovník', 'Ruler'), ty.ruler.join(', ')) +
+    row(t('Materiál', 'Composition'), ty.composition) +
+    row(t('Hmotnost', 'Weight'), ty.weight != null ? ty.weight + ' g' : '') +
+    row(t('Průměr', 'Diameter'), ty.size != null ? ty.size + ' mm' : '') +
+    row(t('Tloušťka', 'Thickness'), ty.thickness != null ? ty.thickness + ' mm' : '') +
+    sideHtml(t('Líc', 'Obverse'), ty.obverse) +
+    sideHtml(t('Rub', 'Reverse'), ty.reverse) +
+    row(t('Hrana', 'Edge'), ty.edge?.lettering || ty.edge?.description) +
+    row(t('Mincovny', 'Mints'), ty.mints.join(', ')) +
+    row(t('Katalogy', 'References'), ty.references.join(', ')) +
+    '</dl><p class="muted"><small>' + t('Zdroj: ', 'Source: ') + '<a href="' + e(ty.url) + '" target="_blank" rel="noopener">Numista N# ' + ty.id + '</a></small></p>'
+  );
+}
+async function fillNumista(box, fetchNew = false) {
+  const n = box.dataset.cNumista;
+  try {
+    const r = await api('v2/coins/numista?n=' + n + (fetchNew ? '&fetch=1' : ''));
+    box.innerHTML = numistaHtml(r, n);
+  } catch (err) {
+    box.innerHTML = '<h3>Numista</h3><p class="form-error">' + e(err.message === 'numista_budget' ? t('Měsíční limit dotazů na Numistu je vyčerpaný. Zkus to příští měsíc.', 'This month\'s Numista quota is used up. Try next month.') : message(err)) + '</p>';
+  }
+}
+new MutationObserver(() => {
+  for (const box of document.querySelectorAll('[data-c-numista]:not([data-done])')) {
+    box.dataset.done = '1';
+    fillNumista(box);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-c-numista-load]');
+  if (!b) return;
+  b.disabled = true;
+  fillNumista(b.closest('[data-c-numista]'), true);
+});
+
 /* ---------------- Chybí mi (server/coins-sets.mjs) ---------------- */
 const SET_GROUPS = [
   ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
@@ -593,6 +699,25 @@ document.addEventListener('click', async (ev) => {
 });
 
 /* ---------------- Value ---------------- */
+// The value over time: one point a day stored with the account (server/collections.mjs
+// recordPoint), drawn once there are two days; until then a line says when it starts.
+function historyChart(v, cur) {
+  const h = v.history || [];
+  if (h.length > 1)
+    return (
+      '<section class="panel">' +
+      chartBlock({
+        id: 'c-value-history',
+        currency: cur,
+        label: t('Vývoj hodnoty sbírky', 'Collection value over time'),
+        series: [{ key: 'value', label: t('Odhad hodnoty', 'Estimated value'), cls: 's1', points: h.map((x) => [x.day, x.amount]) }],
+        range: 0,
+      }) +
+      '</section>'
+    );
+  if (!v.items || v.unconverted || !state.user?.member) return '';
+  return '<p class="fineprint">' + e(t('Hodnota se ukládá každý den k tvému účtu. Graf vývoje se ukáže od druhého dne.', 'The value is saved to your account every day. The chart appears from the second day.')) + '</p>';
+}
 export async function valueView(q) {
   const cur = CURRENCIES.includes(q.currency) ? q.currency : 'CZK';
   const v = await api('v2/collection/value?sp=' + sp() + '&currency=' + cur);
@@ -608,6 +733,7 @@ export async function valueView(q) {
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
     statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Pořizovací cena', 'Paid'), ['c-items', {}]) +
     '</div>' +
+    historyChart(v, cur) +
     (missing
       ? '<p class="notice">' + e(t(missing + ' ' + plural(missing, ['předmět nemá', 'předměty nemají', 'předmětů nemá'], ['item has', 'items have']) + ' odhad. Do součtu se nepočítají jako nula, jen chybí.', missing + ' ' + plural(missing, ['', ''], ['item has', 'items have']) + ' no estimate; they are left out, not counted as zero.')) + ' ' + anchor('c-items', { unpriced: '1' }, t('Doplnit', 'Add estimates')) + '</p>'
       : '') +
@@ -642,7 +768,7 @@ export async function settingsView() {
   const [d, storage] = await Promise.all([api('v2/collection?sp=' + sp()), api('v2/collection/storage').catch(() => null)]);
   const s = d.space;
   const noun = s.noun?.cs || ['', '', ''];
-  const types = [['text', t('Text', 'Text')], ['number', t('Číslo', 'Number')], ['date', t('Datum', 'Date')], ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')]];
+  const types = FIELD_TYPES();
   return (
     pageHead({ title: t('Nastavení sbírky', 'Collection settings'), sub: e(s.name) }) +
     '<form class="panel form-grid" data-form="c-space"><input type="hidden" name="id" value="' + s.id + '">' +
@@ -661,7 +787,7 @@ export async function settingsView() {
     d.retired.map((x) => '<div class="row is-muted"><span class="row-main"><span class="row-title">' + e(x.label) + '</span><span class="row-sub">' + t('skryté, data zůstávají', 'hidden, data kept') + '</span></span><span class="row-end"><button type="button" class="btn btn-sm btn-ghost" data-c-action="field-restore" data-key="' + e(x.key) + '">' + t('Vrátit', 'Restore') + '</button></span></div>').join('') +
     '</div><form class="form-grid c-field-form" data-form="c-field">' +
     '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
-    '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
+    '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
@@ -705,9 +831,16 @@ export async function newView(q) {
         ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Katalog českých, československých a slovenských mincí s Numista N#, pamětní mince ČNB a 2 €, stupnice zachovalosti.', 'Catalogue of Czech, Czechoslovak and Slovak coins with Numista N#, ČNB and €2 commemoratives, grading scale.'), 'gold')
         : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
       kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
-      '</div><h2 class="c-subhead">' + t('Vlastní sbírka', 'Your own collection') + '</h2><div class="c-kinds">' +
-      presets.filter((x) => x.kind === 'custom').map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
-      '</div>'
+      '</div>' +
+      PRESET_GROUPS.map(([g, title]) => {
+        const list = presets.filter((x) => x.kind === 'custom' && (x.group || 'other') === g);
+        return list.length
+          ? '<h2 class="c-subhead">' + e(t(...title)) + '</h2><div class="c-kinds">' +
+              list.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
+              '</div>'
+          : '';
+      }).join('') +
+      '<p class="fineprint">' + e(t('Každou sbírku si upravíš: pole přidáš, přejmenuješ nebo skryješ v Nastavení sbírky.', 'Every collection can be adjusted: add, rename or hide fields in the collection settings.')) + '</p>'
     );
   return (
     pageHead({ title: t('Nová sbírka', 'New collection') + ' · ' + t(...p.name), back: ['c-new', {}, t('Zpět na výběr', 'Back to the choice')] }) +

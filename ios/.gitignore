@@ -14,3 +14,6 @@ App/App/config.xml
 
 # Web build made by `npm run ios:web` (Capacitor webDir, generated).
 www/
+
+# Swift Package Manager state written by Xcode
+App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

@@ -37,6 +37,7 @@ import { unidentified, assignSource, sourceItem } from './identification.mjs';
 import { scanCard } from './scan.mjs';
 import './mtg-scan.mjs';
 import './ygo-scan.mjs';
+import './op-scan.mjs';
 import { scanReader, keepGame, emptyIdentify } from './scan-games.mjs';
 import { aiScan, aiPrinting, aiEnabled } from './scan-ai.mjs';
 import { scanMatch, scanFrame, matchHealthy } from './scan-match.mjs';
@@ -50,6 +51,7 @@ import { importHistoryFile, historyFromPrices, cardHistory, refreshLive } from '
 import { refreshCardmarket, cardmarketInfo, pickCardmarket } from './cardmarket.mjs';
 import { refreshMtgPrices, mtgEnabled } from './mtg-catalogue.mjs';
 import { refreshYgoPrices, refreshYgoTcg, ygoEnabled } from './ygo-catalogue.mjs';
+import { refreshOpPrices, opEnabled } from './op-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
 import { snapshotSpaces } from './collections.mjs';
@@ -61,6 +63,7 @@ import { installJournal, journaled, journalApi } from './journal.mjs';
 import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
+import { screenreview } from './screenreview.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -505,6 +508,8 @@ const server = createServer(async (req, res) => {
   );
   try {
     const uri = new URL(req.url, 'http://localhost');
+    // Admin-only screenshot review (server/screenreview.mjs, docs/screenreview.md).
+    if (await screenreview(req, res, uri)) return;
     if (uri.pathname.startsWith('/api/')) {
       const path = uri.pathname.slice(5);
       // A collector's POST is one change of the history (Historie změn).
@@ -589,6 +594,7 @@ if (process.env.NODE_ENV === 'production') {
           tcgplayer: await refreshYgoTcg().catch((e) => ({ failed: e.message })),
         }
       : { skipped: 'off' };
+    const op = opEnabled() ? await refreshOpPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
     const shops = await syncAllConfiguredShops().catch((e) => ({ failed: e.message }));
     const users = snapshotAll();
     // Own collections and coins: one value point per day for the Hodnota chart (space_snapshots).
@@ -597,7 +603,7 @@ if (process.env.NODE_ENV === 'production') {
     } catch (e) {
       console.error('space snapshots', e);
     }
-    console.log('market refresh', JSON.stringify(result), 'cardmarket', JSON.stringify(cardmarket), 'mtg', JSON.stringify(mtg), 'ygo', JSON.stringify(ygo), 'shops', JSON.stringify(shops), 'snapshots', users);
+    console.log('market refresh', JSON.stringify(result), 'cardmarket', JSON.stringify(cardmarket), 'mtg', JSON.stringify(mtg), 'ygo', JSON.stringify(ygo), 'op', JSON.stringify(op), 'shops', JSON.stringify(shops), 'snapshots', users);
     await warmSeries();
   };
   setTimeout(() => daily().catch(console.error), 60000).unref();

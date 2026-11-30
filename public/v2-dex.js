@@ -1,5 +1,5 @@
 // P4 · Pokédex binder, collecting by Pokémon and illustrator, binder page planner.
-import { state, t, e, f, icon, api, href, anchor, select, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency } from './ui.js';
+import { state, t, e, f, icon, api, href, anchor, select, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
 import { jpSpeciesSection } from './v2-jp.js';
 
 const cur = () => sourceCurrency();
@@ -164,8 +164,11 @@ export async function artistView(q) {
 /* ---------- Binder planner ---------- */
 let lastPlan = null;
 export async function binderView(q) {
+  // Outside Pokémon there is no Pokédex and no energy types: the server picks the first album or
+  // set of the active game, and the Pokémon-only choices are left out (server/v2/dex.mjs).
+  const pokemon = !spaceLink.sp;
   const params = new URLSearchParams({
-    source: q.source || 'dex',
+    ...(q.source ? { source: q.source } : {}),
     pocket: q.pocket || '9',
     order: q.order || '',
     show: q.show || 'all',
@@ -177,13 +180,15 @@ export async function binderView(q) {
   });
   const [p, goals] = await Promise.all([api('v2/binder?' + params), api('v2/goals').catch(() => [])]);
   lastPlan = p;
+  const current = p.kind === 'dex' || p.kind === 'none' ? p.kind : p.kind + ':' + p.ref;
+  params.set('source', current);
   const sources = [
-    ['dex', 'Pokédex 1–1025'],
+    ...(pokemon ? [['dex', 'Pokédex 1–1025']] : []),
     ...(state.opts?.albums || []).map((a) => ['album:' + a.id, t('Album: ', 'Binder: ') + a.name]),
     ...goals.map((g) => ['goal:' + g.id, t('Cíl: ', 'Goal: ') + g.name]),
     ...(state.opts?.sets || []).map((s) => ['set:' + s.id, t('Edice: ', 'Set: ') + s.name + ' (' + s.code + ')']),
   ];
-  if (!sources.some(([k]) => k === params.get('source'))) sources.unshift([params.get('source'), p.title]);
+  if (current !== 'none' && !sources.some(([k]) => k === current)) sources.unshift([current, p.title]);
   const grid = { 4: 2, 9: 3, 12: 4 }[p.pocket];
   // Grouped plans have short pages, so slot numbers come from real page lengths.
   const offsets = p.pages.reduce((acc, page, i) => (acc.push(i ? acc[i - 1] + p.pages[i - 1].length : 0), acc), []);
@@ -191,21 +196,26 @@ export async function binderView(q) {
     '<form data-form="v2-binder" class="v2-binder-controls">' +
     select('source', sources, params.get('source'), '', t('Co plánovat', 'What to plan')) +
     select('pocket', [['4', t('4 kapsy', '4 pockets')], ['9', t('9 kapes', '9 pockets')], ['12', t('12 kapes', '12 pockets')]], String(p.pocket), '', t('Kapes na stranu', 'Pockets per page')) +
-    select('order', [['number', t('Podle čísla', 'By number')], ['dex', t('Podle Pokédexu', 'By Pokédex')], ['type', t('Podle typu (energie)', 'By type (energy)')], ['name', t('Podle jména', 'By name')], ['release', t('Podle vydání', 'By release')]], p.order, '', t('Řazení', 'Order')) +
+    select('order', [['number', t('Podle čísla', 'By number')], ...(pokemon ? [['dex', t('Podle Pokédexu', 'By Pokédex')], ['type', t('Podle typu (energie)', 'By type (energy)')]] : []), ['name', t('Podle jména', 'By name')], ['release', t('Podle vydání', 'By release')]], p.order, '', t('Řazení', 'Order')) +
     select('show', [['all', t('Všechny', 'All')], ['missing', t('Jen chybějící', 'Missing only')], ['owned', t('Jen vlastněné', 'Owned only')]], p.show, '', t('Zobrazit', 'Show')) +
-    select('super', [['', t('Všechny druhy', 'All kinds')], ...['pokemon', 'trainer', 'energy'].filter((k) => p.facets.supers[k]).map((k) => [k, SUPER()[k] + ' · ' + p.facets.supers[k]])], p.filters.super || '', '', t('Druh karty', 'Card kind')) +
-    select('type', [['', t('Všechny typy', 'All types')], ...TYPE_ORDER.filter((k) => p.facets.types[k]).map((k) => [k, TYPE()[k] + ' · ' + p.facets.types[k]])], p.filters.type || '', '', t('Typ (energie)', 'Type (energy)')) +
+    (pokemon
+      ? select('super', [['', t('Všechny druhy', 'All kinds')], ...['pokemon', 'trainer', 'energy'].filter((k) => p.facets.supers[k]).map((k) => [k, SUPER()[k] + ' · ' + p.facets.supers[k]])], p.filters.super || '', '', t('Druh karty', 'Card kind')) +
+        select('type', [['', t('Všechny typy', 'All types')], ...TYPE_ORDER.filter((k) => p.facets.types[k]).map((k) => [k, TYPE()[k] + ' · ' + p.facets.types[k]])], p.filters.type || '', '', t('Typ (energie)', 'Type (energy)'))
+      : '') +
     (Object.keys(p.facets.trainers).length
       ? select('trainer', [['', t('Všichni trenéři', 'All trainers')], ...Object.entries(p.facets.trainers).map(([k, n]) => [k, (TRAINER()[k] || k) + ' · ' + n])], p.filters.trainer || '', '', t('Trenér', 'Trainer'))
       : '') +
     (p.facets.sets.length > 1
       ? select('set', [['', t('Všechny edice', 'All sets')], ...p.facets.sets.sort((a, b) => a.name.localeCompare(b.name)).map((x) => [x.id, x.name + (x.code ? ' (' + x.code + ')' : '') + ' · ' + x.n])], p.filters.set || '', '', t('Edice', 'Set'))
       : '') +
-    '<label class="choice v2-group"><input type="checkbox" name="group" value="type"' +
-    (p.filters.group ? ' checked' : '') +
-    '><span>' +
-    t('Každý typ na novou stránku', 'Each type on a new page') +
-    '</span></label></form>';
+    (pokemon
+      ? '<label class="choice v2-group"><input type="checkbox" name="group" value="type"' +
+        (p.filters.group ? ' checked' : '') +
+        '><span>' +
+        t('Každý typ na novou stránku', 'Each type on a new page') +
+        '</span></label>'
+      : '') +
+    '</form>';
   const pages = p.pages
     .map(
       (page, i) =>
@@ -234,7 +244,7 @@ export async function binderView(q) {
               '" title="' +
               e((s.label || s.name || '') + (s.code ? ' · ' + s.code + ' ' + (s.number || '') : '') + (s.variant ? ' · ' + s.variant : '')) +
               '">' +
-              (s.id ? photo(s) : '<span class="art-missing">' + icon('pokeball', 22) + '</span>') +
+              (s.id ? photo(s) : '<span class="art-missing">' + icon(spaceLink.icon || 'pokeball', 22) + '</span>') +
               '<span class="v2-pocket-label">' +
               e(s.label || [s.code, s.number].filter(Boolean).join(' ')) +
               (s.variant ? ' · ' + e(s.variant) : '') +

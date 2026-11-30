@@ -110,7 +110,7 @@ export function pricesForCards(db, cardIds, now = new Date()) {
       params = part.map(() => '?').join(',');
     const printRows = db
       .prepare(
-        `SELECT id,card_id,variant,edition,lang FROM printings WHERE card_id IN (${params}) ORDER BY card_id,variant,edition,id`,
+        `SELECT id,card_id,variant,edition,lang FROM printings WHERE card_id IN (${params}) ORDER BY card_id,CASE WHEN id GLOB 'op-*' THEN rowid END,variant,edition,id`,
       )
       .all(...part);
     const grouped = new Map();

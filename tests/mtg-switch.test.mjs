@@ -29,3 +29,13 @@ test('Yu-Gi-Oh! is in the switcher with its own game header, card size, the scan
   for (const cap of ['pokedex', 'jp']) assert.ok(!y.caps[cap], cap);
   assert.deepEqual(y.caps.cardSize, [59, 86]);
 });
+
+test('One Piece is in the switcher with its own game header, card size and scanner, no import yet', () => {
+  const o = c.getSpace('op');
+  assert.equal(o.game, 'op');
+  assert.equal(o.ready, true);
+  for (const cap of ['catalog', 'owned', 'missing', 'value', 'market', 'wishlist', 'trades']) assert.equal(o.caps[cap], true, cap);
+  assert.equal(o.caps.scan, true);
+  for (const cap of ['import', 'pokedex', 'jp', 'scanImage']) assert.ok(!o.caps[cap], cap);
+  assert.deepEqual(o.caps.cardSize, [63, 88]);
+});

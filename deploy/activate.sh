@@ -30,6 +30,9 @@ elif [[ ! -e "$candidate/public/assets/card-fronts" && -d "$base/current/public/
   # verified files of the running release without copying ~1 GB.
   cp -al "$(readlink -f "$base/current")/public/assets/card-fronts" "$candidate/public/assets/card-fronts"
 fi
+# Archives built on a Mac keep its file modes (often 600); the service user must be able to read
+# every file of the release, so normalise them: readable for all, writable only by the owner.
+chmod -R u+rwX,go+rX,go-w "$candidate"
 if [[ -e "$candidate/data/card-images.json.gz" ]]; then
   /usr/local/bin/node "$candidate/scripts/check-card-images.mjs" "$candidate"
 fi

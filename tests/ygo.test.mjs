@@ -1,7 +1,7 @@
 // Yu-Gi-Oh! in the main catalogue (server/ygo-catalogue.mjs, scripts/ygo-catalog.mjs, design kap. 12).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -113,7 +113,10 @@ test('seed loads sets, one card per print code and one printing per rarity', () 
   const c = one("SELECT * FROM cards WHERE id='ygo-lob-en005'");
   assert.equal(c.set_id, 'ygo-lob');
   assert.equal(c.number, 'EN005');
-  assert.equal(c.image, null, 'no thumbnail file, the app shows its placeholder');
+  // The real images may be downloaded into public/assets/card-fronts/ygo (scripts/ygo-images.mjs):
+  // the card links its file when it is there and stays on the placeholder (null) otherwise.
+  const file = new URL('../public/assets/card-fronts/ygo/46986414.jpg', import.meta.url);
+  assert.equal(c.image, existsSync(file) ? '/assets/card-fronts/ygo/46986414.jpg' : null, 'image only when the file exists');
   assert.deepEqual(
     all("SELECT id,variant FROM printings WHERE card_id='ygo-lob-en005' ORDER BY id").map((r) => r.id + '=' + r.variant),
     ['ygo-lob-en005:ScR:=Secret Rare', 'ygo-lob-en005:UR:=Ultra Rare'],

@@ -1,6 +1,6 @@
 // P4 · collecting by Pokémon and illustrator: Pokédex binder 1–1025, species and artist
 // pages, and a binder page planner (4/9/12 pockets) for albums, goals, sets and the Pokédex.
-import { one, all, str, int, fail } from '../db.mjs';
+import { one, all, str, int, fail, activeGame, gameOf } from '../db.mjs';
 import { register } from './routes.mjs';
 import { speciesList, traitIndex, cardTypes } from './traits.mjs';
 import { convert } from './value.mjs';
@@ -165,11 +165,26 @@ const groupRank = (s) =>
       : s.super === 'energy'
         ? 200 + (s.energy === 'Special' ? 1 : 0)
         : 300;
+/**
+ * The first binder to plan outside Pokémon, where the Pokédex does not exist: the first album with
+ * a card of the active game, else the game's newest set.
+ */
+function firstSource(u) {
+  for (const a of all('SELECT id FROM albums WHERE user_id=? ORDER BY id', u))
+    if (all('SELECT DISTINCT card_id FROM card_holdings WHERE user_id=? AND album_id=?', u, a.id).some((r) => gameOf(r.card_id) === activeGame())) return 'album:' + a.id;
+  const set = all('SELECT id FROM sets ORDER BY released DESC,id').find((x) => gameOf(x.id) === activeGame());
+  return set ? 'set:' + set.id : 'none';
+}
 export function binderPlan(u, q) {
   const pocket = POCKETS.includes(Number(q.pocket)) ? Number(q.pocket) : 9;
   const filter = ['owned', 'missing'].includes(q.show) ? q.show : 'all';
-  const [kind, ...rest] = String(q.source || 'dex').split(':');
+  // Every source holds only the active game's cards (header X-Collector-Game): the Pokédex,
+  // species and illustrators are Pokémon only, a set must be the game's own, and an album or a
+  // goal shows just its cards of this game.
+  const pokemon = activeGame() === 'pokemon';
+  const [kind, ...rest] = String(q.source || (pokemon ? 'dex' : firstSource(u))).split(':');
   const ref = rest.join(':');
+  if (!pokemon && ['dex', 'species', 'illustrator'].includes(kind)) fail('invalid_choice');
   const mine = owned(u);
   let title = '',
     slots = [];
@@ -178,7 +193,7 @@ export function binderPlan(u, q) {
     all(
       `SELECT c.id,c.name,c.number,c.image,c.set_id,c.type,s.released FROM illustrated_cards c JOIN sets s ON s.id=c.set_id
        WHERE c.id IN (SELECT value FROM json_each(?))`,
-      JSON.stringify(ids),
+      JSON.stringify(ids.filter((id) => gameOf(id) === activeGame())),
     ).map((c) => ({ id: c.id, name: c.name, number: c.number, image: c.image, set_id: c.set_id, code: codes.get(c.set_id), released: c.released, owned: mine.has(c.id), ...kindOf(c.id, c.type) }));
   if (kind === 'dex') {
     title = 'Pokédex 1–1025';
@@ -195,7 +210,7 @@ export function binderPlan(u, q) {
     }));
   } else if (kind === 'set') {
     const set = one('SELECT id,name FROM sets WHERE id=?', str(ref, 60));
-    if (!set) fail('set_not_found', 404);
+    if (!set || gameOf(set.id) !== activeGame()) fail('set_not_found', 404);
     title = set.name;
     slots = cardRows(all('SELECT id FROM cards WHERE set_id=?', set.id).map((c) => c.id));
   } else if (kind === 'album') {
@@ -210,12 +225,14 @@ export function binderPlan(u, q) {
     title = g.name;
     const rows = scopeRows(u, g);
     const look = new Map(cardRows([...new Set(rows.map((r) => r.card_id))]).map((c) => [c.id, c]));
-    slots = rows.map((r) => ({
+    slots = rows.filter((r) => look.has(r.card_id)).map((r) => ({
       ...look.get(r.card_id),
       printing: r.printing_id,
       variant: r.printing_id ? [r.variant, r.edition].filter(Boolean).join(' · ') : undefined,
       owned: r.qty > 0,
     }));
+  } else if (kind === 'none') {
+    // A game without a catalogue yet: an empty plan, not an error.
   } else if (kind === 'species') {
     const d = int(Number(ref), 1, 5000);
     title = speciesList().find((s) => s.dex === d)?.name || '#' + d;

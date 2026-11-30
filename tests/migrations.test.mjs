@@ -38,6 +38,22 @@ test('migrations apply once and are idempotent on a V1 database', () => {
   assert.equal(db.prepare('SELECT qty FROM holdings').get().qty, 2);
 });
 
+test('migration 24 keeps template fields and allows the new field types', () => {
+  const db = fresh();
+  migrate(db, migrations.filter((m) => m.v < 24));
+  db.exec("INSERT INTO users(handle,password) VALUES('ash','x')");
+  db.exec("INSERT INTO spaces(user_id,kind,name,palette,mark) VALUES(1,'custom','S','indigo','box')");
+  db.exec("INSERT INTO space_fields(space_id,key,label,type,unit,position,retired) VALUES(1,'size','Velikost','number','mm',3,'2026-01-01')");
+  assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'d','D','dimensions')"), /CHECK/);
+  migrate(db);
+  assert.deepEqual({ ...db.prepare('SELECT * FROM space_fields').get() }, {
+    space_id: 1, key: 'size', label: 'Velikost', type: 'number', unit: 'mm', options: null, position: 3, retired: '2026-01-01',
+  });
+  for (const type of ['dimensions', 'longtext', 'url']) db.prepare("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,?,?,?)").run('k' + type, type, type);
+  assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'z','Z','color')"), /CHECK/);
+  assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'size','Dup','text')"), /UNIQUE/);
+});
+
 test('a database from a newer release is left alone (code rollback)', () => {
   const db = fresh();
   db.exec('PRAGMA user_version=999');
