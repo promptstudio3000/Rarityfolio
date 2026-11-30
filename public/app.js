@@ -1521,18 +1521,20 @@ async function submitted(form) {
     const obKey = 'poke-onboarded:' + (state.user.handle || state.user.id);
     let showWelcome = k === 'register';
     // Options, dictionary, the account's own collections and the onboarding check go together.
-    const [opts, , , dash] = await Promise.all([
+    const [opts, , , dash, interests] = await Promise.all([
       api('options'),
       setLang(state.user.lang),
       loadSpaces(),
       !showWelcome && !localStore(obKey) ? api('dashboard').catch(() => null) : null,
+      api('v2/collections/interests').catch(() => null),
     ]);
     state.opts = opts;
     if (dash && (dash.totals?.copies || 0) === 0) showWelcome = true;
     toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
     shellKey = '';
     localStore(obKey, '1');
-    await (showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
+    // Before the import guide comes "Co sbíráš?" once (server/interests.mjs), so the app shows only what they collect.
+    await (showWelcome && interests && !interests.done ? nav('c-interests', { welcome: 1 }) : showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
     if (code) showRecoveryCode(code);
     return;
   }

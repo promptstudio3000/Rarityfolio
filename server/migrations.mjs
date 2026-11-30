@@ -959,6 +959,14 @@ export const migrations = [
         );`);
     },
   },
+  {
+    // "Co sbíráš?" (server/interests.mjs): the picked interests in order and when they were chosen.
+    v: 31,
+    name: 'interests',
+    up(db) {
+      addUserColumn(db, 'interests', 'TEXT CHECK(interests IS NULL OR json_valid(interests))');
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

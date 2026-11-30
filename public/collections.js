@@ -214,6 +214,8 @@ export const getSpace = (key) => spaces.get(key) || spaces.get('pokemon');
 
 let active = spaces.get('pokemon');
 export const activeSpace = () => active;
+/** The built-in card games (Pokémon, Magic…), also hidden ones: the interests picker lists them all. */
+export const builtinSpaces = () => [...spaces.values()].filter((s) => s.kind === 'pokemon' || s.kind === 'tcg').sort((a, b) => a.position - b.position);
 /** Can the active collection do this? navSections() asks for every section and tab. */
 export const can = (cap) => !!active.caps[cap];
 export const spaceName = (s = active, short = false) => t(...((short && s.short) || s.name));
@@ -260,14 +262,14 @@ const OWN_ROUTES = {
 export function spaceViews(q) {
   const lazy = (fn) => () => import('./collections-views.js').then((m) => m[fn](q));
   // c-capture: the answer from Spacesnaiper (rarityfolio://capture, ios SceneDelegate), whichever collection is open.
-  const out = state.user ? { 'c-new': lazy('newView'), 'c-capture': lazy('captureReturnView') } : {};
+  const out = state.user ? { 'c-new': lazy('newView'), 'c-interests': lazy('interestsView'), 'c-capture': lazy('captureReturnView') } : {};
   if (isOwn()) for (const [route, fn] of Object.entries(OWN_ROUTES)) out[route] = lazy(fn);
   return out;
 }
 /** A c-… screen outside an own collection (an old link) has nothing to show. */
-export const misplaced = (name) => /^c-/.test(name) && name !== 'c-new' && name !== 'c-capture' && !isOwn();
+export const misplaced = (name) => /^c-/.test(name) && !['c-new', 'c-interests', 'c-capture'].includes(name) && !isOwn();
 /** Navigation entry of the own screens that are not tabs. */
-export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-new': 'dashboard' })[name] || null;
+export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null, 'c-edit': 'c-items', 'c-new': 'dashboard', 'c-interests': 'dashboard' })[name] || null;
 
 /* ---------------- Mark, favicon, palette CSS ---------------- */
 const isImage = (mark) => mark.includes('/');
@@ -366,7 +368,11 @@ function menuHtml() {
       ? '<a class="space-row" role="menuitem" tabindex="-1" href="#c-new' + (spaceLink.sp ? '?sp=' + encodeURIComponent(spaceLink.sp) : '') + '">' +
         '<span class="space-mark space-mark-add">' + icon('plus', 20) + '</span>' +
         '<span class="space-row-text"><b>' + t('Nová sbírka', 'New collection') + '</b><small>' +
-        t('Odznaky, pohlednice, sportovní karty, vlastní…', 'Pins, postcards, sports cards, your own…') + '</small></span></a>'
+        t('Odznaky, pohlednice, sportovní karty, vlastní…', 'Pins, postcards, sports cards, your own…') + '</small></span></a>' +
+        '<a class="space-row" role="menuitem" tabindex="-1" href="#c-interests' + (spaceLink.sp ? '?sp=' + encodeURIComponent(spaceLink.sp) : '') + '">' +
+        '<span class="space-mark space-mark-add">' + icon('sliders', 20) + '</span>' +
+        '<span class="space-row-text"><b>' + t('Spravovat zájmy', 'Manage interests') + '</b><small>' +
+        t('Co se ukáže v přepínači', 'What the switcher shows') + '</small></span></a>'
       : '') +
     '</div>'
   );

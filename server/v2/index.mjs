@@ -31,6 +31,7 @@ import './grade-ai.mjs';
 import './grade-batch.mjs';
 import './safety.mjs';
 import '../collections.mjs';
+import '../interests.mjs';
 import '../coins-sets.mjs';
 import '../coins-scan.mjs';
 import '../numista.mjs';

@@ -9,7 +9,7 @@ import {
   pager, plural, message, route, tr,
 } from './ui.js';
 import { pickSheet } from './picker.js';
-import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle } from './collections.js';
+import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle, builtinSpaces, spaceName } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
@@ -1363,6 +1363,80 @@ function markPicker(value, palette) {
   );
 }
 
+/* ---------------- Co sbíráš? (server/interests.mjs) ---------------- */
+/**
+ * The interests picker: after the first sign-in (?welcome=1) and from the switcher ("Spravovat
+ * zájmy"). Card games, coins and every preset are tiles to tick; a name of their own makes a blank
+ * collection. Unticking only hides: the data stays and comes back when ticked again.
+ */
+export async function interestsView(q) {
+  const [r, mine] = await Promise.all([api('v2/collections?lang=' + state.lang), api('v2/collections/interests')]);
+  const picked = new Set(mine.picked);
+  const welcome = !!q.welcome;
+  const tile = (key, mark, title, sub) =>
+    '<label class="c-kind c-pick" data-pick-text="' + e((title + ' ' + sub).toLowerCase()) + '">' +
+    '<input type="checkbox" name="picked" value="' + e(key) + '"' + (picked.has(key) ? ' checked' : '') + '>' +
+    mark + '<span class="c-kind-text"><b>' + e(title) + '</b><small>' + e(sub) + '</small></span>' +
+    '<span class="c-pick-box" aria-hidden="true">' + icon('check', 16) + '</span></label>';
+  const own = (x) => '<span class="space-mark" data-palette="' + e(x.palette) + '" style="--mark:44px">' + icon(x.mark, 24) + '</span>';
+  const games = builtinSpaces().map((s) => tile(s.key, spaceMark(s, 44), spaceName(s), t('Katalog, ceny, skener a Market', 'Catalogue, prices, scanner and Market')));
+  const coins = r.presets.find((x) => x.kind === 'coins');
+  const groups = PRESET_GROUPS.map(([g, title]) => {
+    const list = r.presets.filter((x) => x.kind === 'custom' && x.key !== 'blank' && (x.group || 'other') === g);
+    return list.length
+      ? '<h2 class="c-subhead">' + e(t(...title)) + '</h2><div class="c-kinds">' +
+          list.map((x) => tile(x.key, own(x), t(...x.name), x.fields.length ? x.fields.slice(0, 4).map(tr).join(' · ') : '')).join('') + '</div>'
+      : '';
+  }).join('');
+  return (
+    pageHead({
+      title: t('Co sbíráš?', 'What do you collect?'),
+      sub: e(t('Zaškrtni všechno, co tě zajímá. Výběr kdykoli změníš, skrytá sbírka si nechá svá data.', 'Tick everything you are into. You can change it any time; a hidden collection keeps its data.')),
+    }) +
+    '<form class="c-interests" data-form="c-interests">' +
+    (welcome ? '<input type="hidden" name="welcome" value="1">' : '') +
+    '<input class="input c-pick-search" type="search" data-pick-search placeholder="' + e(t('Hledat, např. LEGO nebo mince', 'Search, e.g. LEGO or coins')) + '" aria-label="' + e(t('Hledat zájem', 'Search interests')) + '">' +
+    '<h2 class="c-subhead">' + t('Karetní hry a mince', 'Card games and coins') + '</h2><div class="c-kinds">' +
+    games.join('') +
+    (coins ? tile('coins', own(coins), t('Mince', 'Coins'), t('Světový katalog mincí, rozpoznání z fotky', 'World coin catalogue, photo recognition')) : '') +
+    '</div>' + groups +
+    '<h2 class="c-subhead">' + t('Něco jiného', 'Something else') + '</h2>' +
+    field(t('Vlastní sbírka', 'A collection of your own'), input('custom', 'text', 'maxlength="40" placeholder="' + e(t('Např. Hrnky po babičce', 'e.g. Grandma’s mugs')) + '"'), t('Založí prázdnou sbírku, pole si přidáš sám.', 'Makes an empty collection; you add the fields.')) +
+    '<p class="form-error" role="alert"></p>' +
+    '<div class="form-actions c-pick-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + (welcome ? t('Pokračovat', 'Continue') : t('Uložit zájmy', 'Save interests')) + '</span></button>' +
+    '<span class="muted" data-pick-count></span></div></form>'
+  );
+}
+/** Where the first picked interest starts: import for card games with one, else its overview. */
+function startOf(first, welcome) {
+  if (!first) return '#dashboard';
+  const s = builtinSpaces().find((x) => x.key === first);
+  if (s) {
+    const sp = s.key === 'pokemon' ? '' : 'sp=' + encodeURIComponent(s.key);
+    return welcome && s.caps.import ? '#v2-import?welcome=1' + (sp ? '&' + sp : '') : '#dashboard' + (sp ? '?' + sp : '');
+  }
+  return '#dashboard?sp=' + encodeURIComponent(first);
+}
+function pickCount(form) {
+  const n = form.querySelectorAll('input[name=picked]:checked').length;
+  const out = form.querySelector('[data-pick-count]');
+  if (out) out.textContent = n ? t('Vybráno: ', 'Picked: ') + n : '';
+}
+document.addEventListener('input', (ev) => {
+  const box = ev.target.closest?.('[data-pick-search]');
+  if (!box) return;
+  const q = box.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const form = box.form;
+  for (const el of form.querySelectorAll('.c-pick')) el.hidden = !!q && !el.dataset.pickText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+  for (const h of form.querySelectorAll('.c-subhead')) {
+    const grid = h.nextElementSibling;
+    if (grid?.classList.contains('c-kinds')) h.hidden = grid.hidden = ![...grid.children].some((x) => !x.hidden);
+  }
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.matches?.('.c-pick input[name=picked]')) pickCount(ev.target.form);
+});
+
 /* ---------------- New collection ---------------- */
 export async function newView(q) {
   const r = await api('v2/collections?lang=' + state.lang);
@@ -1462,6 +1536,14 @@ async function save(form) {
     await loadSpaces();
     offerUndo(t('Sbírka uložena', 'Collection saved'), ctx);
     return refresh();
+  }
+  if (k === 'c-interests') {
+    const picked = [...form.querySelectorAll('input[name=picked]:checked')].map((x) => x.value);
+    const res = await api('v2/collections/interests', { picked, custom: b.custom || '', lang: state.lang });
+    await loadSpaces();
+    toast(b.welcome ? t('Hotovo, můžeme začít', 'Done, let’s start') : t('Zájmy uloženy', 'Interests saved'));
+    location.hash = startOf(res.first, !!b.welcome);
+    return;
   }
   if (k === 'c-new') {
     // The server takes the kind from the preset (coins); the other presets are custom collections.

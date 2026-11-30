@@ -701,6 +701,71 @@ a.c-kind:hover {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
+/* Co sbíráš? (interestsView): tiles to tick. */
+.c-pick-search {
+  width: 100%;
+  max-width: 420px;
+}
+.c-pick {
+  position: relative;
+  cursor: pointer;
+  padding-right: calc(var(--s-4) + 28px);
+}
+.c-pick input[name='picked'] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.c-pick-box {
+  position: absolute;
+  right: var(--s-3);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-strong, var(--border));
+  border-radius: 7px;
+  color: transparent;
+}
+.c-pick:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.c-pick:has(input:checked) .c-pick-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.c-pick:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-pick[hidden],
+.c-interests [hidden] {
+  display: none;
+}
+.c-pick-actions {
+  position: sticky;
+  bottom: var(--s-3);
+  z-index: 2;
+  align-items: center;
+  margin-top: var(--s-5);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e-2);
+}
+@media (max-width: 767px) {
+  /* Above the bottom tab bar on a phone. */
+  .c-pick-actions {
+    bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
+  }
+}
 @media (max-width: 520px) {
   .c-pair,
   .c-triple {

@@ -419,6 +419,7 @@ const errors = {
   ],
   request_failed: ['Server neodpověděl.', 'The server did not respond.'],
   // Own collections (server/collections*.mjs).
+  pick_one: ['Vyber aspoň jeden zájem, nebo napiš vlastní sbírku.', 'Pick at least one interest or name a collection of your own.'],
   storage_full: ['Místo na fotky je plné. Smaž některé fotky nebo napiš správci.', 'Photo storage is full. Delete some photos or contact the admin.'],
   too_many_photos: ['Předmět už má 12 fotek.', 'The item already has 12 photos.'],
   field_exists: ['Podobné pole už ve sbírce je.', 'A similar field already exists.'],
