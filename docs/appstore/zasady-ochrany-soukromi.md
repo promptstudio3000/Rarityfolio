@@ -36,6 +36,12 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   podmínek Ollama a mechanismus předání mimo EU.]
 - **Hosting**: [poskytovatel serveru, země] jako zpracovatel.
 - **Apple**: doručení push upozornění (APNs).
+- **Vyhledání podle čárového kódu nebo ISBN** (jen když stiskneš „Doplnit podle…“): kód knihy posíláme do
+  Open Library (Internet Archive, USA), kód hudebního nosiče do MusicBrainz (MetaBrainz Foundation, USA). Když
+  server MusicBrainz neodpoví, zeptá se ho přímo tvoje zařízení, takže MusicBrainz uvidí tvou IP adresu. Obal
+  desky se načítá z Cover Art Archive stejným způsobem. Posíláme jen samotný kód, nic z tvého účtu.
+- **Spacesnaiper** (aplikace téhož provozovatele): když spustíš záznam 3D nebo videa, předá se název
+  předmětu a hotový náhled se z jeho serveru stáhne k tvé položce.
 - **Ostatní uživatelé**: vidí tvůj veřejný profil, nabídky a hodnocení, pokud je zveřejníš, a při výměně
   údaje potřebné k jejímu provedení.
 
