@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds or refreshes the Yu-Gi-Oh! and One Piece picture galleries (gallery.py) from the card pictures
-# of the running release, and restarts the scan service when a gallery changed. Daily by
+# of the running release, and marks a change (galleries/.changed) so the unit restarts the scan
+# service (rarityfolio-scan-gallery.service runs this as rarityfolio, the restart as root). Daily by
 # rarityfolio-scan-gallery.timer and once by install.sh. The first build embeds every picture
 # (One Piece ~3,000, Yu-Gi-Oh! ~14,000: about half an hour on 2 cores); later runs only new ones.
 set -euo pipefail
@@ -17,4 +18,4 @@ for game in op ygo; do
   [[ "$out" =~ ,\ 0\ new$ ]] || changed=1
 done
 chmod -R a+rX,go-w "$models/galleries" 2>/dev/null || true
-if (( changed )); then systemctl try-restart rarityfolio-scan; fi
+if (( changed )); then touch "$models/galleries/.changed"; fi

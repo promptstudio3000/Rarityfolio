@@ -39,6 +39,9 @@ fi
 [[ -x "$base/venv/bin/python" ]] || python3 -m venv "$base/venv"
 "$base/venv/bin/pip" install --quiet --no-cache-dir --disable-pip-version-check -r "$app/requirements.txt"
 install -m 0644 "$app/rarityfolio-scan.service" /etc/systemd/system/rarityfolio-scan.service
+# The gallery build runs as rarityfolio and writes only here.
+install -d -m 0755 -o rarityfolio -g rarityfolio "$base/models/galleries"
+chown -R rarityfolio:rarityfolio "$base/models/galleries"
 install -m 0644 "$app/rarityfolio-scan-gallery.service" /etc/systemd/system/rarityfolio-scan-gallery.service
 install -m 0644 "$app/rarityfolio-scan-gallery.timer" /etc/systemd/system/rarityfolio-scan-gallery.timer
 systemctl daemon-reload
