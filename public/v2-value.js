@@ -314,7 +314,7 @@ async function sealedForm(s = null) {
       field(t('Datum pořízení', 'Acquired on'), input('acquired', 'date', 'max="' + today + '" value="' + e(s?.acquired || '') + '"')) +
       '</div><div class="v2-pair">' +
       field(t('Nákupní cena za kus', 'Purchase price each'), input('price', 'text', 'inputmode="decimal" value="' + e(s?.price_amount ?? '') + '"')) +
-      field(t('Měna', 'Currency'), select('currency', CUR.map((x) => [x, x]), s?.price_currency || (state.lang === 'en' ? 'USD' : 'CZK'))) +
+      field(t('Měna', 'Currency'), select('currency', CUR.map((x) => [x, x]), s?.price_currency || (state.lang === 'cs' ? 'CZK' : 'USD'))) +
       '</div>' +
       field(t('Poznámka', 'Note'), input('note', 'text', 'maxlength="500" value="' + e(s?.note || '') + '"')) +
       '<p class="form-error" role="alert"></p>' +

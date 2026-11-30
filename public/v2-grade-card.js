@@ -2,11 +2,11 @@
 // already made for this card, each with the estimated grade, the chance of a 10, a rough slab
 // value and the proof video (v2-grade-video.js). These are Rarityfolio estimates, no certificate:
 // certificates of grading companies stay in "Certifikát" (app.js grade-dialog).
-import { state, t, e, icon, api, anchor, href, money, date } from './ui.js';
+import { state, t, e, icon, api, anchor, href, money, date, decSep } from './ui.js';
 import { gradedValues, slabOutlook, soldSearchLinks } from './v2-grade-value.js';
 import { videoBlock } from './v2-grade-video.js';
 
-const dec = (v) => String(v).replace('.', state.lang === 'en' ? '.' : ',');
+const dec = (v) => String(v).replace('.', decSep());
 const pct = (p) => Math.round((p || 0) * 100) + ' %';
 const bucket = (g) => (g >= 10 ? '10' : g >= 9 ? '9' : g >= 8 ? '8' : 'low');
 
@@ -111,7 +111,7 @@ export async function mountGradeCard(main) {
   // Offered where grading can pay off (views.js marks the page), or where the card already has a
   // grading attempt. A card for a few crowns keeps grading in the ⋯ sheet only.
   const worthy = !!main.querySelector('.detail[data-grade]');
-  const cur = state.lang === 'en' ? 'EUR' : 'CZK';
+  const cur = state.lang === 'cs' ? 'CZK' : 'EUR';
   let el = main.querySelector('[data-v2-grade-card]');
   const place = () => {
     if (el) return el;

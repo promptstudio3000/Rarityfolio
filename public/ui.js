@@ -13,23 +13,87 @@ export function localStore(key, value) {
   return null;
 }
 
-/** Czech when the device lists Czech or Slovak among its languages, otherwise English. */
+/* ---------- Languages ---------- */
+// English is the app's own language. Czech is written next to it in every t('cs', 'en') call; the
+// other languages are dictionaries in public/i18n/<code>.json keyed by the English text (built by
+// scripts/i18n-extract.mjs). A text missing from a dictionary shows in English.
+export const LANGS = [
+  ['en', 'English'],
+  ['cs', 'Čeština'],
+  ['de', 'Deutsch'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  // Next: ['it', 'Italiano'], ['pl', 'Polski'], ['ja', '日本語'] once their dictionaries exist.
+];
+export const langName = (code) => LANGS.find(([c]) => c === code)?.[1] || code;
+const known = (code) => LANGS.some(([c]) => c === code);
+/** The first device language the app speaks (Slovak reads Czech), otherwise English. */
 export function systemLang() {
   const list = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
-  return list.some((l) => /^(cs|sk)\b/i.test(l || '')) ? 'cs' : 'en';
+  for (const l of list) {
+    const code = String(l || '').toLowerCase().split('-')[0];
+    if (code === 'sk') return 'cs';
+    if (known(code)) return code;
+  }
+  return 'en';
 }
+const savedLang = () => {
+  const l = localStore('pokelandia-lang');
+  return known(l) ? l : null;
+};
 
 export const state = {
   user: null,
   opts: { sets: [], albums: [], variants: [], rarities: [], distributions: [] },
-  // The language this device picked (Settings, or the switch on the sign-in page), else the
-  // system's: Czech for a Czech or Slovak phone, English for everyone else.
-  lang: localStore('pokelandia-lang') || systemLang(),
+  // The language this device picked (Settings, the menu or the sign-in page), else the system's
+  // when the app speaks it, else English.
+  lang: savedLang() || systemLang(),
   art: {},
   featured: null,
 };
 
-export const t = (cs, en) => (state.lang === 'en' ? en : cs);
+let dict = null;
+let dictLang = '';
+/** Loads the dictionary of the language (nothing to load for English and Czech). */
+export async function loadLang(lang = state.lang) {
+  if (lang === 'en' || lang === 'cs' || !known(lang)) return void ((dict = null), (dictLang = ''));
+  if (dictLang === lang) return;
+  try {
+    const r = await fetch(new URL('./i18n/' + lang + '.json', import.meta.url));
+    dict = r.ok ? await r.json() : null;
+  } catch {
+    dict = null;
+  }
+  dictLang = dict ? lang : '';
+}
+/** Switches the interface language: state, this device's choice, dictionary and <html lang>. */
+export async function setLang(lang) {
+  state.lang = known(lang) ? lang : 'en';
+  localStore('pokelandia-lang', state.lang);
+  await loadLang(state.lang);
+  if (typeof document !== 'undefined') document.documentElement.lang = state.lang;
+}
+/** The English text in the dictionary's language, or the English text itself. */
+export const tr = (en) => (dict && dictLang === state.lang && typeof en === 'string' && dict[en]) || en;
+export const t = (cs, en) => (state.lang === 'cs' ? cs : state.lang === 'en' ? en : tr(en));
+/** A country's name in the language: the app's own Czech and English names, the browser's for the rest. */
+export function countryLabel(code, own = '') {
+  if (state.lang === 'cs' || state.lang === 'en' || !/^[A-Z]{2}$/.test(code || '')) return own || code || '';
+  try {
+    return new Intl.DisplayNames([state.lang], { type: 'region' }).of(code) || own || code;
+  } catch {
+    return own || code;
+  }
+}
+/** The decimal separator of the language. */
+export const decSep = () => (1.5).toLocaleString(state.lang).replace(/\d/g, '')[0] || '.';
+/** Czech or not: the server and a few data tables know only Czech and English. */
+export const csOrEn = () => (state.lang === 'cs' ? 'cs' : 'en');
+/** A decimal number written with the language's separator. */
+export const decimal = (v, digits) =>
+  v == null || !Number.isFinite(Number(v))
+    ? ''
+    : new Intl.NumberFormat(state.lang, digits == null ? { maximumFractionDigits: 20 } : { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(Number(v));
 export const e = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -38,8 +102,13 @@ export const e = (value) =>
 export const f = (n) => new Intl.NumberFormat(state.lang).format(n || 0);
 /** Czech-aware plural: plural(5, ['karta', 'karty', 'karet'], ['card', 'cards']). */
 export function plural(n, cs, en) {
+  if (state.lang === 'cs') return n === 1 ? cs[0] : n >= 2 && n <= 4 ? cs[1] : cs[2];
   if (state.lang === 'en') return n === 1 ? en[0] : en[1];
-  return n === 1 ? cs[0] : n >= 2 && n <= 4 ? cs[1] : cs[2];
+  // Other languages: their dictionary gives the plural form (and Polish its "few" form under "en|few").
+  const rule = new Intl.PluralRules(state.lang).select(n);
+  if (rule === 'one') return tr(en[0]);
+  if (rule === 'few' && dict?.[en[1] + '|few']) return dict[en[1] + '|few'];
+  return tr(en[1]);
 }
 export const cardsWord = (n) => plural(n, ['karta', 'karty', 'karet'], ['card', 'cards']);
 export const pct = (part, total, digits = 0) =>
@@ -80,9 +149,13 @@ export const date = (iso) =>
 const perCzk = (c) => (c === 'CZK' ? 1 : state.opts?.fx?.rates?.[c]);
 const smallUnit = (c) => c === 'CZK' || (perCzk(c) > 0 && perCzk(c) < 2);
 export const shownCurrencies = () => ['CZK', 'EUR', 'USD', ...Object.keys(state.opts?.fx?.rates || {}).filter((c) => !['EUR', 'USD'].includes(c)).sort()];
+/** Without a choice in Settings prices follow the language: crowns in Czech, euros in the euro languages. */
+const LANG_CURRENCY = { cs: 'CZK', en: 'USD', de: 'EUR', es: 'EUR', fr: 'EUR', it: 'EUR', pl: 'PLN', ja: 'JPY' };
 export function shownCurrency() {
   const pick = localStore('poke-currency');
-  return pick && (pick === 'CZK' || pick === 'USD' || perCzk(pick)) ? pick : state.lang === 'en' ? 'USD' : 'CZK';
+  if (pick && (pick === 'CZK' || pick === 'USD' || perCzk(pick))) return pick;
+  const own = LANG_CURRENCY[state.lang] || 'USD';
+  return own === 'CZK' || own === 'USD' || perCzk(own) ? own : 'USD';
 }
 export function setShownCurrency(code) {
   localStore('poke-currency', shownCurrencies().includes(code) ? code : null);

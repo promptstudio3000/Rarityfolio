@@ -9,7 +9,7 @@ import { calendarEvents, pragueNow, addDays } from './calendar.mjs';
 export const TOPICS = ['wish', 'release', 'release-jp'];
 const DEFAULT_TOPICS = ['wish', 'release'];
 const MAX_DEVICES = 10;
-const L = (lang, cs, en) => (lang === 'en' ? en : cs);
+const L = (lang, cs, en) => (lang === 'cs' ? cs : en);
 const sqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
 const topicsOf = (s) => {
   try {
@@ -50,7 +50,7 @@ function subscribe(u, b, req) {
   // A rotated subscription (pushsubscriptionchange in the worker) keeps its topics and language.
   const prev = b.renew ? one('SELECT topics,lang FROM push_subscriptions WHERE user_id=? AND endpoint=?', u, str(b.renew, 1000)) : null;
   const topics = prev ? topicsOf(prev) : cleanTopics(b.topics);
-  const lang = prev?.lang || (b.lang === 'en' ? 'en' : 'cs');
+  const lang = prev?.lang || (b.lang === 'cs' ? 'cs' : 'en');
   const host = String(req.headers.host || '').split(':')[0];
   // VAPID "sub" contact: the site itself (no personal address goes to push services).
   const subject = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ? 'https://' + host : 'https://rarityfolio.invalid';
@@ -106,7 +106,7 @@ async function sendTo(s, payload, send, now) {
 
 const money = (amount, currency, lang) => {
   try {
-    return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'cs-CZ', { style: 'currency', currency, maximumFractionDigits: amount >= 100 ? 0 : 2 }).format(amount);
+    return new Intl.NumberFormat(lang === 'cs' ? 'cs-CZ' : 'en-US', { style: 'currency', currency, maximumFractionDigits: amount >= 100 ? 0 : 2 }).format(amount);
   } catch {
     return amount + ' ' + currency;
   }

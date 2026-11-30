@@ -28,6 +28,7 @@ import {
   tipsOn,
   jpOn,
   byShownValue, shownCurrencies, shownCurrency,
+  langName,
 } from './ui.js';
 import { historyLinks } from './history.js';
 import { watchTabs } from './wishlist.js';
@@ -404,7 +405,7 @@ export function profileView(opts = {}) {
     (opts.publicPanel || '') +
     '<section class="panel settings-list" data-settings>' +
     section(t('Nastavení', 'Settings')) +
-    '<div class="row"><span class="row-main"><span class="row-title">' + t('Jazyk', 'Language') + '</span></span><div class="segmented">' + seg('set-lang', 'cs', state.lang, 'Čeština') + seg('set-lang', 'en', state.lang, 'English') + '</div></div>' +
+    '<div class="row"><span class="row-main"><span class="row-title">' + t('Jazyk', 'Language') + '</span></span>' + action('language', label('globe', langName(state.lang), 16) + icon('down', 16), 'btn btn-secondary btn-sm', 'aria-haspopup="dialog"') + '</div>' +
     '<div class="row"><span class="row-main"><span class="row-title">' + t('Měna cen', 'Price currency') + '</span><span class="row-sub">' + t('Ceny se přepočítají denním kurzem ČNB; původní částka zůstává v závorce.', 'Prices are converted at the daily Czech National Bank rate; the original amount stays in brackets.') + '</span></span><select class="input" name="shown-currency" style="width:auto;min-width:9.5em" aria-label="' + e(t('Měna cen', 'Price currency')) + '">' + shownCurrencies().map((c) => '<option value="' + e(c) + '"' + (c === shownCurrency() ? ' selected' : '') + '>' + e(currencyName(c)) + '</option>').join('') + '</select></div>' +
     '<div class="row"><span class="row-main"><span class="row-title">' + t('Motiv', 'Theme') + '</span></span><div class="segmented">' + seg('set-theme', 'system', theme, icon('auto', 16)) + seg('set-theme', 'light', theme, icon('sun', 16)) + seg('set-theme', 'dark', theme, icon('moon', 16)) + '</div></div>' +
     '<div class="row"><span class="row-main"><span class="row-title">' + t('Rady pro začátek', 'First-run tips') + '</span><span class="row-sub">' + t('Krátká věta u obrazovky, co se na ní dá dělat.', 'A short sentence on each screen about what you can do there.') + '</span></span><div class="segmented">' + seg('set-tips', 'on', tipsOn() ? 'on' : 'off', t('Zapnuto', 'On')) + seg('set-tips', 'off', tipsOn() ? 'on' : 'off', t('Vypnuto', 'Off')) + '</div></div>' +
