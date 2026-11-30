@@ -13,6 +13,7 @@
 //          --devices=ios-phone,ios-tablet  --phone="iPhone 16 Pro"  --tablet="iPad Air 13-inch (M3)"
 //          --dark=key|all|none  --match=<screen>  --out=runtime/screenreview/<run>  --skip-build (reuse the last build)
 //          --simulate=<web base>  test the tour without a Mac: Chromium plays the simulator.
+//          --lang=en  the account's language for the run (put back at the end)
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildWeb } from '../ios/scripts/build-web.mjs';
 import { uploadRun } from './screenreview-upload.mjs';
+import { signIn, useAccountLang } from './screenreview-lang.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=').slice(1).join('=') ?? fallback;
@@ -156,6 +158,9 @@ console.log('Plán:', plan.length, 'obrazovek ×', devices.join('/'));
 if (!simulate && !flag('skip-build')) buildReviewApp();
 const shots = [];
 let order = 0;
+const lang = arg('lang', '');
+const langBase = simulate || apiBase;
+const restoreLang = login && lang ? await useAccountLang(langBase, await signIn(langBase, login), lang) : async () => {};
 try {
   for (const device of devices) {
     const themes = darkMode === 'none' ? ['light'] : ['light', 'dark'];
@@ -238,6 +243,7 @@ try {
   }
 } finally {
   if (!simulate) restoreApp();
+  await restoreLang().catch((e) => console.error('Jazyk účtu se nepodařilo vrátit:', e.message));
 }
 
 const manifest = { id: runId, source: 'ios', label: arg('label', ''), commit: '', base: apiBase, created: new Date().toISOString(), shots };
