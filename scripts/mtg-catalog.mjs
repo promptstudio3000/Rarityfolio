@@ -7,11 +7,16 @@
 // Output:
 //   data/mtg-catalog.json.gz  { version, created, source, langs, sets, cards }
 //     sets:  [code, name, set_type, released, parent_code|null, card_count]
-//     cards: [scryfall_id, set, number, name, rarity, cardmarket_id|null, artist, finishes, langs, flags, anyFinishes]
+//     cards: [scryfall_id, set, number, name, rarity, cardmarket_id|null, artist, finishes, langs, flags, anyFinishes,
+//             colors, manaValue, type, legal]
 //       finishes = bitmask 1 nonfoil, 2 foil, 4 etched
 //       langs    = bitmask over `langs` (index 0 = en); which languages Scryfall knows the print in
 //       flags    = bitmask 1 two-faced image (back at /back/), 2 token/emblem, 4 oversized
 //       anyFinishes = finishes of the print in any language (foreign foils of old core sets etc.)
+//       colors   = bitmask 1 W, 2 U, 4 B, 8 R, 16 G (0 = colourless); both faces of a two-faced card together
+//       manaValue = whole mana value (Scryfall cmc)
+//       type     = the type line before the dash, front face ("Legendary Creature", "Basic Land", "Token Creature")
+//       legal    = bitmask over FORMATS: where the card is legal or restricted
 //   data/mtg-prices.json.gz   { version, created, source, prices: [[idProduct, metric, amount, foilMetric, foilAmount]] }
 // Images are NOT stored: https://cards.scryfall.io/<size>/front/<id[0]>/<id[1]>/<id>.jpg (Scryfall CDN).
 // Scryfall terms: data stays free, the artist is shown with the image, the image is not cropped.
@@ -35,6 +40,18 @@ const GUIDE_URL = 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide
 // Order matters: index = bit in the card's langs mask. Unknown languages go to the last bit.
 export const LANGS = ['en', 'ja', 'fr', 'de', 'es', 'it', 'zhs', 'pt', 'zht', 'ru', 'ko', 'ph', 'other'];
 const FIN = { nonfoil: 1, foil: 2, etched: 4 };
+export const COLORS = ['W', 'U', 'B', 'R', 'G'];
+// Order matters: index = bit in the card's legal mask.
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'];
+/** What the lists filter Magic by, from one Scryfall card object: [colors, manaValue, type, legal]. */
+export function traits(x) {
+  const faces = x.card_faces || [];
+  const colors = (x.colors || faces.flatMap((f) => f.colors || [])).reduce((a, c) => a | (1 << COLORS.indexOf(c)), 0);
+  const line = String(x.type_line || faces[0]?.type_line || '').split('//')[0];
+  const type = line.split('—')[0].trim().replace(/\s+/g, ' ');
+  const legal = FORMATS.reduce((a, f, i) => a | (['legal', 'restricted'].includes(x.legalities?.[f]) ? 1 << i : 0), 0);
+  return [colors, Math.max(0, Math.floor(Number(x.cmc) || 0)), type, legal];
+}
 const TOKEN = new Set(['token', 'double_faced_token', 'emblem']);
 
 async function download(url, path) {
@@ -120,7 +137,7 @@ async function main() {
     }
     const l = langs.get(x.set + '|' + x.collector_number) || 1 << Math.max(0, LANGS.indexOf(x.lang));
     const any = finishes | (anyFin.get(x.set + '|' + x.collector_number) || 0);
-    cards.push([x.id, x.set, x.collector_number, x.name, x.rarity || '', cmId, artist, finishes, l, flags, any]);
+    cards.push([x.id, x.set, x.collector_number, x.name, x.rarity || '', cmId, artist, finishes, l, flags, any, ...traits(x)]);
     usedSets.add(x.set);
     stats.cards++;
   }
@@ -167,7 +184,7 @@ async function main() {
   writeFileSync(join(out, 'mtg-prices.json.gz'), b);
   console.log(JSON.stringify({ ...stats, sets: sets.length, catalogBytes: a.length, pricesBytes: b.length }));
 }
-main().catch((e) => {
+if (import.meta.url === 'file://' + process.argv[1]) main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

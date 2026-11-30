@@ -3,7 +3,7 @@
 // the page shown while Japanese cards are switched off.
 import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, toast, money, cardTile, grid, jpOn } from './ui.js';
 
-const cur = () => (state.lang === 'en' ? 'EUR' : 'CZK');
+const cur = () => (state.lang === 'cs' ? 'CZK' : 'EUR');
 const go = (name, q) => {
   const h = href(name, q);
   if (location.hash !== h) location.hash = h;

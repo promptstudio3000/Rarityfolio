@@ -1,5 +1,5 @@
 // P5 · collector calendar (releases, prereleases, products) and notifications on this device.
-import { state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn, csOrEn, tr } from './ui.js';
 
 const kindName = (k) =>
   ({
@@ -18,7 +18,7 @@ const statusChip = (s) => {
   }[s] || ['', s, ''];
   return '<span class="chip ' + cls + '" title="' + e(hint) + '">' + e(text) + '</span>';
 };
-const locale = () => (state.lang === 'en' ? 'en-GB' : 'cs-CZ');
+const locale = () => (state.lang === 'cs' ? 'cs-CZ' : state.lang === 'en' ? 'en-GB' : state.lang);
 const noon = (iso) => new Date((iso.length === 7 ? iso + '-01' : iso) + 'T12:00:00Z');
 const monthTitle = (iso) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(noon(iso));
 const weekday = (iso) => new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(noon(iso));
@@ -31,7 +31,7 @@ const site = (u) => {
     return u;
   }
 };
-const note = (n) => (!n ? '' : typeof n === 'string' ? n : n[state.lang] || n.cs || '');
+const note = (n) => (!n ? '' : typeof n === 'string' ? n : (state.lang === 'cs' ? n.cs : tr(n.en) || n.cs) || '');
 function when(ev, today) {
   if (ev.precision === 'month') return t('Během měsíce', 'During the month');
   const d = days(today, ev.date);
@@ -273,7 +273,7 @@ const feed = (region, all, protocol) =>
   '//' +
   location.host +
   '/api/v2/calendar.ics?' +
-  new URLSearchParams({ ...(region ? { region } : {}), ...(all ? {} : { kinds: 'set,special-set,prerelease,event' }), lang: state.lang === 'en' ? 'en' : 'cs' });
+  new URLSearchParams({ ...(region ? { region } : {}), ...(all ? {} : { kinds: 'set,special-set,prerelease,event' }), lang: csOrEn() });
 
 export const calendarActions = {
   'v2-push-on': async (_btn, app) => {
@@ -294,7 +294,7 @@ export const calendarActions = {
         sub = null;
       }
       sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      await api('v2/push-subscribe', { ...sub.toJSON(), topics: ['wish', 'release'], lang: state.lang === 'en' ? 'en' : 'cs' });
+      await api('v2/push-subscribe', { ...sub.toJSON(), topics: ['wish', 'release'], lang: csOrEn() });
       toast(t('Upozornění jsou zapnutá', 'Notifications are on'));
     } catch (err) {
       toast(say(err));

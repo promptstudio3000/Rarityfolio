@@ -993,21 +993,15 @@ a.stat:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Tablet: five to six cards in a row; a desktop keeps the picture a little larger. */
 @media (min-width: 768px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
-    gap: var(--s-4);
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
   }
 }
 @media (min-width: 1100px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-    gap: var(--s-4);
-  }
-}
-@media (min-width: 1280px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: var(--s-4);
   }
 }
@@ -1026,8 +1020,12 @@ a.stat:hover {
     box-shadow var(--dur-2) var(--ease),
     border-color var(--dur-2) var(--ease);
 }
+/* Rare cards wear a foil edge: gold for ultra, the full holo for secret. */
 .tile[data-tier='ultra'] {
-  border-color: color-mix(in srgb, var(--tier-ultra) 30%, var(--border));
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--tier-ultra), color-mix(in srgb, var(--tier-ultra) 25%, var(--surface)) 45%, var(--tier-ultra)) border-box;
 }
 .tile[data-tier='secret'] {
   border: 1.5px solid transparent;
@@ -1109,8 +1107,47 @@ a.stat:hover {
 }
 .tile-body {
   display: grid;
-  gap: 2px;
-  padding: 8px 10px 6px;
+  gap: 1px;
+  padding: 7px 10px 9px;
+  min-width: 0;
+}
+/* Price, then the number. A number that does not fit next to a long price wraps to a second
+   line, which the fixed height hides: better no number than a clipped one. */
+.tile-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s-2);
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+}
+.tile-num {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Owned printings of the card, bottom left of the picture. */
+.tile-prints {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text-2);
+  box-shadow: 0 1px 4px rgba(20, 10, 40, 0.18);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
 }
 .tile-meta {
   display: flex;
@@ -1133,26 +1170,16 @@ a.stat:hover {
   color: var(--warning);
 }
 .tile-name {
-  display: -webkit-box;
   overflow: hidden;
   font-size: 14px;
   font-weight: var(--fw-semibold);
-  line-height: 1.28;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.tile-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: auto;
-  padding: 2px 10px 10px;
-  min-width: 0;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tile-price {
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text);
   font-size: var(--fs-sm);
@@ -1167,11 +1194,44 @@ a.stat:hover {
   gap: 4px;
   padding: 0 10px 8px;
 }
+.tile-price.is-none {
+  color: var(--text-3);
+  font-weight: var(--fw-medium);
+}
+/* The actions lie over the picture (the box repeats its place and shape), bottom right. With a
+   mouse they show on hover or focus; on touch "+" stays and a long press lists the rest. */
 .tile-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
   display: flex;
-  flex: none;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: flex-end;
   gap: 4px;
+  padding: 6px;
+  aspect-ratio: 63 / 88;
+  pointer-events: none;
+}
+.tile-actions > * {
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .tile-actions > * {
+    opacity: 0;
+  }
+  .tile:hover .tile-actions > *,
+  .tile:focus-within .tile-actions > * {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .tile-actions > .tile-pull {
+    display: none;
+  }
+}
+.tile-link {
+  -webkit-touch-callout: none;
 }
 .tile-add {
   display: grid;
@@ -1179,12 +1239,15 @@ a.stat:hover {
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   border-radius: 50%;
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(20, 10, 40, 0.2);
+  backdrop-filter: blur(6px);
   transition:
     transform var(--dur-2) var(--spring),
+    opacity var(--dur-2) var(--ease),
     border-color var(--dur-2) var(--ease),
     background var(--dur-2) var(--ease),
     color var(--dur-2) var(--ease);
@@ -2378,12 +2441,6 @@ a.glass-stat:hover {
   align-items: center;
   gap: var(--s-4);
 }
-.hero-top .ring {
-  --size: 92px;
-}
-.hero-top .ring b {
-  color: #fff;
-}
 .hero h1 {
   color: #fff;
   font-size: var(--fs-3xl);
@@ -2392,11 +2449,6 @@ a.glass-stat:hover {
   color: rgba(240, 232, 255, 0.8);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-}
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-2);
 }
 .hero-fan {
   display: none;
@@ -2439,67 +2491,6 @@ a.glass-stat:hover {
   }
   .hero:hover .hero-fan img:nth-child(2) {
     transform: translate(-50%, -58%) scale(1.03);
-  }
-}
-.quick {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-2);
-  margin-top: var(--s-4);
-}
-.quick a {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 14px 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  text-align: center;
-  transition:
-    transform var(--dur-2) var(--ease),
-    box-shadow var(--dur-2) var(--ease),
-    color var(--dur-2) var(--ease);
-}
-.quick a:hover {
-  color: var(--text);
-  transform: translateY(-2px);
-  box-shadow: var(--e-2);
-}
-.quick a .q-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  transition: transform var(--dur-2) var(--spring);
-}
-.quick a:first-child .q-icon {
-  background: var(--grad);
-  color: #fff;
-  box-shadow: var(--glow);
-}
-.quick a:hover .q-icon {
-  transform: scale(1.08) rotate(-4deg);
-}
-@media (min-width: 768px) {
-  .quick a {
-    grid-template-columns: auto 1fr;
-    justify-items: start;
-    align-items: center;
-    padding: 12px 14px;
-    font-size: var(--fs-sm);
-    text-align: left;
-  }
-}
-@media (min-width: 1100px) {
-  .quick {
-    display: none;
   }
 }
 .progress-list {
@@ -3944,17 +3935,6 @@ prices) instead of widening the page. */
   background: rgba(255, 255, 255, 0.12);
   color: rgba(255, 255, 255, 0.8);
 }
-.hero-ring {
-  display: grid;
-  flex: none;
-  justify-items: center;
-  gap: 4px;
-  color: rgba(240, 232, 255, 0.72);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
 .value-hero {
   display: grid;
   gap: var(--s-3);
@@ -5213,6 +5193,8 @@ prices) instead of widening the page. */
 /* Set picker sheet. */
 .set-picker {
   display: grid;
+  /* One column no wider than the sheet: a long chip row or set name must not push it out. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 .set-picker .chip-scroll {
@@ -5221,6 +5203,7 @@ prices) instead of widening the page. */
 }
 .set-pick-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .set-pick-head {
   display: flex;
@@ -7582,11 +7565,9 @@ button.nav-label:hover {
     grid-row: 3;
   }
   .detail .detail-head > .v2-traits,
-  .detail .detail-head > .own-summary,
   .detail > .stack > :not(.detail-head) {
     grid-column: 1 / -1;
   }
-  .detail .detail-head > .own-summary,
   .detail > .stack > section {
     margin-top: var(--s-2);
   }
@@ -7911,7 +7892,9 @@ label:has(select:not([data-native])) {
   .page-head.is-compact .page-title p {
     margin: 0;
   }
-  .page-head.is-compact .page-head-row:not(:has(p, .page-actions)) {
+  .page-head.is-compact .page-head-row:not(:has(p, .page-actions)),
+  /* …and a head whose only action is one the phone keeps in its tab bar. */
+  .page-head.is-compact .page-head-row:not(:has(p, .page-actions > :not(.not-phone))) {
     display: none;
   }
 }
@@ -7941,4 +7924,254 @@ label:has(select:not([data-native])) {
 .kind-dot[data-kind='colorless'] { --kind: #d9d6cf; }
 .choice .kind-dot {
   margin-right: 6px;
+}
+/* Magic's five colours, colourless and multicolour. */
+.kind-dot[data-kind='mtg-w'] { --kind: #f4ecd0; }
+.kind-dot[data-kind='mtg-u'] { --kind: #2f7fc1; }
+.kind-dot[data-kind='mtg-b'] { --kind: #2b2530; }
+.kind-dot[data-kind='mtg-r'] { --kind: #d3402b; }
+.kind-dot[data-kind='mtg-g'] { --kind: #2f8a4c; }
+.kind-dot[data-kind='mtg-c'] { --kind: #b9b4ae; }
+.kind-dot[data-kind='mtg-m'] { background: linear-gradient(135deg, #e9c64a, #c98a1c); }
+
+/* Editions: sets announced but not out yet fold away under the list. */
+.announced-sets {
+  margin-top: 20px;
+}
+.announced-sets > summary {
+  list-style: none;
+  width: fit-content;
+}
+.announced-sets > summary::-webkit-details-marker {
+  display: none;
+}
+.announced-sets[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* ---------- Přehled: value first, one main action, the Dnes block ---------- */
+.home-hero .stack {
+  gap: var(--s-3);
+}
+.home-hero .hero-value {
+  padding-right: 10px;
+}
+.spark {
+  flex: none;
+  width: 96px;
+  height: 36px;
+  overflow: visible;
+}
+.spark polyline {
+  fill: none;
+  stroke: #6ee7b7;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.spark.down polyline {
+  stroke: #fda4af;
+}
+.hero-counts {
+  justify-self: start;
+  color: rgba(240, 232, 255, 0.78);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.hero-counts b {
+  color: #fff;
+  font-weight: var(--fw-bold);
+}
+.hero-counts:hover {
+  color: #fff;
+}
+.hero-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+.hero-actions .btn {
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .hero-actions {
+    grid-template-columns: repeat(2, max-content);
+  }
+}
+@media (max-width: 420px) {
+  .home-hero {
+    padding: var(--s-5) var(--s-4);
+  }
+  .home-hero .spark {
+    width: 72px;
+  }
+}
+.today .list {
+  display: grid;
+}
+.today-row > .i:last-child {
+  flex: none;
+  color: var(--text-3);
+}
+.today-row .ring {
+  flex: none;
+}
+.today-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.today-side {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.today-side b {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+}
+.today-side .delta {
+  height: 22px;
+  padding: 0 7px;
+}
+.today-up {
+  color: var(--success);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+/* Phone: one column in reading order. Tablet and up: two columns of panels, the carousel below. */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+}
+.home-grid > .panel,
+.home-grid > .section {
+  min-width: 0;
+  margin-top: 0;
+}
+@media (min-width: 700px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .home-grid > .today,
+  .home-grid > .home-sets {
+    grid-column: 1;
+  }
+  .home-grid > .home-top {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .home-grid > .home-recent {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+.picker-row .q-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* ---------- Card detail: one ownership block, tabs Ceny · Moje kusy · O kartě ---------- */
+.own-panel {
+  padding-top: var(--s-3);
+}
+.own-panel .own-summary {
+  margin: 0 0 var(--s-2);
+}
+.own-panel .own-summary b {
+  font-size: var(--fs-lg);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.own-panel .panel-head {
+  margin-top: var(--s-3);
+}
+.own-panel .own-summary .stepper {
+  flex: none;
+}
+.prints-lone .print-row {
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-1) 0 0;
+}
+.prints-lone .print-main {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.prints-lone .print-tools {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.prints-lone .album-pick {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  margin-right: auto;
+}
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+.detail-tabs [data-panel='about'] > * + * {
+  margin-top: var(--s-4);
+}
+.about-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+.chip.mtg-mana {
+  gap: 4px;
+}
+.chip.mtg-mana .kind-dot + span {
+  margin-left: 2px;
+}
+/* Tablet: the picture beside the text like on a desktop, not a full screen of picture. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .detail {
+    grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+  .detail-art {
+    position: sticky;
+    top: calc(var(--topbar-h) + 16px);
+  }
+  .detail .card3d {
+    width: 100%;
+  }
 }

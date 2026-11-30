@@ -6,14 +6,14 @@
 // centering allows sit under the borders.
 // "Upravit hrany" lets the user drag the lines on the card (with a loupe) or, more precisely, in
 // the magnified borders, or nudge one by 0.05 mm; "Hotovo" saves, and the score follows.
-import { state, t, e, icon } from './ui.js';
+import { state, t, e, icon, decSep } from './ui.js';
 import { measureLines, splitText, allGrades, STANDARDS } from './v2-grade-standards.js';
 import { loadPreview } from './v2-grade-centering.js';
 
 const EDGES = ['left', 'right', 'top', 'bottom'];
 const VERTICAL = new Set(['left', 'right']);
 const NUDGE = 0.05; // mm
-const mmText = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', state.lang === 'en' ? '.' : ',') + ' mm');
+const mmText = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', decSep()) + ' mm');
 const edgeName = (k) => ({ left: t('levá', 'left'), right: t('pravá', 'right'), top: t('horní', 'top'), bottom: t('dolní', 'bottom') })[k];
 const at = (l, v) => l.a + l.b * v;
 const psaRows = () => STANDARDS.companies.find((c) => c.id === 'psa').rows;

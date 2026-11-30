@@ -1,7 +1,7 @@
 // The filter bar of card lists (search · order · set · quick filters · all filters), the set picker and the filter sheet.
 import { t, e, f, icon, select, field, anchor, href, route, state, modal, action, cardsWord, api, setSymbol } from './ui.js';
 import { pickSheet } from './picker.js';
-import { gameFilters, FILTER_KEYS } from './game-filters.js';
+import { gameFilters, FILTER_KEYS, seriesName, seriesOrder } from './game-filters.js';
 
 const filters = ['series', 'set', ...FILTER_KEYS, 'album'];
 function filterName(k, value) {
@@ -56,6 +56,23 @@ const listFilters = (name, mode) => [...gameFilters(), ...albumFilter(name, mode
 /** Quick filters of the bar. Each opens its own picker. */
 const quickFilters = (name, mode) => listFilters(name, mode).filter((x) => x.quick);
 const without = (q, ...keys) => Object.fromEntries(Object.entries(q).filter(([k]) => !keys.includes(k) && k !== 'page'));
+/**
+ * Missing lists the sets already started (server/catalog.mjs `started`); the chip says so and its
+ * "remove" widens the list to every set. Once widened, the same chip narrows it back.
+ */
+function startedChip(name, q, started) {
+  if (name !== 'missing' || q.set || q.series) return '';
+  const text = t('Edice, které sbírám', 'Sets I collect');
+  if (started)
+    return (
+      '<span class="pill-link filter-chip is-on"><span>' +
+      text +
+      '</span>' +
+      anchor(name, { ...without(q, 'scope'), scope: 'all' }, icon('x', 14), 'filter-chip-x', 'aria-label="' + e(t('Ukázat všechny edice', 'Show all sets')) + '"') +
+      '</span>'
+    );
+  return q.scope === 'all' ? anchor(name, without(q, 'scope'), '<span>' + text + '</span>', 'pill-link filter-chip') : '';
+}
 /** A chip of the bar. With a value it shows the value and carries its own "remove". */
 function chip(act, attrs, text, name, cleared, value) {
   const open = action(act, text + (value ? '' : icon('down', 14)), value ? '' : 'pill-link filter-chip', 'aria-haspopup="dialog" ' + attrs);
@@ -72,10 +89,10 @@ function chip(act, attrs, text, name, cleared, value) {
  * The one filter bar of every card list: search, then chips for the order, the set and the quick
  * filters, then the sheet with all filters. A line with the result count shows while something narrows the list.
  */
-export function catalogueControls(name, q, mode, total) {
+export function catalogueControls(name, q, mode, total, { started = false } = {}) {
   const sortName = sortChoices(mode).find(([v]) => v === (q.sort || ''))?.[1] || '';
   const inSheet = sheetKeys(name, q).filter((k) => q[k]).length;
-  const setName = q.set ? filterName('set', q.set) : q.series || '';
+  const setName = q.set ? filterName('set', q.set) : seriesName(q.series || '');
   const missingMode = name === 'collection' && q.mode === 'missing';
   const narrowed = filters.filter((k) => q[k] && !implicit(name, k, q)).length + (missingMode ? 1 : 0) + (q.q ? 1 : 0);
   const chips =
@@ -86,6 +103,7 @@ export function catalogueControls(name, q, mode, total) {
       'pill-link filter-chip' + (q.sort ? ' is-set' : ''),
       'aria-haspopup="dialog" aria-label="' + e(t('Řazení', 'Sort') + ': ' + sortName) + '"',
     ) +
+    startedChip(name, q, started) +
     (lockedSet(name, q)
       ? ''
       : chip(
@@ -271,14 +289,14 @@ function pickRow(name, q, s) {
   );
 }
 export function pickGroups(name, q, sets) {
-  const series = [...new Set(sets.map((s) => s.series))];
+  const series = seriesOrder([...new Set(sets.map((s) => s.series))]);
   return series
     .map(
       (x) =>
         '<section class="set-pick-group" data-series="' +
         e(x) +
         '"><div class="set-pick-head"><span>' +
-        e(x) +
+        e(seriesName(x)) +
         '</span>' +
         anchor(
           name,
@@ -307,7 +325,7 @@ export async function openSetPicker() {
   const own = name === 'collection';
   const mine = own ? sets.filter((s) => s.owned > 0) : sets;
   const rest = own ? sets.filter((s) => !(s.owned > 0)) : [];
-  const series = [...new Set(mine.map((s) => s.series))];
+  const series = seriesOrder([...new Set(mine.map((s) => s.series))]);
   modal(
     '<div class="set-picker" data-set-picker><label class="searchbox">' +
       icon('search', 18) +
@@ -320,7 +338,7 @@ export async function openSetPicker() {
         ? ''
         : '<div class="chip-scroll set-pick-series">' +
           action('set-pick-series', t('Všechny série', 'All series'), 'pill-link is-active', 'data-series="" aria-pressed="true"') +
-          series.map((x) => action('set-pick-series', e(x), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
+          series.map((x) => action('set-pick-series', e(seriesName(x)), 'pill-link', 'data-series="' + e(x) + '" aria-pressed="false"')).join('') +
           '</div>') +
       '<div class="set-pick-list">' +
       anchor(

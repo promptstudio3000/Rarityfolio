@@ -1,6 +1,6 @@
 // "Where to get this card" · renders the server's { entries, printings, lookup } evidence.
 // Each entry keeps its product, the exact printings it can yield and every source link.
-import { icon } from './ui.js';
+import { icon, tr } from './ui.js';
 
 const copy = {
   cs: {
@@ -63,8 +63,8 @@ function external(url, label) {
 }
 
 export function cardOriginsView(origins, lang = 'cs', printingId = null) {
-  const loc = lang === 'en' ? 'en' : 'cs',
-    t = copy[loc];
+  const loc = lang === 'cs' ? 'cs' : 'en',
+    t = loc === 'cs' || lang === 'en' ? copy[loc] : Object.fromEntries(Object.entries(copy.en).map(([k, v]) => [k, tr(v)]));
   const data = Array.isArray(origins) ? { entries: origins } : origins || {};
   const prints = new Map(
     (data.printings || []).map((p) => [p.id, [p.variant, p.edition].filter(Boolean).join(' · ')]),

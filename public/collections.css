@@ -402,38 +402,6 @@
 .c-first h2 {
   margin: 0;
 }
-.c-filters {
-  display: grid;
-  gap: var(--s-2);
-  margin-bottom: var(--s-4);
-}
-.c-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-.c-filter-row .select {
-  min-width: 0;
-}
-.c-filter-row .select select {
-  height: var(--h-sm);
-  font-size: var(--fs-sm);
-}
-.c-more summary {
-  list-style: none;
-  cursor: pointer;
-}
-.c-more summary::-webkit-details-marker {
-  display: none;
-}
-.c-more[open] {
-  display: contents;
-}
-.c-more[open] > summary {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 .c-detail {
   display: grid;
   gap: var(--s-6);
@@ -960,4 +928,68 @@ a.c-set:hover {
 .c-code {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+}
+
+/* Spacesnaiper records under the item's photos (collections-views.js capturesBox). */
+.c-captures {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+.c-captures h3 {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.c-capture-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.c-capture-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+}
+.c-capture-preview {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+.c-capture-preview video,
+.c-capture-preview img {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface-2, #0001);
+}
+.c-capture-preview .btn {
+  justify-self: start;
+}
+.c-spin {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+.c-spin input {
+  accent-color: var(--accent);
+}
+.c-capture-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.c-capture-note:empty {
+  display: none;
 }

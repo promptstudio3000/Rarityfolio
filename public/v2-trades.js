@@ -1,6 +1,6 @@
 // P8 · many-for-many trades: proposals, two-way matching, the trade composer, handover
 // confirmation by both sides, reviews, trading region, binder showcase and a counterfeit guide.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel } from './ui.js';
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
@@ -75,7 +75,7 @@ function trustChips(p) {
     t('výměn', 'trades') +
     '</span>' +
     (p.reviews ? '<span class="chip ' + (p.rating >= 4 ? 'ok' : p.rating < 3 ? 'warn' : '') + '">★ ' + p.rating + ' · ' + f(p.reviews) + '</span>' : '<span class="chip">' + t('bez hodnocení', 'no reviews') + '</span>') +
-    (p.place ? '<span class="chip">' + icon('map', 14) + e(placeLabel(p.place, state.lang)) + '</span>' : p.region ? '<span class="chip">' + icon('map', 14) + e(REGION()[p.region] || p.region) + '</span>' : '') +
+    (p.place ? '<span class="chip">' + icon('map', 14) + e(tr(placeLabel(p.place, state.lang))) + '</span>' : p.region ? '<span class="chip">' + icon('map', 14) + e(REGION()[p.region] || p.region) + '</span>' : '') +
     (p.meetup ? '<span class="chip">' + t('osobně', 'in person') + '</span>' : '') +
     (p.post ? '<span class="chip">' + t('poštou', 'by post') + '</span>' : '') +
     '</span>'
@@ -302,7 +302,7 @@ function scopeBar(tab, me, scope, counts = null, extra = {}, route = 'trade') {
         anchor(
           route,
           { tab: tab === 'offers' ? undefined : tab, scope: l, ...extra },
-          (l === 'world' ? icon('globe', 14) : l === 'city' ? icon('map', 14) : '') + '<span>' + e(levelName(me, l, state.lang)) + '</span>' + (counts ? '<b>' + f(counts[l] || 0) + '</b>' : ''),
+          (l === 'world' ? icon('globe', 14) : l === 'city' ? icon('map', 14) : '') + '<span>' + e(tr(levelName(me, l, state.lang))) + '</span>' + (counts ? '<b>' + f(counts[l] || 0) + '</b>' : ''),
           'v2-scope' + (l === active ? ' is-active' : ''),
           l === active ? 'aria-current="true"' : '',
         ),
@@ -342,12 +342,11 @@ async function marketParts(q, withPeople) {
   ]);
 
   // 1. Live Marketplace & Bazaars strip (Cardmarket, TCGplayer, eBay, Vinted/Bazoš/Sbazar).
-  const isEn = state.lang === 'en';
   const platformCard = (p) => {
     const countHtml =
       p.count != null
-        ? '<b class="v2-mkt-num">' + f(p.count) + '</b><small class="muted">' + e(isEn ? p.countLabelEn : p.countLabelCs) + '</small>'
-        : '<small class="muted">' + e(isEn ? p.countLabelEn : p.countLabelCs) + '</small>';
+        ? '<b class="v2-mkt-num">' + f(p.count) + '</b><small class="muted">' + e(t(p.countLabelCs, p.countLabelEn)) + '</small>'
+        : '<small class="muted">' + e(t(p.countLabelCs, p.countLabelEn)) + '</small>';
     const actionsHtml = p.links
       ? '<div class="v2-mkt-links">' +
         p.links
@@ -369,7 +368,7 @@ async function marketParts(q, withPeople) {
       '<div class="v2-mkt-top"><strong>' +
       e(p.name) +
       '</strong><span class="chip">' +
-      e(isEn ? p.badgeEn : p.badgeCs) +
+      e(t(p.badgeCs, p.badgeEn)) +
       '</span></div>' +
       '<div class="v2-mkt-mid">' +
       countHtml +
@@ -707,7 +706,7 @@ export async function shopsView(q) {
 }
 /** Country (or just a continent), region and city of the settings form. */
 function placeFields(p) {
-  const lang = state.lang === 'en' ? 'en' : 'cs';
+  const lang = csOrEn();
   const byCont = Object.keys(CONTINENTS).map((k) => [k, Object.entries(COUNTRIES).filter(([, c]) => c.continent === k)]);
   const value = p?.country || (p?.continent ? 'C:' + p.continent : '');
   return (
@@ -720,7 +719,7 @@ function placeFields(p) {
       .map(
         ([k, list]) =>
           '<optgroup label="' +
-          e(CONTINENTS[k][lang === 'en' ? 1 : 0]) +
+          e(t(...CONTINENTS[k])) +
           '"><option value="C:' +
           k +
           '"' +
@@ -729,8 +728,9 @@ function placeFields(p) {
           e(t('Jen ' + CONTINENTS[k][0].toLowerCase(), CONTINENTS[k][1] + ' only')) +
           '</option>' +
           list
-            .sort((a, b) => a[1][lang].localeCompare(b[1][lang], lang))
-            .map(([code, c]) => '<option value="' + code + '"' + (value === code ? ' selected' : '') + '>' + e(c[lang]) + '</option>')
+            .map(([code, c]) => [code, countryLabel(code, c[lang])])
+            .sort((a, b) => a[1].localeCompare(b[1], state.lang))
+            .map(([code, name]) => '<option value="' + code + '"' + (value === code ? ' selected' : '') + '>' + e(name) + '</option>')
             .join('') +
           '</optgroup>',
       )
@@ -745,7 +745,7 @@ function placeFields(p) {
 function placeRest(country, p = {}) {
   if (!country || country.startsWith('C:')) return '';
   const list = AREAS[country];
-  const i = state.lang === 'en' ? 1 : 0;
+  const i = state.lang === 'cs' ? 0 : 1;
   return (
     '<label class="field"><span class="field-label">' +
     t('Kraj / region', 'Region / state') +

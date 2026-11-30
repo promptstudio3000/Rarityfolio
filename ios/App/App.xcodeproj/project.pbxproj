@@ -22,6 +22,9 @@
 /* Begin PBXFileReference section */
 		A1F0C0032F000001000AB0C1 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A1F0C0042F000001000AB0C1 /* cs */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = cs; path = cs.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1F0C0052F000001000AB0C1 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1F0C0062F000001000AB0C1 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1F0C0072F000001000AB0C1 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -127,6 +130,9 @@
 			knownRegions = (
 				en,
 				cs,
+				de,
+				es,
+				fr,
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -177,6 +183,9 @@
 			children = (
 				A1F0C0032F000001000AB0C1 /* en */,
 				A1F0C0042F000001000AB0C1 /* cs */,
+				A1F0C0052F000001000AB0C1 /* de */,
+				A1F0C0062F000001000AB0C1 /* es */,
+				A1F0C0072F000001000AB0C1 /* fr */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

@@ -6,7 +6,7 @@
 // telefon", "Drž v klidu…"); the detected outline and the checks are behind the eye button.
 // Measuring, saving and the AI run in v2-grade-centering.js, whose eight-line editor is the
 // "Detail měření" (#centering?detail=1). Both share its screen state.
-import { state, t, e, icon, api, action, anchor, href, toast, money, photo } from './ui.js';
+import { state, t, e, icon, api, action, anchor, href, toast, money, photo, decSep } from './ui.js';
 import {
   gradeSession,
   gradeState,
@@ -1025,7 +1025,7 @@ const SUBS = [
 const subWord = (v) =>
   v == null ? t('neviděl jsem', 'not seen') : v >= 9.5 ? t('perfektní', 'perfect') : v >= 9 ? t('skvělé', 'great') : v >= 8 ? t('dobré', 'good') : v >= 7 ? t('ujde', 'fair') : t('slabší', 'weak');
 const subTone = (v) => (v == null ? 'none' : v >= 9 ? 'good' : v >= 8 ? 'ok' : 'low');
-const dec = (v) => String(v).replace('.', state.lang === 'en' ? '.' : ',');
+const dec = (v) => String(v).replace('.', decSep());
 const pct = (p) => Math.round((p || 0) * 100) + ' %';
 
 function resultHtml() {
@@ -1243,7 +1243,7 @@ function valueHtml(r) {
           (hasReal
             ? t('Reálná data z eBay API (' + ebaySamples + ' nabídek). ', 'Real eBay API comps (' + ebaySamples + ' listings). ')
             : era.era !== 'modern'
-              ? (state.lang === 'en' ? era.labelEn : era.labelCs) + ' · '
+              ? t(era.labelCs, era.labelEn) + ' · '
               : '') +
           t('Průměrně by slab vynesl ≈ ' + m(outlook.expected) + '. Grading ' + svc.company + ' ' + svc.tier + ' stojí ≈ ' + m(calc.cost) + ' na kartu, takže ', 'On average the slab would bring ≈ ' + m(outlook.expected) + '. ' + svc.company + ' ' + svc.tier + ' costs ≈ ' + m(calc.cost) + ' per card, so ') +
             (calc.profit >= 0 ? t('vyděláš ≈ ', 'you gain ≈ ') + m(calc.profit) : t('proděláš ≈ ', 'you lose ≈ ') + m(-calc.profit)) +
@@ -1283,7 +1283,7 @@ function valueHtml(r) {
 function loadValue() {
   if (!S.card?.id || W.value !== undefined) return;
   W.value = null;
-  const currency = state.lang === 'en' ? 'EUR' : 'CZK';
+  const currency = state.lang === 'cs' ? 'CZK' : 'EUR';
   api('v2/grading?' + new URLSearchParams({ currency, card: S.card.id }))
     .then((info) => (W.value = info))
     .catch(() => (W.value = { error: true }))
@@ -1581,7 +1581,7 @@ function onClick(ev) {
   if (act === 'ebay-fetch') {
     if (!S.card?.id) return;
     btn.disabled = true;
-    const currency = state.lang === 'en' ? 'EUR' : 'CZK';
+    const currency = state.lang === 'cs' ? 'CZK' : 'EUR';
     return api('v2/ebay-graded?' + new URLSearchParams({ card: S.card.id, currency, refresh: '1' }))
       .then((eb) => {
         if (W.value && !W.value.error) W.value.ebay = eb;
