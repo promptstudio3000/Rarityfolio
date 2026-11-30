@@ -11,7 +11,7 @@ const DEVICES = [
   ['ios-tablet', 'iPad app'],
 ];
 const DEVICE_NAME = Object.fromEntries(DEVICES);
-const COLLECTION_ORDER = ['pokemon', 'mtg', 'ygo', 'coins', 'custom', 'common', 'public'];
+const COLLECTION_ORDER = ['pokemon', 'mtg', 'ygo', 'op', 'coins', 'custom', 'common', 'public'];
 const STATUS_NAME = { open: 'otevřený', fixed: 'opraveno', wontfix: 'neřešit' };
 const PREFS = 'screenreview-filters';
 
