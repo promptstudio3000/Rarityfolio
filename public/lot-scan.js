@@ -1245,6 +1245,248 @@ export async function startLot(root, opts = {}) {
           btn.disabled = false;
         }
       } else if (act === 'add-all') {
+        // Each row of the pile is added once (audit D07): a row keeps its own key per binder, so a
+        // repeated press after a lost answer is recognised by the server, and rows already added are
+        // skipped. A new pile photo makes new rows, which may add the same cards again.
+        const targetAlbum = Number(s.albumId) || state.albumId?.();
+        const active = s.items.filter((x) => x.active && x.addedTo !== targetAlbum);
+        if (!active.length) {
+          if (s.items.some((x) => x.active)) toast(t('Všechny karty z této hromady už jsou přidané.', 'All cards from this pile are already added.'));
+          return;
+        }
+        btn.disabled = true;
+        let added = 0,
+          failed = 0,
+          guessed = 0;
+        for (const it of active) {
+          try {
+            let printings = it.printings;
+            if (!printings?.length) {
+              const full = await api('card?id=' + encodeURIComponent(it.card_id));
+              printings = full.printings || [];
+              it.printings = printings;
+            }
+            const exact = it.variant && printings.find((x) => x.variant === it.variant);
+            const p = exact || printings.find((x) => /normal/i.test(x.variant)) || printings[0];
+            if (!p) continue;
+            it.addKeys ??= {};
+            it.addKeys[targetAlbum] ??= crypto.randomUUID();
+            await api('holding', { key: it.addKeys[targetAlbum], printing: p.id, album: targetAlbum, delta: it.qty || 1 });
+            it.addedTo = targetAlbum;
+            it.addedPrinting = p.id;
+            if (!exact && printings.length > 1) guessed++;
+            added += it.qty || 1;
+          } catch {
+            failed++;
+          }
+        }
+        state.opts = await api('options').catch(() => state.opts);
+        s.savedCount = s.items.filter((x) => x.addedTo === targetAlbum).reduce((n, x) => n + (x.qty || 1), 0);
+        btn.disabled = false;
+        renderWorkbench(s);
+        toast(
+          t(`Přidáno do portfolia: ${f(added)} karet`, `Added to portfolio: ${f(added)} cards`) +
+            (guessed ? t(` · u ${f(guessed)} jsme tisk odhadli (běžný), zkontroluj je`, ` · ${f(guessed)} with a guessed (regular) printing, please check`) : '') +
+            (failed ? t(` · nepodařilo se u ${f(failed)}, stiskni znovu pro zbývající`, ` · ${f(failed)} failed, press again for the rest`) : ''),
+          failed || guessed ? { tone: 'warn' } : undefined,
+        );
+      }
+    },
+    { signal: ac.signal },
+  );
+
+  root.addEventListener(
+    'change',
+    (ev) => {
+      const el = ev.target;
+      if (el.dataset.lotAlbum !== undefined) {
+        s.albumId = el.value;
+      } else if (el.dataset.lotCond) {
+        const it = s.items.find((x) => x.uid === el.dataset.lotCond);
+        if (it) {
+          it.condition = el.value;
+          it.unitCzk = null;
+          renderWorkbench(s);
+        }
+      } else if (el.dataset.lotAlt) {
+        const it = s.items.find((x) => x.uid === el.dataset.lotAlt);
+        const alt = it?.alts?.find((a) => a.id === el.value);
+        if (it && alt) {
+          it.card_id = alt.id;
+          it.name = alt.name;
+          it.number = alt.number || '';
+          it.code = alt.code || '';
+          it.set_name = alt.set_name || '';
+          it.image = alt.image || '';
+          it.marketCzk = czkOf(alt.price);
+          it.unitCzk = null;
+          it.status = 'certain';
+          renderWorkbench(s);
+        }
+      }
+    },
+    { signal: ac.signal },
+  );
+
+  root.addEventListener(
+    'click',
+    async (ev) => {
+      const btn = ev.target.closest('button, a');
+      if (!btn) return;
+      if (btn.dataset.lotMode) {
+        s.mode = btn.dataset.lotMode;
+        s.pct = s.mode === 'buyback' ? 75 : 90;
+        s.customAsking = '';
+        renderWorkbench(s);
+        return;
+      }
+      if (btn.dataset.lotPct) {
+        s.pct = Number(btn.dataset.lotPct);
+        s.customAsking = '';
+        renderWorkbench(s);
+        return;
+      }
+      if (btn.dataset.lotToggle) {
+        const it = s.items.find((x) => x.uid === btn.dataset.lotToggle);
+        if (it) {
+          it.active = !it.active;
+          renderWorkbench(s);
+        }
+        return;
+      }
+      if (btn.dataset.lotAddCard) {
+        const card = await api('card?id=' + encodeURIComponent(btn.dataset.lotAddCard)).catch(() => null);
+        if (!card) return;
+        const p = (card.quotes || []).flatMap((x) => [...(x.references || []), ...(x.offers || [])]).find((q) => q.amount > 0);
+        const marketCzk = czkOf(p);
+        s.items.push({
+          uid: crypto.randomUUID(),
+          card_id: card.id,
+          name: card.name,
+          number: card.number || '',
+          code: card.code || '',
+          set_name: card.set_name || '',
+          image: card.image || '',
+          thumb: '',
+          variant: card.printings?.[0]?.variant || '',
+          printings: card.printings || [],
+          condition: 'NM',
+          qty: 1,
+          marketCzk,
+          unitCzk: null,
+          active: true,
+          status: 'certain',
+          alts: [],
+          x: null,
+          y: null,
+          corners: null,
+          liquidity: card.liquidity || null,
+        });
+        renderWorkbench(s);
+        toast(t('Karta přidána', 'Card added'));
+        return;
+      }
+      if (btn.dataset.lotCopySaved) {
+        const url = location.origin + '/lot/' + btn.dataset.lotCopySaved;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        toast(t('URL zkopírována', 'URL copied'));
+        return;
+      }
+      if (btn.dataset.lotDel) {
+        await api('lot-delete', { slug: btn.dataset.lotDel });
+        s.savedLots = s.savedLots.filter((x) => x.slug !== btn.dataset.lotDel);
+        renderWorkbench(s);
+        toast(t('Nabídka smazána', 'Listing deleted'));
+        return;
+      }
+      const act = btn.dataset.lotAct;
+      if (!act) return;
+      if (act === 'snap') {
+        const video = stage.querySelector('video');
+        if (!video?.videoWidth) return;
+        const maxSide = PHOTO_MAX_SIDE;
+        const k = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+        const cvs = document.createElement('canvas');
+        cvs.width = Math.round(video.videoWidth * k);
+        cvs.height = Math.round(video.videoHeight * k);
+        cvs.getContext('2d').drawImage(video, 0, 0, cvs.width, cvs.height);
+        await analyzeImageSource(s, cvs);
+      } else if (act === 'retake') {
+        s.job++;
+        s.stage = 'capture';
+        s.photoCanvas = null;
+        s.shareUrl = '';
+        s.savedCount = 0;
+        renderWorkbench(s);
+        startCam();
+      } else if (act === 'publish') {
+        const active = s.items.filter((x) => x.active);
+        if (!active.length) return toast(t('Vyber aspoň jednu kartu.', 'Select at least one card.'), { tone: 'warn' });
+        btn.disabled = true;
+        try {
+          let photoB64 = null;
+          if (s.photoCanvas) {
+            const p = document.createElement('canvas');
+            const k = Math.min(1, 1280 / Math.max(s.photoCanvas.width, s.photoCanvas.height));
+            p.width = Math.round(s.photoCanvas.width * k);
+            p.height = Math.round(s.photoCanvas.height * k);
+            p.getContext('2d').drawImage(s.photoCanvas, 0, 0, p.width, p.height);
+            photoB64 = p.toDataURL('image/jpeg', 0.8);
+          }
+          const tot = calcTotals(s);
+          const created = await api('lot', {
+            title: s.title || t(`Nabídka ${tot.count} Pokémon karet`, `Lot of ${tot.count} Pokémon cards`),
+            mode: s.mode === 'buyback' ? 'buyback' : 'sell',
+            currency: 'CZK',
+            pct: s.pct,
+            asking: s.customAsking !== '' ? Number(s.customAsking) : tot.asking,
+            note: s.note,
+            photo: photoB64,
+            items: active.map((x) => ({
+              card_id: x.card_id,
+              variant: x.variant,
+              condition: x.condition,
+              qty: x.qty || 1,
+              market_czk: x.marketCzk,
+              unit_czk: x.unitCzk != null ? x.unitCzk : Math.round((x.marketCzk || 0) * (COND_MULT[x.condition] || 1)),
+              x: x.x,
+              y: x.y,
+            })),
+          });
+          s.shareSlug = created.slug;
+          s.shareUrl = location.origin + created.url;
+          s.savedLots = await api('lots').catch(() => s.savedLots);
+          renderWorkbench(s);
+          await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
+          toast(t('URL vytvořena a zkopírována!', 'URL created and copied!'));
+        } catch {
+          toast(t('Nepodařilo se uložit nabídku.', 'Could not save listing.'), { tone: 'error' });
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'copy-url' && s.shareUrl) {
+        await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
+        toast(t('URL zkopírována', 'URL copied'));
+      } else if (act === 'copy-text') {
+        await navigator.clipboard?.writeText(listingText(s)).catch(() => {});
+        toast(t('Text inzerátu zkopírován', 'Listing text copied'));
+      } else if (act === 'export-photo' && s.photoCanvas) {
+        const tot = calcTotals(s);
+        const out = document.createElement('canvas');
+        renderAnnotatedCanvas(out, s.photoCanvas, s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl }, { footer: true });
+        downloadDataUrl('rarityfolio-stul-' + (s.shareSlug || 'nabidka') + '.png', out.toDataURL('image/png'));
+        toast(t('Fotka s cenami stažena', 'Annotated photo downloaded'));
+      } else if (act === 'export-sheet') {
+        btn.disabled = true;
+        try {
+          const tot = calcTotals(s);
+          const url = await buildPriceSheetPng(s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl });
+          downloadDataUrl('rarityfolio-prehled-' + (s.shareSlug || 'nabidka') + '.png', url);
+          toast(t('Přehled karet stažen', 'Price sheet downloaded'));
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'add-all') {
         const active = s.items.filter((x) => x.active);
         if (!active.length) return;
         btn.disabled = true;

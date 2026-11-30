@@ -1044,12 +1044,17 @@ function historyBlock(c, hist) {
     '<p class="fineprint" style="margin:4px 0 12px">' + t('Tržní cena TCGplayer (USD), denní data TCGCSV.', 'TCGplayer market price (USD), daily TCGCSV data.') + '</p>'
   );
 }
+// A slower answer for a card the collector already left must not become state.card (audit D04):
+// the note form and the card menu would then act on the card that is no longer on screen.
+let detailSeq = 0;
 export async function detail(q) {
+  const seq = ++detailSeq;
   const [c, hist, links] = await Promise.all([
     api('card?id=' + encodeURIComponent(q.id)),
     api('card-history?id=' + encodeURIComponent(q.id)).catch(() => ({ series: {} })),
     historyLinks(),
   ]);
+  if (seq !== detailSeq) return '';
   state.card = c;
   state.cardHistory = hist;
   // Without a binder chosen by the collector the detail opens in the binder that holds the card,
@@ -1075,7 +1080,7 @@ export async function detail(q) {
       '<div class="panel-head"><h2>' +
       t('Ceny', 'Prices') +
       '</h2>' +
-      action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost') +
+      action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost', 'data-card="' + e(c.id) + '"') +
       '</div>' +
       (isMtg(c) ? mtgPrices(c) : isYgo(c) ? ygoPrices(c) : isOp(c) ? opPrices(c) : historyBlock(c, hist) + marketDetail(c) + cardmarketBlock(c) + continentalShopsBlock(c)),
     // Filled by v2-copies.js (mountCopies): condition, price, date and origin of each copy.
@@ -1087,7 +1092,7 @@ export async function detail(q) {
       mtgFormats(c) +
       (c.printings.length === 1 && c.printings[0].source ? '<p class="fineprint about-source">' + source(c.printings[0].source, t('Doklad tisku', 'Source of the printing')) + '</p>' : '') +
       '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>' +
-      '<form data-form="note" class="form-grid about-note"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
+      '<form data-form="note" class="form-grid about-note"><input type="hidden" name="card" value="' + e(c.id) + '"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
   };
   const tabLabels = {
     prices: t('Ceny', 'Prices'),
@@ -1117,7 +1122,7 @@ export async function detail(q) {
     action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"');
   return (
     detailBack(c) +
-    '<div class="detail"' + (gradeWorthy ? ' data-grade' : '') + '><div class="detail-art"><div class="card3d" data-tier="' +
+    '<div class="detail" data-card-id="' + e(c.id) + '"' + (gradeWorthy ? ' data-grade' : '') + '><div class="detail-art"><div class="card3d" data-tier="' +
     tier(c.rarity) +
     '"><div class="card3d-inner">' +
     photo(c, true) +
