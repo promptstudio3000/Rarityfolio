@@ -546,8 +546,10 @@ async function marketParts(q, withPeople) {
           '" target="_blank" rel="noopener noreferrer">' +
           e(t('Koupit ↗', 'Buy ↗')) +
           '</a>'
-        : o.channel === 'p2p' && state.user?.member
-          ? anchor('v2-trade-new', { partner: o.userId }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-primary')
+        : o.channel === 'p2p' && state.user?.member && o.userId === state.user.id
+          ? anchor('card', { id: o.card_id, tab: 'copies' }, e(t('Moje nabídka', 'My offer')), 'btn btn-sm btn-secondary')
+          : o.channel === 'p2p' && state.user?.member
+          ? anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-primary')
           : anchor('card', { id: o.card_id }, e(t('Detail', 'Detail')), 'btn btn-sm btn-secondary');
     return (
       '<article class="v2-shop-card">' +
@@ -570,11 +572,11 @@ async function marketParts(q, withPeople) {
       '</strong>' +
       dealChip +
       '<span class="chip">' +
-      e(o.seller + ' · ' + o.continent) +
+      e(o.seller + (o.continent ? ' · ' + o.continent : '')) +
       '</span></div>' +
       '<div class="v2-shop-foot">' +
-      (o.marketCzk && o.channel === 'shop'
-        ? '<small class="muted">' + e(t('Trh ≈ ', 'Market ≈ ') + czk(o.marketCzk)) + '</small>'
+      (o.marketCzk && (o.channel === 'shop' || !o.czk)
+        ? '<small class="muted">' + e((o.channel === 'p2p' ? t('Odhad trhu ≈ ', 'Market estimate ≈ ') : t('Trh ≈ ', 'Market ≈ ')) + czk(o.marketCzk)) + '</small>'
         : '<small class="muted">' + e(o.channel === 'p2p' ? t('Sběratel', 'Collector') : o.country || '') + '</small>') +
       cta +
       (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, kind: 'offer', ref: o.printing_id, cls: 'icon-btn ghost btn-sm' }) : '') +
@@ -1057,7 +1059,7 @@ export async function composeView(q) {
     location.replace(href('trade'));
     return '';
   }
-  const key = (q.partner || '') + ':' + (q.parent || '');
+  const key = (q.partner || '') + ':' + (q.parent || '') + ':' + (q.want || '');
   if (!draft || draft.key !== key) {
     const c = await api('v2/trade-compose?' + new URLSearchParams({ partner: q.partner || '', ...(q.parent ? { parent: q.parent } : {}) }));
     const offers = new Map(c.offers.map((o) => [o.printing, o]));
@@ -1075,6 +1077,9 @@ export async function composeView(q) {
       protection: c.partner?.handle === 'demo-trader' && (c.protectionModes || []).includes('escrow_near') ? 'escrow_near' : 'tracked',
     };
     for (const w of c.prefill.want) if (!offers.has(w.printing)) draft.want.delete(w.printing);
+    // The printing clicked in the market comes in with one copy (audit M05).
+    const clicked = q.want && draft.want.get(q.want);
+    if (clicked && !clicked.qty) clicked.qty = 1;
     found = [];
   }
   return (
