@@ -1,6 +1,6 @@
 // P8 · many-for-many trades: proposals, two-way matching, the trade composer, handover
 // confirmation by both sides, reviews, trading region, binder showcase and a counterfeit guide.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel, approx } from './ui.js';
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
@@ -321,6 +321,91 @@ function shopFilters(q) {
     maxCzk: Number(q.maxCzk) > 0 ? String(Math.round(Number(q.maxCzk))) : '',
   };
 }
+/** The country whose marketplaces and bazaars Obchody shows, picked on this device ('' = from the profile or language). */
+const BAZAAR_KEY = 'rf-bazaar-country';
+function bazaarCountry() {
+  try {
+    return localStorage.getItem(BAZAAR_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+/** The country picker of the marketplaces panel: every country of the place form, grouped by continent. */
+function bazaarPicker(market) {
+  const cur = bazaarCountry();
+  const name = (code) => countryLabel(code, t(COUNTRIES[code].cs, COUNTRIES[code].en));
+  const groups = Object.keys(CONTINENTS)
+    .map((k) => [k, Object.keys(COUNTRIES).filter((c) => COUNTRIES[c].continent === k)])
+    .filter(([, list]) => list.length);
+  const auto = market?.country && cur !== market.country ? t('Podle profilu: ', 'From your profile: ') + name(market.country) : t('Podle profilu', 'From your profile');
+  return (
+    '<label class="v2-mkt-country"><span class="field-label">' +
+    e(t('Trhy pro', 'Markets for')) +
+    '</span><select class="input" data-bazaar-country aria-label="' +
+    e(t('Země trhů a bazarů', 'Country of marketplaces and classifieds')) +
+    '"><option value=""' +
+    (!cur ? ' selected' : '') +
+    '>' +
+    e(auto) +
+    '</option><option value="ALL"' +
+    (cur === 'ALL' ? ' selected' : '') +
+    '>' +
+    e(t('Celý svět', 'Whole world')) +
+    '</option>' +
+    groups
+      .map(
+        ([k, list]) =>
+          '<optgroup label="' +
+          e(t(CONTINENTS[k][0], CONTINENTS[k][1])) +
+          '">' +
+          list
+            .sort((a, b) => name(a).localeCompare(name(b), state.lang))
+            .map((c) => '<option value="' + c + '"' + (cur === c ? ' selected' : '') + '>' + e(name(c)) + '</option>')
+            .join('') +
+          '</optgroup>',
+      )
+      .join('') +
+    '</select></label>'
+  );
+}
+/** One eBay listing from the official API: picture, title, converted price, link back to eBay. */
+const ebayItem = (x) =>
+  '<a class="v2-mkt-ebay-item" href="' +
+  e(x.url) +
+  '" target="_blank" rel="noopener noreferrer"><span class="v2-mkt-hit-img">' +
+  (x.image ? '<img src="' + e(x.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
+  '</span><span><b>' +
+  e(x.title) +
+  '</b><small class="muted">' +
+  (x.amount ? e(approx(x.amount, x.currency)) : '') +
+  (x.auction ? ' · ' + e(t('aukce', 'auction')) : '') +
+  (x.country ? ' · ' + e(x.country) : '') +
+  '</small></span></a>';
+function mountShops(main) {
+  main.querySelector('[data-bazaar-country]')?.addEventListener('change', (ev) => {
+    try {
+      if (ev.target.value) localStorage.setItem(BAZAAR_KEY, ev.target.value);
+      else localStorage.removeItem(BAZAAR_KEY);
+    } catch {}
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  main.querySelector('[data-ebay-live]')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget,
+      box = main.querySelector('[data-ebay-items]');
+    if (!box) return;
+    btn.disabled = true;
+    box.innerHTML = '<p class="muted">' + e(t('Načítám nabídky z eBay…', 'Loading eBay listings…')) + '</p>';
+    try {
+      const r = await api('v2/market-ebay?' + new URLSearchParams({ q: btn.dataset.q, lang: state.lang, ...(bazaarCountry() && bazaarCountry() !== 'ALL' ? { country: bazaarCountry() } : {}) }));
+      box.innerHTML = r.items.length
+        ? '<div class="v2-mkt-ebay-list">' + r.items.map(ebayItem).join('') + '</div><p class="fineprint">' + e(r.site + ': ' + t('nabídky přes oficiální API eBay, ceny přepočtené orientačně. Nakupuje se přímo na eBay.', 'listings via the official eBay API, prices converted as a guide. You buy directly on eBay.')) + '</p>'
+        : '<p class="muted">' + e(t('Na eBay teď nic takového není.', 'Nothing like that on eBay right now.')) + '</p>';
+    } catch (err) {
+      box.innerHTML = '<p class="muted">' + e(/quota/.test(err?.message || '') ? t('Dnešní limit dotazů na eBay je vyčerpaný, zkus to zítra.', 'Today’s eBay lookup limit is used up; try tomorrow.') : t('eBay teď neodpovídá.', 'eBay is not answering right now.')) + '</p>';
+      btn.disabled = false;
+    }
+  });
+}
 /** The parts of the market: collectors' offers and lots (Nabídky), shops and marketplaces (Obchody). */
 async function marketParts(q, withPeople) {
   const scope = scopeOf(q);
@@ -337,11 +422,13 @@ async function marketParts(q, withPeople) {
           sort,
           condition: cond,
           ...(maxCzk ? { maxCzk } : {}),
+          lang: state.lang,
+          ...(bazaarCountry() ? { country: bazaarCountry() } : {}),
         }),
     ).catch(() => null),
   ]);
 
-  // 1. Live Marketplace & Bazaars strip (Cardmarket, TCGplayer, eBay, Vinted/Bazoš/Sbazar).
+  // 1. Marketplaces & bazaars of the user's country (server/bazaars.mjs): Cardmarket in Europe, TCGplayer in North America, the local eBay and classifieds.
   const platformCard = (p) => {
     const countHtml =
       p.count != null
@@ -362,7 +449,11 @@ async function marketParts(q, withPeople) {
         (p.soldUrl
           ? '<a class="btn btn-sm btn-ghost" href="' + e(p.soldUrl) + '" target="_blank" rel="noopener noreferrer">' + e(t('Prodané ↗', 'Sold ↗')) + '</a>'
           : '') +
-        '</div>';
+        (p.live
+          ? '<button type="button" class="btn btn-sm btn-primary" data-ebay-live data-q="' + e(q.q || '') + '">' + e(t('Ukázat nabídky tady', 'Show listings here')) + '</button>'
+          : '') +
+        '</div>' +
+        (p.live ? '<div data-ebay-items></div>' : '');
     return (
       '<article class="v2-mkt-card">' +
       '<div class="v2-mkt-top"><strong>' +
@@ -380,7 +471,7 @@ async function marketParts(q, withPeople) {
 
   const matchedStrip = hub?.matchedCards?.length
     ? '<div class="v2-mkt-matched"><small class="field-label">' +
-      e(t('Přímé odkazy na katalog a Cardmarket', 'Direct catalogue & Cardmarket links')) +
+      e(!hub.market?.region || hub.market.region === 'EU' ? t('Přímé odkazy na katalog a Cardmarket', 'Direct catalogue & Cardmarket links') : t('Karty v katalogu', 'Cards in the catalogue')) +
       '</small><div class="v2-mkt-matched-row">' +
       hub.matchedCards
         .map(
@@ -398,9 +489,13 @@ async function marketParts(q, withPeople) {
             e((c.code || '') + ' ' + (c.number || '')) +
             (c.eur ? ' · ' + money(c.eur, 'EUR') : c.usd ? ' · ' + money(c.usd, 'USD') : '') +
             '</small></span></a>' +
-            '<a class="btn btn-sm btn-ghost" href="' +
-            e(c.cm_url || 'https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=' + encodeURIComponent(c.name + ' ' + (c.number || ''))) +
-            '" target="_blank" rel="noopener noreferrer">CM ↗</a></div>',
+            // Cardmarket sells within Europe: outside it the card page is the useful link.
+            (!hub.market?.region || hub.market.region === 'EU'
+              ? '<a class="btn btn-sm btn-ghost" href="' +
+                e(c.cm_url || 'https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=' + encodeURIComponent(c.name + ' ' + (c.number || ''))) +
+                '" target="_blank" rel="noopener noreferrer">CM ↗</a>'
+              : '') +
+            '</div>',
         )
         .join('') +
       '</div></div>'
@@ -423,6 +518,7 @@ async function marketParts(q, withPeople) {
       ' ' +
       e(t('skladem v e-shopech', 'in-stock shop offers')) +
       '</span></span></div>' +
+      bazaarPicker(hub.market) +
       '<div class="v2-mkt-grid">' +
       hub.platforms.map(platformCard).join('') +
       '</div>' +
@@ -1016,6 +1112,7 @@ export async function composeView(q) {
 }
 export function mountTrades(name, main) {
   if (name === 'trade' || name === 'v2-trades') mountPlace(main);
+  if (name === 'v2-shops') mountShops(main);
   if (name !== 'v2-trade-new') return;
   const form = main.querySelector('form[data-form="v2-trade-send"]');
   if (!form) return;
