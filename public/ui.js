@@ -429,6 +429,7 @@ const errors = {
   confirm_name: ['Název nesouhlasí, sbírka zůstala.', 'The name does not match; nothing was deleted.'],
   collection_not_found: ['Sbírka neexistuje.', 'Collection not found.'],
   item_not_found: ['Předmět neexistuje.', 'Item not found.'],
+  item_removed_since: ['Tento předmět už byl uložen a mezitím smazán. Obnov ho přes Vrátit, nebo založ nový.', 'This item was saved before and deleted since. Restore it with Undo or create a new one.'],
   too_many_collections: ['Víc sbírek už založit nejde.', 'No more collections can be created.'],
   invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
   invalid_barcode: ['Čárový kód nesedí. Zkontroluj číslice (EAN, UPC nebo ISBN).', 'The barcode does not check out. Check the digits (EAN, UPC or ISBN).'],

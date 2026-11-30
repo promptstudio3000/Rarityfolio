@@ -427,6 +427,9 @@ export function saveItem(u, b) {
   if (op) {
     const done = one('SELECT id,removed FROM items WHERE user_id=? AND client_op=?', u, op);
     if (done && !done.removed) return itemView(u, done.id);
+    // Made by this same operation and deleted since (audit D08): saving again must neither revive
+    // it nor quietly make another one. A new, deliberate item comes with a new key.
+    if (done) fail('item_removed_since', 409);
   }
   const before = b.id ? ownItem(u, b.id) : null;
   const s = ownSpace(u, before ? before.space_id : b.space);
@@ -529,7 +532,7 @@ export function splitItem(u, b) {
     run('UPDATE items SET qty=qty-?,updated=CURRENT_TIMESTAMP WHERE id=?', n, i.id);
     const cols = all('PRAGMA table_info(items)')
       .map((c) => c.name)
-      .filter((c) => !['id', 'qty', 'created', 'updated'].includes(c));
+      .filter((c) => !['id', 'qty', 'created', 'updated', 'client_op'].includes(c)); // the key belongs to the creating save (D08)
     const nid = Number(
       run(`INSERT INTO items(${cols.join(',')},qty) SELECT ${cols.join(',')},? FROM items WHERE id=?`, n, i.id).lastInsertRowid,
     );

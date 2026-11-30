@@ -295,8 +295,22 @@ test('saving a new item twice with the same operation key keeps one item', () =>
   // Another collector may use the same key; a bad key is refused.
   assert.notEqual(call('POST items', ben, { space: call('POST collections', ben, { name: 'B', preset: 'lego' }).id, title: 'Hrad', op }).id, a.id);
   assert.throws(() => call('POST items', ann, { space: s.id, title: 'X', op: 'bad key!' }), /invalid_op/);
-  // After the item is removed, the same key makes a new one.
+  // After the item is removed, saving the same operation again says so instead of making a new
+  // item every time (audit D08); a new key makes a new item.
   call('POST items/remove', ann, { id: a.id });
-  const c = call('POST items', ann, { space: s.id, title: 'Hrad', op });
+  assert.throws(() => call('POST items', ann, { space: s.id, title: 'Hrad', op }), /item_removed_since/);
+  assert.throws(() => call('POST items', ann, { space: s.id, title: 'Hrad', op }), /item_removed_since/);
+  const c = call('POST items', ann, { space: s.id, title: 'Hrad', op: 'op-' + 'ffff000011' });
   assert.notEqual(c.id, a.id);
+});
+
+test('an item saved with an operation key can be split, and Undo puts it back (D08)', () => {
+  const s = call('POST collections', ann, { name: 'Split', preset: 'lego', lang: 'cs' });
+  const a = call('POST items', ann, { space: s.id, title: 'Kostky', qty: 3, op: 'op-' + 'split00001' });
+  const r = call('POST items/split', ann, { id: a.id, qty: 1 });
+  assert.equal(r.from.qty, 2);
+  assert.equal(r.item.qty, 1);
+  assert.equal(one('SELECT client_op FROM items WHERE id=?', r.item.id).client_op, null);
+  // Replaying the original save still returns the original item.
+  assert.equal(call('POST items', ann, { space: s.id, title: 'Kostky', op: 'op-' + 'split00001' }).id, a.id);
 });
