@@ -314,3 +314,20 @@ test('an item saved with an operation key can be split, and Undo puts it back (D
   // Replaying the original save still returns the original item.
   assert.equal(call('POST items', ann, { space: s.id, title: 'Kostky', op: 'op-' + 'split00001' }).id, a.id);
 });
+
+test('Undo of a deleted collection brings back its 3D records and daily values (D09)', () => {
+  const sp = asChange(ann, 'collection-new', () => call('POST collections', ann, { name: 'Zpět 3D' })).id;
+  const it = asChange(ann, 'item-new', () => call('POST items', ann, { space: sp, title: 'Soška' }));
+  const cap = Number(
+    run("INSERT INTO item_captures(item_id,user_id,mode,status,state,verifier) VALUES(?,?,'object','exported','st-d09','v')", it.id, ann).lastInsertRowid,
+  );
+  run("INSERT INTO item_capture_files(capture_id,role,hash,mime,bytes) VALUES(?,'mesh',?,'model/gltf-binary',10)", cap, 'ab'.repeat(32));
+  run("INSERT INTO space_snapshots(space_id,day,amount,currency,priced,items) VALUES(?,'2026-11-01',100,'CZK',1,1)", sp);
+  asChange(ann, 'collection-remove', () => call('POST collections/remove', ann, { id: sp, confirm: 'Zpět 3D' }));
+  assert.equal(one('SELECT count(*) n FROM item_captures WHERE id=?', cap).n, 0);
+  undoLast(ann);
+  assert.equal(call('GET item', ann, {}, { id: it.id }).title, 'Soška');
+  assert.equal(one('SELECT count(*) n FROM item_captures WHERE id=?', cap).n, 1);
+  assert.equal(one('SELECT count(*) n FROM item_capture_files WHERE capture_id=?', cap).n, 1);
+  assert.equal(one('SELECT amount FROM space_snapshots WHERE space_id=?', sp).amount, 100);
+});

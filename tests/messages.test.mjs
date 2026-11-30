@@ -85,3 +85,26 @@ test('deleting an account removes its conversations', async () => {
   assert.equal(one('SELECT count(*) n FROM dm_threads WHERE id=?', fromBen).n, 0);
   assert.equal(one('SELECT count(*) n FROM dm_messages WHERE thread_id=?', fromBen).n, 0);
 });
+
+test('deleting two showcased collections keeps the conversations of the same pair (K02)', () => {
+  const owner = Number(run("INSERT INTO users(handle,password,visible) VALUES('k02o','x',1)").lastInsertRowid);
+  const visitor = Number(run("INSERT INTO users(handle,password,visible) VALUES('k02v','x',1)").lastInsertRowid);
+  const make = (name) => {
+    const sp = call('POST collections', owner, { name }).id;
+    call('POST items', owner, { space: sp, title: 'x' });
+    return { sp, token: call('POST collection/showcase', owner, { sp }).token };
+  };
+  const a = make('K02 A'),
+    b = make('K02 B');
+  call('POST messages/start', visitor, { showcase: a.token, body: 'O sbírce A' });
+  call('POST messages/start', visitor, { showcase: b.token, body: 'O sbírce B' });
+  call('POST collections/remove', owner, { id: a.sp, confirm: 'K02 A' });
+  call('POST collections/remove', owner, { id: b.sp, confirm: 'K02 B' });
+  assert.equal(one('SELECT count(*) n FROM spaces WHERE id IN (?,?)', a.sp, b.sp).n, 0);
+  const threads = one('SELECT count(*) n FROM dm_threads WHERE owner=? AND visitor=?', owner, visitor).n;
+  assert.equal(threads, 1);
+  assert.equal(
+    one('SELECT count(*) n FROM dm_messages m JOIN dm_threads t ON t.id=m.thread_id WHERE t.owner=? AND t.visitor=?', owner, visitor).n,
+    2,
+  );
+});
