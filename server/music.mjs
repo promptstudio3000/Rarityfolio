@@ -10,7 +10,7 @@ import { normalizeBarcode } from '../public/barcode.js';
 const API = 'https://musicbrainz.org/ws/2';
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
-const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (collection app; record lookup)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 ( https://rarityfolio.promptstudio3000.com )', Accept: 'application/json' };
 
 const text = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
