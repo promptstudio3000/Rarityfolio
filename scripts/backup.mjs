@@ -65,7 +65,8 @@ export async function snapshot(source, file) {
     return { file, version };
   } finally {
     if (db !== source) db.close();
-    if (existsSync(tmp)) unlinkSync(tmp);
+    // check() opens the copy, which may leave -wal/-shm files beside it.
+    for (const f of [tmp, tmp + '-wal', tmp + '-shm']) if (existsSync(f)) unlinkSync(f);
   }
 }
 

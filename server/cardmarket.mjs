@@ -160,12 +160,10 @@ export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
   if (!res.ok) throw Error('Cardmarket HTTP ' + res.status);
   const snapshot = compactGuide(await res.json());
   const lastModified = res.headers.get('last-modified');
-  if (lastModified)
-    run(
-      "INSERT INTO meta VALUES('cardmarket-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-      lastModified,
-    );
-  if (one("SELECT value FROM meta WHERE key='cardmarket-live'")?.value === snapshot.created) return { skipped: 'current' };
+  // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
+  const mark = () =>
+    lastModified && run("INSERT INTO meta VALUES('cardmarket-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
+  if (one("SELECT value FROM meta WHERE key='cardmarket-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
   const saved = transaction(() => {
     storeGuide(snapshot);
     const n = saveCardmarket(snapshot, mapping, { onlyChanged: true });
@@ -182,6 +180,7 @@ export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
     );
     return n;
   });
+  mark();
   return { observed: snapshot.created, saved };
 }
 

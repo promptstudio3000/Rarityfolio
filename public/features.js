@@ -430,8 +430,8 @@ export function profileView(opts = {}) {
           t('AI rozpoznání fotek', 'AI photo recognition'),
           u.aiConsent,
           t(
-            'Fotky karet a snímky obrazovky při importu se posílají k rozpoznání a hodnocení stavu službě Ollama. Bez souhlasu skener použije jen rozpoznání textu v telefonu.',
-            'Card photos and import screenshots are sent to Ollama for recognition and condition grading. Without consent the scanner only reads text on your device.',
+            'Se souhlasem se fotky karet a snímky obrazovky při importu posílají k rozpoznání a hodnocení stavu externí službě Ollama. Bez souhlasu skener čte text v telefonu a fotku porovná s katalogem jen na serveru Rarityfolio, který ji neukládá.',
+            'With consent, card photos and import screenshots are sent to the external Ollama service for recognition and condition grading. Without it the scanner reads text on your device and compares the photo with the catalogue only on the Rarityfolio server, which does not keep it.',
           ),
         ).replace('class="switch-row"', 'class="switch-row" style="flex:1"') +
         '</div>') +

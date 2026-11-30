@@ -241,9 +241,11 @@ export async function refreshOpPrices({ fetchImpl = fetch } = {}) {
   const guide = await download(GUIDE_URL, 'op-prices-modified', fetchImpl);
   if (!guide) return { ...out, prices: 'not-modified' };
   const snapshot = compactOpGuide(guide.body);
+  // If-Modified-Since only after the prices are saved (audit M06).
+  if (meta('op-prices-live') === snapshot.created) return guide.done(), { ...out, prices: 'current' };
+  const saved = saveOpPrices(snapshot);
   guide.done();
-  if (meta('op-prices-live') === snapshot.created) return { ...out, prices: 'current' };
-  return { ...out, ...saveOpPrices(snapshot) };
+  return { ...out, ...saved };
 }
 
 /**

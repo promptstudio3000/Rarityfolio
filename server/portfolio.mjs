@@ -1,7 +1,7 @@
 // Collection value: one reference price per owned printing (TCGplayer Market in USD, otherwise a
 // converted Cardmarket EUR reference), daily snapshots of the real value and a history of the
 // current holdings priced day by day from price_history.
-import { all, one, run, activeGame, withLanguages, GAMES } from './db.mjs';
+import { all, one, run, activeGame, withLanguages, jpShown, GAMES } from './db.mjs';
 import { convertFx } from './cnb-fx.mjs';
 import { currentFx, refreshCurrentFx } from './fx-store.mjs';
 import { pragueDay, lastHistoryDay, steady } from './price-history.mjs';
@@ -67,8 +67,24 @@ export function valueNow(user) {
  * at a Magic collection no longer overwrites the day's Pokémon value.
  */
 export function snapshot(user, value = valueNow(user)) {
-  if (!value.copies) return value;
   const game = activeGame();
+  // The stored day point is the same whatever the device shows (audit M02): Japanese cards always
+  // count, so a device with them switched off and the nightly job no longer overwrite each other.
+  const stored = jpShown() ? value : withLanguages(true, () => valueNow(user), game);
+  // Selling the last card writes a zero point when there was a value before, so the chart ends at 0.
+  if (!stored.copies && !hadPoint(user, game)) return value;
+  saveSnapshot(user, game, stored);
+  return value;
+}
+/** True when the newest point still shows cards (or is today's, which may need correcting). */
+function hadPoint(user, game) {
+  const last =
+    game === 'pokemon'
+      ? one('SELECT day,copies FROM portfolio_snapshots WHERE user_id=? ORDER BY day DESC LIMIT 1', user)
+      : one('SELECT day,copies FROM portfolio_game_snapshots WHERE user_id=? AND game=? ORDER BY day DESC LIMIT 1', user, game);
+  return !!last && (last.copies > 0 || last.day === pragueDay());
+}
+function saveSnapshot(user, game, value) {
   if (game === 'pokemon')
     run(
       'INSERT INTO portfolio_snapshots VALUES(?,?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET usd=excluded.usd,priced=excluded.priced,copies=excluded.copies',
@@ -89,14 +105,15 @@ export function snapshot(user, value = valueNow(user)) {
       value.priced,
       value.copies,
     );
-  return value;
 }
 
 /** Snapshot every account that owns something (members), game by game — used by the daily job. */
 export function snapshotAll() {
   let n = 0;
+  // Members who own something, and those whose last point still shows a value (sold everything).
   for (const { user_id } of all(
-    'SELECT DISTINCT h.user_id FROM holdings h JOIN users u ON u.id=h.user_id WHERE u.password IS NOT NULL',
+    `SELECT DISTINCT h.user_id FROM holdings h JOIN users u ON u.id=h.user_id WHERE u.password IS NOT NULL
+     UNION SELECT user_id FROM portfolio_snapshots WHERE copies>0 UNION SELECT user_id FROM portfolio_game_snapshots WHERE copies>0`,
   )) {
     for (const game of GAMES) withLanguages(false, () => snapshot(user_id), game);
     n++;

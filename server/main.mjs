@@ -175,6 +175,9 @@ async function api(req, res, path, q) {
   if (post && path === 'reset-password') return resetPassword(req, res, b);
   if (post && path === 'recovery-code') return rotateRecoveryCode(req, user);
   if (post && path === 'logout') {
+    // This device's push subscription stops with the session (audit N03); other devices keep theirs.
+    if (u && typeof b.endpoint === 'string' && b.endpoint)
+      run('DELETE FROM push_subscriptions WHERE user_id=? AND endpoint=?', u, str(b.endpoint, 1000));
     logout(req, res);
     return { ok: true };
   }
@@ -600,8 +603,10 @@ if (process.env.NODE_ENV === 'production') {
   setInterval(() => checkWishes().catch(console.error), 300000).unref();
   // Daily market prices and collection value snapshots (TCGCSV publishes one build per day).
   const daily = async () => {
-    await refreshPortfolioFx();
-    const result = await refreshLive();
+    // One source failing must not stop the others nor the day's value snapshots (audit M06):
+    // they then use the last known price.
+    await refreshPortfolioFx().catch((e) => console.error('fx', e));
+    const result = await refreshLive().catch((e) => ({ failed: e.message }));
     // Cardmarket EUR references; a failed download must not stop the TCGplayer refresh.
     const cardmarket = await refreshCardmarket().catch((e) => ({ failed: e.message }));
     const mtg = mtgEnabled() ? await refreshMtgPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
@@ -613,7 +618,12 @@ if (process.env.NODE_ENV === 'production') {
       : { skipped: 'off' };
     const op = opEnabled() ? await refreshOpPrices().catch((e) => ({ failed: e.message })) : { skipped: 'off' };
     const shops = await syncAllConfiguredShops().catch((e) => ({ failed: e.message }));
-    const users = snapshotAll();
+    let users = null;
+    try {
+      users = snapshotAll();
+    } catch (e) {
+      console.error('snapshots', e);
+    }
     // Own collections and coins: one value point per day for the Hodnota chart (space_snapshots).
     try {
       snapshotSpaces();

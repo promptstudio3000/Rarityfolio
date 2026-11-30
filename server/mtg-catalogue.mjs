@@ -259,10 +259,13 @@ export async function refreshMtgPrices({ fetchImpl = fetch } = {}) {
   const wanted = new Set(all('SELECT cardmarket_id id FROM mtg_cards WHERE cardmarket_id IS NOT NULL').map((r) => r.id));
   const snapshot = compactMtgGuide(await res.json(), wanted);
   const lastModified = res.headers.get('last-modified');
-  if (lastModified)
-    run("INSERT INTO meta VALUES('mtg-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
-  if (one("SELECT value FROM meta WHERE key='mtg-prices-live'")?.value === snapshot.created) return { skipped: 'current' };
-  return saveMtgPrices(snapshot);
+  // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
+  const mark = () =>
+    lastModified && run("INSERT INTO meta VALUES('mtg-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
+  if (one("SELECT value FROM meta WHERE key='mtg-prices-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
+  const out = saveMtgPrices(snapshot);
+  mark();
+  return out;
 }
 
 /**

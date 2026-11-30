@@ -6,6 +6,7 @@ import { catalogueControls, pickGroups } from './catalogue-controls.js';
 import { pickSheet } from './picker.js';
 import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
+import { can } from './collections.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
@@ -241,7 +242,9 @@ export async function home() {
   const n = d.totals,
     u = state.user,
     feat = state.featured || { cards: [] };
-  const gallery = (feat.gallery || feat.cards || []).slice(0, 8);
+  // featured.json holds Pokémon cards: another game gets no catalogue highlights instead of
+  // Pikachu under Magic (audit U01).
+  const gallery = spaceLink.sp ? [] : (feat.gallery || feat.cards || []).slice(0, 8);
   const recent = d.recent.slice(0, 8);
   await withQuotes([...recent, ...gallery]);
   // The fan shows featured Pokémon cards; another card game shows the collector's own newest cards.
@@ -347,16 +350,19 @@ export async function home() {
       icon('sparkles', 18) +
       e(t('Naplň své portfolio za 2 minuty', 'Build your portfolio in 2 minutes')) +
       '</h2>' +
-      anchor('v2-import', { welcome: 1 }, e(t('Otevřít průvodce', 'Open onboarding')), 'btn btn-sm btn-ghost') +
+      (can('import') ? anchor('v2-import', { welcome: 1 }, e(t('Otevřít průvodce', 'Open onboarding')), 'btn btn-sm btn-ghost') : '') +
       '</div><p class="muted">' +
       e(t('Vyber si nejrychlejší cestu podle toho, jestli už sbírku vedeš jinde nebo máš karty v albu na stole.', 'Choose the fastest path depending on whether you track cards elsewhere or have physical binders on your desk.')) +
       '</p><div class="v2-onboard-grid">' +
-      anchor(
-        'v2-import',
-        { welcome: 1 },
-        '<b>' + icon('external', 18) + ' ' + e(t('Import z jiné aplikace / odkazu', 'Import from app / link')) + '</b><small>' + e(t('Google Tabulka na 1 klik, nebo CSV z Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…', '1-click Google Sheets or CSV from Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…')) + '</small>',
-        'v2-onboard-tile',
-      ) +
+      // Only where the collection can import (One Piece cannot, the route would bounce to here).
+      (can('import')
+        ? anchor(
+            'v2-import',
+            { welcome: 1 },
+            '<b>' + icon('external', 18) + ' ' + e(t('Import z jiné aplikace / odkazu', 'Import from app / link')) + '</b><small>' + e(t('Google Tabulka na 1 klik, nebo CSV z Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…', '1-click Google Sheets or CSV from Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…')) + '</small>',
+            'v2-onboard-tile',
+          )
+        : '') +
       anchor(
         'scanner',
         { mode: 'lot', lotMode: 'portfolio' },
@@ -370,8 +376,9 @@ export async function home() {
         'v2-onboard-tile',
       ) +
       '</div></div></section>';
-  const highlights =
-    '<section class="section">' +
+  const highlights = !gallery.length
+    ? ''
+    : '<section class="section">' +
     section(t('Výběr z katalogu', 'Catalogue highlights'), more('cards', {}, t('Katalog', 'Catalogue'))) +
     '<div class="carousel">' +
     gallery.map((c, i) => cardTile(c, { index: i })).join('') +

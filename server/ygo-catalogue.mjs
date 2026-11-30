@@ -187,13 +187,14 @@ const tcgRows = () =>
     seller: tcgProductUrl(r.tcgplayer_id),
   }));
 /** TCGplayer quotes { created, tcg: [[productId, subType, market]] } → ygo_tcg and prices. */
-function saveTcg(created, quotes) {
+function saveTcg(created, quotes, complete = true) {
   const save = db.prepare(
     `INSERT INTO ygo_tcg VALUES(?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET subtype=excluded.subtype,amount=excluded.amount,
      observed=excluded.observed WHERE excluded.observed>=ygo_tcg.observed`,
   );
   for (const [id, sub, amount] of quotes) if (Number.isInteger(id) && amount > 0) save.run(id, String(sub), amount, created);
-  run("INSERT INTO meta VALUES('ygo-tcg-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
+  // A run with failed groups is not the finished build (audit M06): the next run fetches it again.
+  if (complete) run("INSERT INTO meta VALUES('ygo-tcg-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
   return writePrices(created, tcgRows(), 'USD');
 }
 
@@ -261,10 +262,13 @@ export async function refreshYgoPrices({ fetchImpl = fetch } = {}) {
   const wanted = new Set(all('SELECT cardmarket_id id FROM ygo_prints WHERE cardmarket_id IS NOT NULL').map((r) => r.id));
   const snapshot = compactYgoGuide(await res.json(), wanted);
   const lastModified = res.headers.get('last-modified');
-  if (lastModified)
-    run("INSERT INTO meta VALUES('ygo-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
-  if (one("SELECT value FROM meta WHERE key='ygo-prices-live'")?.value === snapshot.created) return { skipped: 'current' };
-  return saveYgoPrices(snapshot);
+  // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
+  const mark = () =>
+    lastModified && run("INSERT INTO meta VALUES('ygo-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
+  if (one("SELECT value FROM meta WHERE key='ygo-prices-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
+  const out = saveYgoPrices(snapshot);
+  mark();
+  return out;
 }
 
 /**
@@ -300,7 +304,7 @@ export async function refreshYgoTcg({ fetchImpl = fetch, pause = 100 } = {}) {
     if (pause) await new Promise((r) => setTimeout(r, pause));
   }
   return transaction(() => {
-    const saved = saveTcg(created, [...best].map(([id, [, sub, v]]) => [id, sub, v]));
+    const saved = saveTcg(created, [...best].map(([id, [, sub, v]]) => [id, sub, v]), failed === 0);
     return { observed: created, saved, groups: groups.length, failed, pruned: pruneYgoPrices() };
   });
 }
