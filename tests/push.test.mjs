@@ -156,6 +156,36 @@ test('release reminders the day before, from 9:00 Prague, per region topic', asy
   assert.equal(read(posted.length - 1).title, 'Zítra vychází v Japonsku');
 });
 
+test('a device that is down for a while gets the message later; the device that got it gets no copy (K03)', async () => {
+  call('POST push-topics', u, { endpoint: 'https://web.push.apple.com/phone', topics: ['wish'] });
+  call('POST push-subscribe', u, { endpoint: 'https://web.push.apple.com/tablet', keys: browserKeys().sub, topics: ['wish'], lang: 'cs' });
+  let down = true;
+  const hits = { phone: 0, tablet: 0 };
+  const twoDevices = (sub, payload, keys, opts) =>
+    deliver(sub, payload, keys, {
+      ...opts,
+      fetchImpl: async (url) => {
+        const name = url.endsWith('/tablet') ? 'tablet' : 'phone';
+        if (name === 'tablet' && down) return new Response(null, { status: 503 });
+        hits[name]++;
+        return new Response(null, { status: 201 });
+      },
+    });
+  alert('p-2:N', 'https://shop.test/k03', 77, "datetime('now','+4 seconds')");
+  let r = await runPush({ send: twoDevices });
+  assert.deepEqual([r.sent, r.failed], [1, 1]);
+  assert.deepEqual(hits, { phone: 1, tablet: 0 });
+  assert.equal(one("SELECT count(*) n FROM push_log WHERE kind='wish' AND ref='p-2:N https://shop.test/k03'").n, 0, 'still open while the tablet waits');
+  down = false;
+  r = await runPush({ send: twoDevices });
+  assert.deepEqual(hits, { phone: 1, tablet: 1 }, 'the tablet gets it now, the phone no second time');
+  assert.equal(one("SELECT delivered FROM push_log WHERE kind='wish' AND ref='p-2:N https://shop.test/k03'").delivered, 2);
+  r = await runPush({ send: twoDevices });
+  assert.equal(r.messages, 0);
+  assert.deepEqual(hits, { phone: 1, tablet: 1 });
+  call('POST push-unsubscribe', u, { endpoint: 'https://web.push.apple.com/tablet' });
+});
+
 test('a subscription the push service dropped is deleted; test pushes are rate limited', async () => {
   call('POST push-topics', u, { endpoint: 'https://web.push.apple.com/phone', topics: ['wish', 'release'] });
   transport.send = send;
