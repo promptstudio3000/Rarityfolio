@@ -1068,6 +1068,64 @@ export const migrations = [
         CREATE INDEX ugc_reports_subject ON ugc_reports(subject, state);
       `);
     },
+  },  {
+    // Zprávy (Lubos 2026-11-30): a plain messenger between users, started from a showcase. The
+    // owner of the showcase sees a member as @handle and a visitor without an account as
+    // "external-<date number>"; the visitor never learns the owner's handle. Either side can close
+    // a conversation; messages can be reported (server/messages.mjs).
+    v: 34,
+    name: 'messages',
+    up(db) {
+      db.exec(`
+        CREATE TABLE dm_threads(
+          id INTEGER PRIMARY KEY,
+          owner INTEGER NOT NULL REFERENCES users(id),
+          visitor INTEGER NOT NULL REFERENCES users(id),
+          space_id INTEGER REFERENCES spaces(id) ON DELETE SET NULL,
+          title TEXT NOT NULL,
+          label TEXT NOT NULL,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          last_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          owner_read INTEGER NOT NULL DEFAULT 0,
+          visitor_read INTEGER NOT NULL DEFAULT 0,
+          closed_by INTEGER,
+          closed TEXT,
+          CHECK(owner<>visitor)
+        );
+        CREATE UNIQUE INDEX dm_threads_pair ON dm_threads(owner, visitor, coalesce(space_id, 0));
+        CREATE INDEX dm_threads_owner ON dm_threads(owner, last_at);
+        CREATE INDEX dm_threads_visitor ON dm_threads(visitor, last_at);
+        CREATE TABLE dm_messages(
+          id INTEGER PRIMARY KEY,
+          thread_id INTEGER NOT NULL REFERENCES dm_threads(id) ON DELETE CASCADE,
+          sender INTEGER NOT NULL REFERENCES users(id),
+          body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 2000),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          hidden TEXT
+        );
+        CREATE INDEX dm_messages_thread ON dm_messages(thread_id, id);
+        CREATE INDEX dm_messages_sender ON dm_messages(sender, created);
+        CREATE TABLE ugc_reports_new(
+          id INTEGER PRIMARY KEY,
+          reporter INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade','forum_thread','forum_post','showcase','message')),
+          ref TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
+          note TEXT CHECK(note IS NULL OR length(note)<=500),
+          snapshot TEXT,
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
+          resolved_by INTEGER,
+          resolved TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO ugc_reports_new SELECT * FROM ugc_reports;
+        DROP TABLE ugc_reports;
+        ALTER TABLE ugc_reports_new RENAME TO ugc_reports;
+        CREATE INDEX ugc_reports_state ON ugc_reports(state, created);
+        CREATE INDEX ugc_reports_subject ON ugc_reports(subject, state);
+      `);
+    },
   },
 ];
 

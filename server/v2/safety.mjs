@@ -11,9 +11,10 @@ import { register } from './routes.mjs';
 import { deleteLot } from '../lots.mjs';
 import { hiddenDemo } from '../demo.mjs';
 import { showcaseTarget, removeShowcase } from '../showcase.mjs';
+import { messageTarget, removeMessage } from '../messages.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post', 'showcase'];
+export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post', 'showcase', 'message'];
 export const REPORT_REASONS = ['spam', 'scam', 'fake', 'offensive', 'sexual', 'other'];
 const REPORTS_PER_DAY = 30;
 const MAX_BLOCKS = 1000;
@@ -118,6 +119,8 @@ function resolveTarget(u, kind, b) {
   }
   // Výloha (server/showcase.mjs): the link's token names it.
   if (kind === 'showcase') return showcaseTarget(String(b.ref || ''));
+  // Zprávy (server/messages.mjs): only a message the reporter received.
+  if (kind === 'message') return messageTarget(u, b.ref);
   // Forum (server/forum.mjs): a thread's opening text or one reply; Rarityfolio's own posts have no author to report.
   if (kind === 'forum_thread' || kind === 'forum_post') {
     const table = kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
@@ -203,6 +206,7 @@ function removeContent(r) {
     return run('UPDATE trade_reviews SET comment=NULL WHERE trade_id=? AND author=?', trade, author).changes > 0;
   }
   if (r.kind === 'showcase') return removeShowcase(r.ref);
+  if (r.kind === 'message') return removeMessage(r.ref);
   if (r.kind === 'forum_thread' || r.kind === 'forum_post') {
     const table = r.kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
     const x = one(`SELECT * FROM ${table} WHERE id=? AND hidden IS NULL`, Number(r.ref));

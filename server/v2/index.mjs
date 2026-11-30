@@ -34,6 +34,7 @@ import '../collections.mjs';
 import '../interests.mjs';
 import '../forum.mjs';
 import '../showcase.mjs';
+import '../messages.mjs';
 import '../coins-sets.mjs';
 import '../coins-scan.mjs';
 import '../numista.mjs';

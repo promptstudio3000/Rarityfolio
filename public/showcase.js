@@ -56,6 +56,7 @@ export async function showcaseView(q) {
     '<header class="showcase-head">' + mark(c, 56) + '<div><p class="showcase-kicker">' + icon('eye', 14) + ' ' + t('Výloha sbírky', 'Collection showcase') + '</p>' +
     '<h1>' + e(c.name) + '</h1><p class="muted">' + e(count(c, d.count)) + (d.pieces > d.count ? ' · ' + f(d.pieces) + ' ' + t('ks', 'pcs') : '') + '</p></div></header>' +
     (d.mine ? '<p class="showcase-own fineprint">' + icon('info', 14) + ' ' + t('Takhle výlohu vidí ostatní. Nastavíš ji v nastavení sbírky.', 'This is how others see your showcase. Change it in the collection settings.') + '</p>' : '') +
+    (d.mine ? '' : '<div class="form-actions showcase-contact">' + anchor('message-new', { t: q.t }, icon('chat', 18) + '<span>' + t('Napsat majiteli', 'Write to the owner') + '</span>', 'btn btn-primary') + '</div>') +
     (d.intro ? '<p class="showcase-intro">' + e(d.intro).replace(/\n/g, '<br>') + '</p>' : '') +
     (d.count > 12 || q.q
       ? '<form class="forum-bar" data-form="showcase-search"><input type="hidden" name="t" value="' + e(q.t) + '"><input class="input" type="search" name="q" value="' + e(q.q || '') + '" placeholder="' + e(t('Hledat ve výloze', 'Search the showcase')) + '" aria-label="' + e(t('Hledat ve výloze', 'Search the showcase')) + '">' +

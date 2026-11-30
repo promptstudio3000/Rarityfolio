@@ -128,7 +128,7 @@ export function showcase(q, viewer = 0) {
   const stats = one(`SELECT count(*) n, coalesce(sum(qty),0) pieces FROM items i WHERE ${OWNED}`, row.space_id, row.user_id);
   const items = all(`SELECT ${COLS} FROM items i WHERE ${where.join(' AND ')} ORDER BY i.title COLLATE NOCASE, i.id LIMIT ? OFFSET ?`, ...args, PAGE, (page - 1) * PAGE);
   // One view per page load of the first page by someone else; the owner sees the count.
-  if (page === 1 && !q.q && viewer !== row.user_id) run('UPDATE space_showcases SET views=views+1 WHERE space_id=?', row.space_id);
+  if (page === 1 && !q.q && !q.nocount && viewer !== row.user_id) run('UPDATE space_showcases SET views=views+1 WHERE space_id=?', row.space_id);
   return {
     ...head(row, fields, viewer),
     intro: row.intro || '',
@@ -175,6 +175,11 @@ export function showcasePhoto(q, viewer = 0) {
 export function showcaseTarget(token) {
   const row = byToken(token);
   return { subject: row.user_id, ref: row.token, snapshot: { title: row.name, note: row.intro || '' } };
+}
+/** Who a message from the showcase goes to (server/messages.mjs): the owner, unnamed to the visitor. */
+export function showcaseOwner(token, viewer) {
+  const row = byToken(token, viewer);
+  return { owner: row.user_id, space_id: row.space_id, name: row.name };
 }
 /** Moderation "Remove content": the link stops working. */
 export const removeShowcase = (token) => run('DELETE FROM space_showcases WHERE token=?', String(token)).changes > 0;
