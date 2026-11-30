@@ -12,6 +12,7 @@ import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
+import { normalizeBarcode, formatBarcode } from './barcode.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
 const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
@@ -50,6 +51,7 @@ const FIELD_TYPES = () => [
   ['text', t('Text', 'Text')], ['longtext', t('Delší text', 'Long text')], ['number', t('Číslo', 'Number')],
   ['dimensions', t('Rozměry D × Š × V', 'Dimensions L × W × H')], ['date', t('Datum', 'Date')],
   ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')], ['url', t('Odkaz', 'Link')],
+  ['barcode', t('Čárový kód / ISBN', 'Barcode / ISBN')],
 ];
 const DIMS = [['l', ['D', 'L']], ['w', ['Š', 'W']], ['h', ['V', 'H']]];
 /** "38 × 26 × 19 cm"; a missing side shows as "?". */
@@ -60,6 +62,7 @@ function tplValue(x, v) {
   if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
   if (x.type === 'date') return e(date(v));
   if (x.type === 'dimensions') return e(dimsText(v, x.unit));
+  if (x.type === 'barcode') return '<span class="c-code">' + e(formatBarcode(v)) + '</span>';
   if (x.type === 'longtext') return '<span class="c-longtext">' + e(String(v)).replace(/\n/g, '<br>') + '</span>';
   if (x.type === 'url' && /^https?:\/\//.test(v)) {
     let host = v;
@@ -328,6 +331,7 @@ export async function editView(q) {
     if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
     if (x.type === 'longtext')
       return field(x.label, '<textarea class="input c-textarea" name="' + name + '" rows="4" maxlength="4000">' + e(v ?? '') + '</textarea>');
+    if (x.type === 'barcode') return barcodeField(x, v);
     if (x.type === 'url') return field(x.label, input(name, 'url', 'value="' + e(v ?? '') + '" inputmode="url" autocomplete="off" placeholder="https://…"'));
     if (x.type === 'dimensions')
       // The empty f_<key> tells the server the field was in the form, so clearing all three sides clears it.
@@ -390,6 +394,99 @@ export async function editView(q) {
     '</div></form>'
   );
 }
+
+/* ---------------- Barcodes and ISBN (public/barcode.js, public/barcode-scan.js, server/isbn.mjs) ---------------- */
+const isIsbn = (v) => normalizeBarcode(v)?.kind === 'isbn';
+/** Digits typed or read from a photo; an ISBN also offers "Doplnit podle ISBN" (Open Library). */
+function barcodeField(x, v) {
+  const name = 'f_' + x.key;
+  return (
+    '<div class="field c-barcode" data-c-barcode>' +
+    '<label class="field-label" for="c-' + e(name) + '">' + e(x.label) + '</label>' +
+    '<div class="c-barcode-row">' +
+    input(name, 'text', 'id="c-' + e(name) + '" value="' + e(v ? formatBarcode(v) : '') + '" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="' + e(t('EAN, UPC nebo ISBN', 'EAN, UPC or ISBN')) + '"') +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Načíst', 'Scan') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-barcode-scan hidden></label>' +
+    '</div>' +
+    '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-isbn' + (isIsbn(v) ? '' : ' hidden') + '>' + icon('book', 16) + '<span>' + t('Doplnit podle ISBN', 'Fill in from the ISBN') + '</span></button>' +
+    '<small class="c-barcode-note muted" aria-live="polite"></small>' +
+    '</div>'
+  );
+}
+function barcodeChanged(box) {
+  box.querySelector('[data-c-isbn]').hidden = !isIsbn(box.querySelector('input.input').value);
+}
+async function scanBarcode(fileInput) {
+  const box = fileInput.closest('[data-c-barcode]');
+  const note = box.querySelector('.c-barcode-note');
+  const file = fileInput.files[0];
+  fileInput.value = '';
+  if (!file) return;
+  note.textContent = t('Hledám čárový kód…', 'Looking for the barcode…');
+  const { readBarcode } = await import('./barcode-scan.js');
+  const n = await readBarcode(file);
+  if (!n) {
+    note.textContent = t('Kód jsem na fotce nenašel. Zkus ho vyfotit zblízka a rovně, nebo ho opiš.', 'No barcode found. Take the photo closer and straight on, or type it in.');
+    return;
+  }
+  box.querySelector('input.input').value = formatBarcode(n.code);
+  note.textContent = (n.kind === 'isbn' ? 'ISBN ' : t('Kód ', 'Code ')) + formatBarcode(n.code);
+  barcodeChanged(box);
+  if (n.kind === 'isbn') fillFromIsbn(box);
+}
+/** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
+async function fillFromIsbn(box) {
+  const form = box.closest('form');
+  const note = box.querySelector('.c-barcode-note');
+  const code = box.querySelector('input.input').value;
+  note.textContent = t('Hledám knihu v Open Library…', 'Looking the book up in Open Library…');
+  const r = await api('v2/lookup/isbn?code=' + encodeURIComponent(code));
+  const b = r.book;
+  if (!b) {
+    note.textContent = t('Open Library tuto knihu nezná. Vyplň ji ručně.', 'Open Library does not know this book. Fill it in by hand.');
+    return;
+  }
+  const filled = [];
+  const set = (name, v) => {
+    const el = form.elements[name];
+    if (!el || v == null || v === '' || el.value) return;
+    el.value = v;
+    filled.push(name);
+  };
+  set('title', b.title);
+  set('year_from', b.year);
+  set('f_author', b.authors.join(', '));
+  set('f_publisher', b.publisher);
+  set('f_edition', b.edition);
+  set('f_series', b.series);
+  set('f_pages', b.pages);
+  for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  note.innerHTML =
+    (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy">' : '') +
+    '<span>' + e([b.title, b.authors.join(', '), b.year].filter(Boolean).join(' · ')) +
+    '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Nic k doplnění, pole už jsou vyplněná. Zdroj: ', 'Nothing to fill, the fields are already set. Source: ')) +
+    (b.url ? '<a href="' + e(b.url) + '" target="_blank" rel="noopener">Open Library</a>' : 'Open Library') + '</span>';
+}
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-barcode-scan]')) return;
+  ev.stopImmediatePropagation();
+  scanBarcode(el).catch((err) => {
+    el.closest('[data-c-barcode]').querySelector('.c-barcode-note').textContent = message(err);
+  });
+}, true);
+document.addEventListener('input', (ev) => {
+  const box = ev.target.closest?.('[data-c-barcode]');
+  if (box && ev.target.matches('input.input')) barcodeChanged(box);
+});
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-c-isbn]');
+  if (!btn) return;
+  const box = btn.closest('[data-c-barcode]');
+  fillFromIsbn(box).catch((err) => {
+    box.querySelector('.c-barcode-note').textContent = message(err);
+  });
+});
 
 /* ---------------- Coin catalogue (server/coins-catalogue.mjs) ---------------- */
 /** "N# 12345" linked to Numista (their terms ask for the N#), else what the catalogue calls it. */

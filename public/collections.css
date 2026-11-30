@@ -933,3 +933,31 @@ a.c-set:hover {
 .c-longtext {
   white-space: normal;
 }
+
+/* Barcode field: the digits, a scan button beside them, and the Open Library answer below. */
+.c-barcode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+}
+.c-barcode .c-isbn-btn {
+  justify-self: start;
+}
+.c-barcode-note:empty {
+  display: none;
+}
+.c-barcode-note {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
+.c-isbn-cover {
+  width: 40px;
+  height: auto;
+  border-radius: 4px;
+  flex: none;
+}
+.c-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
