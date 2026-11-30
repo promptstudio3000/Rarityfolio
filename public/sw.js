@@ -85,7 +85,7 @@ const shell = [
   '/v2-products.js',
   '/v2-profile.js',
   '/v2-safety.js',
-  '/assets/fonts/dm-sans.ttf',
+  '/assets/fonts/dm-sans.woff2',
   '/assets/offline-catalog.json.gz',
   '/assets/history.json.gz',
   '/assets/icon-192.png',
