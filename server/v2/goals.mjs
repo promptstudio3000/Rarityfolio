@@ -72,7 +72,11 @@ function createGoal(u, b) {
   if (mode === 'custom' && !variants.length) fail('variants_required');
   const album = b.album ? albumFor(u, int(Number(b.album), 1, Number.MAX_SAFE_INTEGER)) : null;
   if (one('SELECT count(*) n FROM goals WHERE user_id=?', u).n >= 50) fail('too_many_goals', 409);
-  const labels = { base: 'základní set', cards: 'všechny karty', master: 'master set', custom: 'vlastní výběr' };
+  // The app shows the part after the dot in the viewer's language (public/ui.js goalName()).
+  const cs = one('SELECT lang FROM users WHERE id=?', u)?.lang === 'cs';
+  const labels = cs
+    ? { base: 'základní set', cards: 'všechny karty', master: 'master set', custom: 'vlastní výběr' }
+    : { base: 'base set', cards: 'all cards', master: 'master set', custom: 'custom selection' };
   const name = b.name ? str(b.name, 80) : `${set.name} · ${labels[mode]}`;
   const id = run(
     'INSERT INTO goals(user_id,name,set_id,mode,variants,album_id) VALUES(?,?,?,?,?,?)',
