@@ -21,6 +21,7 @@ const KIND = () => ({
   forum_thread: t('vlákno ve fóru', 'forum thread'),
   forum_post: t('příspěvek ve fóru', 'forum post'),
   showcase: t('výlohu sbírky', 'collection showcase'),
+  message: t('zprávu', 'message'),
 });
 const KIND_TITLE = () => ({
   user: t('Profil', 'Profile'),
@@ -31,6 +32,7 @@ const KIND_TITLE = () => ({
   forum_thread: t('Vlákno ve fóru', 'Forum thread'),
   forum_post: t('Příspěvek ve fóru', 'Forum post'),
   showcase: t('Výloha sbírky', 'Collection showcase'),
+  message: t('Zpráva', 'Message'),
 });
 const errors = {
   blocked: ['S tímto sběratelem teď nemůžeš obchodovat.', 'You cannot trade with this collector.'],
@@ -74,7 +76,7 @@ function menuSheet(d) {
 function reportSheet(d) {
   return (
     '<form data-form="safety-report" class="form-grid">' +
-    ['user', 'handle', 'kind', 'ref'].map((k) => '<input type="hidden" name="' + k + '" value="' + e(d[k] || '') + '">').join('') +
+    ['user', 'handle', 'kind', 'ref', 'guest'].map((k) => '<input type="hidden" name="' + k + '" value="' + e(d[k] || '') + '">').join('') +
     '<fieldset class="field"><legend class="field-label">' +
     e(t('Co je špatně?', 'What is wrong?')) +
     '</legend><div class="choice-group safety-reasons">' +
@@ -85,9 +87,13 @@ function reportSheet(d) {
     e(t('Podrobnosti (nepovinné)', 'Details (optional)')) +
     '</span><textarea class="input" name="note" maxlength="500" rows="3"></textarea></label>' +
     // A showcase does not name its owner: the same choices, without the handle.
-    toggle('block', d.handle ? t('Zároveň zablokovat @', 'Also block @') + d.handle : t('Zároveň zablokovat majitele', 'Also block the owner'), false, t('Neuvidíte své nabídky, profily ani návrhy výměn.', 'You will not see each other’s offers, profiles or trade proposals.')) +
+    (d.guest
+      ? toggle('close', t('Zároveň uzavřít konverzaci', 'Also close the conversation'), false, t('Host bez účtu nemá co zablokovat. Uzavřená konverzace už žádné zprávy nepřijme.', 'A guest has no account to block. A closed conversation takes no more messages.'))
+      : toggle('block', d.handle ? t('Zároveň zablokovat @', 'Also block @') + d.handle : t('Zároveň zablokovat majitele', 'Also block the owner'), false, t('Neuvidíte své nabídky, profily ani návrhy výměn.', 'You will not see each other’s offers, profiles or trade proposals.'))) +
     '<p class="fineprint">' +
-    e(d.handle
+    e(d.guest
+      ? t('Nahlášení vidí jen moderátor. Kontrolujeme do 24 hodin.', 'Only moderators see reports. We review within 24 hours.')
+      : d.handle
       ? t('Nahlášení vidí jen moderátor, @' + d.handle + ' se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; @' + d.handle + ' will not learn who sent it. We review within 24 hours.')
       : t('Nahlášení vidí jen moderátor, majitel se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; the owner will not learn who sent it. We review within 24 hours.')) +
     '</p><p class="form-error" role="alert"></p><div class="sheet-foot"><button class="btn btn-primary btn-lg">' +
@@ -147,10 +153,11 @@ export const safetyForms = {
         reason: b.reason,
         note: b.note || undefined,
         block: !!b.block,
+        close: !!b.close,
       });
       close();
       toast(r.duplicate ? t('Tohle už jsi nahlásil, moderátor to má ve frontě.', 'You already reported this; it is in the queue.') : t('Díky, nahlášení jsme přijali.', 'Thanks, we received your report.'));
-      if (r.blocked && b.block) await app.render(true);
+      if ((r.blocked && b.block) || (r.closed && b.close)) await app.render(true);
     } catch (err) {
       const out = form.querySelector('.form-error');
       if (out) out.textContent = safetyError(err);
