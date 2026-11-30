@@ -17,7 +17,10 @@ import { register } from './v2/routes.mjs';
 import { cached } from './numista.mjs';
 
 const FILE = new URL('../data/coins-catalog.json.gz', import.meta.url);
-export const REF = /^(wd:Q\d{1,12}|numista:\d{1,9}|cnb:[\w.~-]{3,40}|ecb:\d{4}-[A-Z]{2}-\d{1,2})$/;
+// US Mint programmes (state quarters, America the Beautiful, American Women, Presidential $1), from
+// scripts/coin-sets-us.mjs.
+const US_FILE = new URL('../data/coin-sets-us.json', import.meta.url);
+export const REF = /^(wd:Q\d{1,12}|numista:\d{1,9}|cnb:[\w.~-]{3,40}|ecb:\d{4}-[A-Z]{2}-\d{1,2}|usm:[a-z]{2,4}-\d{4}-\d{1,2})$/;
 export const numistaUrl = (n) => 'https://en.numista.com/catalogue/pieces' + n + '.html';
 
 /** Country names as the collector writes them into the item (the Country field). */
@@ -85,7 +88,9 @@ function countriesMatching(w) {
   return out;
 }
 /** The unit shown with the face value (items.face_unit). */
-export const UNIT = { CZK: 'Kč', CSK: 'Kčs', SKK: 'Sk', EUR: '€' };
+export const UNIT = { CZK: 'Kč', CSK: 'Kčs', SKK: 'Sk', EUR: '€', USD: '$' };
+/** Who publishes a set's list (shown as its source). */
+export const PUBLISHER = { cnb: 'ČNB', ecb: 'ECB', usm: 'U.S. Mint' };
 
 let cat = null;
 export function catalogue() {
@@ -117,8 +122,20 @@ export function catalogue() {
       coins.push(c);
       refs.push(c.ref);
     }
-    return { key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, refs };
+    return { key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER[s.key.split('-')[0]] || null, refs };
   });
+  if (existsSync(US_FILE)) {
+    for (const s of JSON.parse(readFileSync(US_FILE, 'utf8')).sets) {
+      const refs = [];
+      for (const [ref, year, order, title] of s.coins) {
+        const c = { ref, value: s.value, year, order: String(order), title, country: s.country, currency: s.currency, numista: null, kind: 'commemorative', set: s.key, setName: s.name[1] };
+        byRef.set(ref, c);
+        coins.push(c);
+        refs.push(ref);
+      }
+      sets.push({ key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER.usm, refs });
+    }
+  }
   return (cat = { version: raw.version, created: raw.created, countries: raw.countries || {}, types: coins, sets, byRef });
 }
 
@@ -159,6 +176,11 @@ export function coinView(c, lang = 'en') {
 /** The face value as the UI language writes numbers ("1,000 Kč" in English, "1 000 Kč" in Czech). */
 const valueText = (c, lang = 'en') => {
   if (c.value == null) return '';
+  // Dollars the American way: "$0.25", "$1".
+  if (c.currency === 'USD')
+    try {
+      return new Intl.NumberFormat(langOf(lang), { style: 'currency', currency: 'USD', minimumFractionDigits: c.value % 1 ? 2 : 0 }).format(c.value);
+    } catch {}
   let n;
   try {
     n = c.value.toLocaleString(langOf(lang));
@@ -181,7 +203,7 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
   const out = [];
   for (const c of types) {
     if (cc && c.country !== cc) continue;
-    const hay = c.hay ??= fold(c.title + ' ' + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
+    const hay = c.hay ??= fold(c.title + ' ' + (c.setName ? c.setName + ' ' : '') + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
     let ok = true;
     let score = 0;
     for (const w of words) {

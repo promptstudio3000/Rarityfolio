@@ -958,9 +958,10 @@ document.addEventListener('click', (ev) => {
 
 /* ---------------- Chybí mi (server/coins-sets.mjs) ---------------- */
 const SET_GROUPS = [
+  ['EU', ['Pamětní 2 €', '€2 commemoratives']],
+  ['US', ['USA (U.S. Mint)', 'United States (U.S. Mint)']],
   ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
   ['CS', ['Československo (1953–1993)', 'Czechoslovakia (1953–1993)']],
-  ['EU', ['Pamětní 2 €', '€2 commemoratives']],
 ];
 const progress = (owned, total) =>
   '<span class="c-progress" role="img" aria-label="' + e(owned + ' / ' + total) + '"><span style="width:' + (total ? Math.round((owned / total) * 100) : 0) + '%"></span></span>';
@@ -976,7 +977,7 @@ export async function missingView(q) {
   return (
     pageHead({
       title: t('Chybí mi', 'Missing'),
-      sub: e(t('Pamětní mince podle ČNB a ECB. Odškrtni, co máš, nebo přidej do Hledám.', 'Commemorative coins from ČNB and ECB. Tick what you have or add to Wanted.')),
+      sub: e(t('Řady a pamětní mince: 2 € (ECB), USA (U.S. Mint), Česko a Československo (ČNB). Odškrtni, co máš, nebo přidej do Hledám.', 'Coin series and commemoratives: €2 (ECB), United States (U.S. Mint), Czechia and Czechoslovakia (ČNB). Tick what you have or add to Wanted.')),
     }) +
     SET_GROUPS.map(([cc, name]) => {
       const sets = r.sets.filter((x) => x.country === cc);
@@ -1010,7 +1011,7 @@ async function missingSet(q) {
   return (
     pageHead({
       title: t(...r.set.name),
-      sub: e(owned + ' / ' + r.coins.length + ' · ' + t('zdroj ', 'source ') + (euro ? 'ECB' : 'ČNB')),
+      sub: e(owned + ' / ' + r.coins.length + ' · ' + t('zdroj ', 'source ') + (r.set.by || (euro ? 'ECB' : 'ČNB'))),
       back: ['c-missing', {}, t('Chybí mi', 'Missing')],
       actions: anchor('c-missing', { set: q.set, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen chybějící', 'Missing only')) + '</span>', 'btn btn-ghost'),
     }) +
@@ -1018,7 +1019,7 @@ async function missingSet(q) {
     (rows.length
       ? '<ul class="panel c-miss-list">' + rows.map(row).join('') + '</ul>'
       : empty(t('Máš je všechny', 'You have them all'), '', '', 'check')) +
-    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + (euro ? 'ECB' : 'ČNB') + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
+    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + e(r.set.by || (euro ? 'ECB' : 'ČNB')) + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
   );
 }
 document.addEventListener('click', async (ev) => {
