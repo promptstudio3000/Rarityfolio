@@ -17,10 +17,10 @@ import { register } from './v2/routes.mjs';
 import { cached } from './numista.mjs';
 
 const FILE = new URL('../data/coins-catalog.json.gz', import.meta.url);
-// US Mint programmes (state quarters, America the Beautiful, American Women, Presidential $1), from
-// scripts/coin-sets-us.mjs.
-const US_FILE = new URL('../data/coin-sets-us.json', import.meta.url);
-export const REF = /^(wd:Q\d{1,12}|numista:\d{1,9}|cnb:[\w.~-]{3,40}|ecb:\d{4}-[A-Z]{2}-\d{1,2}|usm:[a-z]{2,4}-\d{4}-\d{1,2})$/;
+// Series of national mints (U.S. Mint, Royal Mint, Royal Canadian Mint, Royal Australian Mint) with
+// mintages from Wikipedia's tables, from scripts/coin-sets-mints.mjs.
+const MINTS_FILE = new URL('../data/coin-sets-mints.json', import.meta.url);
+export const REF = /^(wd:Q\d{1,12}|numista:\d{1,9}|cnb:[\w.~-]{3,40}|ecb:\d{4}-[A-Z]{2}-\d{1,2}|(usm|rm|rcm|ram):[a-z0-9]{2,5}-\d{4}-\d{1,2})$/;
 export const numistaUrl = (n) => 'https://en.numista.com/catalogue/pieces' + n + '.html';
 
 /** Country names as the collector writes them into the item (the Country field). */
@@ -88,9 +88,11 @@ function countriesMatching(w) {
   return out;
 }
 /** The unit shown with the face value (items.face_unit). */
-export const UNIT = { CZK: 'Kč', CSK: 'Kčs', SKK: 'Sk', EUR: '€', USD: '$' };
+export const UNIT = { CZK: 'Kč', CSK: 'Kčs', SKK: 'Sk', EUR: '€', USD: '$', GBP: '£', CAD: '$', AUD: '$' };
+// Written with the symbol first, as the currency's own country writes it: "$0.25", "£0.50".
+const SYMBOL_FIRST = new Set(['USD', 'GBP', 'CAD', 'AUD']);
 /** Who publishes a set's list (shown as its source). */
-export const PUBLISHER = { cnb: 'ČNB', ecb: 'ECB', usm: 'U.S. Mint' };
+export const PUBLISHER = { cnb: 'ČNB', ecb: 'ECB', usm: 'U.S. Mint', rm: 'Royal Mint', rcm: 'Royal Canadian Mint', ram: 'Royal Australian Mint' };
 
 let cat = null;
 export function catalogue() {
@@ -124,16 +126,16 @@ export function catalogue() {
     }
     return { key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER[s.key.split('-')[0]] || null, refs };
   });
-  if (existsSync(US_FILE)) {
-    for (const s of JSON.parse(readFileSync(US_FILE, 'utf8')).sets) {
+  if (existsSync(MINTS_FILE)) {
+    for (const s of JSON.parse(readFileSync(MINTS_FILE, 'utf8')).sets) {
       const refs = [];
-      for (const [ref, year, order, title] of s.coins) {
-        const c = { ref, value: s.value, year, order: String(order), title, country: s.country, currency: s.currency, numista: null, kind: 'commemorative', set: s.key, setName: s.name[1] };
+      for (const [ref, year, order, title, value, mintage] of s.coins) {
+        const c = { ref, value: value ?? s.value, year, order: String(order), title, mintage: mintage ?? null, country: s.country, currency: s.currency, numista: null, kind: 'commemorative', set: s.key, setName: s.name[1] };
         byRef.set(ref, c);
         coins.push(c);
         refs.push(ref);
       }
-      sets.push({ key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER.usm, refs });
+      sets.push({ key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER[s.key.split('-')[0]] || null, data: /wikipedia\.org/.test(s.source) ? 'Wikipedia' : null, refs });
     }
   }
   return (cat = { version: raw.version, created: raw.created, countries: raw.countries || {}, types: coins, sets, byRef });
@@ -176,10 +178,9 @@ export function coinView(c, lang = 'en') {
 /** The face value as the UI language writes numbers ("1,000 Kč" in English, "1 000 Kč" in Czech). */
 const valueText = (c, lang = 'en') => {
   if (c.value == null) return '';
-  // Dollars the American way: "$0.25", "$1".
-  if (c.currency === 'USD')
+  if (SYMBOL_FIRST.has(c.currency))
     try {
-      return new Intl.NumberFormat(langOf(lang), { style: 'currency', currency: 'USD', minimumFractionDigits: c.value % 1 ? 2 : 0 }).format(c.value);
+      return new Intl.NumberFormat(langOf(lang), { style: 'currency', currency: c.currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: c.value % 1 ? 2 : 0 }).format(c.value);
     } catch {}
   let n;
   try {

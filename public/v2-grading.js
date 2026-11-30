@@ -1,6 +1,6 @@
 // P6 · grading: PSA certificate lookup that fills the certificate form, a calculator for whether
 // grading pays off, and the list of saved certificates.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, toast, money, photo, date, tr } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, toast, money, photo, date, tr, approx } from './ui.js';
 import { gradingCalc, serviceWarnings } from './v2-grading-math.js';
 import { centeringPanel } from './v2-grade-centering.js';
 
@@ -304,9 +304,10 @@ function calcPanel(q, ebayStatus) {
         e(card.set_name) +
         '</span></span></div>' +
         ebayCompsStrip(card, ebay)
-      : '<p class="fineprint">' +
-        e(t('Tip: otevři kalkulačku z detailu karty (tlačítko Grading) a tržní cena se doplní sama.', 'Tip: open the calculator from a card page (Grading button) and the market price fills in.')) +
-        '</p>') +
+      : // Without a card the form is all typing: it waits folded under the list of cards worth sending.
+        '<p class="fineprint">' +
+        e(t('Vyber kartu ze seznamu výše nebo z jejího detailu (⋯ → Grading) a tržní cena se doplní sama.', 'Pick a card from the list above or from its page (⋯ → Grading) and the market price fills in by itself.')) +
+        '</p><details class="disclosure v2-calc-manual"' + (q.raw ? ' open' : '') + '><summary>' + icon('edit', 16) + '<span>' + t('Spočítat ručně', 'Work it out by hand') + '</span>' + icon('down', 18) + '</summary><div>') +
     '<form data-form="v2-calc" class="v2-calc-form">' +
     (card
       ? '<label class="field"><span class="field-label">' +
@@ -352,6 +353,7 @@ function calcPanel(q, ebayStatus) {
     num('v10', t('Cena v 10', 'Value as a 10') + ' (' + (info?.currency === 'EUR' ? '€' : 'Kč') + ')', v10Init, real10 != null && !q.v10 ? t('medián z oficiálního eBay API', 'median from the official eBay API') : q.v10 ? t('odhad z gradingu, lze přepsat cenou z eBay', 'estimate from grading, replace with eBay comps') : t('z eBay API nebo prodaných aukcí slabů v 10', 'from eBay API or sold 10 slabs')) +
     num('v9', t('Cena, když nevyjde 10', 'Value if not a 10') + ' (' + (info?.currency === 'EUR' ? '€' : 'Kč') + ')', v9Init, real9 != null && !q.v9 ? t('medián PSA 9 z eBay API', 'PSA 9 median from eBay API') : t('prázdné = jako bez gradingu', 'empty = same as raw')) +
     '</div></form><div class="v2-calc-result" aria-live="polite"></div>' +
+    (card ? '' : '</div></details>') +
     ebayAdminBox(ebayStatus) +
     '</section>'
   );
@@ -451,6 +453,39 @@ function refresh(form) {
   if (out) out.innerHTML = result(form);
 }
 
+/* ---------- Cards worth sending ---------- */
+const WORTH = { from: 20, rows: 5 }; // USD or EUR per copy, the line the card page uses for its Grading panel
+/**
+ * The most valuable owned cards without a certificate: the page starts with what the collector
+ * can do, the calculator opens with the card and its price filled in.
+ */
+function worthPanel(cards, grades) {
+  const graded = new Set(grades.map((g) => g.card_id));
+  const rows = cards.filter((c) => c.sort_price && c.sort_price.amount >= WORTH.from && !graded.has(c.id)).slice(0, WORTH.rows);
+  if (!rows.length) return '';
+  return (
+    '<section class="panel v2-worth"><div class="panel-head"><h2>' +
+    icon('sparkles', 18) +
+    t('Co se vyplatí poslat', 'Worth sending') +
+    '</h2></div><p class="fineprint">' +
+    e(t('Tvoje nejcennější karty bez certifikátu. Klepnutím spočítáš, jestli se u nich grading vyplatí.', 'Your most valuable cards without a certificate. Tap one to work out whether grading pays off.')) +
+    '</p><div class="list">' +
+    rows
+      .map((c) =>
+        anchor(
+          'grades',
+          { card: c.id },
+          '<span class="row-thumb">' + photo(c) + '</span><span class="row-main"><span class="row-title">' + e(c.name) +
+            '</span><span class="row-sub">' + e([c.code, c.number].filter(Boolean).join(' · ')) + (c.copies > 1 ? ' · ' + f(c.copies) + '×' : '') +
+            '</span></span><span class="row-end"><b>' + e(approx(c.sort_price.amount, c.sort_price.currency, { short: true })) + '</b>' + icon('right', 16) + '</span>',
+          'row',
+        ),
+      )
+      .join('') +
+    '</div></section>'
+  );
+}
+
 /* ---------- Saved certificates ---------- */
 function gradesPanel(grades) {
   return (
@@ -487,12 +522,13 @@ function gradesPanel(grades) {
 
 export async function gradingView(q) {
   const currency = state.lang === 'cs' ? 'CZK' : 'EUR';
-  const [data, psa, ebaySt, grades, centering] = await Promise.all([
+  const [data, psa, ebaySt, grades, centering, worth] = await Promise.all([
     api('v2/grading?' + new URLSearchParams({ currency, ...(q.card ? { card: q.card } : {}) })),
     api('v2/psa-status'),
     api('v2/ebay-status').catch(() => ({ enabled: false })),
     api('grades').catch(() => []),
     centeringPanel(), // AI grading G1: centering tool and saved measurements
+    api('cards?mode=owned&sort=price-high&limit=12').catch(() => ({ rows: [] })),
   ]);
   info = data;
   const look = q.cert ? await api('v2/psa-cert?cert=' + encodeURIComponent(q.cert)).catch((err) => ({ error: err.message })) : null;
@@ -505,14 +541,17 @@ export async function gradingView(q) {
       actions: action('export', icon('download', 18) + '<span class="not-phone">' + t('Export inventáře', 'Export inventory') + '</span>', 'btn btn-secondary', 'aria-label="' + e(t('Export inventáře', 'Export inventory')) + '" title="' + e(t('JSON pro pojištění: alba, kusy, poznámky, certifikáty s fotkami a ceny', 'JSON for insurance: binders, copies, notes, certificates with photos and prices')) + '"'),
     }) +
     centering +
-    psaPanel(psa, look, q) +
+    worthPanel(worth.rows || [], grades) +
     calcPanel(q, ebaySt) +
+    psaPanel(psa, look, q) +
     gradesPanel(grades)
   );
 }
 export function mountGrading(main) {
   const form = main.querySelector('form[data-form="v2-calc"]');
   if (!form) return;
+  // Opened for a card (from the list above or a card page): the calculator is what was asked for.
+  if (info?.card) main.querySelector('#calc')?.scrollIntoView({ block: 'start' });
   refresh(form);
   form.addEventListener('input', () => refresh(form));
 }

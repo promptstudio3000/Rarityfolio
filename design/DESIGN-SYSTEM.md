@@ -55,6 +55,7 @@ Formulářová pole mají 16 px, aby iOS nezvětšoval stránku.
 - Rozestupy na mřížce 4 px: `--s-1` (4) … `--s-16` (64). Okraj stránky `--gutter` 16 / 24 / 32 px.
 - Rohy: `--r-sm` 10 · tlačítka 12 · `--r-md` 14 · `--r-lg` 20 (panely) · `--r-xl` 28 (hero) · `--r-pill`.
 - Elevace: `--e-1` panely · `--e-2` hover dlaždice · `--e-3` sheet a toast · `--glow` primární tlačítko.
+- Sklo: `--glass` (lišty) · `--glass-strong` (sheet, zásuvka, přepínač sbírek) · `--glass-line` · `--glass-edge` · `--glass-blur` · `--glass-shadow`. Jen na vrstvách, které plavou nad posouvaným obsahem: horní lišta, filtrační lišta, spodní lišta, sheet, toast. Panely s obsahem zůstávají plné. Sklo se tónuje barvou `--accent` aktivní sbírky. Bez podpory rozostření nebo při nastavení Snížit průhlednost je sklo plná barva `--surface`.
 - Pohyb: `--dur-1` 140 ms (stisk) · `--dur-2` 240 ms (stav) · `--dur-3` 420 ms (vstup). Křivky `--ease`, `--spring` (pružný doskok).
 
 ## Hlas a texty
@@ -81,7 +82,7 @@ Posun je 28 px na telefonu a 14 px od 768 px. Lišty a postranní panel se nehý
 
 | Šířka | Navigace |
 |---|---|
-| < 768 px (telefon) | Horní lišta (logo · hledání · profil) a spodní tab bar: Přehled · Katalog · **Sken** (plovoucí tlačítko) · Sbírka · Menu. Menu otevře zásuvku se vším ostatním. |
+| < 768 px (telefon) | Horní lišta (logo · hledání · profil) a spodní tab bar jako plovoucí skleněná pilulka s odstupem od okrajů: Přehled · Katalog · **Sken** (plovoucí tlačítko) · Sbírka · Menu. Menu otevře zásuvku se vším ostatním. |
 | 768–1099 px (tablet) | Ikonový rail 76 px. Tlačítko pod logem ho rozbalí přes obsah. |
 | ≥ 1100 px (desktop) | Postranní panel 256 px se skupinami Sbírka · Katalog (Edice · Karty · Historie · Skener) · Trh a komunita · Nástroje. Lze ho sbalit do railu (volba se pamatuje). Nadpis skupiny skupinu sbalí; sbalená skupina dál ukazuje aktuální stránku. |
 

@@ -167,3 +167,41 @@ test('Missing: US Mint series (state quarters, America the Beautiful, American W
   assert.equal(searchCoins({ q: 'delaware quarter' }).coins[0].ref, 'usm:sq-1999-1');
   for (const r of catalogue().byRef.keys()) assert.ok(REF.test(r), r);
 });
+
+test('Missing: Royal Mint and Royal Canadian Mint series', () => {
+  const sp = call('POST collections', ann, { name: 'UK and Canada', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets;
+  const total = (k) => sets.find((s) => s.key === k)?.total;
+  assert.equal(total('rm-oly'), 29);
+  assert.equal(total('rm-bp'), 13);
+  assert.equal(total('rm-pad'), 4);
+  assert.equal(total('rm-shd'), 7);
+  assert.equal(total('rcm-c125'), 12);
+  assert.equal(sets.find((s) => s.key === 'rm-oly').by, 'Royal Mint');
+  const shield = call('GET coins/set', ann, {}, { sp, key: 'rm-shd' }).coins;
+  assert.deepEqual(shield.map((c) => c.value), [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1], 'each coin of the shield its own value');
+  const got = call('POST coins/mark', ann, { space: sp, ref: 'rm:oly-2011-2' });
+  assert.equal(got.title, '£0.50 Archery (2011)');
+  assert.equal(got.face_unit, '£');
+  assert.equal(got.country, 'United Kingdom');
+  assert.equal(call('POST coins/mark', ann, { space: sp, ref: 'rcm:c125-1992-6' }).country, 'Canada');
+  assert.equal(searchCoins({ q: 'olympic 50p archery' }).coins[0].ref, 'rm:oly-2011-2');
+});
+
+test('Missing: Australian commemoratives, the other UK 50p, mintages from Wikipedia', () => {
+  const sp = call('POST collections', ann, { name: 'Australia', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets;
+  for (const k of ['ram-c2', 'ram-c1', 'ram-c50', 'rm-c50']) assert.ok(sets.find((s) => s.key === k)?.total > 20, k);
+  const c2 = call('GET coins/set', ann, {}, { sp, key: 'ram-c2' });
+  assert.equal(c2.set.data, 'Wikipedia');
+  assert.equal(c2.set.by, 'Royal Australian Mint');
+  assert.match(c2.coins[0].title, /^\$2 Remembrance Day/);
+  assert.ok(c2.coins.filter((c) => c.mintage > 0).length > 60, 'mintages');
+  const sq = call('GET coins/set', ann, {}, { sp, key: 'usm-sq' }).coins;
+  assert.equal(sq[0].mintage, 373400000 + 401424000, 'Philadelphia + Denver');
+  const aw = call('GET coins/set', ann, {}, { sp, key: 'usm-aw' }).coins;
+  assert.equal(aw.find((c) => c.year === 2024 && c.order === '1').name, 'Dr. Pauli Murray', 'the Mint\'s release order');
+  const uk = call('GET coins/set', ann, {}, { sp, key: 'rm-c50' }).coins;
+  assert.ok(!uk.some((c) => /Beatrix Potter|Paddington|Olympics/.test(c.name)), 'those have their own sets');
+  assert.equal(call('POST coins/mark', ann, { space: sp, ref: c2.coins[0].ref }).country, 'Australia');
+});

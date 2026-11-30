@@ -1,5 +1,6 @@
 // Full-screen sign-in / registration with a shared animated switch.
 import { t, e, icon, action, state, art, langName } from './ui.js';
+import { homeSpec, markSvg } from './rf-mark.js';
 
 // Shortest password for a new account; server/auth.mjs MIN_PASSWORD holds the same number.
 export const MIN_PASSWORD = 8;
@@ -55,7 +56,7 @@ export function authView(register) {
   const cards = (state.featured?.cards || []).slice(0, 3);
   const mode = register ? 'register' : 'login';
   return (
-    '<div class="auth"><section class="auth-art night on-dark" aria-hidden="true"><a class="brand" href="#login" tabindex="-1"><img src="/assets/mark.svg?jiskra=2" alt=""><b>Rarity<span>folio</span></b></a><p class="auth-tagline">' +
+    '<div class="auth"><section class="auth-art night on-dark" aria-hidden="true"><a class="brand" href="#login" tabindex="-1">' + markSvg(homeSpec(), 40) + '<b>Rarity<span>folio</span></b></a><p class="auth-tagline">' +
     t('Každá karta. Každý tisk. <em>Celá tvoje sbírka.</em>', 'Every card. Every printing. <em>Your whole collection.</em>') +
     '</p><div class="auth-cards">' +
     cards.map((c) => '<img src="' + e(art(c)) + '" alt="">').join('') +
