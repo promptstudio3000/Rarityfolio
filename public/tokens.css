@@ -60,7 +60,10 @@
   /* Layout */
   --sidebar-w: 256px;
   --rail-w: 76px;
-  --topbar-h: 64px;
+  /* The iOS app draws under the status bar (viewport-fit=cover): the top bar grows by the inset
+     and pads its content, so everything measured from --topbar-h stays below it. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --topbar-h: calc(64px + var(--safe-t));
   --tabbar-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --content-max: 1320px;
