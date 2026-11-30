@@ -45,19 +45,18 @@
     // skeleton comes back), so the screen counts as ready only when it stays ready. Up to 45 s for
     // the content, 10 s more for pictures; what still loads is reported with the shot.
     var started = Date.now();
-    var content = 0;
+    var content = 0,
+      still = true;
     await sleep(300);
-    for (;;) {
+    while (Date.now() - started < 45000) {
       while (loading(document.querySelector('main')) && Date.now() - started < 45000) await sleep(250);
       content = Date.now() - started;
+      var picturesFrom = Date.now();
+      while (imagesPending() && Date.now() - picturesFrom < 10000) await sleep(250);
       await sleep(1200);
-      if (!loading(document.querySelector('main')) || Date.now() - started >= 45000) break;
+      still = loading(document.querySelector('main'));
+      if (!still) break;
     }
-    var still = loading(document.querySelector('main'));
-    var picturesFrom = Date.now();
-    while (!still && imagesPending() && Date.now() - picturesFrom < 10000) await sleep(250);
-    if (!still) await sleep(400);
-    still = loading(document.querySelector('main'));
     return { readyMs: Date.now() - started, contentMs: content, stillLoading: still, imagesPending: imagesPending() };
   }
   async function signIn(login) {
