@@ -744,13 +744,32 @@ async function scanBarcode(fileInput) {
   if (n.kind === 'isbn') fillFromIsbn(box);
   else if (isRecordCode(n.code)) fillFromMusic(box);
 }
+async function musicFromBrowser(code) {
+  const { tidyRelease, barcodeVariants, searchUrl, matching } = await import('./music-release.js');
+  const variants = barcodeVariants(normalizeBarcode(code));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(searchUrl(variants), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (res.ok) return matching(await res.json(), variants).map(tidyRelease)[0] || null;
+    } catch {}
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+  throw new Error('music_lookup_failed');
+}
 /** Fills empty fields of a record from MusicBrainz; what the collector already wrote stays. */
 async function fillFromMusic(box) {
   const form = box.closest('form');
   const note = box.querySelector('.c-barcode-note');
   const code = box.querySelector('input.input').value;
   note.textContent = t('Hledám nahrávku v MusicBrainz…', 'Looking the record up in MusicBrainz…');
-  const r = (await api('v2/lookup/music?code=' + encodeURIComponent(code))).record;
+  let r;
+  try {
+    r = (await api('v2/lookup/music?code=' + encodeURIComponent(code))).record;
+  } catch (err) {
+    // MusicBrainz sometimes turns the server's address away (503): ask it from this device instead.
+    if (err.message !== 'music_lookup_failed') throw err;
+    r = await musicFromBrowser(code);
+  }
   if (!r) {
     note.textContent = t('MusicBrainz tento kód nezná. Vyplň nahrávku ručně.', 'MusicBrainz does not know this code. Fill the record in by hand.');
     return;
