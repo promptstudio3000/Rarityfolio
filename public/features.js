@@ -30,7 +30,8 @@ import {
   byShownValue, shownCurrencies, shownCurrency,
   langName,
 } from './ui.js';
-import { historyLinks } from './history.js';
+// The history timeline (history.js) is a screen of its own: loaded only for the links it offers.
+const historyLinks = () => import('./history.js').then((m) => m.historyLinks());
 import { watchTabs } from './wishlist.js';
 
 /* ================= Scanner ================= */

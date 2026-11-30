@@ -1,6 +1,5 @@
 import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker, openListSearch, pickSort, pickFilter, countFiltered } from './catalogue-controls.js';
 import { installSelectPicker, pickSheet } from './picker.js';
-import { openCamera, closeCamera, captureCard, freeze } from './camera.js';
 let liveMod = null;
 const stopLive = () => liveMod?.stopLive();
 const startLive = (main) => (liveMod ? liveMod.startLive(main) : import('./live-scan.js').then((m) => ((liveMod = m), main.isConnected && route().name === 'scanner' && route().q.mode === 'live' && m.startLive(main))));
@@ -51,26 +50,32 @@ import {
   setLang,
   loadLang,
 } from './ui.js';
-import { wishView } from './wishlist.js';
-import { scanner, scanQuote, scanAddSummary } from './pack.js';
 import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.js';
-import { unidentifiedView } from './identify.js';
 import { offlineCatalogue } from './offline.js';
 import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
 import { mountCharts, setRange, updateChart } from './chart.js';
-import { historyView, mountHistory, historyActions, historyForms, historyInput } from './history.js';
 import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
-import { scanPhoto } from './scan-flow.js';
 import { cardmarketActions } from './cardmarket-pick.js';
-import {
-  runScan,
-  showMatches,
-  productView,
-  radarView,
-  profileView,
-  sourceInventoryView,
-  adminView,
-} from './features.js';
+// Screens that are not part of the first paint load the first time they open. The scanner
+// (camera, pack and scan-flow), the history timeline and the feature screens are about a third of
+// the app's code; index.html preloads only what the start needs (scripts/modulepreload.mjs).
+const lazyMods = new Map();
+const lazyLoad = (path) => {
+  if (!lazyMods.has(path)) lazyMods.set(path, import(path).catch((err) => (lazyMods.delete(path), Promise.reject(err))));
+  return lazyMods.get(path);
+};
+let camMod = null,
+  packMod = null,
+  histMod = null;
+/** The scanner's three modules; camMod / packMod stay null until the scanner was opened once. */
+const scanMods = () =>
+  Promise.all([lazyLoad('./camera.js'), lazyLoad('./pack.js'), lazyLoad('./scan-flow.js')]).then(([cam, pack, flow]) => {
+    camMod = cam;
+    packMod = pack;
+    return { cam, pack, flow };
+  });
+const historyMod = () => lazyLoad('./history.js').then((m) => (histMod = m));
+const featuresMod = () => lazyLoad('./features.js');
 
 import {
   activeSpace, can, syncSpace, restoreSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
@@ -517,7 +522,7 @@ const skeletonKind = (name) =>
 async function render(soft = false) {
   if (swPending && !soft) return void location.reload();
   // The paused stream survives a re-render of the scanner (no new camera prompt).
-  closeCamera(true);
+  camMod?.closeCamera(true);
   stopLive();
   stopLot();
   const version = ++renderVersion;
@@ -569,18 +574,18 @@ async function render(soft = false) {
     collection: () => catalogue('collection', q),
     missing: () => catalogue('missing', q),
     card: () => detail(q),
-    history: () => historyView(q),
+    history: () => historyMod().then((m) => m.historyView(q)),
     changes: () => journalView(q),
-    wishlist: () => wishView(q),
-    scanner: () => scanner(q),
+    wishlist: () => lazyLoad('./wishlist.js').then((m) => m.wishView(q)),
+    scanner: () => scanMods().then(({ pack }) => pack.scanner(q)),
     lot: () => renderLotView(q),
-    products: () => productView(q),
-    radar: radarView,
+    products: () => featuresMod().then((m) => m.productView(q)),
+    radar: () => featuresMod().then((m) => m.radarView()),
     // trade (Market → Nabídky) and grades (Grading) come from v2.js: v2-trades.js, v2-grading.js.
-    profile: profileView,
-    unidentified: () => unidentifiedView(q),
-    sourceInventory: () => sourceInventoryView(q),
-    admin: adminView,
+    profile: () => featuresMod().then((m) => m.profileView()),
+    unidentified: () => lazyLoad('./identify.js').then((m) => m.unidentifiedView(q)),
+    sourceInventory: () => featuresMod().then((m) => m.sourceInventoryView(q)),
+    admin: () => featuresMod().then((m) => m.adminView()),
     ...(ext.views?.(q) || {}),
     ...spaceViews(q),
   };
@@ -600,7 +605,7 @@ async function render(soft = false) {
     if (version !== renderVersion) return;
     nav.from = { name, q };
     if (name === 'scanner') {
-      scanQuote();
+      packMod.scanQuote();
       // The camera starts with the scanner screen (a paused stream is reused, no new prompt).
       if (q.camera) history.replaceState(null, '', href('scanner', { ...q, camera: undefined }));
       // The fine-tuned detector is the default; ?detector=std switches this device back to the
@@ -614,13 +619,13 @@ async function render(soft = false) {
       }
       // Live view and Lot only where the image model knows the game (caps.scanImage, pack.js modes()).
       const imageModes = can('scanImage');
-      if (!q.pick && (q.mode !== 'lot' || !imageModes) && q.mode !== 'grade') openCamera();
+      if (!q.pick && (q.mode !== 'lot' || !imageModes) && q.mode !== 'grade') camMod.openCamera();
       if (!q.pick && q.mode === 'live' && imageModes) startLive(main);
       if (!q.pick && q.mode === 'lot' && imageModes) startLot(main, { mode: q.lotMode });
       if (q.find) main.querySelector('[data-form=scan-text] [name=text]')?.focus();
     }
     if (name === 'lot') lotViewMod?.mountLotView(main);
-    if (name === 'history') mountHistory(main);
+    if (name === 'history') histMod?.mountHistory(main);
     mountCharts(main);
     ext.mounted?.(name, main);
     if (state.bump) {
@@ -1018,7 +1023,10 @@ async function clicked(btn) {
   const a = btn.dataset.action,
     id = btn.dataset.id;
   if (ext.actions?.[a]) return ext.actions[a](btn, appContext);
-  if (historyActions[a]) return historyActions[a](btn);
+  if (a.startsWith('history-')) {
+    const m = await historyMod();
+    if (m.historyActions[a]) return m.historyActions[a](btn);
+  }
   if (cardmarketActions[a]) return cardmarketActions[a](btn, appContext);
   if (journalActions[a]) return journalActions[a](btn, appContext);
   switch (a) {
@@ -1155,7 +1163,7 @@ async function clicked(btn) {
     case 'set-pick-series':
       return filterSetPicker(btn.dataset.series);
     case 'camera-shutter':
-      return captureCard();
+      return (await scanMods()).cam.captureCard();
     case 'scan-opts': {
       const box = document.getElementById('scan-opts');
       if (!box) return;
@@ -1407,7 +1415,10 @@ async function submitted(form) {
   const b = Object.fromEntries(new FormData(form)),
     k = form.dataset.form;
   if (ext.forms?.[k]) return ext.forms[k](b, form, appContext);
-  if (historyForms[k]) return historyForms[k](b, form);
+  if (k.startsWith('history-')) {
+    const m = await historyMod();
+    if (m.historyForms[k]) return m.historyForms[k](b, form);
+  }
   const nav = (n, q) => {
     const h = href(n, q);
     if (location.hash === h) render(true);
@@ -1466,7 +1477,7 @@ async function submitted(form) {
       printing = b.printing;
     if (!printing) return toast(t('Vyberte tisk.', 'Choose a printing.'));
     // One copy can carry the scanned photo and its origin (V2 copy details); the rest are plain.
-    const shot = b.photo ? scanPhoto(state.scanCard.id) : null;
+    const shot = b.photo ? (await scanMods()).flow.scanPhoto(state.scanCard.id) : null;
     let copy = null;
     if (state.user?.member && (shot || b.origin)) {
       copy = await api('v2/copy', { printing, album, add: true, origin: b.origin || null })
@@ -1499,7 +1510,7 @@ async function submitted(form) {
     if (route().q.print !== printing) return nav('scanner', { ...route().q, print: printing });
     return render(true);
   }
-  if (k === 'scan-text') return showMatches(b.text);
+  if (k === 'scan-text') return (await scanMods()).flow.showMatches(b.text);
   if (k === 'register' || k === 'login') {
     const res = await api(k, checkAuthForm(b, k === 'register'));
     const code = res.recoveryCode;
@@ -1644,8 +1655,8 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.dataset.toggle === 'wish-page')
     el.form.querySelectorAll('[name=ids]').forEach((box) => (box.checked = el.checked));
-  if (el.name === 'printing' && el.closest('[data-form=scan-add]')) scanQuote();
-  if (['album', 'qty', 'origin'].includes(el.name) && el.closest('[data-form=scan-add]')) scanAddSummary();
+  if (el.name === 'printing' && el.closest('[data-form=scan-add]')) packMod?.scanQuote();
+  if (['album', 'qty', 'origin'].includes(el.name) && el.closest('[data-form=scan-add]')) packMod?.scanAddSummary();
   if (el.name === 'album-pick') {
     localStore('poke-album', el.value);
     return refresh();
@@ -1679,14 +1690,15 @@ document.addEventListener('change', async (ev) => {
   if (el.id === 'scan-file') {
     const file = el.files[0];
     // The uploaded photo replaces the preview while it is being recognised.
+    const { cam, flow } = await scanMods();
     if (file?.type.startsWith('image/')) {
-      freeze(URL.createObjectURL(file));
+      cam.freeze(URL.createObjectURL(file));
       // The stage owns this address and frees it with the next photo (camera.js resumeCamera).
       const still = document.querySelector('#scan-stage .scan-still');
       if (still) still.dataset.own = '1';
     }
     try {
-      await runScan(file);
+      await flow.runScan(file);
     } catch (err) {
       toast(message(err), { tone: 'error' });
       const s = document.querySelector('#scan-status');
@@ -1703,7 +1715,7 @@ document.addEventListener('input', (ev) => {
     searchTimer = setTimeout(() => livesearch(el.value).catch(() => {}), 180);
     return;
   }
-  if (el.id === 'history-q') return historyInput(el);
+  if (el.id === 'history-q') return histMod?.historyInput(el);
   if (el.id === 'set-pick-q') return filterSetPicker();
   if (el.name === 'password' && el.closest('[data-form=register]')) {
     const rule = el.closest('form').querySelector('[data-password-rule]');
