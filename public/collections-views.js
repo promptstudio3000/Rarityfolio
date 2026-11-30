@@ -6,7 +6,7 @@
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
   state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
-  pager, plural, message, route,
+  pager, plural, message, route, tr,
 } from './ui.js';
 import { pickSheet } from './picker.js';
 import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle } from './collections.js';
@@ -1171,7 +1171,7 @@ const progress = (owned, total) =>
 export async function missingView(q) {
   if (activeSpace().kind !== 'coins') return empty(t('Jen ve sbírce mincí', 'Only in a coin collection'), '', '', 'coin');
   if (q.set) return missingSet(q);
-  const r = await api('v2/coins/sets?sp=' + sp());
+  const r = await api('v2/coins/sets?sp=' + sp() + '&lang=' + state.lang);
   const tileOf = (x) =>
     anchor('c-missing', { set: x.key },
       '<span class="c-set-text"><b>' + e(t(...x.name)) + '</b><small>' + e((x.from === x.to ? x.from : x.from + '–' + x.to) + ' · ' + x.owned + ' / ' + x.total + (x.wanted ? ' · ' + t('hledám ', 'wanted ') + x.wanted : '')) + '</small></span>' +
@@ -1380,7 +1380,7 @@ export async function newView(q) {
         const list = presets.filter((x) => x.kind === 'custom' && (x.group || 'other') === g);
         return list.length
           ? '<h2 class="c-subhead">' + e(t(...title)) + '</h2><div class="c-kinds">' +
-              list.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
+              list.map((x) => kindTile(x.key, x.mark, t(...x.name), x.fields.length ? x.fields.map(tr).join(' · ') : t('Jen společná pole, vlastní přidáš.', 'Common fields only; add your own.'), x.palette)).join('') +
               '</div>'
           : '';
       }).join('') +

@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { simple } from 'acorn-walk';
+import { PRESETS } from '../server/collection-presets.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = path.join(root, 'public');
@@ -59,6 +60,17 @@ export function englishTexts() {
       },
     });
   }
+  // Templates of own collections (server/collection-presets.mjs): name, noun, field labels, units, options.
+  const en = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v.en : null);
+  for (const p of Object.values(PRESETS)) {
+    add(p.name?.[1]);
+    (p.noun?.en || []).forEach(add);
+    for (const f of p.fields) {
+      add(en(f[1]));
+      add(en(f[3]));
+      (en(f[4]) || []).forEach(add);
+    }
+  }
   return out;
 }
 
@@ -75,8 +87,9 @@ const writeDict = (lang, d) =>
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const texts = englishTexts();
   const arg = process.argv[2];
-  // Polish plural "few" forms ("2 karty") live under "<plural>|few" and are kept by --prune.
-  const used = (d, k) => texts.has(k) || (k.endsWith('|few') && texts.has(k.slice(0, -4)));
+  // Polish plural "few" forms ("2 karty") live under "<plural>|few", and a collection's things as
+  // a heading ("Monety", not "monet") under "<plural>|title" (nounTitle()); --prune keeps both.
+  const used = (d, k) => texts.has(k) || (/\|(few|title)$/.test(k) && texts.has(k.replace(/\|(few|title)$/, '')));
   if (arg === '--missing') {
     const d = readDict(process.argv[3]);
     console.log(JSON.stringify(Object.fromEntries([...texts].filter((k) => !d[k]).sort().map((k) => [k, ''])), null, 1));
