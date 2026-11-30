@@ -105,4 +105,18 @@ systemctl reload caddy
 # The scanner service (deploy/scan-service) reads its code and the catalogue from the running release.
 systemctl try-restart rarityfolio-scan 2>/dev/null || true
 printf '%s\n' "$release" > "$backup/activated"
+# Keep the disk in check: every release adds ~1 GB (a database backup and an unpacked release).
+# The newest RARITYFOLIO_KEEP (default 5) of each stay, and the running and the previous release always stay.
+keep=${RARITYFOLIO_KEEP:-5}
+if [[ "$keep" =~ ^[0-9]+$ && "$keep" -ge 2 ]]; then
+  running=$(readlink -f "$base/current")
+  prior=$([[ -n "$previous" ]] && readlink -f "$previous" || true)
+  ls -1dt "$base/backups"/*/ 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do
+    old=${old%/}; [[ "$(basename "$old")" == "$release" ]] || rm -rf -- "$old"
+  done
+  ls -1dt "$base/releases"/*/ 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do
+    old=$(readlink -f "${old%/}")
+    [[ "$old" == "$running" || "$old" == "$prior" ]] || rm -rf -- "$old"
+  done
+fi
 echo "Active Rarityfolio release $release"
