@@ -1,10 +1,6 @@
 // Full-screen sign-in / registration with a shared animated switch.
-<<<<<<< HEAD
-import { t, e, icon, action, state, art } from './ui.js';
-import { homeSpec, markSvg } from './rf-mark.js';
-=======
 import { t, e, icon, action, state, art, langName } from './ui.js';
->>>>>>> origin/main
+import { homeSpec, markSvg } from './rf-mark.js';
 
 // Shortest password for a new account; server/auth.mjs MIN_PASSWORD holds the same number.
 export const MIN_PASSWORD = 8;
