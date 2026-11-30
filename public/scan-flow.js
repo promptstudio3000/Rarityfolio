@@ -244,6 +244,8 @@ async function scanSteps(file) {
 
   // Model-first fast path: CardCorpus ONNX identifies the card in ~0.5–1 s with 0 false positives.
   // Do NOT block on 5.8 MB Tesseract WASM or artificially wait 2.5 s for Ollama Cloud when certain.
+  // Magic: the picture names the card and its prints (m.pool); the number read below picks the print.
+  let picture = null;
   if (hasMatch) {
     say(status, t('Porovnávám kartu s katalogem…', 'Matching the card with the catalogue…'), true);
     const m = await api('scan-match', { image: b64 }, opt(35000)).catch((err) => (console.error('scan-match', err), null));
@@ -257,7 +259,8 @@ async function scanSteps(file) {
       say(status, t('Karta nalezena.', 'Card found.'));
       return go(m.card, printing);
     }
-    if (m?.status === 'choose' && m.candidates?.length) {
+    if (m?.status === 'choose' && m.pool && m.candidates?.length && !hasAi) picture = m.candidates;
+    else if (m?.status === 'choose' && m.candidates?.length) {
       if (hasAi) {
         say(status, t('Upřesňuji variantu pomocí AI…', 'Settling reprint with AI…'), true);
         const ai = await api('scan-ai', { image: b64, text: '' }, opt(32000)).catch((err) => (console.error('scan-ai', err), null));
@@ -297,7 +300,7 @@ async function scanSteps(file) {
   showRead(null, text);
   let local = null;
   try {
-    local = await api('identify', { text: text || '?' }, opt(15000));
+    local = await api('identify', { text: text || '?', ...(picture ? { pool: picture.map((c) => c.id) } : {}) }, opt(15000));
   } catch (err) {
     if (!navigator.onLine) {
       say(status, t('Bez připojení. Kartu dohledáš po připojení.', 'Offline. Match the card once you are online.'));
@@ -306,6 +309,8 @@ async function scanSteps(file) {
     throw err;
   }
   if (!current()) return;
+  // A card the number found outside the prints the picture named is a disagreement: nothing opens.
+  if (picture && local.certain && !picture.some((c) => c.id === local.certain.id)) local.certain = null;
   if (local.certain) {
     // The AI sees the whole card and has the last word: wait for it a little longer (at most
     // 2.5 s). When it is sure of another card, its card wins; when it is late, the result opens
@@ -362,6 +367,12 @@ async function scanSteps(file) {
     }
   }
   const via = aiRead ? { via: 'ai', read: aiRead } : { via: 'device' };
+  // The picture was sure of the card's name, the number did not settle the print: its prints, to pick.
+  if (picture) {
+    keep(null, null, { via: 'model', read: null });
+    say(status, t('Vyber správné vydání karty.', 'Pick the right print of the card.'));
+    return renderCandidates(unique([...picture, ...local.candidates.filter((c) => picture.some((p) => p.name === c.name))]), { scan: true });
+  }
   const likely = local.candidates[0];
   if (likely?.evidence?.number) {
     keep(likely.id, likely.printings?.length === 1 ? likely.printings[0].id : null, { ...via, pool: local.candidates, likely: likely.id });

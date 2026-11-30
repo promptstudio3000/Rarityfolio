@@ -56,6 +56,10 @@ Zdroj: https://ygoprodeck.com/api-guide/
   (`Rarityfolio/1.0 ( https://rarityfolio.promptstudio3000.com )`). Obaly z **Cover Art Archive** mají licenci
   podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.
 - **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
+- **Tithies card-scanner** (obrazové rozpoznání Magic, `deploy/scan-service/mtg_print.py`):
+  https://huggingface.co/tithies/card-scanner, Apache-2.0. Běží jen na našem serveru, LICENSE leží u modelů
+  (`install.sh`). Placené funkce dovoluje; index je postavený z obrázků Scryfallu, takže platí pravidla Scryfallu
+  (rozpoznání karty nedávat za paywall podle počtu karet).
 
 ### Další (otevřené)
 CardCorpus (skener), Lorcast (Lorcana), optcgapi (One Piece), data Flesh and Blood (GitHub bez licenčního souboru),

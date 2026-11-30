@@ -10,6 +10,7 @@ import { env } from './env.mjs';
 import { all, fail, jpShown } from './db.mjs';
 import { scanCards } from './scan.mjs';
 import { photoOf } from './scan-ai.mjs';
+import { mtgPrintsOf, mtgPrintsNamed, mtgCandidates } from './mtg-scan.mjs';
 
 const service = () => (env('SCAN_SERVICE') || 'http://127.0.0.1:4389').replace(/\/+$/, '');
 export const matchEnabled = () => env('SCAN_MODEL') !== 'off';
@@ -17,21 +18,25 @@ const MAX_QUADS = 12;
 const MIN_PICTURE_PX = 420; // longer side of the card in the photo, px (about 300 px wide)
 
 // Cached health probe (10 s) so GET /api/scan-match reports the true availability of scan-service.
-let healthCache = { at: 0, ok: false, url: '' };
-export async function matchHealthy(fetchImpl = fetch) {
+// For Magic the service must also hold the Tithies picture layer ("mtg": prints in its index).
+let healthCache = { at: 0, ok: false, mtg: false, url: '' };
+export async function matchHealthy(fetchImpl = fetch, game = 'pokemon') {
   if (!matchEnabled()) return false;
   const url = service();
   const now = Date.now();
-  if (healthCache.url === url && now - healthCache.at < 10000) return healthCache.ok;
-  let ok = false;
-  try {
-    const res = await fetchImpl(url + '/health', { signal: AbortSignal.timeout(1500) });
-    ok = res.ok;
-  } catch {
-    ok = false;
+  if (healthCache.url !== url || now - healthCache.at >= 10000) {
+    let ok = false,
+      mtg = false;
+    try {
+      const res = await fetchImpl(url + '/health', { signal: AbortSignal.timeout(1500) });
+      ok = res.ok;
+      if (ok) mtg = Number((await res.json().catch(() => ({}))).mtg) > 0;
+    } catch {
+      ok = false;
+    }
+    healthCache = { at: now, ok, mtg, url };
   }
-  healthCache = { at: now, ok, url };
-  return ok;
+  return game === 'mtg' ? healthCache.ok && healthCache.mtg : healthCache.ok;
 }
 
 // Per actor (member user id, or IP for guests) and 10 minutes: 600 identifications and 1,500 live frames.
@@ -48,7 +53,7 @@ function limit(actor, kind, max) {
 
 // How long each kind of call may take. The service gets the same figure (X-Deadline-Ms) and drops
 // a request that waited longer in its queue: nobody reads that answer any more.
-const BUDGET = { '/match': 30000, '/identify': 30000, '/embed-crops': 12000, '/read-number': 15000, '/detect': 6000 };
+const BUDGET = { '/match': 30000, '/mtg/match': 20000, '/identify': 30000, '/embed-crops': 12000, '/read-number': 15000, '/detect': 6000 };
 async function call(path, body, headers, fetchImpl, label, contentType = 'application/octet-stream') {
   const budget = BUDGET[path] || 30000;
   let res;
@@ -126,8 +131,9 @@ function cardsOf(enriched, r) {
     .filter(Boolean);
 }
 
-export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user } = {}) {
+export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user, game = 'pokemon' } = {}) {
   if (!matchEnabled()) fail('scan_model_unavailable', 503);
+  if (game === 'mtg') return scanMtg(b, fetchImpl, rateKey);
   if (b.crops !== undefined) return scanCrops(user, b, fetchImpl, rateKey);
   const photo = Buffer.from(photoOf(b.image), 'base64');
   if (b.numberOnly) return scanNumberOnly(user, b, photo, fetchImpl, rateKey);
@@ -153,6 +159,54 @@ export async function scanMatch(user, b, { fetchImpl = fetch, rateKey = user } =
     ms: Date.now() - started,
   };
   console.log('scan-match ' + JSON.stringify({ status: out.status, card: out.card, why: out.why, read: out.read, sim: out.sim, ms: out.ms, crop: !!b.crop }));
+  return out;
+}
+
+// Magic picture layer (deploy/scan-service/mtg_print.py). Measured on 833 synthetic phone shots
+// (design/SKENER-OCR-MERENI.md): a best print at 0.80+ that leads the next print by 0.10 was never
+// wrong; a best name leading the next name by 0.08 was never wrong either. The bars here are a
+// little higher, because real photos score lower than shots made from the index's own pictures.
+export const MTG_PRINT = { sim: 0.82, lead: 0.1 };
+export const MTG_NAME = { sim: 0.72, lead: 0.08 };
+
+/** One Magic card: certain print, or the prints of a certain name for the device's OCR number to pick from. */
+export function decideMtg(found) {
+  const [best] = found;
+  if (!best) return { status: 'none', cards: [], pool: false };
+  const nextPrint = found.find((x) => x.card.id !== best.card.id)?.sim ?? 0;
+  const nextName = found.find((x) => x.card.name !== best.card.name)?.sim ?? 0;
+  if (best.sim >= MTG_PRINT.sim && best.sim - nextPrint >= MTG_PRINT.lead) return { status: 'certain', cards: [best.card], pool: false };
+  if (best.sim >= MTG_NAME.sim && best.sim - nextName >= MTG_NAME.lead) {
+    const named = mtgPrintsNamed(best.card);
+    const seen = new Set(found.map((x) => x.card.id));
+    return { status: 'choose', cards: [...found.filter((x) => x.card.name === best.card.name).map((x) => x.card), ...named.filter((c) => !seen.has(c.id))], pool: true };
+  }
+  return { status: 'none', cards: [], pool: false };
+}
+
+async function scanMtg(b, fetchImpl, rateKey) {
+  // The live view and lots use the Pokémon detector's paths; Magic has the single-card scan only.
+  if (b.crops !== undefined || b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
+  const photo = Buffer.from(photoOf(b.image), 'base64');
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call('/mtg/match', photo, { 'X-Crop': b.crop ? '1' : '0' }, fetchImpl, 'scan-match mtg');
+  const found = mtgPrintsOf(Array.isArray(r.top) ? r.top.slice(0, 20) : []);
+  const d = decideMtg(found);
+  const candidates = mtgCandidates(d.cards.slice(0, 40));
+  const out = {
+    status: d.status,
+    card: d.status === 'certain' ? candidates[0]?.id || null : null,
+    candidates,
+    pool: d.pool,
+    via: 'model',
+    why: 'picture',
+    read: null,
+    sim: found[0]?.sim ?? null,
+    ms: Date.now() - started,
+  };
+  const lead = found.find((x) => x.card.id !== found[0]?.card.id)?.sim ?? null;
+  console.log('scan-match mtg ' + JSON.stringify({ status: out.status, card: out.card || found[0]?.card.id || null, sim: out.sim, next: lead, n: candidates.length, ms: out.ms }));
   return out;
 }
 

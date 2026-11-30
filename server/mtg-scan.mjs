@@ -132,6 +132,9 @@ export function identifyMtg(text, hints = {}, filter = {}) {
     .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
     .slice(0, 6);
   for (const { n } of named) for (const c of byName.get(n)) consider(c);
+  // The prints the picture layer found (server/mtg-match.mjs): one name, the number picks the print.
+  const picked = new Set((Array.isArray(hints.pool) ? hints.pool : []).filter((id) => byId.has(id)).slice(0, 40));
+  for (const id of picked) consider(byId.get(id));
 
   const scored = [];
   for (const c of pool.values()) {
@@ -164,6 +167,14 @@ export function identifyMtg(text, hints = {}, filter = {}) {
       const others = scored.filter((s) => s !== top && s.name >= 0.9);
       if (!others.length) sure = top;
     }
+  }
+  // The picture named the card and its prints: the printed number settles which one, when exactly
+  // one of them carries it and the number is not a lone short figure out of the noise.
+  if (!sure && picked.size) {
+    const byPicture = scored.filter(
+      (s) => picked.has(s.c.id) && s.num && s.code !== false && (s.code || numbers.some((n) => n.key === s.c.key && n.total) || s.c.key.length >= 3),
+    );
+    if (byPicture.length === 1) sure = byPicture[0];
   }
   // Reprints of a read name that nothing else separates: the user picks, the newest first.
   const twins = !sure && scored[0] && scored[0].name >= 0.9 && !codeList.length ? scored.filter((s) => s.c.name === scored[0].c.name).length - 1 : 0;
@@ -219,9 +230,41 @@ function candidate(c, s, printings) {
   };
 }
 
+/** Catalogue cards of the picture layer's Scryfall prints, best first: [{ card, sim }] (unknown ones dropped). */
+export function mtgPrintsOf(top) {
+  const { byId } = catalogue();
+  const sims = new Map();
+  for (const [sid, sim] of top) if (typeof sid === 'string' && !sims.has(sid)) sims.set(sid, Number(sim) || 0);
+  if (!sims.size) return [];
+  const ids = new Map(
+    all('SELECT scryfall_id,card_id FROM mtg_cards WHERE scryfall_id IN (SELECT value FROM json_each(?))', JSON.stringify([...sims.keys()])).map((r) => [
+      r.scryfall_id,
+      r.card_id,
+    ]),
+  );
+  return [...sims]
+    .map(([sid, sim]) => ({ card: byId.get(ids.get(sid)), sim }))
+    .filter((x) => x.card);
+}
+
+/** Every print of a card's name (its faces), newest set first. */
+export function mtgPrintsNamed(card, max = 40) {
+  const { byName } = catalogue();
+  const out = new Map();
+  for (const f of faces(card.name)) for (const c of byName.get(norm(f)) || []) out.set(c.id, c);
+  return [...out.values()].sort((a, b) => (b.set.released || '').localeCompare(a.set.released || '') || a.id.localeCompare(b.id)).slice(0, max);
+}
+
+/** Scanner candidates of catalogue cards (the shape identifyMtg returns), with their English printings. */
+export function mtgCandidates(cards) {
+  const prints = printingsOf(cards, null, null);
+  return cards.map((c) => candidate(c, null, prints.get(c.id) || []));
+}
+
 /** The manual search box's list (scanCandidates in scan.mjs). */
 export function scanMtgCandidates(raw, filter = {}) {
   return identifyMtg(raw, {}, filter).candidates.map((c) => ({ ...c, suggestion: c.printings.length === 1 ? c.printings[0] : null }));
 }
-// The image model and the AI reading know Pokémon only: the Magic scanner reads text on the device.
-registerScanReader('mtg', { identify: identifyMtg, candidates: scanMtgCandidates });
+// Magic has a picture layer (server/mtg-match.mjs, the Tithies models in deploy/scan-service) and
+// no AI reading; the device's OCR of the number picks the print among the prints the picture found.
+registerScanReader('mtg', { identify: identifyMtg, candidates: scanMtgCandidates, image: true });

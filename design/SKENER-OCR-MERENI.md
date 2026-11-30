@@ -28,3 +28,37 @@ a Tesseract jako `public/scan-flow.js`, stejné čtečky jako `server/*-scan.mjs
   z fotky musí potvrdit název.
 - Yu-Gi-Oh!: třetí pruh pod obrázkem s kódem, kód bez pomlčky („LOBEN001“), kód z fotky musí
   potvrdit název.
+
+## Obrazová vrstva pro Magic (Tithies)
+
+Model [tithies/card-scanner](https://huggingface.co/tithies/card-scanner) (Apache-2.0, revize
+`2ee292bf`): detektor rohů karty, DINOv2-small embedding a index 104 897 tisků ze Scryfallu. Běží
+ve skenovací službě (`deploy/scan-service/mtg_print.py`, endpoint `/mtg/match`, asi 0,5 s na CPU,
+asi 300 MB paměti). `install.sh` modely stáhne a ověří sha256, `MTG_MODELS=0` vrstvu vypne.
+
+Rozhodnutí (`server/scan-match.mjs`, `decideMtg`):
+
+- tisk jistý, když má nejlepší shoda podobnost ≥ 0,82 a vede před dalším tiskem o ≥ 0,10;
+- název jistý (≥ 0,72, náskok před dalším názvem ≥ 0,08): tisky toho názvu jdou jako `pool`
+  do OCR na zařízení a číslo karty vybere tisk (`identifyMtg`, `hints.pool`). Když číslo
+  nerozhodne, uživatel vybírá jen mezi tisky toho názvu;
+- jinak skener pokračuje jako dřív (OCR).
+
+Živé skenování a loty pro Magic dál nejsou (`live: false`), ty používají Pokémon detektor.
+
+**Měření (stejné fotky, obrázek + OCR z PR #113):**
+
+| Podmínka | Určeno samo | Špatně | Výběr se správným tiskem | Nic |
+| --- | --- | --- | --- | --- |
+| v rámečku | 86/119 (72 %) | 0 | 33 | 0 |
+| daleko | 70/119 | 0 | 49 | 0 |
+| rozmazané | 60/119 | 0 | 59 | 0 |
+| tma | 52/119 | 0 | 64 | 3 |
+| odlesk/foil | 52/119 | 0 | 65 | 2 |
+| kamera 1080p | 65/119 | 0 | 54 | 0 |
+| nahraná fotka | 69/119 | 0 | 50 | 0 |
+
+Celkem 454/833 (55 %) určeno samo, 0 špatně, ve 829/833 je správný tisk mezi nabídnutými.
+Čísla jsou optimistická: testovací fotky vznikly z obrázků, ze kterých je postavený index. Autoři
+uvádějí na skutečných fotkách 98 % správný název a 76 % správný tisk. Prahy proto berou rezervu
+a server loguje podobnosti (`scan-match mtg`), aby šly doladit na ostrém provozu.

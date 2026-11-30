@@ -67,7 +67,8 @@ test('a game without a reader, or a header asking for another game, gets no read
   assert.equal(scanReader('ygo')?.image, false, 'Yu-Gi-Oh! reads with its own reader (server/ygo-scan.mjs)');
   assert.equal(scanReader('pokemon', 'coins'), null, 'an unknown game falls back to no reader, not to Pokémon');
   assert.equal(scanReader('pokemon', 'pokemon').image, true);
-  assert.equal(scanReader('mtg').image, false, 'the image model knows Pokémon only');
+  assert.equal(scanReader('mtg').image, true, 'Magic has its own picture layer (server/scan-match.mjs, scanMtg)');
+  assert.equal(scanReader('mtg').live, false, 'the live view detects Pokémon cards only');
   assert.equal(scanReader('mtg').ai, false);
 });
 
@@ -121,7 +122,8 @@ test('the scan routes follow the X-Collector-Game header', async () => {
       assert.deepEqual((await call('scan', text, game)).body, []);
     }
     assert.deepEqual((await call('scan-match', undefined, 'mtg')).body, { enabled: false });
-    assert.equal((await call('scan-match', { image: 'x' }, 'mtg')).status, 503);
+    assert.equal((await call('scan-match', { image: 'x' }, 'ygo')).status, 503, 'no picture layer for Yu-Gi-Oh! yet');
+    assert.equal((await call('scan-frame', { image: 'x' }, 'mtg')).status, 503, 'no live view for Magic');
     assert.equal((await call('scan-ai', undefined, 'mtg')).body.enabled, false);
     assert.equal((await call('scan-ai', undefined, 'ygo')).body.enabled, false);
   } finally {
