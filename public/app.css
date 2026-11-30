@@ -1999,7 +1999,12 @@ main#main {
   animation: page-in 0.36s var(--ease) both;
 }
 .tabbar {
-  /* A floating pane of glass: the list scrolls under it and shows at its sides. */
+  /* A floating pane of glass: the list scrolls under it and shows at its sides. The glass is
+     painted by ::before so it can carry a real notch around the Scan/Add button (a mask), while
+     the button itself, a child of the bar, stays unmasked. ::after paints the drop shadow, which
+     an outer box-shadow keeps outside the bar's box, so none falls into the notch. */
+  --notch-r: 34px; /* the button's 28px radius plus a 6px gap */
+  --notch-y: 9px; /* centre of the button below the bar's top edge (1px border, button top -20px) */
   position: fixed;
   inset: auto 12px max(10px, calc(var(--safe-b) - 10px));
   z-index: 40;
@@ -2010,12 +2015,39 @@ main#main {
   height: var(--tabbar-h);
   margin-inline: auto;
   padding: 0 6px;
-  border: 1px solid var(--glass-line);
+  border: 1px solid transparent;
   border-radius: var(--r-xl);
-  background: var(--glass);
-  box-shadow: var(--glass-edge), var(--glass-shadow);
+  isolation: isolate;
+}
+.tabbar::before,
+.tabbar::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tabbar::before {
+  border: 1px solid var(--glass-line);
+  /* The hairline that follows the notch, then the glass itself. */
+  background:
+    radial-gradient(
+        circle at 50% var(--notch-y),
+        transparent calc(var(--notch-r) - 0.5px),
+        var(--glass-line) var(--notch-r),
+        transparent calc(var(--notch-r) + 1px)
+      )
+      border-box,
+    var(--glass);
+  box-shadow: var(--glass-edge);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+  -webkit-mask: radial-gradient(circle at 50% var(--notch-y), transparent calc(var(--notch-r) - 0.5px), #000 var(--notch-r));
+  mask: radial-gradient(circle at 50% var(--notch-y), transparent calc(var(--notch-r) - 0.5px), #000 var(--notch-r));
+}
+.tabbar::after {
+  box-shadow: var(--glass-shadow);
 }
 .tab {
   display: grid;
@@ -2072,7 +2104,6 @@ main#main {
   color: #fff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0 0 4px var(--glass-strong),
     var(--glow);
   transition: scale var(--dur-2) var(--spring);
 }
