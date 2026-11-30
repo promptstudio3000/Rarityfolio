@@ -129,7 +129,14 @@
   --danger: #d4163f;
   --danger-soft: #fde6eb;
   --scrim: rgba(14, 10, 28, 0.46);
-  --glass: rgba(255, 255, 255, 0.78);
+  /* Glass · only for layers that float over scrolling content: top bar, tab bar, filter bar,
+     sheets, toasts. Tinted with the collection's accent; panels with content stay solid. */
+  --glass: color-mix(in srgb, var(--accent) 5%, rgba(255, 255, 255, 0.8));
+  --glass-strong: color-mix(in srgb, var(--accent) 3%, rgba(255, 255, 255, 0.9));
+  --glass-line: rgba(22, 18, 42, 0.09);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(22, 18, 42, 0.05);
+  --glass-blur: saturate(1.7) blur(24px);
+  --glass-shadow: 0 14px 34px -14px rgba(22, 18, 42, 0.32), 0 2px 8px rgba(22, 18, 42, 0.07);
   /* Expansion symbols are drawn for light card frames; dark surfaces get a thin light halo. */
   --sym-filter: drop-shadow(0 1px 1px rgba(22, 18, 42, 0.18));
   --skeleton: #ebe8f3;
@@ -174,7 +181,11 @@
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.14);
   --scrim: rgba(4, 2, 10, 0.66);
-  --glass: rgba(21, 18, 31, 0.78);
+  --glass: color-mix(in srgb, var(--accent) 7%, rgba(21, 18, 31, 0.76));
+  --glass-strong: color-mix(in srgb, var(--accent) 3%, rgba(21, 18, 31, 0.9));
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --glass-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.35);
   --sym-filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.4px rgba(255, 255, 255, 0.4));
   --skeleton: #211c30;
   --focus-ring: 0 0 0 3px rgba(167, 123, 255, 0.5);
@@ -208,7 +219,11 @@
     --danger: #fb7185;
     --danger-soft: rgba(251, 113, 133, 0.14);
     --scrim: rgba(4, 2, 10, 0.66);
-    --glass: rgba(21, 18, 31, 0.78);
+    --glass: color-mix(in srgb, var(--accent) 7%, rgba(21, 18, 31, 0.76));
+    --glass-strong: color-mix(in srgb, var(--accent) 3%, rgba(21, 18, 31, 0.9));
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    --glass-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.35);
     --sym-filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.4px rgba(255, 255, 255, 0.4));
     --skeleton: #211c30;
     --focus-ring: 0 0 0 3px rgba(167, 123, 255, 0.5);
@@ -218,6 +233,25 @@
     --glow: 0 10px 30px -10px rgba(159, 107, 255, 0.8);
     --series-1: #9a6bff;
     --series-2: #e64b8a;
+  }
+}
+
+/* Without backdrop blur, or when the system asks for less transparency, glass is a plain surface. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --glass-blur: none;
   }
 }
 

@@ -1466,9 +1466,13 @@ dialog {
   flex-direction: column;
   max-height: 92dvh;
   padding-bottom: var(--safe-b);
+  /* Clips the sticky foot of the body to the rounded corners. */
+  overflow: hidden;
   border-radius: 26px 26px 0 0;
-  background: var(--surface);
-  box-shadow: var(--e-3);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), var(--e-3);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   animation: sheet-up 0.38s var(--ease);
 }
 .sheet-grab {
@@ -1499,8 +1503,10 @@ dialog {
   gap: var(--s-2);
   margin: var(--s-4) -20px -24px;
   padding: 14px 20px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  border-top: 1px solid var(--glass-line);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .sheet-foot .btn {
   flex: 1;
@@ -1542,11 +1548,16 @@ dialog {
   gap: 10px;
   max-width: min(460px, calc(100% - 32px));
   padding: 10px 12px 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;
-  background: #1c1532;
+  /* Dark glass in both themes: a toast must stand out from the page under it. */
+  background: color-mix(in srgb, var(--accent) 10%, rgba(24, 18, 44, 0.84));
   color: #f4f1ff;
-  box-shadow: 0 20px 50px -14px rgba(10, 4, 30, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 20px 50px -14px rgba(10, 4, 30, 0.6);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   opacity: 0;
@@ -1890,12 +1901,16 @@ dialog {
   padding: 0 var(--gutter);
   border-bottom: 1px solid transparent;
   background: var(--glass);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   transition: border-color var(--dur-2) var(--ease);
 }
 .scrolled .topbar {
-  border-bottom-color: var(--border);
+  border-bottom-color: var(--glass-line);
+}
+/* With a filter bar stuck under it, the two read as one pane: the line moves below the filters. */
+.scrolled .workspace:has(.filter-bar) .topbar {
+  border-bottom-color: transparent;
 }
 .topbar .brand {
   font-size: 0;
@@ -1982,18 +1997,23 @@ main#main {
   animation: page-in 0.36s var(--ease) both;
 }
 .tabbar {
+  /* A floating pane of glass: the list scrolls under it and shows at its sides. */
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 12px max(10px, calc(var(--safe-b) - 10px));
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: stretch;
-  height: calc(var(--tabbar-h) + var(--safe-b));
-  padding: 0 6px var(--safe-b);
-  border-top: 1px solid var(--border);
+  max-width: 460px;
+  height: var(--tabbar-h);
+  margin-inline: auto;
+  padding: 0 6px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-xl);
   background: var(--glass);
-  backdrop-filter: saturate(1.6) blur(18px);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .tab {
   display: grid;
@@ -2038,18 +2058,20 @@ main#main {
 }
 .tab-fab .fab {
   position: absolute;
-  top: -24px;
+  top: -20px;
   left: 50%;
   translate: -50% 0;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  border: 4px solid var(--bg);
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   background: var(--grad);
   color: #fff;
-  box-shadow: var(--glow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 4px var(--glass-strong),
+    var(--glow);
   transition: scale var(--dur-2) var(--spring);
 }
 .tab-fab:active .fab {
@@ -7770,9 +7792,14 @@ label:has(select:not([data-native])) {
   gap: var(--s-2);
   margin: 0 calc(var(--gutter) * -1) var(--s-3);
   padding: 8px var(--gutter);
+  border-bottom: 1px solid transparent;
   background: var(--glass);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  transition: border-color var(--dur-2) var(--ease);
+}
+.scrolled .filter-bar {
+  border-bottom-color: var(--glass-line);
 }
 .filter-bar + .toolbar-meta {
   margin: 0 0 var(--s-3);
@@ -8208,5 +8235,17 @@ label:has(select:not([data-native])) {
   }
   .scan-top::after {
     display: block;
+  }
+}
+
+/* ============ Glass on the floating layers (tokens.css: --glass*) ============ */
+/* The phone drawer slides over the page, so it is glass too; the tablet and desktop sidebar is
+   part of the layout and stays solid. */
+@media (max-width: 767px) {
+  .sidebar {
+    border-right-color: var(--glass-line);
+    background: var(--glass-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
 }
