@@ -7,8 +7,8 @@
 ## 1. Služba
 
 Rarityfolio je aplikace pro evidenci sbírek (sběratelské karty, mince a další předměty), sledování cen a výměny
-mezi sběrateli. Je zdarma. Rarityfolio je neoficiální aplikace a nemá žádnou vazbu na vydavatele karetních her
-ani na obchody, jejichž ceny zobrazuje. Ochranné známky a obrázky karet patří jejich vlastníkům.
+mezi sběrateli. Základní evidence je zdarma. Rarityfolio je neoficiální aplikace a nemá žádnou vazbu na vydavatele
+karetních her ani na obchody, jejichž ceny zobrazuje. Podrobnosti jsou v části 6.
 
 ## 2. Účet
 
@@ -40,16 +40,36 @@ pojištění. Spory řeší strany mezi sebou. Na žádost poskytneme záznam o 
 Ceny jsou orientační a pocházejí z veřejných ceníků třetích stran se zpožděním až jeden den. Hodnota sbírky
 není nabídka k odkupu.
 
-## 6. Odpovědnost
+## 6. Duševní vlastnictví a žádosti vlastníků práv
+
+Rarityfolio je neoficiální aplikace. Není spojena se společnostmi The Pokémon Company, Nintendo, Creatures,
+GAME FREAK, Wizards of the Coast, Hasbro, Konami, Bandai, Shueisha, Toei Animation, Eiichiro Oda ani s jinými
+vydavateli, autory nebo obchody a žádná z nich ji neschválila ani nepodporuje. Pokémon, Magic: The Gathering,
+Yu-Gi-Oh!, One Piece a další názvy, loga, obrázky karet a texty jsou ochranné známky a díla jejich vlastníků.
+
+- Obrázky karet slouží jen k tomu, aby sběratel poznal kartu, kterou vlastní. U každé hry uvádíme zdroj a vlastníka.
+- Rarityfolio obrázky ani designy karet neprodává, nezpoplatňuje k nim přístup a nepoužívá je jako svou značku.
+  Placené mohou být jen vlastní funkce aplikace (například skener nebo pokročilé funkce Marketu).
+- Rarityfolio is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
+  Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+- Nahrávat a nabízet padělky, proxy karty nebo cizí obrázky jako vlastní zboží je zakázáno (část 3).
+
+**Žádost o odstranění.** Pokud jste vlastníkem práv (nebo jeho zástupcem) a obsah v aplikaci podle vás porušuje
+vaše práva, napište na [e-mail pro práva]. Uveďte, o jaký obsah jde (odkaz nebo název karty, edice či hry), jaké
+právo je dotčeno, a kontakt na vás. Obrázky, kterých se žádost týká, stáhneme bez zbytečného odkladu, obvykle do
+24 hodin, a potvrdíme vám to. Data o kartách a sbírky uživatelů zůstávají. Obsah nahraný uživatelem odstraníme
+stejně a jeho autora o tom informujeme. Účet, který práva opakovaně porušuje, zrušíme.
+
+## 7. Odpovědnost
 
 Službu poskytujeme tak, jak je. Neodpovídáme za ztrátu dat způsobenou mimo naši kontrolu. Doporučujeme sbírku
 občas exportovat.
 
-## 7. Ukončení a změny
+## 8. Ukončení a změny
 
 Účet můžeš zrušit kdykoli. Při porušení pravidel můžeme účet omezit nebo zrušit. O změnách podmínek tě
 informujeme v aplikaci alespoň 14 dní předem.
 
-## 8. Právo
+## 9. Právo
 
 Řídí se právem České republiky. [Doplnit informaci o mimosoudním řešení spotřebitelských sporů (ČOI).]

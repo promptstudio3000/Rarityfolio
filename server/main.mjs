@@ -66,6 +66,7 @@ import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './accou
 import { legalPage } from './legal.mjs';
 import { screenreview } from './screenreview.mjs';
 import { knownLang } from './langs.mjs';
+import { blockedAsset } from './takedown.mjs';
 seed();
 ensureShopsSeeded();
 historyFromPrices();
@@ -546,6 +547,8 @@ const server = createServer(async (req, res) => {
       res.end(req.method === 'HEAD' ? undefined : page.html);
       return;
     }
+    // A card picture taken down for a rights holder (server/takedown.mjs) is gone for old addresses too.
+    if (blockedAsset(uri.pathname)) fail('not_found', 404);
     const name = staticFile(res, uri.pathname);
     if (!name) return;
     const st = statSync(name);

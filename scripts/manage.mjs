@@ -16,10 +16,11 @@ import {
 import { importRows, readData, upsertSet, resolveReview } from '../server/importer.mjs';
 import { seed, priceRow } from '../server/seed.mjs';
 import { fetchImport } from '../server/remote-import.mjs';
+import { addTakedown, removeTakedown, listTakedowns } from '../server/takedown.mjs';
 const [cmd, ...args] = process.argv.slice(2);
 function usage() {
   throw new Error(
-    'Usage: node scripts/manage.mjs seed | backup [file] | restore-copy backup new-file | grant-admin handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file',
+    'Usage: node scripts/manage.mjs seed | backup [file] | restore-copy backup new-file | grant-admin handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file | takedown list | takedown add game|set|card target [note] | takedown remove id',
   );
 }
 async function verifiedCopy(source, file) {
@@ -68,6 +69,14 @@ try {
       } finally {
         src.close();
       }
+      break;
+    }
+    // Card pictures taken down for a rights holder (server/takedown.mjs): instant, survives every reload.
+    case 'takedown': {
+      if (args[0] === 'add' && args[1] && args[2]) console.log(addTakedown(args[1], args[2], args.slice(3).join(' ')));
+      else if (args[0] === 'remove' && args[1]) console.log(removeTakedown(args[1]));
+      else if (args[0] === 'list' || !args[0]) console.table(listTakedowns());
+      else usage();
       break;
     }
     case 'grant-admin': {

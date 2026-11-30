@@ -447,12 +447,15 @@ export function profileView(opts = {}) {
     t('Zdroje a práva', 'Sources and rights') +
     '</span><span class="row-sub" style="white-space:normal;overflow:visible">' +
     t(
-      'Rarityfolio je neoficiální aplikace a nemá vazbu na The Pokémon Company, Nintendo, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation ani další vydavatele. Ochranné známky a obrázky karet patří jejich vlastníkům; Rarityfolio je neprodává. Katalog a obrázky: TCGdex, Scryfall, YGOPRODeck, oficiální seznam karet One Piece. Ceny: Cardmarket, TCGplayer.',
-      'Rarityfolio is an unofficial app, not affiliated with The Pokémon Company, Nintendo, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation or other publishers. Trademarks and card images belong to their owners; Rarityfolio does not sell them. Catalogue and images: TCGdex, Scryfall, YGOPRODeck, the official One Piece card list. Prices: Cardmarket, TCGplayer.',
+      'Rarityfolio je neoficiální aplikace a nemá vazbu na The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation ani další vydavatele. Ochranné známky a obrázky karet patří jejich vlastníkům; Rarityfolio je neprodává. Katalog a obrázky: TCGdex, pokemontcg.io, Scryfall, YGOPRODeck, oficiální seznam karet One Piece. Ceny: Cardmarket, TCGplayer.',
+      'Rarityfolio is an unofficial app, not affiliated with The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami, Bandai, Shueisha, Toei Animation or other publishers. Trademarks and card images belong to their owners; Rarityfolio does not sell them. Catalogue and images: TCGdex, pokemontcg.io, Scryfall, YGOPRODeck, the official One Piece card list. Prices: Cardmarket, TCGplayer.',
     ) +
     ' ' +
     // Wizards' Fan Content Policy wants this text word for word, in English.
     'Rarityfolio is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.' +
+    ' <a href="/terms" target="_blank" rel="noopener">' +
+    t('Jste vlastník práv? Žádost o odstranění', 'Rights holder? Request removal') +
+    '</a>' +
     '</span></span></div>' +
     '</section><section class="panel section list" style="margin-top:16px">' +
     link('grades', 'award', t('Grading a export', 'Grading & export'), t('Certifikáty a inventář pro pojištění', 'Certificates and insurance inventory')) +
@@ -509,7 +512,11 @@ export async function sourceInventoryView(q) {
 export async function adminView() {
   if (!state.user?.admin) return empty(t('Jen pro správce katalogu', 'Catalogue admins only'), '', '', 'lock');
   const page = Math.max(1, Number(new URLSearchParams(location.hash.split('?')[1]).get('page')) || 1);
-  const [jobs, rows] = await Promise.all([api('admin/imports'), api('admin/reviews?offset=' + (page - 1) * 50)]);
+  const [jobs, rows, takedowns] = await Promise.all([
+    api('admin/imports'),
+    api('admin/reviews?offset=' + (page - 1) * 50),
+    api('v2/admin/takedowns').catch(() => ({ takedowns: [] })),
+  ]);
   return (
     pageHead({ title: t('Správa katalogu', 'Catalogue admin'), sub: t('Opakovatelný import a ruční kontrola sporných tisků.', 'Repeatable import and manual review of disputed printings.') }) +
     '<div class="split"><form class="panel form-grid" data-form="import">' +
@@ -537,7 +544,46 @@ export async function adminView() {
     (page > 1 ? anchor('admin', { page: page - 1 }, icon('left', 18), 'icon-btn', 'aria-label="' + t('Předchozí', 'Previous') + '"') : '') +
     '<span class="pager-label">' + f(page) + '</span>' +
     (rows.length === 50 ? anchor('admin', { page: page + 1 }, icon('right', 18), 'icon-btn', 'aria-label="' + t('Další', 'Next') + '"') : '') +
-    '</nav></section>'
+    '</nav></section>' +
+    takedownPanel(takedowns.takedowns)
+  );
+}
+
+/**
+ * Stažení obrázků (server/takedown.mjs): a rights holder's request removes the pictures of a game, a
+ * set or one card at once; card data and collections stay. Lifting it puts them back.
+ */
+function takedownPanel(list) {
+  const scopes = [['game', t('Celá hra', 'Whole game')], ['set', t('Edice', 'Set')], ['card', t('Karta', 'Card')]];
+  return (
+    '<section class="panel section" style="margin-top:16px">' +
+    section(t('Stažení obrázků', 'Picture takedowns') + ' <span class="muted">' + f(list.length) + '</span>') +
+    '<p class="muted">' +
+    t(
+      'Na žádost vlastníka práv zmizí obrázky hned všude v aplikaci. Data karet a sbírky zůstanou. Hra: pokemon, mtg, ygo, op. Edice a karta: ID z adresy (např. op-op01, op-op01-001).',
+      'At a rights holder’s request the pictures disappear everywhere in the app at once. Card data and collections stay. Game: pokemon, mtg, ygo, op. Set and card: the id from the address (e.g. op-op01, op-op01-001).',
+    ) +
+    '</p><form class="form-grid" data-form="takedown">' +
+    field(t('Rozsah', 'Scope'), select('scope', scopes, 'card', '', t('Rozsah', 'Scope'))) +
+    field(t('Cíl', 'Target'), input('target', 'text', 'required placeholder="op-op01-001"')) +
+    field(t('Poznámka (kdo žádal, kdy)', 'Note (who asked, when)'), input('note', 'text', 'maxlength="500"')) +
+    '<p class="form-error" role="alert"></p><div><button class="btn btn-danger">' +
+    label('eyeoff', t('Stáhnout obrázky', 'Take pictures down')) +
+    '</button></div></form>' +
+    (list.length
+      ? '<div class="list">' +
+        list
+          .map(
+            (x) =>
+              '<form class="row" data-form="takedown-remove"><input type="hidden" name="id" value="' + e(x.id) + '"><span class="row-main"><span class="row-title">' +
+              e(scopes.find(([k]) => k === x.scope)?.[1] || x.scope) + ': ' + e(x.target) +
+              '</span><span class="row-sub">' + e(date(x.created)) + ' · ' + f(x.pictures) + ' ' + t('obrázků', 'pictures') + (x.note ? ' · ' + e(x.note) : '') +
+              '</span></span><span class="row-end"><button class="btn btn-sm btn-ghost">' + t('Vrátit', 'Restore') + '</button></span></form>',
+          )
+          .join('') +
+        '</div>'
+      : '') +
+    '</section>'
   );
 }
 

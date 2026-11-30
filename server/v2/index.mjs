@@ -22,6 +22,7 @@ import './grade-reports.mjs';
 import './grade-video.mjs';
 import './market-geo.mjs';
 import '../affiliate.mjs';
+import '../takedown.mjs';
 import './market-hub.mjs';
 import './trade-escrow.mjs';
 // NEAR Testnet routes exist only with escrow switched on (RARITYFOLIO_ESCROW=1).
