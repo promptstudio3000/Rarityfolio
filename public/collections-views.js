@@ -95,7 +95,23 @@ const photoButton = (item, text = t('Vyfotit nebo přidat fotku', 'Take or add a
   '<label class="' + cls + ' c-photo-btn">' + icon('camera', 18) + '<span>' + e(text) + '</span>' +
   '<input type="file" accept="image/*" multiple data-c-photo="' + (item || '') + '" hidden></label>';
 const years = (it) => (it.year_from == null ? '' : it.year_to != null && it.year_to !== it.year_from ? it.year_from + '–' + it.year_to : String(it.year_from));
-const meta = (it) => [years(it), it.country, it.condition].filter(Boolean).join(' · ');
+/** Countries no longer on the map, and the euro area: Intl has no name for them. */
+const OLD_COUNTRIES = {
+  CS: ['Československo', 'Czechoslovakia'], SU: ['Sovětský svaz', 'Soviet Union'], DD: ['NDR', 'East Germany'],
+  YU: ['Jugoslávie', 'Yugoslavia'], EU: ['Eurozóna', 'Euro area'],
+};
+/** A two-letter country code as a name ("CZ" → Česko); anything else is the collector's own text. */
+export function countryName(code) {
+  if (!/^[A-Z]{2}$/.test(code || '')) return code || '';
+  if (OLD_COUNTRIES[code]) return t(...OLD_COUNTRIES[code]);
+  try {
+    const name = new Intl.DisplayNames([state.lang], { type: 'region' }).of(code);
+    return name && name !== code ? name : code;
+  } catch {
+    return code;
+  }
+}
+const meta = (it) => [years(it), countryName(it.country), it.condition].filter(Boolean).join(' · ');
 const est = (it) => (it.est_amount != null ? money(it.est_amount * (it.qty || 1), it.est_currency, 100) : '');
 
 function tile(it, i) {
@@ -157,7 +173,7 @@ export async function homeView() {
     : '';
   const groups = [
     o.albums.length ? group(t('Podle alb', 'By album'), o.albums.map((a) => [a.name, a.items, ['c-items', { album: a.id }]])) : '',
-    o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [c.country, c.n, ['c-items', { country: c.country }]])) : '',
+    o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [countryName(c.country), c.n, ['c-items', { country: c.country }]])) : '',
     o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { sort: 'year' }]])) : '',
   ].join('');
   return hero + quick + newest + (groups ? '<div class="c-groups">' + groups + '</div>' : '');
@@ -218,7 +234,7 @@ function filterRow(d, q, route_) {
     '</nav></div><div class="c-filter-row">' +
     sel('sort', [['new', t('Nejnovější', 'Newest')], ['title', t('Název', 'Title')], ['year', t('Rok', 'Year')], ['value', t('Hodnota', 'Value')]], t('Řazení', 'Sort')) +
     (d.albums.length ? sel('album', [...d.albums.map((a) => [a.id, a.name]), ['none', t('Bez alba', 'No album')]], t('Album', 'Album')) : '') +
-    (d.countries.length ? sel('country', opts(d.countries.map((c) => c.country)), t('Země', 'Country')) : '') +
+    (d.countries.length ? sel('country', d.countries.map((c) => [c.country, countryName(c.country)]), t('Země', 'Country')) : '') +
     (d.tags.length ? sel('tag', opts(d.tags.map((x) => x.tag)), t('Štítek', 'Tag')) : '') +
     sel('ident', IDENT.map(([k, l]) => [k, t(...l)]), t('Určení', 'Identification')) +
     (extra.length
@@ -264,7 +280,7 @@ export async function itemView(q) {
     '<div class="c-detail"><div class="c-detail-art">' + thumb(it, 'big') + gallery(it) + '</div><div class="c-detail-body">' +
     groupDl(t('Určení', 'Identity'), [
       [t('Rok', 'Year'), e(years(it))],
-      [t('Země / původ', 'Country / origin'), e(it.country || '')],
+      [t('Země / původ', 'Country / origin'), e(countryName(it.country))],
       [t('Určení', 'Identification'), e(label(IDENT, it.ident))],
       [t('Katalog', 'Catalogue'), it.catalog_ref ? coinRef(coin, it.catalog_ref) : ''],
     ]) +
@@ -531,7 +547,7 @@ function hitList(coins, total = coins.length, none = '') {
         .map((c, i) =>
           '<li><button type="button" class="c-coin-hit" data-c-coin-pick="' + i + '"><b>' + e(c.title) + '</b><small>' +
           (c.ref.startsWith('ecb:') ? e(c.name) + '<br>' : '') +
-          e([c.country, c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
+          e([countryName(c.country), c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
           '</small></button></li>')
         .join('') +
       '</ul>' + (total > coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + coins.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
@@ -574,7 +590,7 @@ async function scanCoin(input) {
       : t('Na fotce nevidím minci. Zkus ji vyfotit zblízka a ostře.', 'No coin in the photo. Try closer and sharper.')) + '</p>');
   if (r.status === 'failed') return (box.innerHTML = '<p class="form-error">' + t('Čtení se nepovedlo, zkus to znovu nebo vyplň ručně.', 'Reading failed; try again or fill in by hand.') + '</p>');
   const d = r.read;
-  const said = [d.country, d.value != null ? f(d.value) + ' ' + (d.unit || '') : '', d.year, d.mint].filter(Boolean).join(' · ');
+  const said = [countryName(d.country), d.value != null ? f(d.value) + ' ' + (d.unit || '') : '', d.year, d.mint].filter(Boolean).join(' · ');
   box.innerHTML =
     '<p class="c-coin-read">✦ ' + e(t('Přečteno: ', 'Read: ') + (said || t('nic jistého', 'nothing certain'))) + (d.notes ? '<br><small class="muted">' + e(d.notes) + '</small>' : '') + '</p>' +
     hitList(r.candidates, r.candidates.length, '<p class="muted">' + t('V katalogu jsem ji nenašel.', 'Not found in the catalogue.') + '</p>') +
@@ -756,7 +772,7 @@ async function missingSet(q) {
   const row = (c) =>
     '<li class="c-miss' + (c.owned ? ' is-owned' : c.wanted ? ' is-wanted' : '') + '">' +
     '<span class="c-miss-year">' + e(String(c.year)) + (c.order ? ' <small>' + e(c.order) + '</small>' : '') + '</span>' +
-    '<span class="c-miss-name"><b>' + e(euro ? c.country : c.name) + '</b><small>' +
+    '<span class="c-miss-name"><b>' + e(euro ? countryName(c.country) : c.name) + '</b><small>' +
     e([euro ? c.name : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) + (c.proof ? ' + ' + f(c.proof) + ' proof' : '') : '', c.numista ? 'N# ' + c.numista : ''].filter(Boolean).join(' · ')) +
     '</small></span><span class="c-miss-act">' +
     (c.owned

@@ -2117,3 +2117,18 @@ a.v2-goal:hover {
 .v2-near-res {
   margin: 0;
 }
+
+/* Calendar: what already took place folds away under the upcoming months. */
+.v2-cal-past {
+  margin-top: 16px;
+}
+.v2-cal-past > summary {
+  list-style: none;
+  width: fit-content;
+}
+.v2-cal-past > summary::-webkit-details-marker {
+  display: none;
+}
+.v2-cal-past[open] > summary {
+  margin-bottom: 12px;
+}

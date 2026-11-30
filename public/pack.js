@@ -320,7 +320,7 @@ export async function scanner(q = {}) {
     '</div></details></div><p class="scan-read" id="scan-read" hidden></p></form>' +
     '<div class="scan-controls">' +
     action('capture-file', icon('image', 22), 'icon-btn scan-upload', 'data-input="scan-file" aria-label="' + e(t('Nahrát fotku', 'Upload a photo')) + '" title="' + e(t('Nahrát fotku', 'Upload a photo')) + '"') +
-    action('camera-shutter', icon('scan', 22) + '<span>' + t('Rozeznat', 'Identify') + '</span>', 'btn btn-white btn-lg scan-shutter', 'disabled') +
+    action('camera-shutter', icon('scan', 22) + '<span>' + t('Rozpoznat', 'Identify') + '</span>', 'btn btn-white btn-lg scan-shutter', 'disabled') +
     '<span class="scan-controls-end"></span>' +
     '</div><input hidden type="file" accept="image/*" id="scan-file"></div></section>'
   );

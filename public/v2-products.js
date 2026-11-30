@@ -167,7 +167,7 @@ function productPanel(p) {
     t('Zdroj', 'Source') +
     icon('external', 12) +
     '</a> · ' +
-    anchor('v2-packs', {}, t('Statistiky balíčků', 'Pull statistics')) +
+    anchor('v2-packs', {}, t('Balíčky', 'Pull rates')) +
     '</p>'
   );
 }
@@ -238,7 +238,7 @@ export async function packsView(q) {
     const c = s.community;
     return (
       pageHead({
-        back: ['v2-packs', {}, t('Statistiky balíčků', 'Pull statistics')],
+        back: ['v2-packs', {}, t('Balíčky', 'Pull rates')],
         eyebrow: e(s.set.code + ' · ' + (s.set.released || '')),
         title: e(s.set.name),
         sub: e(t('Šance, že balíček obsahuje aspoň jednu kartu dané rarity, s 95% intervalem spolehlivosti (Wilson).', 'Chance that a pack contains at least one card of the rarity, with a 95 % confidence interval (Wilson).')),
@@ -287,7 +287,7 @@ export async function packsView(q) {
   const d = await api('v2/pack-stats');
   return (
     pageHead({
-      title: t('Statistiky balíčků', 'Pull statistics'),
+      title: t('Balíčky', 'Pull rates'),
       hint: ['packs', t('Jak často padají vzácné karty. Počítáme studie i balíčky, které sběratelé zapsali celé.', 'How often rare cards come up, from published studies and fully logged packs.')],
     }) +
     '<section class="panel"><form data-form="v2-pack-consent" class="switch-form"><label class="switch-row"><span><b>' +

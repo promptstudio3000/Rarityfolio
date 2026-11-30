@@ -9,6 +9,8 @@ import { safetyMenu, safetyError } from './v2-safety.js';
 export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
+/** " (120 Kč)" after a count; nothing when the side has no known value. */
+const valued = (n) => (n ? ' (' + czk(n) + ')' : '');
 const go = (name, q) => {
   const h = href(name, q);
   if (location.hash !== h) location.hash = h;
@@ -187,14 +189,11 @@ function proposalsPanel(list) {
     e(
       t('dáváš ', 'you give ') +
         x.give +
-        ' (' +
-        czk(x.giveValue) +
-        ') · ' +
+        valued(x.giveValue) +
+        ' · ' +
         t('dostáváš ', 'you get ') +
         x.get +
-        ' (' +
-        czk(x.getValue) +
-        ')' +
+        valued(x.getValue) +
         (x.cash ? ' · ' + t('doplatek ', 'top-up ') + czk(Math.abs(x.cash)) : '') +
         ' · ' +
         date(String(x.updated).slice(0, 10)),
@@ -472,7 +471,7 @@ async function marketParts(q, withPeople) {
       e([o.code, o.number && '#' + o.number, o.condition].filter(Boolean).join(' · ')) +
       '</small>' +
       '<div class="v2-shop-price"><strong>' +
-      e(o.czk != null ? czk(o.czk) : o.amount ? money(o.amount, o.currency) : '—') +
+      e(o.czk ? czk(o.czk) : o.amount ? money(o.amount, o.currency) : o.channel === 'p2p' ? t('K výměně', 'For trade') : '—') +
       '</strong>' +
       dealChip +
       '<span class="chip">' +
@@ -481,7 +480,7 @@ async function marketParts(q, withPeople) {
       '<div class="v2-shop-foot">' +
       (o.marketCzk && o.channel === 'shop'
         ? '<small class="muted">' + e(t('Trh ≈ ', 'Market ≈ ') + czk(o.marketCzk)) + '</small>'
-        : '<small class="muted">' + e(o.channel === 'p2p' ? t('P2P sběratel', 'P2P collector') : o.country || '') + '</small>') +
+        : '<small class="muted">' + e(o.channel === 'p2p' ? t('Sběratel', 'Collector') : o.country || '') + '</small>') +
       cta +
       (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, kind: 'offer', ref: o.printing_id, cls: 'icon-btn ghost btn-sm' }) : '') +
       '</div></div></article>'

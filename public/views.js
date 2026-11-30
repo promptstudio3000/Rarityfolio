@@ -364,11 +364,14 @@ export async function editions(q) {
   const inScope = sets.filter((s) => !q.series || q.series === s.series);
   const list = inScope.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned));
   const groups = q.series ? [[q.series, list]] : series.map((x) => [x, list.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  // One series (Yu-Gi-Oh!, One Piece) needs no chips to choose from.
   const pills =
-    '<div class="chip-scroll">' +
-    anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
-    series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
-    '</div>';
+    series.length < 2
+      ? ''
+      : '<div class="chip-scroll">' +
+        anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
+        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
+        '</div>';
   const dist = (state.opts.distributions || []).filter(() => !q.series && !q.owned && !q.missing);
   const have = inScope.filter((s) => s.owned > 0).length;
   let index = 0;
@@ -394,9 +397,8 @@ export async function editions(q) {
     '" aria-label="' +
     t('Najít edici', 'Find an expansion') +
     '"></label>' +
-    '</div><div style="margin:12px 0 4px">' +
-    pills +
     '</div>' +
+    (pills ? '<div style="margin:12px 0 4px">' + pills + '</div>' : '') +
     (list.length
       ? groups
           .map(
