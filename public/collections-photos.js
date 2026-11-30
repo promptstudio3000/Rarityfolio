@@ -65,12 +65,12 @@ export async function uploadPhoto(item, file, role = 'front') {
 }
 
 /** Uploads files one after another (phones run out of memory with several 12 MP photos at once). */
-export async function uploadAll(item, files, onProgress = () => {}) {
+export async function uploadAll(item, files, onProgress = () => {}, role = 'front') {
   const list = [...files].filter((f) => f.type.startsWith('image/'));
   let last = null;
   for (let i = 0; i < list.length; i++) {
     onProgress(i, list.length);
-    last = await uploadPhoto(item, list[i], 'front');
+    last = await uploadPhoto(item, list[i], role);
   }
   return last;
 }
