@@ -2,8 +2,7 @@
 // it starts as soon as the scanner opens, "Rozpoznat" captures the card inside the guide, and the
 // icon in the top-right corner switches between cameras.
 import { t, e, icon, action } from './ui.js';
-import { runScan } from './features.js';
-import { cancelScan } from './scan-flow.js';
+import { runScan, cancelScan } from './scan-flow.js';
 
 let session = null;
 

@@ -1,4 +1,5 @@
-import { historyLinks } from './history.js';
+// The history timeline (history.js) is a screen of its own: loaded only for the links it offers.
+const historyLinks = () => import('./history.js').then((m) => m.historyLinks());
 import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
 import { catalogueControls, pickGroups } from './catalogue-controls.js';

@@ -4,7 +4,6 @@
 import { state, route, jpOn, href } from './ui.js';
 // Old Japanese pages lead to the main catalogue, where Japanese sets now live (server/jp-catalogue.mjs).
 const moved = (name, q) => (location.replace(href(name, q)), '');
-import { profileView } from './features.js';
 
 const loaded = new Map();
 const actions = {};
@@ -70,7 +69,10 @@ export default {
       'v2-trade': () => load('./v2-trades.js').then((m) => m.tradeView(q)),
       collector: () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       'v2-trader': () => load('./v2-profile.js').then((m) => m.collectorView(q)),
-      profile: async () => profileView({ publicPanel: await load('./v2-profile.js').then((m) => m.publicProfilePanel()) }),
+      profile: async () => {
+        const [{ profileView }, panel] = await Promise.all([import('./features.js'), load('./v2-profile.js').then((m) => m.publicProfilePanel())]);
+        return profileView({ publicPanel: panel });
+      },
       'v2-fakes': () => load('./v2-trades.js').then((m) => m.fakesView(q)),
       'v2-moderation': () => load('./v2-safety.js').then((m) => m.moderationView(q)),
       'v2-blocked': () => load('./v2-safety.js').then((m) => m.blockedView(q)),
