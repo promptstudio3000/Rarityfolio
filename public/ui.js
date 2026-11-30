@@ -763,7 +763,7 @@ export function tier(rarity = '') {
   if (/special illustration|hyper|secret|mega attack|black white|shiny ultra/.test(r))
     return 'secret';
   if (
-    /ultra|illustration|double|full art|ace spec|radiant|amazing|vmax|vstar|holo rare v|shiny|rgb|futuristic|classic/.test(
+    /ultra|illustration|double|full art|ace spec|radiant|amazing|vmax|vstar|holo rare v|shiny|rgb|futuristic|classic|mythic/.test(
       r,
     )
   )
@@ -772,12 +772,22 @@ export function tier(rarity = '') {
   if (/rare|holo/.test(r)) return 'rare';
   return 'common';
 }
+// Magic keeps Scryfall's lower-case rarities in the catalogue; the other games print theirs in English.
+const RARITY_NAMES = {
+  common: ['Běžná', 'Common'],
+  uncommon: ['Neobvyklá', 'Uncommon'],
+  rare: ['Vzácná', 'Rare'],
+  mythic: ['Mýtická', 'Mythic'],
+  special: ['Speciální', 'Special'],
+};
+export const RARITY_ORDER = Object.keys(RARITY_NAMES);
+export const rarityName = (rarity) => (RARITY_NAMES[rarity] ? t(...RARITY_NAMES[rarity]) : rarity);
 export const rarityChip = (rarity) =>
   rarity && rarity !== 'None'
     ? '<span class="chip chip-rarity" data-tier="' +
       tier(rarity) +
       '"><i></i>' +
-      e(rarity) +
+      e(rarityName(rarity)) +
       '</span>'
     : '';
 

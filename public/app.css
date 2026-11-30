@@ -7915,3 +7915,30 @@ label:has(select:not([data-native])) {
     display: none;
   }
 }
+
+/* ---------- Kinds of cards in filters (game-filters.js): a dot in the colour of the Pokémon type ---------- */
+.kind-dot {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--kind, var(--text-3));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  vertical-align: -1px;
+}
+.kind-dot[data-kind='grass'] { --kind: #5fb04a; }
+.kind-dot[data-kind='fire'] { --kind: #e8553a; }
+.kind-dot[data-kind='water'] { --kind: #3f9be0; }
+.kind-dot[data-kind='lightning'] { --kind: #f2c230; }
+.kind-dot[data-kind='psychic'] { --kind: #a55bc4; }
+.kind-dot[data-kind='fighting'] { --kind: #c47a3d; }
+.kind-dot[data-kind='darkness'] { --kind: #3b4a57; }
+.kind-dot[data-kind='metal'] { --kind: #9aa5ad; }
+.kind-dot[data-kind='dragon'] { --kind: #b79a2e; }
+.kind-dot[data-kind='fairy'] { --kind: #e56fa6; }
+.kind-dot[data-kind='colorless'] { --kind: #d9d6cf; }
+.choice .kind-dot {
+  margin-right: 6px;
+}
