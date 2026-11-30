@@ -1,5 +1,5 @@
 // P4 · Pokédex binder, collecting by Pokémon and illustrator, binder page planner.
-import { state, t, e, f, icon, api, href, anchor, select, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
+import { state, t, e, f, icon, api, href, anchor, select, field, modal, close, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
 import { jpSpeciesSection } from './v2-jp.js';
 
 const cur = () => sourceCurrency();
@@ -163,6 +163,51 @@ export async function artistView(q) {
 
 /* ---------- Binder planner ---------- */
 let lastPlan = null;
+const SETTINGS = ['order', 'show', 'super', 'type', 'trainer', 'set', 'group'];
+// The order the server picks for a source when none is asked for: choosing it is no setting.
+const defaultOrder = new Map();
+const POCKETS = () => [['4', t('4 kapsy', '4 pockets')], ['9', t('9 kapes', '9 pockets')], ['12', t('12 kapes', '12 pockets')]];
+/** Order and filters of the plan, in a sheet: they apply together with "Zobrazit". */
+function binderSettings() {
+  const p = lastPlan;
+  if (!p) return;
+  const pokemon = !spaceLink.sp;
+  const current = p.kind === 'dex' || p.kind === 'none' ? p.kind : p.kind + ':' + p.ref;
+  modal(
+    '<form data-form="v2-binder-sheet" class="form-grid">' +
+      '<input type="hidden" name="source" value="' + e(current) + '"><input type="hidden" name="pocket" value="' + p.pocket + '">' +
+      field(t('Řazení', 'Order'), select('order', [['number', t('Podle čísla', 'By number')], ...(pokemon ? [['dex', t('Podle Pokédexu', 'By Pokédex')], ['type', t('Podle typu (energie)', 'By type (energy)')]] : []), ['name', t('Podle jména', 'By name')], ['release', t('Podle vydání', 'By release')]], p.order, '', t('Řazení', 'Order'))) +
+      field(t('Zobrazit', 'Show'), select('show', [['all', t('Všechny', 'All')], ['missing', t('Jen chybějící', 'Missing only')], ['owned', t('Jen vlastněné', 'Owned only')]], p.show, '', t('Zobrazit', 'Show'))) +
+      (pokemon
+        ? field(t('Druh karty', 'Card kind'), select('super', [['', t('Všechny druhy', 'All kinds')], ...['pokemon', 'trainer', 'energy'].filter((k) => p.facets.supers[k]).map((k) => [k, SUPER()[k] + ' · ' + p.facets.supers[k]])], p.filters.super || '', '', t('Druh karty', 'Card kind'))) +
+          field(t('Typ (energie)', 'Type (energy)'), select('type', [['', t('Všechny typy', 'All types')], ...TYPE_ORDER.filter((k) => p.facets.types[k]).map((k) => [k, TYPE()[k] + ' · ' + p.facets.types[k]])], p.filters.type || '', '', t('Typ (energie)', 'Type (energy)')))
+        : '') +
+      (Object.keys(p.facets.trainers).length
+        ? field(t('Trenér', 'Trainer'), select('trainer', [['', t('Všichni trenéři', 'All trainers')], ...Object.entries(p.facets.trainers).map(([k, n]) => [k, (TRAINER()[k] || k) + ' · ' + n])], p.filters.trainer || '', '', t('Trenér', 'Trainer')))
+        : '') +
+      (p.facets.sets.length > 1
+        ? field(t('Edice', 'Set'), select('set', [['', t('Všechny edice', 'All sets')], ...[...p.facets.sets].sort((a, b) => a.name.localeCompare(b.name)).map((x) => [x.id, x.name + (x.code ? ' (' + x.code + ')' : '') + ' · ' + x.n])], p.filters.set || '', '', t('Edice', 'Set')))
+        : '') +
+      (pokemon
+        ? '<label class="choice v2-group"><input type="checkbox" name="group" value="type"' + (p.filters.group ? ' checked' : '') + '><span>' + t('Každý typ na novou stránku', 'Each type on a new page') + '</span></label>'
+        : '') +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Zobrazit', 'Show') + '</span></button>' +
+      '<button type="button" class="btn btn-ghost" data-action="v2-binder-defaults">' + t('Výchozí', 'Defaults') + '</button>' +
+      '</div></form>',
+    { title: t('Řazení a filtry', 'Order and filters') },
+  );
+}
+const planQuery = (b, keepSet = true) => ({
+  source: b.source,
+  pocket: b.pocket,
+  order: b.order && b.order !== defaultOrder.get(b.source) ? b.order : undefined,
+  show: b.show === 'all' ? undefined : b.show || undefined,
+  super: b.super || undefined,
+  type: b.type || undefined,
+  trainer: b.trainer || undefined,
+  set: keepSet ? b.set || undefined : undefined,
+  group: b.group || undefined,
+});
 export async function binderView(q) {
   // Outside Pokémon there is no Pokédex and no energy types: the server picks the first album or
   // set of the active game, and the Pokémon-only choices are left out (server/v2/dex.mjs).
@@ -192,30 +237,20 @@ export async function binderView(q) {
   const grid = { 4: 2, 9: 3, 12: 4 }[p.pocket];
   // Grouped plans have short pages, so slot numbers come from real page lengths.
   const offsets = p.pages.reduce((acc, page, i) => (acc.push(i ? acc[i - 1] + p.pages[i - 1].length : 0), acc), []);
+  // The bar keeps the two choices that change the plan itself: what to plan and the page size.
+  // Order and filters live in the settings sheet; the bar carries their values along.
+  if (!q.order) defaultOrder.set(current, p.order);
+  const set = SETTINGS.filter((k) => (k === 'show' ? p.show !== 'all' : k === 'order' ? q.order && q.order !== defaultOrder.get(current) : p.filters[k])).length;
+  const keep = (name, v) => (v ? '<input type="hidden" name="' + name + '" value="' + e(v) + '">' : '');
   const controls =
     '<form data-form="v2-binder" class="v2-binder-controls">' +
     select('source', sources, params.get('source'), '', t('Co plánovat', 'What to plan')) +
-    select('pocket', [['4', t('4 kapsy', '4 pockets')], ['9', t('9 kapes', '9 pockets')], ['12', t('12 kapes', '12 pockets')]], String(p.pocket), '', t('Kapes na stranu', 'Pockets per page')) +
-    select('order', [['number', t('Podle čísla', 'By number')], ...(pokemon ? [['dex', t('Podle Pokédexu', 'By Pokédex')], ['type', t('Podle typu (energie)', 'By type (energy)')]] : []), ['name', t('Podle jména', 'By name')], ['release', t('Podle vydání', 'By release')]], p.order, '', t('Řazení', 'Order')) +
-    select('show', [['all', t('Všechny', 'All')], ['missing', t('Jen chybějící', 'Missing only')], ['owned', t('Jen vlastněné', 'Owned only')]], p.show, '', t('Zobrazit', 'Show')) +
-    (pokemon
-      ? select('super', [['', t('Všechny druhy', 'All kinds')], ...['pokemon', 'trainer', 'energy'].filter((k) => p.facets.supers[k]).map((k) => [k, SUPER()[k] + ' · ' + p.facets.supers[k]])], p.filters.super || '', '', t('Druh karty', 'Card kind')) +
-        select('type', [['', t('Všechny typy', 'All types')], ...TYPE_ORDER.filter((k) => p.facets.types[k]).map((k) => [k, TYPE()[k] + ' · ' + p.facets.types[k]])], p.filters.type || '', '', t('Typ (energie)', 'Type (energy)'))
-      : '') +
-    (Object.keys(p.facets.trainers).length
-      ? select('trainer', [['', t('Všichni trenéři', 'All trainers')], ...Object.entries(p.facets.trainers).map(([k, n]) => [k, (TRAINER()[k] || k) + ' · ' + n])], p.filters.trainer || '', '', t('Trenér', 'Trainer'))
-      : '') +
-    (p.facets.sets.length > 1
-      ? select('set', [['', t('Všechny edice', 'All sets')], ...p.facets.sets.sort((a, b) => a.name.localeCompare(b.name)).map((x) => [x.id, x.name + (x.code ? ' (' + x.code + ')' : '') + ' · ' + x.n])], p.filters.set || '', '', t('Edice', 'Set'))
-      : '') +
-    (pokemon
-      ? '<label class="choice v2-group"><input type="checkbox" name="group" value="type"' +
-        (p.filters.group ? ' checked' : '') +
-        '><span>' +
-        t('Každý typ na novou stránku', 'Each type on a new page') +
-        '</span></label>'
-      : '') +
-    '</form>';
+    select('pocket', POCKETS(), String(p.pocket), '', t('Kapes na stranu', 'Pockets per page')) +
+    keep('order', q.order) + keep('show', p.show) + keep('super', p.filters.super) + keep('type', p.filters.type) +
+    keep('trainer', p.filters.trainer) + keep('set', p.filters.set) + keep('group', p.filters.group) +
+    '<button type="button" class="pill-link filter-chip' + (set ? ' is-set' : '') + '" data-action="v2-binder-settings" aria-haspopup="dialog">' +
+    icon('sliders', 16) + '<span>' + t('Řazení a filtry', 'Order and filters') + '</span>' + (set ? '<span class="count">' + set + '</span>' : '') +
+    '</button></form>';
   const pages = p.pages
     .map(
       (page, i) =>
@@ -306,6 +341,12 @@ function find(text) {
 
 /* ---------- Hooks ---------- */
 export const dexActions = {
+  'v2-binder-settings': binderSettings,
+  'v2-binder-defaults': () => {
+    close();
+    const p = lastPlan;
+    go('v2-binder', { source: p.kind === 'dex' || p.kind === 'none' ? p.kind : p.kind + ':' + p.ref, pocket: p.pocket });
+  },
   'v2-print': () => {
     document.body.classList.add('v2-printing');
     addEventListener('afterprint', () => document.body.classList.remove('v2-printing'), { once: true });
@@ -315,24 +356,17 @@ export const dexActions = {
 export const dexForms = {
   'v2-artist-search': (b) => go('v2-artists', { q: b.q || undefined }),
   'v2-binder-find': (b) => find(b.find || ''),
+  'v2-binder-sheet': (b) => {
+    close();
+    go('v2-binder', planQuery(b));
+  },
 };
 export function dexChange(el, app) {
   const form = el.closest('form[data-form="v2-binder"]');
   if (!form) return false;
   const b = Object.fromEntries(new FormData(form));
   // A new source has other sets; drop a set filter that would no longer apply.
-  const sourceChanged = el.name === 'source';
-  go('v2-binder', {
-    source: b.source,
-    pocket: b.pocket,
-    order: b.order,
-    show: b.show === 'all' ? undefined : b.show,
-    super: b.super || undefined,
-    type: b.type || undefined,
-    trainer: b.trainer || undefined,
-    set: sourceChanged ? undefined : b.set || undefined,
-    group: b.group || undefined,
-  });
+  go('v2-binder', planQuery(b, el.name !== 'source'));
   return true;
 }
 export function traitChips(traits) {

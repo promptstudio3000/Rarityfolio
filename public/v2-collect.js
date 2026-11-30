@@ -383,21 +383,24 @@ const sourceList = (welcome) =>
     .join('') +
   anchor('v2-import', { service: 'certs', welcome: welcome ? 1 : '' }, sourceRow('award', t('Certifikáty PSA a CGC', 'PSA and CGC certificates'), t('Slaby podle čísla certifikátu', 'Slabs by certificate number')), 'row') +
   '</div>';
+// One place for the file: tap to choose or drop it there; the upload starts at once (nothing is
+// saved before the review that follows).
 const uploadForm = () =>
   '<form data-form="v2-import" class="form-grid">' +
-  field(
-    t('Soubor CSV', 'CSV file'),
-    input('file', 'file', 'accept=".csv,.tsv,.txt,.zip,.xlsx,text/csv,text/plain,application/zip" multiple required'),
-    t(
-      'CSV, TSV, Excel (.xlsx) i ZIP z e-mailu, klidně víc souborů najednou. Služba i sloupce se poznají samy. Soubory se stejnou hlavičkou (třeba seznamy z TCGplayeru) se spojí a každý může být vlastní album.',
-      'CSV, TSV, Excel (.xlsx) or the ZIP from the e-mail, several files at once. The app and the columns are recognised. Files with the same header (e.g. TCGplayer lists) are combined, each can become a binder.',
-    ),
+  '<label class="v2-drop" data-v2-drop>' +
+  icon('upload', 26) +
+  '<b>' +
+  t('Přetáhni sem soubor, nebo klepni a vyber', 'Drop a file here, or tap to choose') +
+  '</b><small class="muted">' +
+  t(
+    'CSV, TSV, Excel (.xlsx) i ZIP z e-mailu, klidně víc souborů najednou. Službu i sloupce poznáme sami.',
+    'CSV, TSV, Excel (.xlsx) or the ZIP from the e-mail, several files at once. The app and the columns are recognised.',
   ) +
-  '<p class="form-error" role="alert"></p><div><button class="btn btn-primary">' +
-  icon('upload', 18) +
-  '<span>' +
-  t('Nahrát a spárovat', 'Upload and match') +
-  '</span></button></div></form>';
+  '</small><span class="v2-drop-picked" aria-live="polite"></span>' +
+  '<input type="file" name="file" aria-label="' +
+  e(t('Soubor se sbírkou', 'Collection file')) +
+  '" accept=".csv,.tsv,.txt,.zip,.xlsx,text/csv,text/plain,application/zip" multiple hidden></label>' +
+  '<p class="form-error" role="alert"></p></form>';
 const shotsForm = (ai) =>
   ai?.enabled
     ? '<form data-form="v2-import-shots" class="form-grid">' +
@@ -455,15 +458,17 @@ const urlForm = (welcome = false) =>
   '<form data-form="v2-import-url" class="form-grid">' +
   (welcome ? '<input type="hidden" name="welcome" value="1">' : '') +
   field(
-    t('Vlož odkaz na sbírku (Google Tabulka, Collectr, TCG Collector, PriceCharting, Cardmarket…)', 'Paste a collection link (Google Sheets, Collectr, TCG Collector, PriceCharting, Cardmarket…)'),
-    input('url', 'url', 'placeholder="https://docs.google.com/spreadsheets/d/… nebo https://app.getcollectr.com/…" inputmode="url" required'),
-    t('Veřejnou Google Tabulku načteme hned jedním klikem. U ostatních platforem poznáme službu a rovnou tě krok za krokem navedeme.', 'Public Google Sheets import in one click. For other platforms we recognise the link and open the exact step-by-step guide.'),
+    welcome ? t('Vlož odkaz na sbírku', 'Paste a link to the collection') : t('Nebo vlož odkaz na sbírku', 'Or paste a link to the collection'),
+    '<span class="v2-copyline">' +
+      input('url', 'url', 'placeholder="https://docs.google.com/spreadsheets/d/…" inputmode="url" required aria-label="' + e(t('Odkaz na sbírku', 'Collection link')) + '"') +
+      '<button class="btn btn-secondary">' +
+      icon('right', 18) +
+      '<span>' +
+      t('Pokračovat', 'Continue') +
+      '</span></button></span>',
+    t('Veřejnou Google Tabulku načteme hned. U Collectr, TCG Collector, PriceCharting, Cardmarket a dalších poznáme službu a navedeme tě krok za krokem.', 'A public Google Sheet imports at once. For Collectr, TCG Collector, PriceCharting, Cardmarket and others we recognise the app and guide you step by step.'),
   ) +
-  '<p class="form-error" role="alert"></p><div><button class="btn btn-primary">' +
-  icon('external', 18) +
-  '<span>' +
-  t('Pokračovat z odkazu', 'Continue from link') +
-  '</span></button></div></form>';
+  '<p class="form-error" role="alert"></p></form>';
 function welcomeView() {
   return (
     pageHead({
@@ -609,9 +614,8 @@ export async function importView(q) {
       hint: ['import', t('Nahraj export z jiné aplikace nebo vlastní tabulku. Před uložením uvidíš, co se spárovalo.', 'Upload an export from another app or your own spreadsheet. You review the matches before anything is saved.')],
       actions: '<a class="btn btn-ghost" href="/api/v2/export?format=csv" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>',
     }) +
-    '<section class="panel">' +
+    '<section class="panel v2-import-start">' +
     uploadForm() +
-    '</section><section class="panel">' +
     urlForm() +
     '</section>' +
     '<section class="panel"><div class="panel-head"><h2>' +
@@ -1103,7 +1107,33 @@ export const collectForms = {
     }
   },
 };
+/* A file dropped on the upload area lands in its input, as if it had been chosen. */
+const dropArea = (ev) => ev.target.closest?.('[data-v2-drop]');
+document.addEventListener('dragover', (ev) => {
+  const area = dropArea(ev);
+  if (!area) return;
+  ev.preventDefault();
+  area.classList.add('is-over');
+});
+document.addEventListener('dragleave', (ev) => dropArea(ev)?.classList.remove('is-over'));
+document.addEventListener('drop', (ev) => {
+  const area = dropArea(ev);
+  if (!area) return;
+  ev.preventDefault();
+  area.classList.remove('is-over');
+  const input = area.querySelector('input[type="file"]');
+  if (!ev.dataTransfer?.files?.length) return;
+  input.files = ev.dataTransfer.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
 export function collectChange(el, app) {
+  // The upload area needs no button: a chosen file goes straight to matching.
+  if (el.matches?.('form[data-form="v2-import"] input[type="file"]')) {
+    const out = el.closest('[data-v2-drop]')?.querySelector('.v2-drop-picked');
+    if (out) out.textContent = [...el.files].map((x) => x.name).join(', ');
+    if (el.files.length) el.form.requestSubmit();
+    return true;
+  }
   const form = el.closest('form[data-form="v2-goal"]');
   if (form && (el.name === 'set' || el.name === 'mode')) {
     refreshVariants(form).catch(() => {});

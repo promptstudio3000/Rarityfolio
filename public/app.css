@@ -8175,3 +8175,38 @@ label:has(select:not([data-native])) {
     width: 100%;
   }
 }
+
+/* Scanner modes (audit, step 8): a phone shows the current mode as one chip that opens the list;
+   wider screens keep the tabs. */
+.scan-mode-pick {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin: 0 auto;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+/* An icon leading a row of the picker (the check mark of the chosen row stays on the right). */
+.picker-row > .i:first-child {
+  margin-left: 0;
+}
+@media (max-width: 560px) {
+  .scan-mode-pick {
+    display: inline-flex;
+  }
+  .scan-top .scan-modes {
+    display: none;
+  }
+  .scan-top::after {
+    display: block;
+  }
+}
