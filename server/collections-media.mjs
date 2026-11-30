@@ -119,12 +119,15 @@ function decode(b64, max) {
   return { buf: stripMetadata(buf, mime), mime };
 }
 
-/** Bytes this collector's photos take (each file once, also when two items share it). */
+/** Bytes this collector's photos and Spacesnaiper previews take (each file once, also when shared). */
 export function usedBytes(u) {
   return (
     one(
       `SELECT coalesce(sum(bytes),0) n FROM (SELECT DISTINCT p.hash,p.bytes FROM item_photos p
-       JOIN items i ON i.id=p.item_id WHERE i.user_id=?)`,
+       JOIN items i ON i.id=p.item_id WHERE i.user_id=?
+       UNION SELECT DISTINCT f.hash,f.bytes FROM item_capture_files f
+       JOIN item_captures c ON c.id=f.capture_id WHERE c.user_id=?)`,
+      u,
       u,
     ).n || 0
   );

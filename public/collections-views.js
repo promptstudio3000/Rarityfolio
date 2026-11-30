@@ -345,10 +345,67 @@ const CAPTURE_STATUS = {
   cancelled: ['Zrušeno', 'Cancelled'],
   failed: ['Nepovedlo se', 'Failed'],
 };
+const captureFile = (id) => '/api/v2/items/capture-file?id=' + id;
+/** Light previews of a record: poster, video, a spin to drag through, the 3D file (server importPreviews). */
+function capturePreview(c) {
+  if (c.preview === 'queued') return '<p class="c-capture-preview muted">' + t('Stahuji náhledy ze Spacesnaiperu…', 'Fetching previews from Spacesnaiper…') + '</p>';
+  if (c.preview === 'failed')
+    return '<p class="c-capture-preview muted">' + t('Náhledy se nepodařilo stáhnout. Originál je ve Spacesnaiperu.', 'The previews could not be fetched. The original is in Spacesnaiper.') + '</p>';
+  if (c.preview !== 'ready' || !c.files?.length) return '';
+  const by = (role) => c.files.filter((f) => f.role === role);
+  const poster = by('poster')[0];
+  const video = by('video')[0];
+  const frames = by('frame');
+  const model = by('splat')[0] || by('mesh')[0];
+  return (
+    '<div class="c-capture-preview">' +
+    (video
+      ? '<video controls playsinline preload="metadata" src="' + captureFile(video.id) + '"' + (poster ? ' poster="' + captureFile(poster.id) + '"' : '') + '></video>'
+      : frames.length
+        ? '<figure class="c-spin" data-c-spin="' + e(frames.map((f) => f.id).join(',')) + '"><img src="' + captureFile(frames[0].id) + '" alt="' + e(t('Otáčení předmětu', 'Item spin')) + '" draggable="false">' +
+          '<input type="range" min="0" max="' + (frames.length - 1) + '" value="0" aria-label="' + e(t('Otočit předmět', 'Turn the item')) + '"></figure>'
+        : poster
+          ? '<img src="' + captureFile(poster.id) + '" alt="" loading="lazy">'
+          : '') +
+    (model
+      ? '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('box', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a>'
+      : '') +
+    '</div>'
+  );
+}
+/** Dragging over a spin (or its slider) shows the next frame; frames load as they are reached. */
+function spinTo(fig, i) {
+  const ids = fig.dataset.cSpin.split(',');
+  const n = ((i % ids.length) + ids.length) % ids.length;
+  fig.querySelector('img').src = captureFile(ids[n]);
+  fig.querySelector('input').value = n;
+}
+document.addEventListener('input', (ev) => {
+  const fig = ev.target.closest?.('[data-c-spin]');
+  if (fig && ev.target.type === 'range') spinTo(fig, Number(ev.target.value));
+});
+document.addEventListener('pointerdown', (ev) => {
+  const fig = ev.target.closest?.('[data-c-spin]');
+  if (!fig || ev.target.type === 'range') return;
+  const x0 = ev.clientX;
+  const start = Number(fig.querySelector('input').value);
+  const step = Math.max(4, fig.clientWidth / fig.dataset.cSpin.split(',').length);
+  const move = (m) => spinTo(fig, start + Math.round((x0 - m.clientX) / step));
+  const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up));
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+});
 /** Only the iPhone app can hand over to Spacesnaiper and take its answer back (rarityfolio://). */
 const canCapture = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
+let previewTimer = 0;
 function capturesBox(it) {
   const list = it.captures || [];
+  // Previews download in the background: look again shortly while one is on its way.
+  clearTimeout(previewTimer);
+  if (list.some((c) => c.preview === 'queued')) {
+    const here = location.hash;
+    previewTimer = setTimeout(() => location.hash === here && refresh(), 3000);
+  }
   const modeName = (m) => t(...(CAPTURE_MODES.find(([k]) => k === m)?.[1] || ['', '']));
   return (
     '<section class="c-captures" data-c-captures="' + it.id + '"><h3>' + t('3D a video ve Spacesnaiperu', '3D and video in Spacesnaiper') + '</h3>' +
@@ -358,7 +415,8 @@ function capturesBox(it) {
           .map((c) =>
             '<li><span><b>' + e(modeName(c.mode)) + '</b> <span class="chip' + (c.status === 'failed' ? ' c-danger' : c.status === 'pending' ? '' : ' ok') + '">' + e(t(...CAPTURE_STATUS[c.status])) + '</span>' +
             '<br><small class="muted">' + e(date(c.updated.slice(0, 10))) + (c.error ? ' · ' + e(c.error) : '') + '</small></span>' +
-            '<button type="button" class="icon-btn sm" data-c-capture-remove="' + c.id + '" aria-label="' + e(t('Odebrat záznam', 'Remove the record')) + '">' + icon('trash', 14) + '</button></li>')
+            '<button type="button" class="icon-btn sm" data-c-capture-remove="' + c.id + '" aria-label="' + e(t('Odebrat záznam', 'Remove the record')) + '">' + icon('trash', 14) + '</button>' +
+            capturePreview(c) + '</li>')
           .join('') +
         '</ul>'
       : '') +
