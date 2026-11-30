@@ -25,9 +25,12 @@
     return r.width > 0 && r.height > 0;
   };
   async function ready() {
-    for (var i = 0; i < 60; i++) {
+    // The hash change renders on the next tick; until then aria-busy still says "false" from the
+    // previous screen. Then wait for the new content: not busy and no loading skeleton left.
+    await sleep(300);
+    for (var i = 0; i < 80; i++) {
       var main = document.querySelector('main');
-      if (main && main.getAttribute('aria-busy') === 'false') break;
+      if (main && main.getAttribute('aria-busy') === 'false' && !main.querySelector('.skeleton-page')) break;
       await sleep(250);
     }
     await sleep(1400);
