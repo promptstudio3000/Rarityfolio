@@ -47,7 +47,7 @@ test('migration 24 keeps template fields and allows the new field types', () => 
   assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'d','D','dimensions')"), /CHECK/);
   migrate(db);
   assert.deepEqual({ ...db.prepare('SELECT * FROM space_fields').get() }, {
-    space_id: 1, key: 'size', label: 'Velikost', type: 'number', unit: 'mm', options: null, position: 3, retired: '2026-01-01',
+    space_id: 1, key: 'size', label: 'Velikost', type: 'number', unit: 'mm', options: null, position: 3, retired: '2026-01-01', private: 0,
   });
   for (const type of ['dimensions', 'longtext', 'url']) db.prepare("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,?,?,?)").run('k' + type, type, type);
   assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'z','Z','color')"), /CHECK/);
@@ -69,6 +69,18 @@ test('migration 25 keeps template fields and allows the barcode type', () => {
   ]);
   db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'c','C','barcode')");
   assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'z','Z','color')"), /CHECK/);
+});
+
+test('migration 29 adds the private flag, off for existing fields', () => {
+  const db = fresh();
+  migrate(db, migrations.filter((m) => m.v < 29));
+  db.exec("INSERT INTO users(handle,password) VALUES('ash','x')");
+  db.exec("INSERT INTO spaces(user_id,kind,name,palette,mark) VALUES(1,'custom','S','indigo','box')");
+  db.exec("INSERT INTO space_fields(space_id,key,label,type,position) VALUES(1,'serial','Sériové číslo','text',0)");
+  migrate(db);
+  assert.equal(db.prepare('SELECT private FROM space_fields').get().private, 0);
+  db.exec("INSERT INTO space_fields(space_id,key,label,type,private) VALUES(1,'s2','S2','text',1)");
+  assert.equal(db.prepare("SELECT private FROM space_fields WHERE key='s2'").get().private, 1);
 });
 
 test('a database from a newer release is left alone (code rollback)', () => {

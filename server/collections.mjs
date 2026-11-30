@@ -316,7 +316,7 @@ export const PRESETS = {
       ['brand', { cs: 'Značka', en: 'Brand' }, 'text'],
       ['model', { cs: 'Model', en: 'Model' }, 'text'],
       ['reference', { cs: 'Reference', en: 'Reference' }, 'text'],
-      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text'],
+      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text', null, null, 'private'],
       ['movement', { cs: 'Strojek', en: 'Movement' }, 'select', null, { cs: ['automatický', 'ruční nátah', 'quartz', 'jiný'], en: ['Automatic', 'Manual wind', 'Quartz', 'Other'] }],
       ['case_size', { cs: 'Průměr pouzdra', en: 'Case diameter' }, 'number', 'mm'],
       ['material', { cs: 'Materiál pouzdra', en: 'Case material' }, 'text'],
@@ -354,7 +354,7 @@ export const PRESETS = {
       ['type', { cs: 'Typ', en: 'Type' }, 'select', null, { cs: ['tělo', 'objektiv', 'blesk', 'příslušenství'], en: ['Body', 'Lens', 'Flash', 'Accessory'] }],
       ['format', { cs: 'Formát', en: 'Format' }, 'select', null, { cs: ['kinofilm 35 mm', 'střední formát', 'velký formát', 'digitální', 'jiný'], en: ['35 mm film', 'Medium format', 'Large format', 'Digital', 'Other'] }],
       ['mount', { cs: 'Bajonet / závit', en: 'Mount' }, 'text'],
-      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text'],
+      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text', null, null, 'private'],
       ['working', { cs: 'Funkčnost', en: 'Working' }, 'select', null, { cs: ['funkční', 'částečně', 'nefunkční'], en: ['Working', 'Partly', 'Not working'] }],
       ['box', { cs: 'Krabice', en: 'Box' }, 'bool'],
     ],
@@ -371,7 +371,7 @@ export const PRESETS = {
       ['event', { cs: 'Událost', en: 'Event' }, 'text'],
       ['autograph', { cs: 'Podpis', en: 'Autograph' }, 'bool'],
       ['coa', { cs: 'Certifikát pravosti', en: 'Certificate of authenticity' }, 'bool'],
-      ['coa_no', { cs: 'Číslo certifikátu', en: 'Certificate number' }, 'text'],
+      ['coa_no', { cs: 'Číslo certifikátu', en: 'Certificate number' }, 'text', null, null, 'private'],
       ['provenance', { cs: 'Původ', en: 'Provenance' }, 'longtext'],
     ],
   },
@@ -423,9 +423,9 @@ export function ownSpace(u, sp) {
 }
 const fieldsOf = (spaceId, retired = false) =>
   all(
-    `SELECT key,label,type,unit,options,position,retired FROM space_fields WHERE space_id=?${retired ? '' : ' AND retired IS NULL'} ORDER BY position,key`,
+    `SELECT key,label,type,unit,options,position,retired,private FROM space_fields WHERE space_id=?${retired ? '' : ' AND retired IS NULL'} ORDER BY position,key`,
     spaceId,
-  ).map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null }));
+  ).map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null, private: !!f.private }));
 
 function summary(u, s) {
   const c = one(
@@ -499,9 +499,9 @@ export function saveSpace(u, b) {
       ).lastInsertRowid,
     );
     const lang = b.lang === 'cs' ? 'cs' : 'en';
-    p.fields.forEach(([key, label, type, unit, options], i) =>
+    p.fields.forEach(([key, label, type, unit, options, flag], i) =>
       run(
-        'INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(?,?,?,?,?,?,?)',
+        'INSERT INTO space_fields(space_id,key,label,type,unit,options,position,private) VALUES(?,?,?,?,?,?,?,?)',
         sid,
         key,
         inLang(label, lang),
@@ -509,6 +509,7 @@ export function saveSpace(u, b) {
         inLang(unit, lang) || null,
         options ? JSON.stringify(inLang(options, lang)) : null,
         i,
+        flag === 'private' ? 1 : 0,
       ),
     );
     return summary(u, ownSpace(u, sid));
@@ -580,6 +581,8 @@ export function saveField(u, b) {
     options = [...new Set(raw.map((o) => String(o).trim()).filter(Boolean))].slice(0, 50).map((o) => str(o, 60));
     if (!options.length) fail('options_required');
   }
+  // Unchecked checkboxes are not sent: a missing flag on an edit keeps the field as it was.
+  const flag = (f) => (b.private == null ? (f?.private ?? 0) : b.private === true || b.private === 1 || b.private === '1' || b.private === 'on' ? 1 : 0);
   return transaction(() => {
     if (b.key) {
       const f = one('SELECT * FROM space_fields WHERE space_id=? AND key=?', s.id, str(b.key, 40));
@@ -593,11 +596,12 @@ export function saveField(u, b) {
         if (used) fail('field_type_locked', 409);
       }
       run(
-        'UPDATE space_fields SET label=?,type=?,unit=?,options=? WHERE space_id=? AND key=?',
+        'UPDATE space_fields SET label=?,type=?,unit=?,options=?,private=? WHERE space_id=? AND key=?',
         label,
         type,
         unit,
         options ? JSON.stringify(options) : null,
+        flag(f),
         s.id,
         f.key,
       );
@@ -612,7 +616,7 @@ export function saveField(u, b) {
     for (let i = 2; taken.has(key) || COMMON.has(key); i++) key = slug(label).slice(0, 26) + '_' + i;
     const position = (one('SELECT max(position) m FROM space_fields WHERE space_id=?', s.id).m ?? -1) + 1;
     run(
-      'INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(?,?,?,?,?,?,?)',
+      'INSERT INTO space_fields(space_id,key,label,type,unit,options,position,private) VALUES(?,?,?,?,?,?,?,?)',
       s.id,
       key,
       label,
@@ -620,6 +624,7 @@ export function saveField(u, b) {
       unit,
       options ? JSON.stringify(options) : null,
       position,
+      flag(null),
     );
     return { key, fields: fieldsOf(s.id) };
   });
@@ -1093,9 +1098,10 @@ const csvCell = (v) => {
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
-export function exportCsv(u, sp) {
+/** The collection as CSV; `withPrivate: false` leaves out private fields (a list to hand to someone). */
+export function exportCsv(u, sp, { withPrivate = true } = {}) {
   const s = ownSpace(u, sp);
-  const fields = fieldsOf(s.id, true);
+  const fields = fieldsOf(s.id, true).filter((x) => withPrivate || !x.private);
   const head = [
     'id', 'stav', 'název', 'počet', 'rok od', 'rok do', 'země', 'kondice', 'nominál', 'jednotka', 'odhad', 'měna odhadu',
     'zdroj odhadu', 'datum odhadu', 'cena pořízení', 'měna pořízení', 'pořízeno', 'odkud', 'album', 'umístění', 'štítky',
@@ -1146,7 +1152,7 @@ register({
   'GET collection/export': {
     auth: 'user',
     fn: ({ u, q, res }) => {
-      const { name, csv } = exportCsv(u, q.sp);
+      const { name, csv } = exportCsv(u, q.sp, { withPrivate: q.private !== '0' });
       const file = (name.normalize('NFD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'sbirka') + '.csv';
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
