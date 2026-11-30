@@ -12,6 +12,7 @@
 import { state, localStore, t, e, icon, spaceLink, api, plural } from './ui.js';
 import { PALETTES, paletteCss } from './collections-palettes.js';
 import { skinOf } from './collections-skins.js';
+import { markSpec, markSvg, morph } from './rf-mark.js';
 
 const STORE = 'rf-space';
 
@@ -269,28 +270,36 @@ export const spaceActiveKey = (name) => ({ 'c-item': isOwn() ? 'c-items' : null,
 
 /* ---------------- Mark, favicon, palette CSS ---------------- */
 const isImage = (mark) => mark.includes('/');
-/** The collection's mark: Pokémon keeps its Jiskra image, the others an icon on their gradient. */
+/**
+ * The collection's mark (rf-mark.js): its vessel, motif and palette. A custom collection keeps the
+ * icon its owner picked in the middle.
+ */
 export function spaceMark(s = active, size = 34) {
-  if (isImage(s.mark)) return '<img src="' + e(s.mark) + '" alt="" width="' + size + '" height="' + size + '">';
+  const own = s.kind === 'custom' && s.mark && !isImage(s.mark);
   return (
-    '<span class="space-mark" data-palette="' + e(s.palette || '') + '" style="--mark:' + size + 'px">' +
-    icon(s.mark, Math.round(size * 0.56)) +
+    '<span class="rf-mark" data-space-mark="' + e(s.key) + '" style="--mark:' + size + 'px">' +
+    markSvg(markSpec(s, PALETTES), size, { hasIcon: own }) +
+    (own ? '<span class="rf-mark-icon">' + icon(s.mark, Math.round(size * (size >= 48 ? 0.34 : 0.46))) + '</span>' : '') +
     '</span>'
   );
+}
+/** The vessel the switcher showed last, so the next one pours out of it. */
+let shownVessel = null;
+function pourSwitcher() {
+  const from = shownVessel;
+  shownVessel = markSpec(active, PALETTES).vessel;
+  if (!from || from === shownVessel) return;
+  requestAnimationFrame(() => {
+    for (const svg of document.querySelectorAll('.space-switch .rf-mark-svg')) morph(svg, from);
+  });
 }
 function setFavicon(s) {
   const link = document.querySelector('link[rel=icon]');
   if (!link) return;
   link.dataset.space = s.key;
   link.dataset.original ??= link.getAttribute('href');
-  if (isImage(s.mark) || !s.palette) return void link.setAttribute('href', link.dataset.original);
-  const [a, , c] = PALETTES[s.palette].grad;
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-    '<stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs>' +
-    '<rect width="64" height="64" rx="16" fill="url(#g)"/>' +
-    '<path d="M32 12l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#fff"/></svg>';
-  link.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg));
+  link.setAttribute('type', 'image/svg+xml');
+  link.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(markSvg(markSpec(s, PALETTES), 32, { standalone: true })));
 }
 {
   const css = document.createElement('link');
@@ -316,6 +325,7 @@ function setFavicon(s) {
 /* ---------------- The switcher ---------------- */
 /** The logo as a button: mark + collection name + ▾. Used in the sidebar and the phone top bar. */
 export function switcherButton(where) {
+  pourSwitcher();
   return (
     '<button type="button" class="brand space-switch" data-space-open="' + where + '" aria-haspopup="true" aria-expanded="false" aria-controls="space-menu" aria-label="' +
     e(t('Sbírka: ', 'Collection: ') + spaceName() + t('. Přepnout sbírku', '. Switch collection')) +
