@@ -1,6 +1,6 @@
 // Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
-const cache = 'pokelandia-shell-90';
+const cache = 'pokelandia-shell-91';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
 // file in /assets/scan/ changes, otherwise returning visitors keep the old one for ever.
 const scanCache = 'pokelandia-scan-v1';
@@ -25,6 +25,7 @@ const shell = [
   '/collections-photos.js',
   '/barcode.js',
   '/barcode-scan.js',
+  '/capture-3d.js',
   '/views.js',
   '/chart.js',
   '/card-origins.js',
