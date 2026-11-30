@@ -6,6 +6,7 @@
 // collection's template live in items.fields (JSON). Nothing here touches the Pokémon tables.
 // Every change is recorded in the change history (journal.mjs TABLES), so Undo works as for cards.
 import { one, all, run, str, int, fail, transaction } from './db.mjs';
+import { normalizeBarcode } from '../public/barcode.js';
 import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
 import { pragueDay } from './price-history.mjs';
@@ -16,7 +17,7 @@ export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest'
 export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
-export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url'];
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url', 'barcode'];
 /** Units a dimensions field can measure in (L × W × H). */
 export const LENGTH_UNITS = ['mm', 'cm', 'm', 'in'];
 const MAX_SPACES = 50;
@@ -131,7 +132,7 @@ export const PRESETS = {
       ['edition', 'Edice / limitace', 'text'],
       ['boxed', 'V krabici', 'bool'],
       ['box_state', 'Stav krabice', 'select', null, ['neotevřená', 'otevřená', 'poškozená', 'bez krabice']],
-      ['code', 'EAN / kód', 'text'],
+      ['code', 'EAN / kód', 'barcode'],
     ],
   },
   cars: {
@@ -185,7 +186,7 @@ export const PRESETS = {
       ['pressing', 'Vydání / země', 'text'],
       ['media_grade', 'Stav nosiče', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
       ['sleeve_grade', 'Stav obalu', 'select', null, ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P']],
-      ['code', 'Čárový kód', 'text'],
+      ['code', 'Čárový kód', 'barcode'],
     ],
   },
   books: {
@@ -200,7 +201,7 @@ export const PRESETS = {
       ['publisher', 'Vydavatel', 'text'],
       ['series', 'Série / číslo', 'text'],
       ['edition', 'Vydání', 'text'],
-      ['isbn', 'ISBN', 'text'],
+      ['isbn', 'ISBN', 'barcode'],
       ['binding', 'Vazba', 'select', null, ['vázaná', 'brožovaná', 'sešit', 'jiná']],
       ['signed', 'Podpis autora', 'bool'],
       ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'poškozená']],
@@ -219,7 +220,7 @@ export const PRESETS = {
       ['completeness', 'Kompletnost', 'select', null, ['zapečetěno', 'kompletní (CIB)', 'bez návodu', 'jen hra / konzole']],
       ['edition', 'Edice', 'text'],
       ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční']],
-      ['code', 'EAN / kód', 'text'],
+      ['code', 'EAN / kód', 'barcode'],
     ],
   },
   drinks: {
@@ -243,7 +244,7 @@ export const PRESETS = {
       ['box', 'Krabice / tuba', 'bool'],
       ['drink_from', 'Pít od', 'number'],
       ['drink_to', 'Pít do', 'number'],
-      ['code', 'Čárový kód', 'text'],
+      ['code', 'Čárový kód', 'barcode'],
     ],
   },
   coasters: {
@@ -631,6 +632,7 @@ function templateValues(s, input, before = {}) {
     else if (f.type === 'date') out[f.key] = day(v);
     else if (f.type === 'select') out[f.key] = f.options.includes(v) ? v : fail('invalid_choice');
     else if (f.type === 'url') out[f.key] = urlOf(v);
+    else if (f.type === 'barcode') out[f.key] = (normalizeBarcode(v) || fail('invalid_barcode')).code;
     else if (f.type === 'longtext') out[f.key] = str(String(v), 4000);
     else out[f.key] = str(String(v), 500);
   }
