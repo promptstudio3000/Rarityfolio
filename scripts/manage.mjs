@@ -20,7 +20,7 @@ import { addTakedown, removeTakedown, listTakedowns } from '../server/takedown.m
 const [cmd, ...args] = process.argv.slice(2);
 function usage() {
   throw new Error(
-    'Usage: node scripts/manage.mjs seed | backup [file] | restore-copy backup new-file | grant-admin handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file | takedown list | takedown add game|set|card target [note] | takedown remove id',
+    'Usage: node scripts/manage.mjs seed | backup [file] | restore-copy backup new-file | grant-admin handle | grant-premium handle [until] | revoke-premium handle | import source file | import-url source https-url | add-set file | price file | review [id target] | rule file | takedown list | takedown add game|set|card target [note] | takedown remove id',
   );
 }
 async function verifiedCopy(source, file) {
@@ -84,6 +84,16 @@ try {
       if (!u) throw new Error('Unknown account');
       run('INSERT OR IGNORE INTO admins VALUES(?)', u.id);
       console.log('Admin granted');
+      break;
+    }
+    case 'grant-premium':
+    case 'revoke-premium': {
+      const u = one('SELECT id FROM users WHERE handle=? AND password IS NOT NULL', str(args[0]));
+      if (!u) throw new Error('Unknown account');
+      const { setPlan } = await import('../server/plans.mjs');
+      if (cmd === 'grant-premium') setPlan(u.id, 'premium', { until: args[1] || null });
+      else setPlan(u.id, 'free');
+      console.log(cmd === 'grant-premium' ? 'Premium granted' + (args[1] ? ' until ' + args[1] : '') : 'Back on the free plan');
       break;
     }
     case 'add-set':

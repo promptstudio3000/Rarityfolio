@@ -13,9 +13,9 @@ import { one, all, run, str, int, fail, databaseFile } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownItem, exportCsv, ownSpace } from './collections.mjs';
 import { env } from './env.mjs';
+import { quotaOf, planOf, photoSettings } from './plans.mjs';
 
 export const mediaRoot = () => env('MEDIA') || join(dirname(databaseFile), 'media');
-export const QUOTA = Number(env('MEDIA_QUOTA')) || 500 * 1024 * 1024;
 const MAX_PHOTO = 3 * 1024 * 1024;
 const MAX_THUMB = 400 * 1024;
 const MAX_PER_ITEM = 12;
@@ -142,8 +142,11 @@ export function addPhoto(u, b) {
   const small = b.thumb ? decode(b.thumb, MAX_THUMB) : null;
   if (small && small.mime !== main.mime) fail('invalid_image');
   const hash = createHash('sha256').update(main.buf).digest('hex');
+  // A retried upload (lost answer, page reloaded) sends the same bytes: keep the photo already there.
+  const same = one('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? AND hash=?', it.id, hash);
+  if (same) return { ...same, item: it.id, used: usedBytes(u), quota: quotaOf(u) };
   const known = one('SELECT 1 FROM item_photos p JOIN items i ON i.id=p.item_id WHERE p.hash=? AND i.user_id=?', hash, u);
-  if (!known && usedBytes(u) + main.buf.length > QUOTA) fail('storage_full', 413);
+  if (!known && usedBytes(u) + main.buf.length > quotaOf(u)) fail('storage_full', 413);
   const file = pathOf(hash, main.mime);
   mkdirSync(dirname(file), { recursive: true });
   if (!existsSync(file)) writeFileSync(file, main.buf);
@@ -164,7 +167,7 @@ export function addPhoto(u, b) {
     ).lastInsertRowid,
   );
   run('UPDATE items SET updated=CURRENT_TIMESTAMP WHERE id=?', it.id);
-  return { id, item: it.id, role, position, width, height, used: usedBytes(u), quota: QUOTA };
+  return { id, item: it.id, role, position, width, height, used: usedBytes(u), quota: quotaOf(u) };
 }
 
 const ownPhoto = (u, id) =>
@@ -316,5 +319,5 @@ register({
       res.end(data);
     },
   },
-  'GET collection/storage': { auth: 'user', fn: ({ u }) => ({ used: usedBytes(u), quota: QUOTA }) },
+  'GET collection/storage': { auth: 'user', fn: ({ u }) => ({ used: usedBytes(u), quota: quotaOf(u), plan: planOf(u), photo: photoSettings(u) }) },
 });

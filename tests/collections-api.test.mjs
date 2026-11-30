@@ -266,3 +266,37 @@ test('private fields: presets mark serial numbers, edits keep the flag, the expo
   assert.doesNotMatch(shared, /SN-12345|Výrobní číslo/);
   assert.match(shared, /Omega/);
 });
+
+test('the CSV to share leaves out what was paid, where from, where it is kept and notes', async () => {
+  const { exportCsv } = await import('../server/collections.mjs');
+  const b = call('POST collections', ann, { name: 'Knihy', preset: 'books', lang: 'cs' });
+  call('POST items', ann, {
+    space: b.id, title: 'Duna', paid_amount: '777', paid_currency: 'EUR', acquired: '2024-05-01', origin: 'auction',
+    location: 'Trezor v ložnici', note: 'Tajná poznámka', est_amount: '120', est_currency: 'EUR',
+  });
+  const full = exportCsv(ann, b.id).csv;
+  for (const x of ['777', '2024-05-01', 'auction', 'Trezor v ložnici', 'Tajná poznámka']) assert.ok(full.includes(x), x);
+  const shared = exportCsv(ann, b.id, { withPrivate: false }).csv;
+  for (const x of ['777', '2024-05-01', 'auction', 'Trezor v ložnici', 'Tajná poznámka', 'cena pořízení', 'umístění', 'poznámka'])
+    assert.ok(!shared.includes(x), x);
+  assert.ok(shared.includes('Duna') && shared.includes('120'), 'title and estimate stay');
+  // Header and rows keep the same number of cells.
+  const [head, row] = shared.replace(/^\uFEFF/, '').trim().split('\r\n');
+  assert.equal(head.split(',').length, row.split(',').length);
+});
+
+test('saving a new item twice with the same operation key keeps one item', () => {
+  const s = call('POST collections', ann, { name: 'Krabice', preset: 'lego', lang: 'cs' });
+  const op = 'op-' + 'a1b2c3d4e5';
+  const a = call('POST items', ann, { space: s.id, title: 'Hrad', op });
+  const b = call('POST items', ann, { space: s.id, title: 'Hrad', op });
+  assert.equal(a.id, b.id);
+  assert.equal(one('SELECT count(*) n FROM items WHERE space_id=?', s.id).n, 1);
+  // Another collector may use the same key; a bad key is refused.
+  assert.notEqual(call('POST items', ben, { space: call('POST collections', ben, { name: 'B', preset: 'lego' }).id, title: 'Hrad', op }).id, a.id);
+  assert.throws(() => call('POST items', ann, { space: s.id, title: 'X', op: 'bad key!' }), /invalid_op/);
+  // After the item is removed, the same key makes a new one.
+  call('POST items/remove', ann, { id: a.id });
+  const c = call('POST items', ann, { space: s.id, title: 'Hrad', op });
+  assert.notEqual(c.id, a.id);
+});

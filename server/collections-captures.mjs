@@ -18,7 +18,8 @@ import { dirname, join } from 'node:path';
 import { one, all, run, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownItem, captureHook } from './collections.mjs';
-import { mediaRoot, usedBytes, QUOTA } from './collections-media.mjs';
+import { mediaRoot, usedBytes } from './collections-media.mjs';
+import { quotaOf } from './plans.mjs';
 import { env } from './env.mjs';
 
 export const MODES = ['object', 'video', 'spin'];
@@ -109,7 +110,7 @@ export async function importPreviews(captureId, { fetchImpl = fetch } = {}) {
     if (c.remote_space && result.space?.id && result.space.id !== c.remote_space) return done('failed', 'other_space');
     const files = pickExport(result.space);
     if (!files.length) return done('none');
-    if (usedBytes(c.user_id) + files.reduce((n, f) => n + f.size, 0) > QUOTA) return done('failed', 'storage_full');
+    if (usedBytes(c.user_id) + files.reduce((n, f) => n + f.size, 0) > quotaOf(c.user_id)) return done('failed', 'storage_full');
     // Four downloads at a time; any refusal or changed file stops the whole import.
     const one_ = async (f) => {
       const r = await fetchImpl(service() + '/v1/assets/' + encodeURIComponent(f.id), {

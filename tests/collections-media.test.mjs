@@ -108,6 +108,31 @@ test('upload: stored on disk without EXIF, listed on the item, served only to th
   assert.throws(() => call('POST items/photo', ann, { item, photo: Buffer.from('GIF89a....').toString('base64') }), /invalid_image/);
 });
 
+test('an upload retried with the same bytes keeps one photo', () => {
+  const it = call('POST items', ann, { space: sp, title: 'Opakování' }).id;
+  const a = call('POST items/photo', ann, { item: it, photo: jpeg(901).toString('base64') });
+  const b = call('POST items/photo', ann, { item: it, photo: jpeg(901).toString('base64') });
+  assert.equal(a.id, b.id);
+  assert.equal(one('SELECT count(*) n FROM item_photos WHERE item_id=?', it).n, 1);
+});
+
+test('the plan sets the quota and the photo size: free by default, Premium from user_plans', async () => {
+  const { setPlan, PLANS } = await import('../server/plans.mjs');
+  const free = call('GET collection/storage', ben);
+  assert.equal(free.plan, 'free');
+  assert.equal(free.quota, 200 * 1024, 'MEDIA_QUOTA overrides the free quota in tests');
+  assert.deepEqual(free.photo, PLANS.free.photo);
+  assert.ok(PLANS.free.photo.max < PLANS.premium.photo.max && PLANS.free.photo.quality < PLANS.premium.photo.quality);
+  assert.equal(PLANS.premium.quota, 5 * 1024 * 1024 * 1024);
+  setPlan(ben, 'premium');
+  assert.equal(call('GET collection/storage', ben).plan, 'premium');
+  assert.equal(call('GET collection/storage', ben).quota, PLANS.premium.quota);
+  setPlan(ben, 'premium', { until: '2000-01-01 00:00:00' });
+  assert.equal(call('GET collection/storage', ben).plan, 'free', 'an ended Premium is free again');
+  setPlan(ben, 'free');
+  assert.equal(one('SELECT count(*) n FROM user_plans WHERE user_id=?', ben).n, 0);
+});
+
 test('cover, role and removal; the quota counts each file once and stops new uploads', () => {
   const a = call('POST items/photo', ann, { item, photo: jpeg(2).toString('base64'), role: 'back' });
   call('POST items/photo-edit', ann, { id: a.id, first: true });
