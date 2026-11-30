@@ -2,7 +2,7 @@
 // marketplace coverage counts & affiliate-ready links (Cardmarket, TCGplayer, eBay, bazaars),
 // public lots, continental shops, and an external VPS scraper/API ingest endpoint.
 import { timingSafeEqual } from 'node:crypto';
-import { one, all, run, str, fail, transaction, gameVisible } from '../db.mjs';
+import { one, all, run, str, fail, transaction, gameVisible, activeGame } from '../db.mjs';
 import { profile } from '../auth.mjs';
 import { register } from './routes.mjs';
 import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
@@ -38,6 +38,13 @@ function refCzkMap(printingIds) {
   return map;
 }
 
+/** Search words and catalogue paths of the marketplaces per game (Cardmarket and TCGplayer product lines). */
+const MARKET_GAMES = {
+  pokemon: { word: 'pokemon', cardmarket: 'Pokemon', tcgplayer: 'pokemon' },
+  mtg: { word: 'mtg', cardmarket: 'Magic', tcgplayer: 'magic' },
+  ygo: { word: 'yugioh', cardmarket: 'YuGiOh', tcgplayer: 'yugioh' },
+  op: { word: 'one piece', cardmarket: 'OnePiece', tcgplayer: 'one-piece-card-game' },
+};
 function marketHub(q, viewer = 0) {
   // Blocked (either way) and suspended collectors never appear (server/v2/safety.mjs).
   const hidden = hiddenFor(viewer);
@@ -236,7 +243,10 @@ function marketHub(q, viewer = 0) {
       )
     : [];
 
-  const qEnc = encodeURIComponent(hasTerm ? term : 'pokemon');
+  // The marketplaces search the game of the collection on screen (Magic, Yu-Gi-Oh! and One Piece went to Pokémon).
+  const g = MARKET_GAMES[activeGame()] || MARKET_GAMES.pokemon;
+  const qEnc = encodeURIComponent(hasTerm ? term : g.word);
+  const ebayQ = hasTerm ? qEnc + '+' + encodeURIComponent(g.word) : qEnc;
   const platforms = [
     {
       id: 'cardmarket',
@@ -248,8 +258,8 @@ function marketHub(q, viewer = 0) {
       countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
       url: decorateOutboundUrl(
         hasTerm
-          ? `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${qEnc}`
-          : 'https://www.cardmarket.com/en/Pokemon/Products/Singles',
+          ? `https://www.cardmarket.com/en/${g.cardmarket}/Products/Search?searchString=${qEnc}`
+          : `https://www.cardmarket.com/en/${g.cardmarket}/Products/Singles`,
         { platform: 'cardmarket' },
       ),
       badgeCs: 'Denní ceny EU',
@@ -264,7 +274,7 @@ function marketHub(q, viewer = 0) {
       countLabelCs: hasTerm ? 'karet s USD tržní cenou' : 'tisků s denní USD cenou',
       countLabelEn: hasTerm ? 'matching cards with USD market' : 'printings with daily USD market',
       url: decorateOutboundUrl(
-        `https://www.tcgplayer.com/search/pokemon/product?productLineName=pokemon&q=${qEnc}&view=grid`,
+        `https://www.tcgplayer.com/search/${g.tcgplayer}/product?productLineName=${g.tcgplayer}&q=${qEnc}&view=grid`,
         { platform: 'tcgplayer' },
       ),
       badgeCs: 'Denní trh US',
@@ -278,9 +288,9 @@ function marketHub(q, viewer = 0) {
       count: null,
       countLabelCs: ebayEnabled() ? 'Oficiální eBay Browse API aktivní' : 'Přímý výpis + připravené eBay API',
       countLabelEn: ebayEnabled() ? 'Official eBay Browse API active' : 'Direct listings + eBay API ready',
-      url: decorateOutboundUrl(`https://www.ebay.com/sch/i.html?_nkw=${qEnc}+pokemon&_sacat=183454&_sop=15`, { platform: 'ebay' }),
+      url: decorateOutboundUrl(`https://www.ebay.com/sch/i.html?_nkw=${ebayQ}&_sacat=183454&_sop=15`, { platform: 'ebay' }),
       soldUrl: decorateOutboundUrl(
-        `https://www.ebay.com/sch/i.html?_nkw=${qEnc}+pokemon&_sacat=183454&LH_Sold=1&LH_Complete=1&_sop=13`,
+        `https://www.ebay.com/sch/i.html?_nkw=${ebayQ}&_sacat=183454&LH_Sold=1&LH_Complete=1&_sop=13`,
         { platform: 'ebay' },
       ),
       badgeCs: ebayEnabled() ? 'API aktivní' : 'Výpis + Sold',
@@ -295,9 +305,9 @@ function marketHub(q, viewer = 0) {
       countLabelCs: 'Sekundární bazary (1-klik hledání)',
       countLabelEn: 'Secondary marketplaces (1-tap search)',
       links: [
-        { name: 'Vinted', url: `https://www.vinted.cz/catalog?search_text=${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon karta')}` },
-        { name: 'Bazoš', url: `https://www.bazos.cz/search.php?hledat=${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon')}` },
-        { name: 'Sbazar', url: `https://www.sbazar.cz/hledej/${encodeURIComponent((hasTerm ? term + ' ' : '') + 'pokemon')}` },
+        { name: 'Vinted', url: `https://www.vinted.cz/catalog?search_text=${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word + ' karta')}` },
+        { name: 'Bazoš', url: `https://www.bazos.cz/search.php?hledat=${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word)}` },
+        { name: 'Sbazar', url: `https://www.sbazar.cz/hledej/${encodeURIComponent((hasTerm ? term + ' ' : '') + g.word)}` },
       ],
       badgeCs: 'Bazary CZ/EU',
       badgeEn: 'CZ/EU Bazaars',

@@ -207,12 +207,11 @@ export async function valueView(q) {
     chartSection +
     '<p class="fineprint" style="margin:8px 0 14px">' +
     e(
-      t(
-        `Oceněno ${f(tt.priced)} z ${f(tt.copies)} kusů.` + (hasCost ? ` Nákupní cenu má ${f(tt.costCopies)} kusů (${coverage} %).` : ''),
-        `${f(tt.priced)} of ${f(tt.copies)} copies have a market price.` + (hasCost ? ` ${f(tt.costCopies)} copies (${coverage} %) have a purchase price.` : ''),
-      ) +
+      // Separate t() parts around the numbers, so the other languages find them in their dictionary.
+      t('Tržní cenu má', 'With a market price:') + ' ' + f(tt.priced) + ' / ' + f(tt.copies) + ' ' + t('kusů.', 'copies.') +
+        (hasCost ? ' ' + t('Nákupní cenu má', 'With a purchase price:') + ' ' + f(tt.costCopies) + ' ' + t('kusů', 'copies') + ' (' + coverage + ' %).' : '') +
         (r.fx ? t(' Kurz ČNB ze dne ', ' ČNB rate of ') + date(r.fx.date) + '.' : '') +
-        (r.unconverted ? t(` ${f(r.unconverted)} cen nešlo převést.`, ` ${f(r.unconverted)} prices could not be converted.`) : ''),
+        (r.unconverted ? ' ' + t('Nešlo převést cen:', 'Prices that could not be converted:') + ' ' + f(r.unconverted) + '.' : ''),
     ) +
     '</p>' +
     (hasCost
