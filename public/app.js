@@ -724,7 +724,8 @@ function openSearch() {
   // An own collection searches its items on its Items screen.
   if (isOwn()) {
     if (route().name !== 'c-items') location.hash = href('c-items');
-    setTimeout(() => document.querySelector('.c-filters [name=q]')?.focus(), route().name === 'c-items' ? 0 : 400);
+    // The search box of the filter bar (one chip on a phone, opened by openListSearch).
+    setTimeout(openListSearch, route().name === 'c-items' ? 0 : 400);
     return;
   }
   const d = $('#search');

@@ -6,8 +6,9 @@
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
   state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
-  pager, plural, message,
+  pager, plural, message, route,
 } from './ui.js';
+import { pickSheet } from './picker.js';
 import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
@@ -174,7 +175,7 @@ export async function homeView() {
   const groups = [
     o.albums.length ? group(t('Podle alb', 'By album'), o.albums.map((a) => [a.name, a.items, ['c-items', { album: a.id }]])) : '',
     o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [countryName(c.country), c.n, ['c-items', { country: c.country }]])) : '',
-    o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { sort: 'year' }]])) : '',
+    o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { decade: d.decade }]])) : '',
   ].join('');
   return hero + quick + newest + (groups ? '<div class="c-groups">' + groups + '</div>' : '');
 }
@@ -194,7 +195,7 @@ export async function itemsView(q, wanted = false) {
   ]);
   const view = q.view || (localStorage.getItem?.(VIEW_KEY) ?? 'grid');
   const route_ = wanted ? 'c-wanted' : 'c-items';
-  const filters = filterRow(d, q, route_);
+  const filters = filterRow(d, q, route_, r.total);
   const list = r.items.length
     ? view === 'list'
       ? '<div class="panel"><div class="list">' + r.items.map(row).join('') + '</div></div>'
@@ -207,48 +208,113 @@ export async function itemsView(q, wanted = false) {
   return (
     pageHead({
       title: wanted ? t('Hledám', 'Wanted') : t('Předměty', 'Items'),
-      sub: e(count(r.total)),
+      // While a filter is on, the count line under the bar says how many match.
+      sub: anyFilter(q) ? '' : e(count(r.total)),
       // On a phone the + in the tab bar adds to the collection, so only Wanted keeps its button.
       actions: wanted ? addButton('wanted') : addButton('owned', 'btn btn-primary not-phone'),
-    }) +
+    }).replace('class="page-head"', 'class="page-head is-compact"') +
     filters +
     list +
     pager(route_, q, r.page, r.pages)
   );
 }
 const clean = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v !== '' && v != null && k !== 'sp' && k !== 'view'));
-const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
+const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced', 'face', 'decade'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
 
-/** Search, view and sort, then the filters in one row; template filters sit under "More". */
-function filterRow(d, q, route_) {
-  const opts = (rows) => rows.map((x) => (Array.isArray(x) ? x : [x, x]));
-  const extra = d.fields.filter((x) => x.type === 'select' || x.type === 'bool');
-  const sel = (name, rows, placeholder) => select(name, rows, q[name] || '', placeholder, placeholder, 'data-c-filter');
+const SORT_NAMES = () => [
+  ['', t('Nejnovější', 'Newest')],
+  ['title', t('Název A–Z', 'Title A–Z')],
+  ['year', t('Rok', 'Year')],
+  ['value', t('Hodnota', 'Value')],
+];
+const faceText = (x) => (x.face_value == null ? '' : f(x.face_value) + (x.face_unit ? ' ' + x.face_unit : ''));
+/**
+ * What this collection filters by, in the order of the bar: { key, caption, all, rows: [[value, label]] }.
+ * The collector's own sorting first (album), then the common fields that have something to choose
+ * from, then the template's own select and yes/no fields.
+ */
+function listFilters(d) {
+  const own = d.fields.filter((x) => !x.retired && (x.type === 'select' || x.type === 'bool'));
+  return [
+    d.albums.length && {
+      key: 'album',
+      caption: t('Album', 'Album'),
+      all: t('Všechna alba', 'All albums'),
+      rows: [...d.albums.map((a) => [String(a.id), a.name]), ['none', t('Bez alba', 'No album')]],
+    },
+    { key: 'country', caption: t('Země', 'Country'), all: t('Všechny země', 'All countries'), rows: d.countries.map((c) => [c.country, countryName(c.country)]) },
+    { key: 'face', caption: t('Nominál', 'Face value'), all: t('Všechny nominály', 'All face values'), rows: (d.faces || []).map((x) => [x.face_value + ' ' + (x.face_unit || ''), faceText(x)]) },
+    // Only the values some item really has, in the template's order; a field nobody filled offers no filter.
+    ...own.map((x) => {
+      const used = d.field_values?.[x.key];
+      const has = (v) => !used || used.some((u) => String(u) === String(v));
+      return {
+        key: 'f_' + x.key,
+        caption: x.label,
+        all: t('Vše', 'All'),
+        rows: x.type === 'bool' ? (used && !used.length ? [] : [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]]) : (x.options || []).filter(has).map((o) => [o, o]),
+        always: true,
+      };
+    }),
+    { key: 'decade', caption: t('Období', 'Period'), all: t('Všechna období', 'All periods'), rows: (d.decades || []).map((x) => [String(x.decade), x.decade + '–' + (x.decade + 9)]) },
+    { key: 'tag', caption: t('Štítek', 'Tag'), all: t('Všechny štítky', 'All tags'), rows: d.tags.map((x) => [x.tag, x.tag]) },
+    { key: 'ident', caption: t('Určení', 'Identification'), all: t('Vše', 'All'), rows: IDENT.map(([k, l]) => [k, t(...l)]), always: true },
+  ].filter((x) => x && (x.rows.length > 1 || (x.always && x.rows.length)));
+}
+let barFilters = []; // the filters of the list on screen, for the chip pickers
+/** One filter bar like the card lists have: search, the order, a chip per filter, the view switch. */
+function filterRow(d, q, route_, total) {
+  barFilters = listFilters(d);
+  const view = q.view || localStorage.getItem?.(VIEW_KEY) || 'grid';
+  const sortName = SORT_NAMES().find(([v]) => v === (q.sort || ''))?.[1] || SORT_NAMES()[0][1];
+  const pick = (key, text, attrs = '') =>
+    '<button type="button" data-c-action="pick" data-key="' + e(key) + '" aria-haspopup="dialog" ' + attrs + '>' + text + '</button>';
+  const chip = ({ key, caption, rows }) => {
+    const value = q[key] ? rows.find(([v]) => v === String(q[key]))?.[1] || String(q[key]) : '';
+    // A yes/no field reads as "Prošlá poštou: Ano".
+    const shown = value && rows.length === 2 && key.startsWith('f_') ? caption + ': ' + value : value;
+    if (!value)
+      return pick(key, '<span>' + e(caption) + '</span>' + icon('down', 14), 'class="pill-link filter-chip" aria-label="' + e(caption) + '"');
+    return (
+      '<span class="pill-link filter-chip is-on">' +
+      pick(key, '<span>' + e(shown) + '</span>', 'aria-label="' + e(caption + ': ' + value) + '"') +
+      anchor(route_, { ...q, [key]: undefined, page: undefined }, icon('x', 14), 'filter-chip-x', 'aria-label="' + e(t('Odebrat filtr', 'Remove filter') + ' ' + value) + '"') +
+      '</span>'
+    );
+  };
   return (
-    '<form class="c-filters" data-form="c-filter" data-route="' + route_ + '"><div class="toolbar">' +
-    '<label class="searchbox">' + icon('search', 18) + '<input class="input" type="search" name="q" value="' + e(q.q || '') + '" placeholder="' +
-    e(t('Hledat v názvu, poznámce, štítcích…', 'Search title, note, tags…')) + '"></label>' +
-    '<nav class="segmented" aria-label="' + e(t('Zobrazení', 'View')) + '">' +
-    anchor(route_, { ...q, view: 'grid' }, icon('grid', 18), (q.view || localStorage.getItem?.(VIEW_KEY) || 'grid') === 'grid' ? 'is-active' : '', 'aria-label="' + e(t('Mřížka', 'Grid')) + '" data-c-view="grid"') +
-    anchor(route_, { ...q, view: 'list' }, icon('menu', 18), (q.view || localStorage.getItem?.(VIEW_KEY)) === 'list' ? 'is-active' : '', 'aria-label="' + e(t('Seznam', 'List')) + '" data-c-view="list"') +
-    '</nav></div><div class="c-filter-row">' +
-    sel('sort', [['new', t('Nejnovější', 'Newest')], ['title', t('Název', 'Title')], ['year', t('Rok', 'Year')], ['value', t('Hodnota', 'Value')]], t('Řazení', 'Sort')) +
-    (d.albums.length ? sel('album', [...d.albums.map((a) => [a.id, a.name]), ['none', t('Bez alba', 'No album')]], t('Album', 'Album')) : '') +
-    (d.countries.length ? sel('country', d.countries.map((c) => [c.country, countryName(c.country)]), t('Země', 'Country')) : '') +
-    (d.tags.length ? sel('tag', opts(d.tags.map((x) => x.tag)), t('Štítek', 'Tag')) : '') +
-    sel('ident', IDENT.map(([k, l]) => [k, t(...l)]), t('Určení', 'Identification')) +
-    (extra.length
-      ? '<details class="c-more"' + (extra.some((x) => q['f_' + x.key]) ? ' open' : '') + '><summary class="btn btn-sm btn-ghost">' + icon('sliders', 16) + '<span>' + t('Více', 'More') + '</span></summary><div class="c-filter-row">' +
-        extra
-          .map((x) => x.type === 'bool'
-            ? sel('f_' + x.key, [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]], x.label)
-            : sel('f_' + x.key, opts(x.options), x.label))
-          .join('') +
-        '</div></details>'
-      : '') +
-    (anyFilter(q) ? anchor(route_, {}, icon('x', 16) + '<span>' + t('Zrušit', 'Clear') + '</span>', 'btn btn-sm btn-ghost') : '') +
-    '</div></form>'
+    '<section class="filter-bar' + (q.q ? ' is-searching' : '') + '" data-filter-bar aria-label="' + e(t('Hledání a filtry', 'Search and filters')) + '">' +
+    '<form class="searchbox filter-search" data-form="c-filter" data-route="' + route_ + '" role="search">' + icon('search', 18) +
+    '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + e(q.q || '') + '" aria-label="' +
+    e(t('Hledat v názvu, poznámce a štítcích', 'Search title, note and tags')) + '" placeholder="' + e(t('Název, poznámka, štítek', 'Title, note, tag')) + '"></form>' +
+    '<div class="filter-chips chip-scroll">' +
+    '<button type="button" data-action="filter-search" class="pill-link filter-chip only-phone" aria-label="' + e(t('Hledat v seznamu', 'Search this list')) + '">' + icon('search', 18) + '</button>' +
+    pick('sort', icon('sort', 16) + '<span>' + e(sortName) + '</span>' + icon('down', 14), 'class="pill-link filter-chip' + (q.sort ? ' is-set' : '') + '" aria-label="' + e(t('Řazení', 'Sort') + ': ' + sortName) + '"') +
+    // What is switched on comes first, so it stays in sight on a phone.
+    [...barFilters.filter((x) => q[x.key]), ...barFilters.filter((x) => !q[x.key])].map(chip).join('') +
+    anchor(route_, { ...q, view: view === 'list' ? 'grid' : 'list' }, icon(view === 'list' ? 'grid' : 'menu', 16) + '<span>' + (view === 'list' ? t('Mřížka', 'Grid') : t('Seznam', 'List')) + '</span>',
+      'pill-link filter-chip', 'data-c-view="' + (view === 'list' ? 'grid' : 'list') + '"') +
+    '</div></section>' +
+    (anyFilter(q)
+      ? '<div class="toolbar-meta"><span class="result-count"><b>' + f(total) + '</b> ' + e(word(total)) + '</span>' +
+        anchor(route_, { sort: q.sort, view: q.view }, t('Zrušit filtry', 'Clear filters'), 'link-more') + '</div>'
+      : '')
   );
+}
+/** A chip of the bar opens its choices in the picker sheet. */
+function pickFilter(btn) {
+  const { name, q } = route();
+  const key = btn.dataset.key;
+  const def = key === 'sort' ? { caption: t('Řazení', 'Sort'), rows: SORT_NAMES() } : barFilters.find((x) => x.key === key);
+  if (!def) return;
+  pickSheet({
+    title: def.caption,
+    options: [...(key === 'sort' ? [] : [{ value: '', label: def.all }]), ...def.rows.map(([value, label]) => ({ value, label }))],
+    value: q[key] || '',
+    anchor: btn.closest('.filter-chip') || btn,
+    search: def.rows.length > 16,
+    pick: (o) => go(name, { ...clean(q), view: q.view, [key]: o.value || undefined, page: undefined }),
+  });
 }
 
 /* ---------------- Detail ---------------- */
@@ -1045,8 +1111,9 @@ async function save(form) {
   const k = form.dataset.form;
   const b = Object.fromEntries(new FormData(form));
   if (k === 'c-filter') {
-    const q = Object.fromEntries(Object.entries(b).filter(([, v]) => v));
-    return go(form.dataset.route, q);
+    // The search box of the filter bar: the chips keep their choices in the address.
+    const q = route().q;
+    return go(form.dataset.route, { ...clean(q), view: q.view, q: b.q || undefined, page: undefined });
   }
   if (k === 'c-item') {
     const next = form.querySelector('button[name=next]:focus')?.value || form._next || 'detail';
@@ -1126,10 +1193,6 @@ document.addEventListener(
 );
 document.addEventListener('change', (ev) => {
   const el = ev.target;
-  if (el.matches?.('[data-c-filter]')) {
-    ev.stopImmediatePropagation();
-    return el.form.requestSubmit();
-  }
   if (el.matches?.('[data-c-photo]')) {
     ev.stopImmediatePropagation();
     const n = el.files.length;
@@ -1181,6 +1244,7 @@ async function uploadHere(el) {
 }
 async function act(a, b) {
   const id = b.dataset.id;
+  if (a === 'pick') return pickFilter(b);
   if (a === 'got') {
     await api('v2/items', { id, state: 'owned' });
     offerUndo(t('Přesunuto do sbírky', 'Moved into the collection'), ctx);
