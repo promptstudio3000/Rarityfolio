@@ -374,7 +374,11 @@ function ensureShell() {
     t('Rychlá navigace', 'Quick navigation') +
     '">' +
     tab('dashboard', 'home', t('Přehled', 'Home')) +
-    tab('collection', 'binder', t('Sbírka', 'Collection')) +
+    // An own collection's list is c-items: #collection needs the card capability "owned" and
+    // would bounce back to the overview (audit U02).
+    (isOwn()
+      ? anchor('c-items', {}, icon('binder', 22) + '<span>' + t('Sbírka', 'Collection') + '</span>', 'tab', 'data-tab="collection"')
+      : tab('collection', 'binder', t('Sbírka', 'Collection'))) +
     (isOwn()
       ? anchor('c-add', {}, '<span class="fab">' + fabSvg(activeSpace(), 'scan') + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')
       : anchor('scanner', {}, '<span class="fab">' + fabSvg(activeSpace(), 'scan') + '</span><span>' + t('Sken', 'Scan') + '</span>', 'tab-fab', 'data-tab="scanner"')) +
@@ -389,6 +393,7 @@ function ensureShell() {
     t('Menu', 'Menu') +
     '</span></button></nav></div>';
   document.body.classList.toggle('nav-rail', localStore('poke-rail') === '1');
+  syncDrawer();
 }
 function syncBadges() {
   for (const el of document.querySelectorAll('[data-badge]')) {
@@ -412,7 +417,9 @@ function syncShell(name, q) {
     state.lastList = { name, q };
   }
   const key = activeKey(name, q),
-    tab = tabFor(key),
+    // The tab bar marks the place that was tapped: Add is the middle button, the wanted list of an
+    // own collection the fourth one (U02).
+    tab = name === 'c-add' ? 'scanner' : name === 'c-wanted' && !can('market') ? 'market' : tabFor(key),
     section = sectionOf(key)?.key || key;
   for (const el of document.querySelectorAll('[data-nav]')) {
     const on = el.dataset.nav === section;
@@ -433,11 +440,46 @@ function syncShell(name, q) {
     else if (r.bottom > box.bottom - 24) list.scrollTop += r.bottom - box.bottom + 36;
   }
 }
+// Below 768 px the navigation is a drawer (app.css). Closed, it is moved off screen only, so it is
+// made inert: out of the Tab order and the accessibility tree (audit U03). Open, it holds the focus
+// like a dialog; Esc or a link closes it and the focus returns to the button that opened it.
+const drawerQuery = matchMedia('(max-width: 767.98px)');
+let navOpener = null;
+function syncDrawer() {
+  const side = $('#app-navigation');
+  if (side) side.inert = drawerQuery.matches && !document.body.classList.contains('nav-open');
+}
+drawerQuery.addEventListener('change', syncDrawer);
 function setNav(open) {
+  const was = document.body.classList.contains('nav-open');
+  if (open && !was) navOpener = document.activeElement;
   document.body.classList.toggle('nav-open', open);
   for (const b of document.querySelectorAll('[data-action=menu][aria-expanded]'))
     b.setAttribute('aria-expanded', String(open));
+  syncDrawer();
+  if (!drawerQuery.matches || open === was) return;
+  if (open) $('#app-navigation')?.querySelector('a[href],button:not([disabled])')?.focus();
+  else if (navOpener?.isConnected && !$('#app-navigation')?.contains(navOpener)) navOpener.focus();
 }
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Tab' || !drawerQuery.matches || !document.body.classList.contains('nav-open')) return;
+  const items = [...($('#app-navigation')?.querySelectorAll('a[href],button:not([disabled]),input,select,[tabindex="0"]') || [])].filter(
+    (el) => el.offsetParent !== null,
+  );
+  if (!items.length) return;
+  const first = items[0],
+    last = items.at(-1);
+  if (!$('#app-navigation').contains(document.activeElement)) {
+    ev.preventDefault();
+    first.focus();
+  } else if (ev.shiftKey && document.activeElement === first) {
+    ev.preventDefault();
+    last.focus();
+  } else if (!ev.shiftKey && document.activeElement === last) {
+    ev.preventDefault();
+    first.focus();
+  }
+});
 
 /* ---------------- Page transitions and scroll memory ---------------- */
 // Every history entry carries an index (history.state.i). Going to a lower index is a step back:
@@ -772,9 +814,16 @@ function remember(q) {
 function openSearch() {
   // An own collection searches its items on its Items screen.
   if (isOwn()) {
-    if (route().name !== 'c-items') location.hash = href('c-items');
-    // The search box of the filter bar (one chip on a phone, opened by openListSearch).
-    setTimeout(openListSearch, route().name === 'c-items' ? 0 : 400);
+    const there = route().name === 'c-items';
+    if (!there) location.hash = href('c-items');
+    // The search box of the filter bar (one chip on a phone, opened by openListSearch), once the
+    // list is really on screen, also on a slow answer (U02).
+    const started = Date.now();
+    const ready = () =>
+      route().name === 'c-items' && $('#main')?.getAttribute('aria-busy') !== 'true' && $('#main [data-view="c-items"]')
+        ? openListSearch()
+        : Date.now() - started < 8000 && setTimeout(ready, 60);
+    setTimeout(ready, there ? 0 : 60);
     return;
   }
   const d = $('#search');
@@ -1864,7 +1913,7 @@ document.addEventListener('keydown', (ev) => {
   }
   if (ev.key === 'Escape' && document.body.classList.contains('nav-open')) {
     setNav(false);
-    document.querySelector('.tabbar [data-action=menu]')?.focus();
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector('.tabbar [data-action=menu]')?.focus();
   }
 });
 $('#search').addEventListener('click', (ev) => {
