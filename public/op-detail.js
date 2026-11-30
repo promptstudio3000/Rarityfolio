@@ -17,10 +17,11 @@ export function opCredit(c) {
     '<a href="' +
     e(o.source) +
     '" target="_blank" rel="noopener noreferrer">Cardmarket</a>' +
-    // The picture is the publisher's: credited, linked to the official card list, never sold (Lubos, 30. 11. 2026).
-    (o.image
+    // The picture and the rarity are the publisher's: credited, linked to the official card list, never
+    // sold (Lubos, 30. 11. 2026).
+    (o.image || o.rarity
       ? '<br>' +
-        t('Obrázek: ', 'Picture: ') +
+        (o.image ? t('Obrázek a rarita: ', 'Picture and rarity: ') : t('Rarita: ', 'Rarity: ')) +
         '<a href="' +
         e(o.card_list) +
         '" target="_blank" rel="noopener noreferrer">' +

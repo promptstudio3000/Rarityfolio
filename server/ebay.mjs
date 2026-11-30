@@ -491,3 +491,52 @@ export async function fetchGradedMarket(
     quota: ebayQuota(u),
   };
 }
+
+/* ---------- Live listings for Market → Shops ---------- */
+const listingCache = new Map(); // marketplace|q → { at, items }
+const LISTING_TTL = 6 * 3600_000;
+
+/**
+ * Up to 24 current listings of an eBay site for a search (official Browse API). Results are kept
+ * for 6 hours so repeated searches cost nothing; without credentials it returns enabled:false.
+ */
+export async function searchEbayListings({ u = 0, marketplace = 'EBAY_US', category = false, q = '' }) {
+  const c = creds();
+  if (!c) return { enabled: false, cached: false, items: [] };
+  const key = marketplace + '|' + q.toLowerCase();
+  const hit = listingCache.get(key);
+  if (hit && Date.now() - hit.at < LISTING_TTL) return { enabled: true, cached: true, observed: new Date(hit.at).toISOString(), items: hit.items };
+  spendQuota(u, 1);
+  const token = await getAccessToken(c);
+  const params = { q, limit: '24', filter: 'buyingOptions:{FIXED_PRICE|AUCTION}' };
+  if (category) params.category_ids = EBAY_CATEGORY_POKEMON_SINGLES;
+  let body = null;
+  try {
+    const res = await ebayTransport.fetch(apiBase(c.env) + '/buy/browse/v1/item_summary/search?' + new URLSearchParams(params), {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'X-EBAY-C-MARKETPLACE-ID': marketplace },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+    body = res.ok ? await res.json().catch(() => null) : null;
+  } catch {}
+  if (!body) fail('ebay_unavailable', 503);
+  const items = (body.itemSummaries || [])
+    .filter((x) => x.itemWebUrl && /^https:\/\/([a-z0-9-]+\.)*ebay\.[a-z.]+\//i.test(x.itemWebUrl) && !NOISE_RE.test(x.title || ''))
+    .map((x) => {
+      const p = x.price || x.currentBidPrice || {};
+      return {
+        title: String(x.title || '').slice(0, 160),
+        amount: Number(p.value) || null,
+        currency: String(p.currency || '').toUpperCase() || null,
+        auction: (x.buyingOptions || []).includes('AUCTION') && !(x.buyingOptions || []).includes('FIXED_PRICE'),
+        condition: x.condition || null,
+        country: x.itemLocation?.country || null,
+        image: /^https:\/\//.test(x.image?.imageUrl || '') ? x.image.imageUrl : null,
+        url: x.itemWebUrl,
+      };
+    });
+  const at = Date.now();
+  listingCache.set(key, { at, items });
+  if (listingCache.size > 500) listingCache.delete(listingCache.keys().next().value);
+  return { enabled: true, cached: false, observed: new Date(at).toISOString(), items };
+}

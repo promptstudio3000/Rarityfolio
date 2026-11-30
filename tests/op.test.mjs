@@ -134,13 +134,37 @@ test('a card links its official picture once the file is there; the credit names
     const shown = op.opCard('op-op01-004');
     assert.equal(shown.image, true);
     assert.match(shown.card_list, /onepiece-cardgame\.com/);
-    assert.match(op.opLoaderVersion(), /^op-loader-2@\d+$/);
+    assert.match(op.opLoaderVersion(), /^op-loader-3@\d+@\d+$/);
   } finally {
     if (!had) rmSync(file);
     if (madeFronts) rmSync(fronts, { recursive: true, force: true });
   }
   op.loadOpCatalogue({ sets: built.sets, cards: built.cards });
   assert.equal(one("SELECT image FROM cards WHERE id='op-op01-004'").image, had ? '/assets/card-fronts/op/OP01-004.jpg' : null, 'a removed picture is unlinked');
+});
+
+test('rarity and category from the official card list fill the filter; promos and DON!! without the list', async () => {
+  const { parseCardList } = await import('../server/op-traits.mjs');
+  const page = `<dl class="modalCol" id="OP01-001"><dt><div class="infoCol">
+      <span>OP01-001</span> | <span>L</span> | <span>LEADER</span></div></dt></dl>
+    <dl class="modalCol" id="OP01-001_p1"><dt><div class="infoCol"><span>OP01-001</span> | <span>SP CARD</span> | <span>LEADER</span></div></dt></dl>
+    <dl class="modalCol" id="OP01-016"><dt><div class="infoCol"><span>OP01-016</span> | <span>R</span> | <span>CHARACTER</span></div></dt></dl>`;
+  assert.deepEqual(parseCardList(page), [
+    ['OP01-001', 'L', 'LEADER'],
+    ['OP01-016', 'R', 'CHARACTER'],
+  ]);
+  writeFileSync(join(dir, 'op-traits.json'), JSON.stringify({ cards: { 'OP01-001': ['L', 'LEADER'], 'OP01-016': ['SEC', 'CHARACTER'] } }));
+  op.loadOpCatalogue({ sets: built.sets, cards: built.cards });
+  const card = (id) => one('SELECT rarity,type FROM cards WHERE id=?', id);
+  assert.deepEqual({ ...card('op-op01-001') }, { rarity: 'Leader', type: 'Leader' });
+  assert.deepEqual({ ...card('op-op01-016') }, { rarity: 'Secret Rare', type: 'Character' });
+  assert.equal(card('op-p-001').rarity, 'Promo', 'every P- code is a promo');
+  assert.equal(card('op-don-691712').type, 'DON!!');
+  assert.equal(op.opCard('op-op01-016').rarity, true, 'the detail credits the card list for the rarity');
+  // A later load without the file keeps what the cards already have.
+  rmSync(join(dir, 'op-traits.json'));
+  op.loadOpCatalogue({ sets: built.sets, cards: built.cards });
+  assert.equal(card('op-op01-016').rarity, 'Secret Rare');
 });
 
 test('each game sees only its own catalogue', () => {

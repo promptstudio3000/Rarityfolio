@@ -1687,6 +1687,48 @@ a.v2-goal:hover {
   height: 100%;
   object-fit: contain;
 }
+/* Country of the marketplaces and bazaars (server/bazaars.mjs) and live eBay listings. */
+.v2-mkt-country {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--s-2);
+}
+.v2-mkt-country .input {
+  width: auto;
+  max-width: 100%;
+}
+.v2-mkt-card:has([data-ebay-items]:not(:empty)) {
+  grid-column: 1 / -1;
+}
+.v2-mkt-ebay-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.v2-mkt-ebay-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+}
+.v2-mkt-ebay-item > span:last-child {
+  min-width: 0;
+}
+.v2-mkt-ebay-item b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+}
 .v2-cont-pills {
   margin-top: var(--s-2);
 }
