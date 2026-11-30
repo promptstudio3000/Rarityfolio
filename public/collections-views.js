@@ -14,7 +14,7 @@ import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
-const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad'];
+const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
 const ORIGINS = [
   ['shop', ['Obchod', 'Shop']],
   ['auction', ['Aukce', 'Auction']],

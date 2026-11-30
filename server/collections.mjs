@@ -13,7 +13,7 @@ import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
-export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
 export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url'];
@@ -28,7 +28,7 @@ const PAGE = 60;
  * group: where the "+ New collection" screen lists it (PRESET_GROUPS in collections-views.js);
  * capture: the recording that suits the items best (photo, spin = turntable from a walk-around
  * video, object = 3D from Spacesnaiper), for the later "Pořídit 3D / video" button.
- * Jewellery, clothing and drinks stay on the universal "Předměty" (Lubos, 2026-11-30).
+ * Jewellery and clothing stay on the universal "Předměty"; drinks have their own (Lubos, 2026-11-30).
  * Sports cards and Panini stickers have no free catalogue (design §12), so they live here.
  */
 export const PRESETS = {
@@ -220,6 +220,30 @@ export const PRESETS = {
       ['edition', 'Edice', 'text'],
       ['grade', 'Stav', 'select', null, ['jako nová', 'velmi dobrý', 'dobrý', 'opotřebovaná', 'nefunkční']],
       ['code', 'EAN / kód', 'text'],
+    ],
+  },
+  drinks: {
+    group: 'other',
+    capture: 'spin',
+    name: ['Lahve a nápoje', 'Bottles and drinks'],
+    palette: 'forest',
+    mark: 'bottle',
+    noun: { cs: ['láhev', 'láhve', 'lahví'], en: ['bottle', 'bottles'] },
+    fields: [
+      ['drink', 'Druh', 'select', null, ['víno', 'šumivé víno', 'whisky', 'rum', 'koňak / brandy', 'gin', 'vodka', 'likér', 'pálenka', 'pivo', 'jiný']],
+      ['producer', 'Výrobce / palírna / pivovar', 'text'],
+      ['brand', 'Značka / řada', 'text'],
+      ['vintage', 'Ročník', 'number'],
+      ['age', 'Stáří', 'number', 'let'],
+      ['volume', 'Objem', 'number', 'ml'],
+      ['abv', 'Alkohol', 'number', '%'],
+      ['bottle_no', 'Číslo lahve / náklad', 'text'],
+      ['cask', 'Sud / zrání', 'text'],
+      ['sealed', 'Neotevřená', 'bool'],
+      ['box', 'Krabice / tuba', 'bool'],
+      ['drink_from', 'Pít od', 'number'],
+      ['drink_to', 'Pít do', 'number'],
+      ['code', 'Čárový kód', 'text'],
     ],
   },
   coasters: {

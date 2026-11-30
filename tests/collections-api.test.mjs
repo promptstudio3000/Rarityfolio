@@ -149,7 +149,7 @@ test('dimensions, long text and link fields (migration 24); LEGO and objects pre
 test('collection modes: every preset has a group, a capture hint, a known mark and valid fields', async () => {
   const { PRESETS, MARKS, FIELD_TYPES } = await import('../server/collections.mjs');
   const list = call('GET collections', ann).presets;
-  for (const key of ['figures', 'cars', 'plush', 'music', 'books', 'games', 'lego', 'objects']) {
+  for (const key of ['figures', 'cars', 'plush', 'music', 'books', 'games', 'lego', 'objects', 'drinks']) {
     const p = list.find((x) => x.key === key);
     assert.ok(p, key);
     assert.equal(p.kind, 'custom');
