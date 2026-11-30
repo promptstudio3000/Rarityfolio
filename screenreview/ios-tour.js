@@ -24,13 +24,41 @@
     var r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  var loading = function (main) {
+    if (!main || main.getAttribute('aria-busy') !== 'false') return true;
+    // The page skeleton or a placeholder block in view (parts that load on their own use .sk too).
+    return Array.prototype.some.call(main.querySelectorAll('.skeleton-page, .sk'), function (el) {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+  };
+  var imagesPending = function () {
+    return Array.prototype.some.call(document.querySelectorAll('main img'), function (img) {
+      var r = img.getBoundingClientRect();
+      return !img.complete && r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+  };
   async function ready() {
-    for (var i = 0; i < 60; i++) {
-      var main = document.querySelector('main');
-      if (main && main.getAttribute('aria-busy') === 'false') break;
-      await sleep(250);
+    // The hash change renders on the next tick; until then aria-busy still says "false" from the
+    // previous screen. Then wait for the new content (not busy, no skeleton) and for the pictures in
+    // view, and check again after a pause: switching collections can start a second render (the
+    // skeleton comes back), so the screen counts as ready only when it stays ready. Up to 45 s for
+    // the content, 10 s more for pictures; what still loads is reported with the shot.
+    var started = Date.now();
+    var content = 0;
+    await sleep(300);
+    for (;;) {
+      while (loading(document.querySelector('main')) && Date.now() - started < 45000) await sleep(250);
+      content = Date.now() - started;
+      await sleep(1200);
+      if (!loading(document.querySelector('main')) || Date.now() - started >= 45000) break;
     }
-    await sleep(1400);
+    var still = loading(document.querySelector('main'));
+    var picturesFrom = Date.now();
+    while (!still && imagesPending() && Date.now() - picturesFrom < 10000) await sleep(250);
+    if (!still) await sleep(400);
+    still = loading(document.querySelector('main'));
+    return { readyMs: Date.now() - started, contentMs: content, stillLoading: still, imagesPending: imagesPending() };
   }
   async function signIn(login) {
     // Signed in once per launch, then the app starts again with the session (the flag stops a loop).
@@ -50,10 +78,11 @@
     for (;;) {
       var step = await call('/next');
       if (!step || step.done) break;
-      var failed = null;
+      var failed = null,
+        timing = {};
       try {
         location.hash = step.route.replace(/^#?/, '#');
-        await ready();
+        timing = await ready();
         window.scrollTo(0, 0);
         var sel = STEPS[step.screen];
         if (sel) {
@@ -68,7 +97,7 @@
       } catch (e) {
         failed = String(e && e.message || e);
       }
-      await call('/shot', { i: step.i, failed: failed, h1: (document.querySelector('main h1') || {}).textContent || null });
+      await call('/shot', { i: step.i, failed: failed, timing: timing, h1: (document.querySelector('main h1') || {}).textContent || null });
     }
   }
   // After the app's own start-up (session, collections).
