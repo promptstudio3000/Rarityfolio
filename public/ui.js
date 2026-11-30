@@ -339,6 +339,9 @@ const errors = {
   item_not_found: ['Předmět neexistuje.', 'Item not found.'],
   too_many_collections: ['Víc sbírek už založit nejde.', 'No more collections can be created.'],
   invalid_years: ['Rok do musí být stejný nebo pozdější než rok od.', 'Year to must not be before year from.'],
+  invalid_barcode: ['Čárový kód nesedí. Zkontroluj číslice (EAN, UPC nebo ISBN).', 'The barcode does not check out. Check the digits (EAN, UPC or ISBN).'],
+  invalid_isbn: ['To není platné ISBN.', 'That is not a valid ISBN.'],
+  isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
 };
 export const message = (err) =>
   errors[err.message]

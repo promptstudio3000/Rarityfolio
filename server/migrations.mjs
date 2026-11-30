@@ -836,6 +836,31 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Template fields of type barcode (EAN / UPC / ISBN, public/barcode.js normalizes and checks
+    // them). Same rebuild of space_fields as migration 24, only the CHECK of type grows.
+    v: 25,
+    name: 'collection-barcode-field',
+    up(db) {
+      db.exec(`
+        CREATE TABLE space_fields_v25(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          key TEXT NOT NULL CHECK(key GLOB '[a-z]*'),
+          label TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('text','number','date','select','bool','dimensions','longtext','url','barcode')),
+          unit TEXT,
+          options TEXT CHECK(options IS NULL OR json_valid(options)),
+          position INTEGER NOT NULL DEFAULT 0,
+          retired TEXT,
+          PRIMARY KEY(space_id, key)
+        );
+        INSERT INTO space_fields_v25(space_id,key,label,type,unit,options,position,retired)
+          SELECT space_id,key,label,type,unit,options,position,retired FROM space_fields;
+        DROP TABLE space_fields;
+        ALTER TABLE space_fields_v25 RENAME TO space_fields;
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
