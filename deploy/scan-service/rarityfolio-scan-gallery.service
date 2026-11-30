@@ -4,8 +4,19 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+# Builds as the app user: it writes only the galleries folder (owned by rarityfolio, install.sh).
+User=rarityfolio
+Group=rarityfolio
 Environment=SCAN_MODELS=/opt/ps3000/apps/rarityfolio-scan/models
 Environment=SCAN_THREADS=2
 Environment=OMP_NUM_THREADS=2
 Nice=10
 ExecStart=/opt/ps3000/apps/rarityfolio/current/deploy/scan-service/galleries.sh
+# A changed gallery leaves a marker; only this step runs as root ("+") to restart the scan service.
+ExecStartPost=+/bin/sh -c 'm=/opt/ps3000/apps/rarityfolio-scan/models/galleries/.changed; if [ -e "$m" ]; then rm -f "$m"; systemctl try-restart rarityfolio-scan; fi'
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/ps3000/apps/rarityfolio-scan/models/galleries
