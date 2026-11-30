@@ -167,3 +167,23 @@ test('Missing: US Mint series (state quarters, America the Beautiful, American W
   assert.equal(searchCoins({ q: 'delaware quarter' }).coins[0].ref, 'usm:sq-1999-1');
   for (const r of catalogue().byRef.keys()) assert.ok(REF.test(r), r);
 });
+
+test('Missing: Royal Mint and Royal Canadian Mint series', () => {
+  const sp = call('POST collections', ann, { name: 'UK and Canada', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets;
+  const total = (k) => sets.find((s) => s.key === k)?.total;
+  assert.equal(total('rm-oly'), 29);
+  assert.equal(total('rm-bp'), 13);
+  assert.equal(total('rm-pad'), 4);
+  assert.equal(total('rm-shd'), 7);
+  assert.equal(total('rcm-c125'), 12);
+  assert.equal(sets.find((s) => s.key === 'rm-oly').by, 'Royal Mint');
+  const shield = call('GET coins/set', ann, {}, { sp, key: 'rm-shd' }).coins;
+  assert.deepEqual(shield.map((c) => c.value), [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1], 'each coin of the shield its own value');
+  const got = call('POST coins/mark', ann, { space: sp, ref: 'rm:oly-2011-2' });
+  assert.equal(got.title, '£0.50 Archery (2011)');
+  assert.equal(got.face_unit, '£');
+  assert.equal(got.country, 'United Kingdom');
+  assert.equal(call('POST coins/mark', ann, { space: sp, ref: 'rcm:c125-1992-6' }).country, 'Canada');
+  assert.equal(searchCoins({ q: 'olympic 50p archery' }).coins[0].ref, 'rm:oly-2011-2');
+});

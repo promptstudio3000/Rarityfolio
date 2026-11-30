@@ -59,6 +59,30 @@
   width: 14px;
 }
 
+/* The generated mark (public/rf-mark.js): vessel, perforated edge, diamond, the skin's motif. */
+.rf-mark {
+  flex: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--mark, 34px);
+  height: var(--mark, 34px);
+}
+.rf-mark > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 7px color-mix(in srgb, var(--accent, #7c3aed) 32%, transparent));
+}
+.rf-mark-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  pointer-events: none;
+}
+
 /* A mark of a collection without its own image: its icon on its palette gradient. */
 .space-mark {
   flex: none;
