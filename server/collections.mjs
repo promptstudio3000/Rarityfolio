@@ -14,7 +14,7 @@ import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
-export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
+export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle', 'watch', 'film', 'camera'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
 export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url', 'barcode'];
@@ -303,6 +303,92 @@ export const PRESETS = {
       ['album', 'Album', 'text'],
       ['number', 'Číslo', 'text'],
       ['special', 'Speciální (lesklá, legenda…)', 'bool'],
+    ],
+  },
+  watches: {
+    group: 'other',
+    capture: 'spin',
+    name: ['Hodinky', 'Watches'],
+    palette: 'steel',
+    mark: 'watch',
+    noun: { cs: ['hodinky', 'hodinky', 'hodinek'], en: ['watch', 'watches'] },
+    fields: [
+      ['brand', { cs: 'Značka', en: 'Brand' }, 'text'],
+      ['model', { cs: 'Model', en: 'Model' }, 'text'],
+      ['reference', { cs: 'Reference', en: 'Reference' }, 'text'],
+      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text'],
+      ['movement', { cs: 'Strojek', en: 'Movement' }, 'select', null, { cs: ['automatický', 'ruční nátah', 'quartz', 'jiný'], en: ['Automatic', 'Manual wind', 'Quartz', 'Other'] }],
+      ['case_size', { cs: 'Průměr pouzdra', en: 'Case diameter' }, 'number', 'mm'],
+      ['material', { cs: 'Materiál pouzdra', en: 'Case material' }, 'text'],
+      ['box_papers', { cs: 'Krabička a papíry', en: 'Box and papers' }, 'bool'],
+      ['service', { cs: 'Poslední servis', en: 'Last service' }, 'date'],
+    ],
+  },
+  art: {
+    group: 'other',
+    capture: 'object',
+    name: ['Umění a starožitnosti', 'Art and antiques'],
+    palette: 'coral',
+    mark: 'image',
+    noun: { cs: ['dílo', 'díla', 'děl'], en: ['piece', 'pieces'] },
+    fields: [
+      ['artist', { cs: 'Autor / dílna', en: 'Artist / maker' }, 'text'],
+      ['period', { cs: 'Datace / období', en: 'Date / period' }, 'text'],
+      ['technique', { cs: 'Technika / materiál', en: 'Technique / medium' }, 'text'],
+      ['dimensions', { cs: 'Rozměry', en: 'Dimensions' }, 'dimensions', 'cm'],
+      ['signed', { cs: 'Signováno', en: 'Signed' }, 'bool'],
+      ['certificate', { cs: 'Certifikát / posudek', en: 'Certificate / appraisal' }, 'bool'],
+      ['provenance', { cs: 'Provenience', en: 'Provenance' }, 'longtext'],
+    ],
+  },
+  cameras: {
+    group: 'other',
+    capture: 'object',
+    name: ['Fotoaparáty a objektivy', 'Cameras and lenses'],
+    palette: 'night',
+    mark: 'camera',
+    noun: { cs: ['kus', 'kusy', 'kusů'], en: ['item', 'items'] },
+    fields: [
+      ['brand', { cs: 'Značka', en: 'Brand' }, 'text'],
+      ['model', { cs: 'Model', en: 'Model' }, 'text'],
+      ['type', { cs: 'Typ', en: 'Type' }, 'select', null, { cs: ['tělo', 'objektiv', 'blesk', 'příslušenství'], en: ['Body', 'Lens', 'Flash', 'Accessory'] }],
+      ['format', { cs: 'Formát', en: 'Format' }, 'select', null, { cs: ['kinofilm 35 mm', 'střední formát', 'velký formát', 'digitální', 'jiný'], en: ['35 mm film', 'Medium format', 'Large format', 'Digital', 'Other'] }],
+      ['mount', { cs: 'Bajonet / závit', en: 'Mount' }, 'text'],
+      ['serial', { cs: 'Sériové číslo', en: 'Serial number' }, 'text'],
+      ['working', { cs: 'Funkčnost', en: 'Working' }, 'select', null, { cs: ['funkční', 'částečně', 'nefunkční'], en: ['Working', 'Partly', 'Not working'] }],
+      ['box', { cs: 'Krabice', en: 'Box' }, 'bool'],
+    ],
+  },
+  memorabilia: {
+    group: 'paper',
+    capture: 'photo',
+    name: ['Memorabilie a autogramy', 'Memorabilia and autographs'],
+    palette: 'ruby',
+    mark: 'award',
+    noun: { cs: ['kus', 'kusy', 'kusů'], en: ['item', 'items'] },
+    fields: [
+      ['person', { cs: 'Osobnost / tým', en: 'Person / team' }, 'text'],
+      ['event', { cs: 'Událost', en: 'Event' }, 'text'],
+      ['autograph', { cs: 'Podpis', en: 'Autograph' }, 'bool'],
+      ['coa', { cs: 'Certifikát pravosti', en: 'Certificate of authenticity' }, 'bool'],
+      ['coa_no', { cs: 'Číslo certifikátu', en: 'Certificate number' }, 'text'],
+      ['provenance', { cs: 'Původ', en: 'Provenance' }, 'longtext'],
+    ],
+  },
+  films: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Filmy', 'Films'],
+    palette: 'indigo',
+    mark: 'film',
+    noun: { cs: ['film', 'filmy', 'filmů'], en: ['film', 'films'] },
+    fields: [
+      ['format', { cs: 'Nosič', en: 'Format' }, 'select', null, { cs: ['VHS', 'DVD', 'Blu-ray', '4K UHD', 'LaserDisc', 'filmový pás', 'jiný'], en: ['VHS', 'DVD', 'Blu-ray', '4K UHD', 'LaserDisc', 'Film reel', 'Other'] }],
+      ['director', { cs: 'Režie', en: 'Director' }, 'text'],
+      ['edition', { cs: 'Edice / vydání', en: 'Edition' }, 'text'],
+      ['region', { cs: 'Region', en: 'Region' }, 'text'],
+      ['sealed', { cs: 'Zabaleno', en: 'Sealed' }, 'bool'],
+      ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
 };
