@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
 import { opCard } from './op-catalogue.mjs';
-import { gunzipSync } from 'node:zlib';
+import { energyTypes, gameClauses } from './card-kinds.mjs';
 // Expansion symbols (scripts/fetch-set-symbols.mjs); sets without one get a placeholder icon.
 const symbols = (() => {
   try {
@@ -16,16 +16,9 @@ const symbols = (() => {
   }
 })();
 const withSymbol = (s) => ({ ...s, symbol: symbols[s.id]?.asset || '' });
-// Pokémon energy type per card (data/card-types.json.gz); colours the scanner celebration.
-let energyTypes = null;
+// Pokémon energy type per card (server/card-kinds.mjs); colours the scanner celebration.
 function energyType(id) {
-  if (!energyTypes)
-    try {
-      energyTypes = JSON.parse(gunzipSync(readFileSync(new URL('../data/card-types.json.gz', import.meta.url)))).types || {};
-    } catch {
-      energyTypes = {};
-    }
-  const type = energyTypes[id];
+  const type = energyTypes()[id];
   return (Array.isArray(type) ? type[0] : type) || '';
 }
 const metric = `
@@ -180,6 +173,10 @@ export function cardList(user, q, only = null) {
   else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
   exact(q.rarity, 'c.rarity=?');
+  for (const own of gameClauses(q)) {
+    clauses.push(own.sql);
+    args.push(...own.args);
+  }
   if (q.q) {
     const text = q.q.trim().slice(0, 120);
     const term = '%' + escapeLike(text) + '%';
@@ -245,6 +242,18 @@ export function cardList(user, q, only = null) {
     case 'missingPrints':
       clauses.push('coalesce(o.owned_prints,0)<' + nprints);
       break;
+  }
+  // Missing opens on the sets the collector has started: a first card in a set is a decision to
+  // collect it, thousands of cards of untouched sets are not "missing". Nothing started = all sets.
+  const startedSets = 'SELECT ic.set_id FROM card_holdings hs JOIN illustrated_cards ic ON ic.id=hs.card_id WHERE hs.user_id=?';
+  const started =
+    q.started === '1' &&
+    (q.mode === 'missing' || q.mode === 'missingPrints') &&
+    !q.set &&
+    !!one('SELECT 1 x FROM (' + startedSets + ') z WHERE lang_hidden(z.set_id)=0 LIMIT 1', user);
+  if (started) {
+    clauses.push('c.set_id IN (' + startedSets + ')');
+    args.push(user);
   }
   const from =
     ' FROM illustrated_cards c JOIN sets s ON s.id=c.set_id LEFT JOIN owned o ON o.card_id=c.id ' +
@@ -394,7 +403,7 @@ export function cardList(user, q, only = null) {
     !only && q.q && !q.set && !jpShown() && page === 1 && (!q.mode || q.mode === 'owned')
       ? cardList(user, { ...q, page: 1, limit: Math.min(limit, 24) }, 'ja')
       : null;
-  return { rows, total, page, limit, ...(ja && ja.total ? { ja: { rows: ja.rows, total: ja.total } } : {}) };
+  return { rows, total, page, limit, ...(started ? { started: true } : {}), ...(ja && ja.total ? { ja: { rows: ja.rows, total: ja.total } } : {}) };
 }
 export function cardDetail(user, id) {
   const c = one(
@@ -445,8 +454,16 @@ export function options(user) {
     rarities: all(`SELECT DISTINCT rarity FROM cards WHERE rarity<>'' AND ${catalogVisible('id')} ORDER BY rarity`).map(
       (x) => x.rarity,
     ),
-    variants: all('SELECT id FROM variants ORDER BY id').map((x) => x.id),
+    // Only what the active game prints: the vocabulary table holds the finishes and rarities of every game.
+    variants: all(`SELECT DISTINCT variant FROM printings WHERE variant<>'' AND ${catalogVisible('card_id')} ORDER BY variant`).map(
+      (x) => x.variant,
+    ),
     albums: all('SELECT id,name FROM albums WHERE user_id=? ORDER BY id', user),
+    // Binders that hold a card of the active game: the binder filter offers these, adding offers all.
+    albums_used: all(
+      `SELECT DISTINCT h.album_id id FROM holdings h JOIN printings p ON p.id=h.printing_id WHERE h.user_id=? AND ${catalogVisible('p.card_id')}`,
+      user,
+    ).map((x) => x.id),
   };
 }
 export function exportInventory(user) {

@@ -8,7 +8,7 @@
 // Since 23. 11. 2026 the default #centering screen is the full-screen wizard (v2-grade-wizard.js);
 // this tool with the eight lines is its "Detail měření" (#centering?detail=1). Both share the
 // screen state S and the functions exported below.
-import { state, t, e, icon, api, action, anchor, href, pageHead, toast, photo, date, money } from './ui.js';
+import { state, t, e, icon, api, action, anchor, href, pageHead, toast, photo, date, money, decSep } from './ui.js';
 import { gradingCalc } from './v2-grading-math.js';
 import { analyse, CARD_MM, MARGIN_MM, PPM } from './v2-grade-cv.js';
 import { assess } from './v2-grade-quality.js';
@@ -50,9 +50,9 @@ export const centeringIcon = (size = 18) =>
 
 const sideName = (s) => (s === 'front' ? t('Přední strana', 'Front') : t('Zadní strana', 'Back'));
 const edgeName = (k) => ({ left: t('Vlevo', 'Left'), right: t('Vpravo', 'Right'), top: t('Nahoře', 'Top'), bottom: t('Dole', 'Bottom') })[k];
-const mm = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', state.lang === 'en' ? '.' : ',') + ' mm');
-const pp = (v) => (v == null ? '' : '± ' + v.toFixed(1).replace('.', state.lang === 'en' ? '.' : ','));
-const limitText = (v) => (v == null ? '—' : String(v).replace('.', state.lang === 'en' ? '.' : ',') + '/' + String(100 - v).replace('.', state.lang === 'en' ? '.' : ','));
+const mm = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', decSep()) + ' mm');
+const pp = (v) => (v == null ? '' : '± ' + v.toFixed(1).replace('.', decSep()));
+const limitText = (v) => (v == null ? '—' : String(v).replace('.', decSep()) + '/' + String(100 - v).replace('.', decSep()));
 const errors = {
   no_card: ['Kartu na fotce nevidím. Polož ji na tmavou podložku, nebo označ rohy ručně.', 'I can’t find the card. Put it on a dark mat, or mark the corners by hand.'],
   no_edges: ['Hrany karty nejsou dost zřetelné. Zkontroluj rohy a narovnej kartu.', 'The card edges are not clear enough. Check the corners and straighten the card.'],
@@ -78,7 +78,7 @@ const regionName = (r) =>
     edge_right: t('u pravé hrany', 'along the right edge'),
     surface: t('na ploše karty', 'on the card face'),
   })[r] || '';
-const num = (v, d = 2) => (v == null ? '' : Number(v).toFixed(d).replace('.', state.lang === 'en' ? '.' : ','));
+const num = (v, d = 2) => (v == null ? '' : Number(v).toFixed(d).replace('.', decSep()));
 /** One quality issue (v2-grade-quality.js) as a sentence for the user. */
 function issueText(i) {
   const where = i.edge ? edgeName(i.edge).toLowerCase() : '';
@@ -1726,12 +1726,12 @@ function renderAi() {
     '<div class="gc-score"><div class="gc-score-big"><small>' +
     t('Skóre Rarityfolia', 'Rarityfolio score') +
     '</small><b>' +
-    e(String(r.score).replace('.', state.lang === 'en' ? '.' : ',')) +
+    e(String(r.score).replace('.', decSep())) +
     '</b></div><div class="gc-subs">' +
     subs
       .map(([k, name]) => {
         const v = r.subs[k];
-        return '<div><small>' + e(name) + '</small><span class="gc-bar"><i style="width:' + (v == null ? 0 : v * 10) + '%"></i></span><b>' + (v == null ? '—' : e(String(v).replace('.', state.lang === 'en' ? '.' : ','))) + '</b></div>';
+        return '<div><small>' + e(name) + '</small><span class="gc-bar"><i style="width:' + (v == null ? 0 : v * 10) + '%"></i></span><b>' + (v == null ? '—' : e(String(v).replace('.', decSep()))) + '</b></div>';
       })
       .join('') +
     '</div></div>' +
@@ -1868,7 +1868,7 @@ export async function openPlanFor(box, ids, btn) {
   if (!box) return;
   btn.disabled = true;
   try {
-    const data = await api('v2/grade-plan?' + new URLSearchParams({ reports: ids, currency: state.lang === 'en' ? 'EUR' : 'CZK' }));
+    const data = await api('v2/grade-plan?' + new URLSearchParams({ reports: ids, currency: state.lang === 'cs' ? 'CZK' : 'EUR' }));
     PLAN = { data, service: PLAN?.service && data.services.some((x) => x.id === PLAN.service) ? PLAN.service : data.services[0]?.id, v10: PLAN?.v10 || new Map() };
     box.innerHTML = planHtml();
     planCompute(box);
@@ -1993,7 +1993,7 @@ function planCompute(box) {
     '</b></div><div><small>' +
     t('Očekávaných desítek', 'Expected 10s') +
     '</small><b>' +
-    tens.toFixed(1).replace('.', state.lang === 'en' ? '.' : ',') +
+    tens.toFixed(1).replace('.', decSep()) +
     '</b></div><div><small>' +
     t('Očekávaný zisk', 'Expected gain') +
     '</small><b>' +
@@ -2250,7 +2250,7 @@ export async function centeringPanel() {
                   .join(' · '),
               ) +
               '</span></span><span class="row-end">' +
-              (r.score ? '<span class="chip accent" title="' + e(t('Skóre Rarityfolia', 'Rarityfolio score')) + '">' + e(String(r.score.score).replace('.', state.lang === 'en' ? '.' : ',')) + '</span>' : r.own ? '<span class="chip">' + e(r.own) + '</span>' : '') +
+              (r.score ? '<span class="chip accent" title="' + e(t('Skóre Rarityfolia', 'Rarityfolio score')) + '">' + e(String(r.score.score).replace('.', decSep())) + '</span>' : r.own ? '<span class="chip">' + e(r.own) + '</span>' : '') +
               action('gc-delete', icon('trash', 18), 'icon-btn sm', 'data-id="' + r.id + '" aria-label="' + e(t('Smazat měření', 'Delete measurement')) + '"') +
               '</span></div>',
           )

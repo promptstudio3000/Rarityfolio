@@ -42,7 +42,7 @@ test('search finds by words, nominal and year; commemoratives carry their mintag
   assert.ok(holub.length && holub.every((c) => c.value === 200));
   const lt = searchCoins({ q: '2 2024 litva' }).coins;
   assert.ok(lt.some((c) => c.ref.startsWith('ecb:2024-LT-')), 'a €2 commemorative by Czech country name');
-  const r = call('GET coins/catalog', ann, {}, { q: 'Ústava' });
+  const r = call('GET coins/catalog', ann, {}, { q: 'Ústava', lang: 'cs' });
   const c = r.coins.find((x) => x.ref === 'cnb:200-1993');
   assert.equal(c.country, 'Česko');
   assert.equal(c.unit, 'Kč');
@@ -52,13 +52,51 @@ test('search finds by words, nominal and year; commemoratives carry their mintag
   assert.equal(call('GET coins/coin', ann, {}, { ref: 'cnb:nothing' }).coin, null);
 });
 
+test('the catalogue covers the world and leaves tokens, medals and play money out', () => {
+  const types = catalogue().types.filter((x) => x.kind === 'type');
+  const countries = new Set(types.map((x) => x.country));
+  assert.ok(countries.size > 200, 'countries: ' + countries.size);
+  for (const cc of ['CA', 'AU', 'DE', 'FR', 'JP', 'IN', 'MX', 'PL']) assert.ok(types.filter((x) => x.country === cc).length > 500, cc);
+  assert.ok(!types.some((x) => /\b(play money|spielgeld|banknote|gaming token)\b/i.test(x.title)), 'never a coin');
+  assert.ok(!types.some((x) => x.value == null && /\b(token|medal)\b/i.test(x.title)), 'a token without face value');
+});
+
+test('search understands country names in other languages', () => {
+  for (const q of ['deutschland 2 mark', 'allemagne 2 mark', 'niemcy 2 mark']) {
+    const r = searchCoins({ q }).coins;
+    assert.ok(r.length && r.every((c) => c.country === 'DE'), q);
+  }
+  const jp = searchCoins({ q: 'japon 100 yen' }).coins;
+  assert.ok(jp.length && jp.every((c) => c.country === 'JP'));
+  const named = (q, lang, code) => call('GET coins/catalog', ann, {}, { q, lang }).coins.find((c) => c.code === code)?.country;
+  assert.equal(named('japan 100 yen', 'de', 'JP'), 'Japan');
+  assert.equal(named('germany 2 mark', 'es', 'DE'), 'Alemania');
+  assert.equal(named('germany 2 mark', 'en', 'DE'), 'Germany');
+  assert.equal(named('germany 2 mark', 'ja', 'DE'), 'ドイツ');
+});
+
+test('the Coins template is English with the international grades, Czech for a Czech collector', () => {
+  const en = call('POST collections', ann, { name: 'Coins', preset: 'coins' });
+  const f = call('GET collection', ann, {}, { sp: en.id }).fields;
+  assert.equal(f.find((x) => x.key === 'grade').label, 'Grade');
+  assert.ok(f.find((x) => x.key === 'grade').options.includes('Very fine (VF)'));
+  assert.ok(f.find((x) => x.key === 'material').options.includes('silver'));
+  assert.equal(f.find((x) => x.key === 'mintage').unit, 'pcs');
+  const cz = call('POST collections', ann, { name: 'Mince', preset: 'coins', lang: 'cs' });
+  const g = call('GET collection', ann, {}, { sp: cz.id }).fields;
+  assert.equal(g.find((x) => x.key === 'grade').label, 'Zachovalost');
+  assert.ok(g.find((x) => x.key === 'grade').options.includes('1 (aUNC)'));
+  assert.ok(g.find((x) => x.key === 'material').options.includes('stříbro'));
+  assert.ok(call('GET collections', ann, {}, { lang: 'en' }).presets.find((p) => p.key === 'coins').fields.includes('Grade'));
+});
+
 test('a Coins collection has its kind and template; items keep a valid catalog_ref', () => {
   const sp = call('POST collections', ann, { name: 'Mince', preset: 'coins', kind: 'custom' });
   assert.equal(sp.kind, 'coins', 'the preset decides the kind');
   assert.equal(sp.palette, 'indigo', 'the palette is what the form sends (here none)');
   const fields = call('GET collection', ann, {}, { sp: sp.id }).fields.map((f) => f.key);
   assert.deepEqual(fields, ['quality', 'grade', 'mint', 'material', 'diameter', 'weight', 'mintage']);
-  const it = call('POST items', ann, { space: sp.id, title: '200 Kč Ústava', catalog_ref: 'cnb:200-1993', f_grade: '0 (UNC)' });
+  const it = call('POST items', ann, { space: sp.id, title: '200 Kč Ústava', catalog_ref: 'cnb:200-1993', f_grade: 'Uncirculated (UNC / MS)' });
   assert.equal(it.catalog_ref, 'cnb:200-1993');
   const kept = call('POST items', ann, { id: it.id, note: 'v kapsli' });
   assert.equal(kept.catalog_ref, 'cnb:200-1993', 'an edit without the field keeps it');
@@ -84,8 +122,10 @@ test('Chybí mi: sets count owned and wanted coins; Mám and Hledám create item
   assert.equal(got.id, want.id, 'a wanted coin moves into the collection');
   assert.equal(got.state, 'owned');
   const euro = call('POST coins/mark', ann, { space: sp, ref: 'ecb:2024-LT-1' });
-  assert.equal(euro.title, '2 € Litva 2024');
-  assert.equal(euro.country, 'Litva');
+  assert.equal(euro.title, '2 € Lithuania 2024');
+  assert.equal(euro.country, 'Lithuania');
+  const cs = call('POST coins/mark', ann, { space: sp, ref: 'ecb:2023-LT-1', lang: 'cs' });
+  assert.equal(cs.title, '2 € Litva 2023');
   // A coin picked as its Wikidata type counts for the paired ČNB coin too.
   const holub = catalogue().byRef.get('cnb:200-2002-I') || [...catalogue().byRef.values()].find((c) => c.set === 'cnb-cz-200' && c.type);
   call('POST items', ann, { space: sp, title: 'Typ', catalog_ref: holub.type });
@@ -105,6 +145,25 @@ test('the catalogue covers the world: country names from Wikidata, euro and pfen
   assert.ok(Object.keys(c.countries).length > 200);
   assert.ok(searchCoins({ q: '50 pfennig' }).coins.every((x) => x.country === 'DE' || /pfennig/i.test(x.title)));
   assert.ok(searchCoins({ q: '2 euro 2024 litva' }).coins.some((x) => x.ref.startsWith('ecb:2024-LT-')));
-  const v = call('GET coins/catalog', ann, {}, { q: '50 pfennig' }).coins[0];
+  const v = call('GET coins/catalog', ann, {}, { q: '50 pfennig', lang: 'cs' }).coins[0];
   assert.equal(v.country, 'Německo');
+});
+
+test('Missing: US Mint series (state quarters, America the Beautiful, American Women, Presidential $1)', () => {
+  const sp = call('POST collections', ann, { name: 'US coins', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets.filter((s) => s.country === 'US');
+  assert.deepEqual(sets.map((s) => [s.key, s.total]), [['usm-sq', 56], ['usm-atb', 56], ['usm-aw', 20], ['usm-pd', 40]]);
+  assert.equal(sets[0].from, 1999);
+  assert.equal(sets[0].by, 'U.S. Mint');
+  const set = call('GET coins/set', ann, {}, { sp, key: 'usm-sq' });
+  assert.equal(set.coins[0].name, 'Delaware');
+  assert.equal(set.coins[0].title, '$0.25 Delaware (1999)');
+  assert.equal(set.coins.at(-1).name, 'Northern Mariana Islands');
+  const got = call('POST coins/mark', ann, { space: sp, ref: 'usm:sq-1999-1' });
+  assert.equal(got.country, 'United States');
+  assert.equal(got.face_unit, '$');
+  assert.equal(got.face_value, 0.25);
+  assert.equal(call('GET coins/sets', ann, {}, { sp }).sets.find((s) => s.key === 'usm-sq').owned, 1);
+  assert.equal(searchCoins({ q: 'delaware quarter' }).coins[0].ref, 'usm:sq-1999-1');
+  for (const r of catalogue().byRef.keys()) assert.ok(REF.test(r), r);
 });

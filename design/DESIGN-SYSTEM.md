@@ -99,6 +99,8 @@ Hledání je globální paleta (klik na lištu, `/` nebo `⌘K`). Živé výsled
 | Tlačítko | `.btn` + `.btn-primary` · `-secondary` · `-soft` · `-ghost` · `-danger` · `-glass` · `-white` | Velikosti `.btn-sm` 36, výchozí 44, `.btn-lg` 52. Na obrazovce je nejvýš jedno primární tlačítko pro aktuální úkol. Obsah `label(icon, text)`. |
 | Ikonové tlačítko | `.icon-btn` (`.sm`, `.outlined`), `iconAction()` | Vždy `aria-label` a `title`. Odznak `.count`. |
 | Pole | `.input`, `select()`, `field()` | Popisek nad polem, nápověda `.field-hint`, chyba `.form-error` (role alert). |
+| Výběr ze seznamu | `pickSheet()` v `picker.js`, `select()` | Systémová nabídka se nepoužívá. Každý `<select>` otevře výběrový list: na telefonu zdola, na širší obrazovce pod svým prvkem. Od 13 voleb má hledání. Vlastní seznam (řazení, rychlý filtr) volá `pickSheet({ title, options, value, anchor, pick })`. Výjimka jen s `data-native`. |
+| Filtrační lišta výpisu | `catalogueControls()` → `.filter-bar`, `.filter-chip` | Jeden řádek pod záhlavím: hledání, štítek řazení (ukazuje aktuální hodnotu), Edice, rychlé filtry, „Filtry“ s počtem. Aktivní štítek ukazuje hodnotu a má vlastní křížek. Lišta drží pod horní lištou při posunu. Krátké seznamy v listu „Filtry“ jsou štítky `.choice`, dlouhé výběrový list; tlačítko dole ukazuje počet výsledků. |
 | Hledání | `.searchbox` | Ikona vlevo, typ `search`, `enterkeyhint`. |
 | Přepínač | `toggle()` → `.switch` | Okamžitě ukládá, bez tlačítka Uložit. |
 | Volba | `.choice-group` > `.choice` | Výběr tisku a typu nabídky; nahrazuje rozbalovací seznam, když je možností málo. |

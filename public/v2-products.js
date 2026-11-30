@@ -1,5 +1,5 @@
 // V2 · richer sealed-product pages (panel inside the V1 product detail) and P7 pull statistics.
-import { state, t, e, f, icon, api, anchor, href, pageHead, toast, money, photo, bar, cardTile, date } from './ui.js';
+import { state, t, e, f, icon, api, anchor, href, pageHead, toast, money, photo, bar, cardTile, date, decSep } from './ui.js';
 
 const ITEM = () => ({
   sleeves: t('obaly na karty', 'card sleeves'),
@@ -20,7 +20,7 @@ const ITEM = () => ({
   deck: t('hrací balíček', 'ready-to-play deck'),
   other: t('další', 'other'),
 });
-const pctText = (p) => (p == null ? '—' : p >= 0.1 ? Math.round(p * 100) + ' %' : (p * 100).toFixed(1).replace('.', state.lang === 'en' ? '.' : ',') + ' %');
+const pctText = (p) => (p == null ? '—' : p >= 0.1 ? Math.round(p * 100) + ' %' : (p * 100).toFixed(1).replace('.', decSep()) + ' %');
 const oneIn = (n) => (n ? t('1 z ', '1 in ') + f(n) : '—');
 
 /* ---------- Product detail panel ---------- */
@@ -167,7 +167,7 @@ function productPanel(p) {
     t('Zdroj', 'Source') +
     icon('external', 12) +
     '</a> · ' +
-    anchor('v2-packs', {}, t('Statistiky balíčků', 'Pull statistics')) +
+    anchor('v2-packs', {}, t('Balíčky', 'Pull rates')) +
     '</p>'
   );
 }
@@ -238,7 +238,7 @@ export async function packsView(q) {
     const c = s.community;
     return (
       pageHead({
-        back: ['v2-packs', {}, t('Statistiky balíčků', 'Pull statistics')],
+        back: ['v2-packs', {}, t('Balíčky', 'Pull rates')],
         eyebrow: e(s.set.code + ' · ' + (s.set.released || '')),
         title: e(s.set.name),
         sub: e(t('Šance, že balíček obsahuje aspoň jednu kartu dané rarity, s 95% intervalem spolehlivosti (Wilson).', 'Chance that a pack contains at least one card of the rarity, with a 95 % confidence interval (Wilson).')),
@@ -287,7 +287,7 @@ export async function packsView(q) {
   const d = await api('v2/pack-stats');
   return (
     pageHead({
-      title: t('Statistiky balíčků', 'Pull statistics'),
+      title: t('Balíčky', 'Pull rates'),
       hint: ['packs', t('Jak často padají vzácné karty. Počítáme studie i balíčky, které sběratelé zapsali celé.', 'How often rare cards come up, from published studies and fully logged packs.')],
     }) +
     '<section class="panel"><form data-form="v2-pack-consent" class="switch-form"><label class="switch-row"><span><b>' +

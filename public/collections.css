@@ -299,33 +299,84 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.c-tile-body small {
+.c-tile-art {
+  position: relative;
+  display: block;
+}
+.c-tile-art .tile-qty {
+  top: 12px;
+  right: 12px;
+}
+.c-tile-art .tile-prints {
+  bottom: 4px;
+  left: 12px;
+}
+/* Estimate first; the rest of the line gives way with an ellipsis. */
+.c-tile .tile-line {
+  flex-wrap: nowrap;
+}
+.c-tile .tile-num {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-3);
-  font-size: var(--fs-xs);
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.c-tile-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 4px;
-  min-height: 24px;
-}
-.c-tile-foot .chip {
-  height: 22px;
-  padding: 0 8px;
 }
 .c-unknown {
   color: var(--warning);
 }
-.c-est {
-  margin-left: auto;
-  color: var(--text);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
+/* A coin without a photo: its face value and year, struck in the serif of the collection. */
+.c-thumb.is-face {
+  container-type: inline-size;
+}
+.c-coin-face {
+  display: grid;
+  gap: 5cqw;
+  justify-items: center;
+  color: color-mix(in srgb, var(--accent) 62%, var(--text));
+  font-family: var(--font-serif);
+  line-height: 1;
+}
+.c-coin-face > span {
+  display: flex;
+  align-items: baseline;
+  gap: 3cqw;
+}
+.c-coin-face b {
+  font-size: 30cqw;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.c-coin-face small {
+  font-size: 15cqw;
+  font-weight: 600;
+}
+.c-coin-face i {
+  font-size: 10cqw;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  opacity: 0.75;
+}
+/* Rows of own collections: a square picture (the card shape of .row-thumb would crop it); a coin
+   without a photo stays round. */
+.c-row-thumb {
+  width: 44px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: none;
+}
+.c-thumb-row.is-face {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, #d6c08a);
+}
+.c-thumb-row .c-coin-face b {
+  font-size: 15px;
+}
+.c-thumb-row .c-coin-face small {
+  font-size: 9px;
+}
+.c-thumb-row .c-coin-face > span {
+  gap: 1px;
 }
 .c-got {
   margin: 0 8px 8px;
@@ -425,38 +476,6 @@
 }
 .c-first h2 {
   margin: 0;
-}
-.c-filters {
-  display: grid;
-  gap: var(--s-2);
-  margin-bottom: var(--s-4);
-}
-.c-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-.c-filter-row .select {
-  min-width: 0;
-}
-.c-filter-row .select select {
-  height: var(--h-sm);
-  font-size: var(--fs-sm);
-}
-.c-more summary {
-  list-style: none;
-  cursor: pointer;
-}
-.c-more summary::-webkit-details-marker {
-  display: none;
-}
-.c-more[open] {
-  display: contents;
-}
-.c-more[open] > summary {
-  background: var(--accent-soft);
-  color: var(--accent-text);
 }
 .c-detail {
   display: grid;
@@ -769,10 +788,106 @@ a.c-kind:hover {
   font-size: var(--fs-sm);
 }
 .c-form-photo {
+  display: grid;
+  gap: var(--s-3);
+}
+/* New item: the photo comes first, one large place to tap. */
+.c-drop {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: var(--s-6) var(--s-4);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--accent-text);
+  text-align: center;
+}
+.c-drop b {
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.c-picked {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.c-picked:empty {
+  display: none;
+}
+.c-picked img {
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+.c-picked img:first-child {
+  border-color: var(--accent);
+}
+/* Coins: obverse and reverse side by side, in the form and on the detail. */
+.c-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+  justify-items: center;
+}
+.c-side {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: center;
+  width: 100%;
+  max-width: 220px;
+  margin: 0;
+}
+.c-side figcaption {
+  display: flex;
   align-items: center;
-  gap: var(--s-3);
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.c-side figcaption small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: var(--fw-medium);
+}
+.c-side-coin {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 18%, var(--surface)), var(--surface-2) 70%);
+  color: var(--accent-text);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--surface),
+    0 0 0 5px color-mix(in srgb, var(--accent) 55%, #d6c08a),
+    0 8px 18px -8px rgba(var(--glow-rgb, 120, 80, 10), 0.55);
+  container-type: inline-size;
+}
+.c-side-coin.is-empty {
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.08),
+    0 0 0 3px var(--surface),
+    0 0 0 4.5px color-mix(in srgb, var(--accent) 35%, var(--border));
+  cursor: pointer;
+}
+.c-side-coin img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.c-side-coin.has-photo > svg {
+  display: none;
+}
+.c-form-photo.c-sides .c-side {
+  max-width: 150px;
 }
 
 /* Coin catalogue search in the item form (collections-views.js coinFinder) */
@@ -956,4 +1071,96 @@ a.c-set:hover {
 }
 .c-longtext {
   white-space: normal;
+}
+
+/* Barcode field: the digits, a scan button beside them, and the Open Library answer below. */
+.c-barcode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+}
+.c-barcode .c-isbn-btn {
+  justify-self: start;
+}
+.c-barcode-note:empty {
+  display: none;
+}
+.c-barcode-note {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
+.c-isbn-cover {
+  width: 40px;
+  height: auto;
+  border-radius: 4px;
+  flex: none;
+}
+.c-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Spacesnaiper records under the item's photos (collections-views.js capturesBox). */
+.c-captures {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+.c-captures h3 {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.c-capture-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.c-capture-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+}
+.c-capture-preview {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+.c-capture-preview video,
+.c-capture-preview img {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface-2, #0001);
+}
+.c-capture-preview .btn {
+  justify-self: start;
+}
+.c-spin {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+.c-spin input {
+  accent-color: var(--accent);
+}
+.c-capture-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.c-capture-note:empty {
+  display: none;
 }

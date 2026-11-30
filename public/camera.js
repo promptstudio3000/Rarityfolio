@@ -1,5 +1,5 @@
 // Live camera of the scanner, inline on the scanner screen (no separate "Frame your card" step):
-// it starts as soon as the scanner opens, "Rozeznat" captures the card inside the guide, and the
+// it starts as soon as the scanner opens, "Rozpoznat" captures the card inside the guide, and the
 // icon in the top-right corner switches between cameras.
 import { t, e, icon, action } from './ui.js';
 import { runScan } from './features.js';
@@ -475,7 +475,7 @@ export function resumeCamera() {
   still.removeAttribute('src');
   stage.dataset.state = 'idle';
   stage.classList.remove('is-busy');
-  shutterLabel(t('Rozeznat', 'Identify'));
+  shutterLabel(t('Rozpoznat', 'Identify'));
   if (session?.stage === stage) session = null;
   openCamera();
 }
@@ -486,7 +486,7 @@ function shutterLabel(text) {
   const span = shutter.querySelector('span');
   if (span) span.textContent = text;
 }
-/** "Rozeznat": the card inside the guide, as a JPEG for the scan flow. */
+/** "Rozpoznat": the card inside the guide, as a JPEG for the scan flow. */
 export async function captureCard() {
   const stage = document.querySelector('#scan-stage');
   if (stage?.dataset.state === 'still') return resumeCamera();

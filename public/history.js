@@ -2,11 +2,11 @@
 // Data: /assets/history.json.gz from scripts/build-history.mjs. app.js routes #history here and
 // delegates the page's actions, forms and search input. Views: all · sets · cards · products ·
 // lines; zoom: eras · years · detail. The URL keeps every choice, so a link opens the same place.
-import { state, t, e, f, icon, api, href, route, anchor, action, label, modal, close, empty, segmented, ring, plural, photo, source, toast, jpOn } from './ui.js';
+import { state, t, e, f, icon, api, href, route, anchor, action, label, modal, close, empty, segmented, ring, plural, photo, source, toast, jpOn, tr } from './ui.js';
 
 let data = null,
   loading = null;
-const tx = (o) => (o ? (state.lang === 'en' ? o.en : o.cs) || o.cs || o.en || '' : '');
+const tx = (o) => (o ? (state.lang === 'cs' ? o.cs || o.en : tr(o.en) || o.cs) || '' : '');
 const ms = (d) => Date.UTC(+d.slice(0, 4), d.length >= 7 ? +d.slice(5, 7) - 1 : 6, d.length >= 10 ? +d.slice(8, 10) : d.length === 7 ? 15 : 1);
 
 /** Loads and indexes the timeline once per session (the service worker keeps it offline). */
@@ -198,7 +198,7 @@ function hero({ d, q, owned, sel }) {
     '<section class="history-hero night on-dark"><div class="history-hero-top"><div class="history-title"><span class="eyebrow">Pokémon TCG · 1996–' +
     e(last.date.slice(0, 4)) +
     '</span><h1>' +
-    t('Historie', 'History') +
+    t('Časová osa', 'Timeline') +
     '</h1><p>' +
     t('Edice, mechaniky, rarity a balení na jedné ose. Klepni na éru nebo táhni po pruhu.', 'Sets, mechanics, rarities and products on one timeline. Tap an era or drag along the strip.') +
     '</p></div><div class="history-stats">' +

@@ -6,12 +6,14 @@
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
   state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
-  pager, plural, message,
+  pager, plural, message, route,
 } from './ui.js';
-import { activeSpace, loadSpaces, spaceMark, nounOf } from './collections.js';
+import { pickSheet } from './picker.js';
+import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
+import { normalizeBarcode, formatBarcode } from './barcode.js';
 
 const CURRENCIES = ['CZK', 'EUR', 'USD'];
 const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin', 'car', 'disc', 'book', 'gamepad', 'bottle'];
@@ -50,6 +52,7 @@ const FIELD_TYPES = () => [
   ['text', t('Text', 'Text')], ['longtext', t('Delší text', 'Long text')], ['number', t('Číslo', 'Number')],
   ['dimensions', t('Rozměry D × Š × V', 'Dimensions L × W × H')], ['date', t('Datum', 'Date')],
   ['select', t('Výběr', 'Choice')], ['bool', t('Ano / ne', 'Yes / no')], ['url', t('Odkaz', 'Link')],
+  ['barcode', t('Čárový kód / ISBN', 'Barcode / ISBN')],
 ];
 const DIMS = [['l', ['D', 'L']], ['w', ['Š', 'W']], ['h', ['V', 'H']]];
 /** "38 × 26 × 19 cm"; a missing side shows as "?". */
@@ -60,6 +63,7 @@ function tplValue(x, v) {
   if (x.type === 'bool') return e(v ? t('Ano', 'Yes') : t('Ne', 'No'));
   if (x.type === 'date') return e(date(v));
   if (x.type === 'dimensions') return e(dimsText(v, x.unit));
+  if (x.type === 'barcode') return '<span class="c-code">' + e(formatBarcode(v)) + '</span>';
   if (x.type === 'longtext') return '<span class="c-longtext">' + e(String(v)).replace(/\n/g, '<br>') + '</span>';
   if (x.type === 'url' && /^https?:\/\//.test(v)) {
     let host = v;
@@ -85,24 +89,60 @@ function thumb(it, size = 'tile') {
   const id = it.photo ?? it.photos?.[0]?.id;
   if (id)
     return '<span class="c-thumb c-thumb-' + size + ' has-photo"><img src="' + photoUrl(id, size !== 'big') + '" alt="' + e(it.title) + '" loading="' + (size === 'big' ? 'eager' : 'lazy') + '" decoding="async"></span>';
-  return '<span class="c-thumb c-thumb-' + size + '">' + icon(activeSpace().mark, size === 'tile' ? 34 : 20) + '</span>';
+  const face = coinFace(it, size);
+  return '<span class="c-thumb c-thumb-' + size + (face ? ' is-face' : '') + '">' + (face || icon(activeSpace().mark, size === 'tile' ? 34 : 20)) + '</span>';
+}
+/** A coin without a photo shows what is struck on it: the face value, and the year under it. */
+function coinFace(it, size = 'tile') {
+  if (activeSpace().kind !== 'coins' || it.face_value == null) return '';
+  const year = size === 'row' ? '' : years(it);
+  return (
+    '<span class="c-coin-face"><span><b>' + e(f(it.face_value)) + '</b>' + (it.face_unit ? '<small>' + e(it.face_unit) + '</small>' : '') + '</span>' +
+    (year ? '<i>' + e(year) + '</i>' : '') + '</span>'
+  );
 }
 /** "Vyfotit" on phones opens the camera; on a computer it picks files. */
 const photoButton = (item, text = t('Vyfotit nebo přidat fotku', 'Take or add a photo'), cls = 'btn btn-ghost') =>
   '<label class="' + cls + ' c-photo-btn">' + icon('camera', 18) + '<span>' + e(text) + '</span>' +
   '<input type="file" accept="image/*" multiple data-c-photo="' + (item || '') + '" hidden></label>';
 const years = (it) => (it.year_from == null ? '' : it.year_to != null && it.year_to !== it.year_from ? it.year_from + '–' + it.year_to : String(it.year_from));
-const meta = (it) => [years(it), it.country, it.condition].filter(Boolean).join(' · ');
-const est = (it) => (it.est_amount != null ? money(it.est_amount * (it.qty || 1), it.est_currency, 100) : '');
+/** Countries no longer on the map, and the euro area: Intl has no name for them. */
+const OLD_COUNTRIES = {
+  CS: ['Československo', 'Czechoslovakia'], SU: ['Sovětský svaz', 'Soviet Union'], DD: ['NDR', 'East Germany'],
+  YU: ['Jugoslávie', 'Yugoslavia'], EU: ['Eurozóna', 'Euro area'],
+};
+/** A two-letter country code as a name ("CZ" → Česko); anything else is the collector's own text. */
+export function countryName(code) {
+  if (!/^[A-Z]{2}$/.test(code || '')) return code || '';
+  if (OLD_COUNTRIES[code]) return t(...OLD_COUNTRIES[code]);
+  try {
+    const name = new Intl.DisplayNames([state.lang], { type: 'region' }).of(code);
+    return name && name !== code ? name : code;
+  } catch {
+    return code;
+  }
+}
+const meta = (it) => [years(it), countryName(it.country), it.condition].filter(Boolean).join(' · ');
+// Estimates are round numbers by nature: crowns without hellers from ten up (ui.js money).
+const est = (it) => (it.est_amount != null ? money(it.est_amount * (it.qty || 1), it.est_currency) : '');
 
+/** Year, country and condition, without what the title already says ("2 € Slovensko 2024"). */
+const metaShort = (it) => {
+  const title = it.title.toLowerCase();
+  return [years(it), countryName(it.country), it.condition].filter((x) => x && !title.includes(String(x).toLowerCase())).join(' · ');
+};
+/** The same shape as a card tile (ui.js cardTile): picture, name, one line with the estimate and the rest. */
 function tile(it, i) {
+  const value = est(it);
   return (
     '<article class="tile c-tile" style="--i:' + (i % 24) + '">' +
-    anchor('c-item', { id: it.id }, thumb(it) +
-      '<span class="c-tile-body"><b>' + e(it.title) + '</b><small>' + e(meta(it) || ' ') + '</small>' +
-      '<span class="c-tile-foot">' + (it.qty > 1 ? '<span class="chip">' + f(it.qty) + '×</span>' : '') +
-      (it.ident === 'unknown' ? '<span class="chip c-unknown">' + t('Neurčeno', 'Unidentified') + '</span>' : '') +
-      '<span class="c-est">' + e(est(it)) + '</span></span></span>', 'tile-link') +
+    anchor('c-item', { id: it.id },
+      '<span class="c-tile-art">' + thumb(it) +
+      (it.qty > 1 ? '<span class="tile-qty" title="' + e(t('Počet kusů', 'Quantity')) + '">' + f(it.qty) + '×</span>' : '') +
+      (it.ident === 'unknown' ? '<span class="tile-prints c-unknown">' + t('Neurčeno', 'Unidentified') + '</span>' : '') +
+      '</span><span class="c-tile-body"><b>' + e(it.title) + '</b><span class="tile-line">' +
+      '<span class="tile-price' + (value ? '' : ' is-none') + '">' + e(value || '—') + '</span>' +
+      '<span class="tile-num">' + e(metaShort(it)) + '</span></span></span>', 'tile-link') +
     (it.state === 'wanted'
       ? '<button type="button" class="btn btn-sm btn-ghost c-got" data-c-action="got" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + t('Mám', 'Got it') + '</span></button>'
       : '') +
@@ -113,9 +153,9 @@ function row(it) {
   return anchor(
     'c-item',
     { id: it.id },
-    '<span class="row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(it.title) +
-      (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span><span class="row-sub">' + e(meta(it) || '—') +
-      '</span></span><span class="row-end">' + e(est(it)) + '</span>',
+    '<span class="row-thumb c-row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(it.title) +
+      (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span>' + (metaShort(it) ? '<span class="row-sub">' + e(metaShort(it)) + '</span>' : '') +
+      '</span><span class="row-end">' + e(est(it)) + '</span>',
     'row',
   );
 }
@@ -147,15 +187,15 @@ export async function homeView() {
     '</div></section>';
   const quick =
     '<div class="c-quick">' + addButton() + addButton('wanted', 'btn btn-ghost') +
-    anchor('c-items', {}, icon('grid', 18) + '<span>' + t('Všechny předměty', 'All items') + '</span>', 'btn btn-ghost') + '</div>';
+    anchor('c-items', {}, icon('grid', 18) + '<span>' + t('Celá sbírka', 'Whole collection') + '</span>', 'btn btn-ghost') + '</div>';
   const newest = o.newest.length
     ? '<section class="panel"><div class="panel-head"><h2>' + t('Nejnovější', 'Newest') + '</h2>' +
       anchor('c-items', {}, t('Vše', 'All'), 'btn btn-sm btn-ghost') + '</div><div class="card-grid c-grid">' + o.newest.map(tile).join('') + '</div></section>'
     : '';
   const groups = [
     o.albums.length ? group(t('Podle alb', 'By album'), o.albums.map((a) => [a.name, a.items, ['c-items', { album: a.id }]])) : '',
-    o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [c.country, c.n, ['c-items', { country: c.country }]])) : '',
-    o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { sort: 'year' }]])) : '',
+    o.countries.length ? group(t('Podle zemí', 'By country'), o.countries.map((c) => [countryName(c.country), c.n, ['c-items', { country: c.country }]])) : '',
+    o.decades.length ? group(t('Podle období', 'By period'), o.decades.map((d) => [d.decade + '–' + (d.decade + 9), d.n, ['c-items', { decade: d.decade }]])) : '',
   ].join('');
   return hero + quick + newest + (groups ? '<div class="c-groups">' + groups + '</div>' : '');
 }
@@ -175,7 +215,7 @@ export async function itemsView(q, wanted = false) {
   ]);
   const view = q.view || (localStorage.getItem?.(VIEW_KEY) ?? 'grid');
   const route_ = wanted ? 'c-wanted' : 'c-items';
-  const filters = filterRow(d, q, route_);
+  const filters = filterRow(d, q, route_, r.total);
   const list = r.items.length
     ? view === 'list'
       ? '<div class="panel"><div class="list">' + r.items.map(row).join('') + '</div></div>'
@@ -187,55 +227,120 @@ export async function itemsView(q, wanted = false) {
         : empty(t('Sbírka je prázdná', 'The collection is empty'), '', addButton(), activeSpace().mark);
   return (
     pageHead({
-      title: wanted ? t('Hledám', 'Wanted') : t('Předměty', 'Items'),
-      sub: e(count(r.total)),
+      title: wanted ? t('Hledám', 'Wanted') : nounTitle(),
+      // While a filter is on, the count line under the bar says how many match.
+      sub: anyFilter(q) ? '' : e(count(r.total)),
       // On a phone the + in the tab bar adds to the collection, so only Wanted keeps its button.
       actions: wanted ? addButton('wanted') : addButton('owned', 'btn btn-primary not-phone'),
-    }) +
+    }).replace('class="page-head"', 'class="page-head is-compact"') +
     filters +
     list +
     pager(route_, q, r.page, r.pages)
   );
 }
 const clean = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v !== '' && v != null && k !== 'sp' && k !== 'view'));
-const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
+const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced', 'face', 'decade'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
 
-/** Search, view and sort, then the filters in one row; template filters sit under "More". */
-function filterRow(d, q, route_) {
-  const opts = (rows) => rows.map((x) => (Array.isArray(x) ? x : [x, x]));
-  const extra = d.fields.filter((x) => x.type === 'select' || x.type === 'bool');
-  const sel = (name, rows, placeholder) => select(name, rows, q[name] || '', placeholder, placeholder, 'data-c-filter');
+const SORT_NAMES = () => [
+  ['', t('Nejnovější', 'Newest')],
+  ['title', t('Název A–Z', 'Title A–Z')],
+  ['year', t('Rok', 'Year')],
+  ['value', t('Hodnota', 'Value')],
+];
+const faceText = (x) => (x.face_value == null ? '' : f(x.face_value) + (x.face_unit ? ' ' + x.face_unit : ''));
+/**
+ * What this collection filters by, in the order of the bar: { key, caption, all, rows: [[value, label]] }.
+ * The collector's own sorting first (album), then the common fields that have something to choose
+ * from, then the template's own select and yes/no fields.
+ */
+function listFilters(d) {
+  const own = d.fields.filter((x) => !x.retired && (x.type === 'select' || x.type === 'bool'));
+  return [
+    d.albums.length && {
+      key: 'album',
+      caption: t('Album', 'Album'),
+      all: t('Všechna alba', 'All albums'),
+      rows: [...d.albums.map((a) => [String(a.id), a.name]), ['none', t('Bez alba', 'No album')]],
+    },
+    { key: 'country', caption: t('Země', 'Country'), all: t('Všechny země', 'All countries'), rows: d.countries.map((c) => [c.country, countryName(c.country)]) },
+    { key: 'face', caption: t('Nominál', 'Face value'), all: t('Všechny nominály', 'All face values'), rows: (d.faces || []).map((x) => [x.face_value + ' ' + (x.face_unit || ''), faceText(x)]) },
+    // Only the values some item really has, in the template's order; a field nobody filled offers no filter.
+    ...own.map((x) => {
+      const used = d.field_values?.[x.key];
+      const has = (v) => !used || used.some((u) => String(u) === String(v));
+      return {
+        key: 'f_' + x.key,
+        caption: x.label,
+        all: t('Vše', 'All'),
+        rows: x.type === 'bool' ? (used && !used.length ? [] : [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]]) : (x.options || []).filter(has).map((o) => [o, o]),
+        always: true,
+      };
+    }),
+    { key: 'decade', caption: t('Období', 'Period'), all: t('Všechna období', 'All periods'), rows: (d.decades || []).map((x) => [String(x.decade), x.decade + '–' + (x.decade + 9)]) },
+    { key: 'tag', caption: t('Štítek', 'Tag'), all: t('Všechny štítky', 'All tags'), rows: d.tags.map((x) => [x.tag, x.tag]) },
+    { key: 'ident', caption: t('Určení', 'Identification'), all: t('Vše', 'All'), rows: IDENT.map(([k, l]) => [k, t(...l)]), always: true },
+  ].filter((x) => x && (x.rows.length > 1 || (x.always && x.rows.length)));
+}
+let barFilters = []; // the filters of the list on screen, for the chip pickers
+/** One filter bar like the card lists have: search, the order, a chip per filter, the view switch. */
+function filterRow(d, q, route_, total) {
+  barFilters = listFilters(d);
+  const view = q.view || localStorage.getItem?.(VIEW_KEY) || 'grid';
+  const sortName = SORT_NAMES().find(([v]) => v === (q.sort || ''))?.[1] || SORT_NAMES()[0][1];
+  const pick = (key, text, attrs = '') =>
+    '<button type="button" data-c-action="pick" data-key="' + e(key) + '" aria-haspopup="dialog" ' + attrs + '>' + text + '</button>';
+  const chip = ({ key, caption, rows }) => {
+    const value = q[key] ? rows.find(([v]) => v === String(q[key]))?.[1] || String(q[key]) : '';
+    // A yes/no field reads as "Prošlá poštou: Ano".
+    const shown = value && rows.length === 2 && key.startsWith('f_') ? caption + ': ' + value : value;
+    if (!value)
+      return pick(key, '<span>' + e(caption) + '</span>' + icon('down', 14), 'class="pill-link filter-chip" aria-label="' + e(caption) + '"');
+    return (
+      '<span class="pill-link filter-chip is-on">' +
+      pick(key, '<span>' + e(shown) + '</span>', 'aria-label="' + e(caption + ': ' + value) + '"') +
+      anchor(route_, { ...q, [key]: undefined, page: undefined }, icon('x', 14), 'filter-chip-x', 'aria-label="' + e(t('Odebrat filtr', 'Remove filter') + ' ' + value) + '"') +
+      '</span>'
+    );
+  };
   return (
-    '<form class="c-filters" data-form="c-filter" data-route="' + route_ + '"><div class="toolbar">' +
-    '<label class="searchbox">' + icon('search', 18) + '<input class="input" type="search" name="q" value="' + e(q.q || '') + '" placeholder="' +
-    e(t('Hledat v názvu, poznámce, štítcích…', 'Search title, note, tags…')) + '"></label>' +
-    '<nav class="segmented" aria-label="' + e(t('Zobrazení', 'View')) + '">' +
-    anchor(route_, { ...q, view: 'grid' }, icon('grid', 18), (q.view || localStorage.getItem?.(VIEW_KEY) || 'grid') === 'grid' ? 'is-active' : '', 'aria-label="' + e(t('Mřížka', 'Grid')) + '" data-c-view="grid"') +
-    anchor(route_, { ...q, view: 'list' }, icon('menu', 18), (q.view || localStorage.getItem?.(VIEW_KEY)) === 'list' ? 'is-active' : '', 'aria-label="' + e(t('Seznam', 'List')) + '" data-c-view="list"') +
-    '</nav></div><div class="c-filter-row">' +
-    sel('sort', [['new', t('Nejnovější', 'Newest')], ['title', t('Název', 'Title')], ['year', t('Rok', 'Year')], ['value', t('Hodnota', 'Value')]], t('Řazení', 'Sort')) +
-    (d.albums.length ? sel('album', [...d.albums.map((a) => [a.id, a.name]), ['none', t('Bez alba', 'No album')]], t('Album', 'Album')) : '') +
-    (d.countries.length ? sel('country', opts(d.countries.map((c) => c.country)), t('Země', 'Country')) : '') +
-    (d.tags.length ? sel('tag', opts(d.tags.map((x) => x.tag)), t('Štítek', 'Tag')) : '') +
-    sel('ident', IDENT.map(([k, l]) => [k, t(...l)]), t('Určení', 'Identification')) +
-    (extra.length
-      ? '<details class="c-more"' + (extra.some((x) => q['f_' + x.key]) ? ' open' : '') + '><summary class="btn btn-sm btn-ghost">' + icon('sliders', 16) + '<span>' + t('Více', 'More') + '</span></summary><div class="c-filter-row">' +
-        extra
-          .map((x) => x.type === 'bool'
-            ? sel('f_' + x.key, [['1', t('Ano', 'Yes')], ['0', t('Ne', 'No')]], x.label)
-            : sel('f_' + x.key, opts(x.options), x.label))
-          .join('') +
-        '</div></details>'
-      : '') +
-    (anyFilter(q) ? anchor(route_, {}, icon('x', 16) + '<span>' + t('Zrušit', 'Clear') + '</span>', 'btn btn-sm btn-ghost') : '') +
-    '</div></form>'
+    '<section class="filter-bar' + (q.q ? ' is-searching' : '') + '" data-filter-bar aria-label="' + e(t('Hledání a filtry', 'Search and filters')) + '">' +
+    '<form class="searchbox filter-search" data-form="c-filter" data-route="' + route_ + '" role="search">' + icon('search', 18) +
+    '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + e(q.q || '') + '" aria-label="' +
+    e(t('Hledat v názvu, poznámce a štítcích', 'Search title, note and tags')) + '" placeholder="' + e(t('Název, poznámka, štítek', 'Title, note, tag')) + '"></form>' +
+    '<div class="filter-chips chip-scroll">' +
+    '<button type="button" data-action="filter-search" class="pill-link filter-chip only-phone" aria-label="' + e(t('Hledat v seznamu', 'Search this list')) + '">' + icon('search', 18) + '</button>' +
+    pick('sort', icon('sort', 16) + '<span>' + e(sortName) + '</span>' + icon('down', 14), 'class="pill-link filter-chip' + (q.sort ? ' is-set' : '') + '" aria-label="' + e(t('Řazení', 'Sort') + ': ' + sortName) + '"') +
+    // What is switched on comes first, so it stays in sight on a phone.
+    [...barFilters.filter((x) => q[x.key]), ...barFilters.filter((x) => !q[x.key])].map(chip).join('') +
+    anchor(route_, { ...q, view: view === 'list' ? 'grid' : 'list' }, icon(view === 'list' ? 'grid' : 'menu', 16) + '<span>' + (view === 'list' ? t('Mřížka', 'Grid') : t('Seznam', 'List')) + '</span>',
+      'pill-link filter-chip', 'data-c-view="' + (view === 'list' ? 'grid' : 'list') + '"') +
+    '</div></section>' +
+    (anyFilter(q)
+      ? '<div class="toolbar-meta"><span class="result-count"><b>' + f(total) + '</b> ' + e(word(total)) + '</span>' +
+        anchor(route_, { sort: q.sort, view: q.view }, t('Zrušit filtry', 'Clear filters'), 'link-more') + '</div>'
+      : '')
   );
+}
+/** A chip of the bar opens its choices in the picker sheet. */
+function pickFilter(btn) {
+  const { name, q } = route();
+  const key = btn.dataset.key;
+  const def = key === 'sort' ? { caption: t('Řazení', 'Sort'), rows: SORT_NAMES() } : barFilters.find((x) => x.key === key);
+  if (!def) return;
+  pickSheet({
+    title: def.caption,
+    options: [...(key === 'sort' ? [] : [{ value: '', label: def.all }]), ...def.rows.map(([value, label]) => ({ value, label }))],
+    value: q[key] || '',
+    anchor: btn.closest('.filter-chip') || btn,
+    search: def.rows.length > 16,
+    pick: (o) => go(name, { ...clean(q), view: q.view, [key]: o.value || undefined, page: undefined }),
+  });
 }
 
 /* ---------------- Detail ---------------- */
 export async function itemView(q) {
   const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), api('v2/collection?sp=' + sp())]);
-  const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + t('cs', 'en')).catch(() => null))?.coin : null;
+  const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + state.lang).catch(() => null))?.coin : null;
   const rows = (pairs) =>
     pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
   const groupDl = (title, pairs) => {
@@ -248,7 +353,7 @@ export async function itemView(q) {
       if (v == null || v === '') return [x.label, ''];
       return [x.label, tplValue(x, v)];
     });
-  const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, t('Předměty', 'Items')];
+  const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, nounTitle()];
   return (
     pageHead({
       title: it.title,
@@ -258,10 +363,10 @@ export async function itemView(q) {
         anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + t('Upravit', 'Edit') + '</span>', 'btn btn-primary') +
         (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
     }) +
-    '<div class="c-detail"><div class="c-detail-art">' + thumb(it, 'big') + gallery(it) + '</div><div class="c-detail-body">' +
+    '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big')) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
     groupDl(t('Určení', 'Identity'), [
       [t('Rok', 'Year'), e(years(it))],
-      [t('Země / původ', 'Country / origin'), e(it.country || '')],
+      [t('Země / původ', 'Country / origin'), e(countryName(it.country))],
       [t('Určení', 'Identification'), e(label(IDENT, it.ident))],
       [t('Katalog', 'Catalogue'), it.catalog_ref ? coinRef(coin, it.catalog_ref) : ''],
     ]) +
@@ -294,6 +399,25 @@ export async function itemView(q) {
   );
 }
 
+/**
+ * A coin has two sides: obverse and reverse next to each other, each round. A side without a
+ * photo is a place to add one (the obverse shows the face value meanwhile). A second photo taken
+ * before sides were told apart counts as the reverse.
+ */
+function coinSides(it) {
+  const front = it.photos.find((p) => p.role === 'front') || it.photos.find((p) => p.role !== 'back');
+  const back = it.photos.find((p) => p.role === 'back') || it.photos.find((p) => p !== front && p.role === 'front');
+  const side = (p, role, caption) =>
+    '<figure class="c-side">' +
+    (p
+      ? '<a class="c-side-coin has-photo" href="' + photoUrl(p.id, false) + '" target="_blank" rel="noopener"><img src="' + photoUrl(p.id, false) + '" alt="' + e(caption + ' · ' + it.title) + '"></a>'
+      : '<label class="c-side-coin is-empty c-photo-btn" title="' + e(t('Vyfotit nebo přidat fotku', 'Take or add a photo')) + '">' +
+        ((role === 'front' && coinFace(it, 'big')) || icon('camera', 26)) +
+        '<input type="file" accept="image/*" data-c-photo="' + it.id + '" data-role="' + role + '" hidden></label>') +
+    '<figcaption>' + e(caption) + (p ? '' : ' <small class="muted">' + icon('plus', 12) + t('fotka', 'photo') + '</small>') + '</figcaption></figure>';
+  return '<div class="c-sides">' + side(front, 'front', t('Líc', 'Obverse')) + side(back, 'back', t('Rub', 'Reverse')) + '</div>';
+}
+
 function gallery(it) {
   const ROLE = { front: t('Líc / přední', 'Front'), back: t('Rub / zadní', 'Back'), detail: t('Detail', 'Detail'), document: t('Doklad', 'Document') };
   return (
@@ -313,6 +437,136 @@ function gallery(it) {
   );
 }
 
+/* ---------------- Spacesnaiper records (server/collections-captures.mjs) ---------------- */
+const CAPTURE_MODES = [
+  ['object', ['Obejít předmět', 'Walk around'], 'sparkles'],
+  ['video', ['Video', 'Video'], 'camera'],
+  ['spin', ['Otáčení na podložce', 'Turntable spin'], 'layers'],
+];
+const CAPTURE_STATUS = {
+  pending: ['Čeká na Spacesnaiper', 'Waiting for Spacesnaiper'],
+  captured: ['Nahráno', 'Recorded'],
+  exported: ['Připraveno', 'Ready'],
+  cancelled: ['Zrušeno', 'Cancelled'],
+  failed: ['Nepovedlo se', 'Failed'],
+};
+const captureFile = (id) => '/api/v2/items/capture-file?id=' + id;
+/** Light previews of a record: poster, video, a spin to drag through, the 3D file (server importPreviews). */
+function capturePreview(c) {
+  if (c.preview === 'queued') return '<p class="c-capture-preview muted">' + t('Stahuji náhledy ze Spacesnaiperu…', 'Fetching previews from Spacesnaiper…') + '</p>';
+  if (c.preview === 'failed')
+    return '<p class="c-capture-preview muted">' + t('Náhledy se nepodařilo stáhnout. Originál je ve Spacesnaiperu.', 'The previews could not be fetched. The original is in Spacesnaiper.') + '</p>';
+  if (c.preview !== 'ready' || !c.files?.length) return '';
+  const by = (role) => c.files.filter((f) => f.role === role);
+  const poster = by('poster')[0];
+  const video = by('video')[0];
+  const frames = by('frame');
+  const model = by('splat')[0] || by('mesh')[0];
+  return (
+    '<div class="c-capture-preview">' +
+    (video
+      ? '<video controls playsinline preload="metadata" src="' + captureFile(video.id) + '"' + (poster ? ' poster="' + captureFile(poster.id) + '"' : '') + '></video>'
+      : frames.length
+        ? '<figure class="c-spin" data-c-spin="' + e(frames.map((f) => f.id).join(',')) + '"><img src="' + captureFile(frames[0].id) + '" alt="' + e(t('Otáčení předmětu', 'Item spin')) + '" draggable="false">' +
+          '<input type="range" min="0" max="' + (frames.length - 1) + '" value="0" aria-label="' + e(t('Otočit předmět', 'Turn the item')) + '"></figure>'
+        : poster
+          ? '<img src="' + captureFile(poster.id) + '" alt="" loading="lazy">'
+          : '') +
+    (model
+      ? '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('box', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a>'
+      : '') +
+    '</div>'
+  );
+}
+/** Dragging over a spin (or its slider) shows the next frame; frames load as they are reached. */
+function spinTo(fig, i) {
+  const ids = fig.dataset.cSpin.split(',');
+  const n = ((i % ids.length) + ids.length) % ids.length;
+  fig.querySelector('img').src = captureFile(ids[n]);
+  fig.querySelector('input').value = n;
+}
+document.addEventListener('input', (ev) => {
+  const fig = ev.target.closest?.('[data-c-spin]');
+  if (fig && ev.target.type === 'range') spinTo(fig, Number(ev.target.value));
+});
+document.addEventListener('pointerdown', (ev) => {
+  const fig = ev.target.closest?.('[data-c-spin]');
+  if (!fig || ev.target.type === 'range') return;
+  const x0 = ev.clientX;
+  const start = Number(fig.querySelector('input').value);
+  const step = Math.max(4, fig.clientWidth / fig.dataset.cSpin.split(',').length);
+  const move = (m) => spinTo(fig, start + Math.round((x0 - m.clientX) / step));
+  const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up));
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+});
+/** Only the iPhone app can hand over to Spacesnaiper and take its answer back (rarityfolio://). */
+const canCapture = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
+let previewTimer = 0;
+function capturesBox(it) {
+  const list = it.captures || [];
+  // Previews download in the background: look again shortly while one is on its way.
+  clearTimeout(previewTimer);
+  if (list.some((c) => c.preview === 'queued')) {
+    const here = location.hash;
+    previewTimer = setTimeout(() => location.hash === here && refresh(), 3000);
+  }
+  const modeName = (m) => t(...(CAPTURE_MODES.find(([k]) => k === m)?.[1] || ['', '']));
+  return (
+    '<section class="c-captures" data-c-captures="' + it.id + '"><h3>' + t('3D a video ve Spacesnaiperu', '3D and video in Spacesnaiper') + '</h3>' +
+    (list.length
+      ? '<ul class="c-capture-list">' +
+        list
+          .map((c) =>
+            '<li><span><b>' + e(modeName(c.mode)) + '</b> <span class="chip' + (c.status === 'failed' ? ' c-danger' : c.status === 'pending' ? '' : ' ok') + '">' + e(t(...CAPTURE_STATUS[c.status])) + '</span>' +
+            '<br><small class="muted">' + e(date(c.updated.slice(0, 10))) + (c.error ? ' · ' + e(c.error) : '') + '</small></span>' +
+            '<button type="button" class="icon-btn sm" data-c-capture-remove="' + c.id + '" aria-label="' + e(t('Odebrat záznam', 'Remove the record')) + '">' + icon('trash', 14) + '</button>' +
+            capturePreview(c) + '</li>')
+          .join('') +
+        '</ul>'
+      : '') +
+    (canCapture()
+      ? '<div class="c-capture-modes">' +
+        CAPTURE_MODES.map(([k, l, ic]) => '<button type="button" class="btn btn-ghost sm" data-c-capture="' + k + '">' + icon(ic, 16) + '<span>' + e(t(...l)) + '</span></button>').join('') +
+        '</div><small class="muted">' + t('Záznam vznikne ve Spacesnaiperu a originál zůstane tam. Sem se vrátí odkaz.', 'The record is made in Spacesnaiper and the original stays there. A link comes back here.') + '</small>'
+      : '<small class="muted">' + t('Záznam 3D nebo videa ve Spacesnaiperu jde spustit z aplikace Rarityfolio v iPhonu.', 'Recording 3D or video in Spacesnaiper starts from the Rarityfolio iPhone app.') + '</small>') +
+    '<p class="c-capture-note" aria-live="polite"></p></section>'
+  );
+}
+document.addEventListener('click', async (ev) => {
+  const start = ev.target.closest('[data-c-capture]');
+  const del = ev.target.closest('[data-c-capture-remove]');
+  if (!start && !del) return;
+  const box = (start || del).closest('[data-c-captures]');
+  const note = box.querySelector('.c-capture-note');
+  try {
+    if (start) {
+      const r = await api('v2/items/capture', { item: Number(box.dataset.cCaptures), mode: start.dataset.cCapture });
+      note.textContent = t('Otevírám Spacesnaiper…', 'Opening Spacesnaiper…');
+      location.href = r.link;
+      // Without Spacesnaiper on the phone nothing opens; say so instead of waiting silently.
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') note.textContent = t('Spacesnaiper se neotevřel. Je v tomto iPhonu nainstalovaný?', 'Spacesnaiper did not open. Is it installed on this iPhone?');
+      }, 2500);
+    } else {
+      await api('v2/items/capture-remove', { id: Number(del.dataset.cCaptureRemove) });
+      refresh();
+    }
+  } catch (err) {
+    note.textContent = message(err);
+  }
+});
+/** #c-capture?url=rarityfolio://capture?… (from ios SceneDelegate): saves the answer, opens the item. */
+export async function captureReturnView(q) {
+  try {
+    const r = await api('v2/items/capture-return', q.url ? { url: q.url } : q);
+    location.replace('#c-item?id=' + r.item + '&sp=' + encodeURIComponent(r.space));
+    return '';
+  } catch (err) {
+    return pageHead({ title: t('Záznam ze Spacesnaiperu', 'Record from Spacesnaiper') }) + '<p class="panel form-error">' + e(message(err)) + '</p>';
+  }
+}
+
 /* ---------------- Item form ---------------- */
 export async function editView(q) {
   const d = await api('v2/collection?sp=' + sp());
@@ -328,6 +582,7 @@ export async function editView(q) {
     if (x.type === 'select') return field(x.label, select(name, x.options.map((o) => [o, o]), v ?? '', '—', x.label));
     if (x.type === 'longtext')
       return field(x.label, '<textarea class="input c-textarea" name="' + name + '" rows="4" maxlength="4000">' + e(v ?? '') + '</textarea>');
+    if (x.type === 'barcode') return barcodeField(x, v);
     if (x.type === 'url') return field(x.label, input(name, 'url', 'value="' + e(v ?? '') + '" inputmode="url" autocomplete="off" placeholder="https://…"'));
     if (x.type === 'dimensions')
       // The empty f_<key> tells the server the field was in the form, so clearing all three sides clears it.
@@ -343,22 +598,29 @@ export async function editView(q) {
   const box = (title, inner, open = false) => '<details class="c-group"' + (open ? ' open' : '') + '><summary>' + e(title) + icon('down', 16) + '</summary><div class="c-group-body">' + inner + '</div></details>';
   const filled = (...keys) => keys.some((k) => it[k] != null && it[k] !== '');
   const editing = !!q.id;
+  const coins = activeSpace().kind === 'coins';
+  const sideSlot = (role, caption) =>
+    '<figure class="c-side"><label class="c-side-coin is-empty c-photo-btn">' + icon('camera', 26) +
+    '<input type="file" accept="image/*" data-c-photo="" data-role="' + role + '" hidden></label><figcaption>' + e(caption) + '</figcaption></figure>';
+  const photoDrop = () =>
+    '<div class="c-form-photo"><label class="c-drop c-photo-btn">' + icon('camera', 24) + '<b>' + t('Vyfotit nebo přidat fotky', 'Take or add photos') + '</b>' +
+    '<small class="muted">' + t('První fotka bude titulní. Další můžeš přidat i později.', 'The first photo becomes the cover. More can follow later.') + '</small>' +
+    '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label><div class="c-picked" aria-live="polite"></div></div>';
   return (
     pageHead({
       title: editing ? t('Upravit', 'Edit') + ' · ' + it.title : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
-      back: editing ? ['c-item', { id: it.id }, it.title] : ['c-items', {}, t('Předměty', 'Items')],
+      back: editing ? ['c-item', { id: it.id }, it.title] : ['c-items', {}, nounTitle()],
     }) +
     '<form class="panel form-grid c-form" data-form="c-item" novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
-    (activeSpace().kind === 'coins' ? coinFinder(it) : '') +
+    // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
+    (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
+    (coins ? coinFinder(it, !editing) : '') +
     '<div class="c-form-quick">' +
-    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
+    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(coins ? t('Např. 2 € Slovensko 2024', 'e.g. €2 Slovakia 2024') : t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
     '</div>' +
-    (editing
-      ? ''
-      : '<div class="c-form-photo">' + photoButton('', t('Vyfotit nebo přidat fotky', 'Take or add photos')) + '<small class="c-picked muted" aria-live="polite"></small></div>') +
     (d.fields.length ? box(t('Pole sbírky', 'Collection fields'), d.fields.map(tplField).join(''), true) : '') +
     box(t('Určení', 'Identity'),
       '<div class="c-pair">' + field(t('Rok od', 'Year from'), inp('year_from', 'number', 'inputmode="numeric"')) + field(t('Rok do', 'Year to'), inp('year_to', 'number', 'inputmode="numeric"')) + '</div>' +
@@ -391,6 +653,99 @@ export async function editView(q) {
   );
 }
 
+/* ---------------- Barcodes and ISBN (public/barcode.js, public/barcode-scan.js, server/isbn.mjs) ---------------- */
+const isIsbn = (v) => normalizeBarcode(v)?.kind === 'isbn';
+/** Digits typed or read from a photo; an ISBN also offers "Doplnit podle ISBN" (Open Library). */
+function barcodeField(x, v) {
+  const name = 'f_' + x.key;
+  return (
+    '<div class="field c-barcode" data-c-barcode>' +
+    '<label class="field-label" for="c-' + e(name) + '">' + e(x.label) + '</label>' +
+    '<div class="c-barcode-row">' +
+    input(name, 'text', 'id="c-' + e(name) + '" value="' + e(v ? formatBarcode(v) : '') + '" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="' + e(t('EAN, UPC nebo ISBN', 'EAN, UPC or ISBN')) + '"') +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Načíst', 'Scan') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-barcode-scan hidden></label>' +
+    '</div>' +
+    '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-isbn' + (isIsbn(v) ? '' : ' hidden') + '>' + icon('book', 16) + '<span>' + t('Doplnit podle ISBN', 'Fill in from the ISBN') + '</span></button>' +
+    '<small class="c-barcode-note muted" aria-live="polite"></small>' +
+    '</div>'
+  );
+}
+function barcodeChanged(box) {
+  box.querySelector('[data-c-isbn]').hidden = !isIsbn(box.querySelector('input.input').value);
+}
+async function scanBarcode(fileInput) {
+  const box = fileInput.closest('[data-c-barcode]');
+  const note = box.querySelector('.c-barcode-note');
+  const file = fileInput.files[0];
+  fileInput.value = '';
+  if (!file) return;
+  note.textContent = t('Hledám čárový kód…', 'Looking for the barcode…');
+  const { readBarcode } = await import('./barcode-scan.js');
+  const n = await readBarcode(file);
+  if (!n) {
+    note.textContent = t('Kód jsem na fotce nenašel. Zkus ho vyfotit zblízka a rovně, nebo ho opiš.', 'No barcode found. Take the photo closer and straight on, or type it in.');
+    return;
+  }
+  box.querySelector('input.input').value = formatBarcode(n.code);
+  note.textContent = (n.kind === 'isbn' ? 'ISBN ' : t('Kód ', 'Code ')) + formatBarcode(n.code);
+  barcodeChanged(box);
+  if (n.kind === 'isbn') fillFromIsbn(box);
+}
+/** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
+async function fillFromIsbn(box) {
+  const form = box.closest('form');
+  const note = box.querySelector('.c-barcode-note');
+  const code = box.querySelector('input.input').value;
+  note.textContent = t('Hledám knihu v Open Library…', 'Looking the book up in Open Library…');
+  const r = await api('v2/lookup/isbn?code=' + encodeURIComponent(code));
+  const b = r.book;
+  if (!b) {
+    note.textContent = t('Open Library tuto knihu nezná. Vyplň ji ručně.', 'Open Library does not know this book. Fill it in by hand.');
+    return;
+  }
+  const filled = [];
+  const set = (name, v) => {
+    const el = form.elements[name];
+    if (!el || v == null || v === '' || el.value) return;
+    el.value = v;
+    filled.push(name);
+  };
+  set('title', b.title);
+  set('year_from', b.year);
+  set('f_author', b.authors.join(', '));
+  set('f_publisher', b.publisher);
+  set('f_edition', b.edition);
+  set('f_series', b.series);
+  set('f_pages', b.pages);
+  for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  note.innerHTML =
+    (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy">' : '') +
+    '<span>' + e([b.title, b.authors.join(', '), b.year].filter(Boolean).join(' · ')) +
+    '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Nic k doplnění, pole už jsou vyplněná. Zdroj: ', 'Nothing to fill, the fields are already set. Source: ')) +
+    (b.url ? '<a href="' + e(b.url) + '" target="_blank" rel="noopener">Open Library</a>' : 'Open Library') + '</span>';
+}
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-barcode-scan]')) return;
+  ev.stopImmediatePropagation();
+  scanBarcode(el).catch((err) => {
+    el.closest('[data-c-barcode]').querySelector('.c-barcode-note').textContent = message(err);
+  });
+}, true);
+document.addEventListener('input', (ev) => {
+  const box = ev.target.closest?.('[data-c-barcode]');
+  if (box && ev.target.matches('input.input')) barcodeChanged(box);
+});
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-c-isbn]');
+  if (!btn) return;
+  const box = btn.closest('[data-c-barcode]');
+  fillFromIsbn(box).catch((err) => {
+    box.querySelector('.c-barcode-note').textContent = message(err);
+  });
+});
+
 /* ---------------- Coin catalogue (server/coins-catalogue.mjs) ---------------- */
 /** "N# 12345" linked to Numista (their terms ask for the N#), else what the catalogue calls it. */
 function coinRef(c, ref) {
@@ -401,15 +756,20 @@ function coinRef(c, ref) {
     (c.mintage ? ' <small class="muted">' + t('náklad ', 'mintage ') + f(c.mintage) + (c.proof ? ' + ' + f(c.proof) + ' proof' : '') + '</small>' : '')
   );
 }
-function coinFinder(it) {
+function coinFinder(it, fresh = false) {
   return (
     '<section class="c-coin-find" data-c-coin>' +
     field(t('Najít v katalogu', 'Find in the catalogue'),
-      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 200 Kč Holub · 2 € 2024 Litva · 5 Kčs', 'e.g. 200 Kč Holub · €2 2024 Lithuania · 5 Kčs')) + '">') +
+      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 2 € 2024 Litva · 1 dollar Kanada · 100 yen', 'e.g. €2 2024 Lithuania · 1 dollar Canada · 100 yen')) + '">') +
     '<div class="c-coin-scan">' +
-    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotky ✦', 'Recognise from a photo ✦') + '</span>' +
-    '<input type="file" accept="image/*" multiple data-c-coin-scan hidden></label>' +
-    '<small class="muted">' + t('Líc, případně i rub (2 fotky). Rozptýlené světlo, ne blesk.', 'Obverse, optionally reverse (2 photos). Diffuse light, no flash.') + '</small></div>' +
+    // A new coin is read from the photos taken above; an existing one from photos picked here.
+    (fresh
+      ? '<button type="button" class="btn btn-ghost" data-c-coin-scan-go disabled>' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotek ✦', 'Recognise from the photos ✦') + '</span></button>' +
+        '<small class="muted">' + t('Nejdřív vyfoť líc, případně i rub. Rozptýlené světlo, ne blesk.', 'Take the obverse first, optionally the reverse. Diffuse light, no flash.') + '</small>'
+      : '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotky ✦', 'Recognise from a photo ✦') + '</span>' +
+        '<input type="file" accept="image/*" multiple data-c-coin-scan hidden></label>' +
+        '<small class="muted">' + t('Líc, případně i rub (2 fotky). Rozptýlené světlo, ne blesk.', 'Obverse, optionally reverse (2 photos). Diffuse light, no flash.') + '</small>') +
+    '</div>' +
     '<input type="hidden" name="catalog_ref" value="' + e(it.catalog_ref || '') + '">' +
     '<div class="c-coin-results" aria-live="polite"></div>' +
     '<p class="c-coin-ref muted">' + (it.catalog_ref ? e(t('Napojeno na katalog: ', 'Linked to the catalogue: ') + it.catalog_ref) : '') + '</p>' +
@@ -422,9 +782,33 @@ async function findCoins(el) {
   const box = el.closest('[data-c-coin]').querySelector('.c-coin-results');
   const q = el.value.trim();
   if (q.length < 2) return (box.innerHTML = '');
-  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + t('cs', 'en'));
+  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + state.lang);
   if (el.value.trim() !== q) return; // a newer search is on its way
-  box.innerHTML = hitList(r.coins, r.total);
+  if (r.total || q.length < 3) return (box.innerHTML = hitList(r.coins, r.total));
+  // Nothing offline (the United States, the UK, Switzerland… are thin on Wikidata): what Numista
+  // answered to the same query before costs nothing; a new query only on a click (server/numista.mjs).
+  const n = await api('v2/coins/numista/search?q=' + encodeURIComponent(q)).catch(() => null);
+  if (el.value.trim() !== q) return;
+  box.innerHTML = n?.coins.length ? numistaHits(n) : hitList([], 0, noCoin(n?.can ? q : ''));
+}
+const noCoin = (q) =>
+  '<p class="muted">' + t('V offline katalogu nic.', 'Nothing in the offline catalogue.') + '</p>' +
+  (q
+    ? '<button type="button" class="btn btn-ghost sm" data-c-coin-numista="' + e(q) + '">' + icon('search', 16) + '<span>' + t('Hledat v Numistě', 'Search Numista') + '</span></button>'
+    : '<p class="muted">' + t('Zkus jinak napsat zemi nebo nominál, případně minci vyplň ručně.', 'Try another spelling of the country or face value, or fill the coin in by hand.') + '</p>');
+const numistaHits = (n) =>
+  hitList(n.coins, n.total) + '<p class="muted"><small>' + t('Výsledky z ', 'Results from ') + '<a href="https://en.numista.com/" target="_blank" rel="noopener">Numista</a></small></p>';
+async function searchNumista(b) {
+  const box = b.closest('.c-coin-results');
+  b.disabled = true;
+  try {
+    const n = await api('v2/coins/numista/search?fetch=1&q=' + encodeURIComponent(b.dataset.cCoinNumista));
+    box.innerHTML = n.coins.length ? numistaHits(n) : '<p class="muted">' + t('Numista nic nenašla. Minci vyplň ručně.', 'Numista found nothing. Fill the coin in by hand.') + '</p>';
+  } catch (err) {
+    box.innerHTML = '<p class="form-error">' + e(err.message === 'numista_budget' || err.message === 'try_later'
+      ? t('Na Numistu se dnes už ptát nemůžu (šetříme limit dotazů). Zkus to zítra, nebo minci vyplň ručně.', 'Numista can\'t be asked again today (we save its request quota). Try tomorrow or fill the coin in by hand.')
+      : message(err)) + '</p>';
+  }
 }
 function hitList(coins, total = coins.length, none = '') {
   coinHits = coins;
@@ -434,11 +818,11 @@ function hitList(coins, total = coins.length, none = '') {
         .map((c, i) =>
           '<li><button type="button" class="c-coin-hit" data-c-coin-pick="' + i + '"><b>' + e(c.title) + '</b><small>' +
           (c.ref.startsWith('ecb:') ? e(c.name) + '<br>' : '') +
-          e([c.country, c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
+          e([countryName(c.country), c.years && !c.year && c.years[0] ? c.years[0] + '–' + (c.years[1] || '') : '', c.numista ? 'N# ' + c.numista : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) : ''].filter(Boolean).join(' · ')) +
           '</small></button></li>')
         .join('') +
       '</ul>' + (total > coins.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + coins.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
-    : none || '<p class="muted">' + t('V katalogu nic. Minci vyplň ručně, katalog zatím pokrývá Česko, Československo, Slovensko a 2 € pamětní.', 'Nothing in the catalogue. Fill the coin in by hand; the catalogue covers Czechia, Czechoslovakia, Slovakia and €2 commemoratives so far.') + '</p>';
+    : none || '<p class="muted">' + t('V katalogu nic. Zkus jinak napsat zemi nebo nominál, případně minci vyplň ručně.', 'Nothing in the catalogue. Try another spelling of the country or face value, or fill the coin in by hand.') + '</p>';
 }
 /* Coin scanner (server/coins-scan.mjs): only in a coin collection, never the card scanner. */
 let coinRead = null;
@@ -452,24 +836,17 @@ async function shrink(file) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85);
 }
-async function scanCoin(input) {
-  const form = input.closest('form');
+/** Photos waiting in the two slots of a new coin (obverse first); they upload on Save. */
+const slotFiles = (form) =>
+  ['front', 'back'].map((role) => form.querySelector('[data-c-photo=""][data-role=' + role + ']')?.files?.[0]).filter(Boolean);
+async function scanCoin(form, picked, input = null) {
   const box = form.querySelector('.c-coin-results');
-  const files = [...input.files].slice(0, 2);
+  const files = [...picked].slice(0, 2);
   if (!files.length) return;
   box.innerHTML = '<p class="muted">' + t('Čtu minci…', 'Reading the coin…') + '</p>';
-  // The photos also go to the item (new items: they upload on Save).
-  const keep = form.querySelector('[data-c-photo=""]');
-  if (keep) {
-    const dt = new DataTransfer();
-    for (const x of [...keep.files, ...files]) dt.items.add(x);
-    keep.files = dt.files;
-    const out = form.querySelector('.c-picked');
-    if (out) out.textContent = keep.files.length + ' ' + t('vybráno', 'selected');
-  }
   const [front, back] = await Promise.all(files.map(shrink));
-  const r = await api('v2/coins/scan', { space: sp(), front, back, lang: t('cs', 'en') });
-  input.value = '';
+  const r = await api('v2/coins/scan', { space: sp(), front, back, lang: state.lang });
+  if (input) input.value = '';
   coinRead = r.form;
   if (r.status === 'not_coin')
     return (box.innerHTML = '<p class="form-error">' + e(r.read.what_else === 'card'
@@ -477,7 +854,7 @@ async function scanCoin(input) {
       : t('Na fotce nevidím minci. Zkus ji vyfotit zblízka a ostře.', 'No coin in the photo. Try closer and sharper.')) + '</p>');
   if (r.status === 'failed') return (box.innerHTML = '<p class="form-error">' + t('Čtení se nepovedlo, zkus to znovu nebo vyplň ručně.', 'Reading failed; try again or fill in by hand.') + '</p>');
   const d = r.read;
-  const said = [d.country, d.value != null ? f(d.value) + ' ' + (d.unit || '') : '', d.year, d.mint].filter(Boolean).join(' · ');
+  const said = [countryName(d.country), d.value != null ? f(d.value) + ' ' + (d.unit || '') : '', d.year, d.mint].filter(Boolean).join(' · ');
   box.innerHTML =
     '<p class="c-coin-read">✦ ' + e(t('Přečteno: ', 'Read: ') + (said || t('nic jistého', 'nothing certain'))) + (d.notes ? '<br><small class="muted">' + e(d.notes) + '</small>' : '') + '</p>' +
     hitList(r.candidates, r.candidates.length, '<p class="muted">' + t('V katalogu jsem ji nenašel.', 'Not found in the catalogue.') + '</p>') +
@@ -487,10 +864,23 @@ document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!el.matches?.('[data-c-coin-scan]')) return;
   ev.stopImmediatePropagation();
-  scanCoin(el).catch((err) => {
+  scanCoin(el.closest('form'), el.files, el).catch((err) => {
     el.closest('form').querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>';
   });
 }, true);
+document.addEventListener('click', (ev) => {
+  const go = ev.target.closest?.('[data-c-coin-scan-go]');
+  if (!go) return;
+  const form = go.closest('form');
+  go.disabled = true;
+  scanCoin(form, slotFiles(form))
+    .catch((err) => {
+      form.querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>';
+    })
+    .finally(() => {
+      go.disabled = false;
+    });
+});
 
 /** Fills the form from a catalogue coin; only empty fields, so the collector's own entries stay. */
 function pickCoin(form, c) {
@@ -506,6 +896,9 @@ function pickCoin(form, c) {
   if (c.year) {
     set('year_from', c.year, true);
     set('year_to', c.year, true);
+  } else if (c.years?.[0]) {
+    set('year_from', c.years[0]);
+    set('year_to', c.years[1]);
   }
   set('f_diameter', c.diameter);
   set('f_weight', c.weight);
@@ -533,6 +926,8 @@ document.addEventListener('keydown', (ev) => {
   if (coinHits[0]) pickCoin(ev.target.form, coinHits[0]);
 });
 document.addEventListener('click', (ev) => {
+  const nm = ev.target.closest('[data-c-coin-numista]');
+  if (nm) return searchNumista(nm);
   const pick = ev.target.closest('[data-c-coin-pick]');
   if (pick) return pickCoin(pick.form || pick.closest('form'), coinHits[Number(pick.dataset.cCoinPick)]);
   const use = ev.target.closest('[data-c-coin-use]');
@@ -620,9 +1015,10 @@ document.addEventListener('click', (ev) => {
 
 /* ---------------- Chybí mi (server/coins-sets.mjs) ---------------- */
 const SET_GROUPS = [
+  ['EU', ['Pamětní 2 €', '€2 commemoratives']],
+  ['US', ['USA (U.S. Mint)', 'United States (U.S. Mint)']],
   ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
   ['CS', ['Československo (1953–1993)', 'Czechoslovakia (1953–1993)']],
-  ['EU', ['Pamětní 2 €', '€2 commemoratives']],
 ];
 const progress = (owned, total) =>
   '<span class="c-progress" role="img" aria-label="' + e(owned + ' / ' + total) + '"><span style="width:' + (total ? Math.round((owned / total) * 100) : 0) + '%"></span></span>';
@@ -638,7 +1034,7 @@ export async function missingView(q) {
   return (
     pageHead({
       title: t('Chybí mi', 'Missing'),
-      sub: e(t('Pamětní mince podle ČNB a ECB. Odškrtni, co máš, nebo přidej do Hledám.', 'Commemorative coins from ČNB and ECB. Tick what you have or add to Wanted.')),
+      sub: e(t('Řady a pamětní mince: 2 € (ECB), USA (U.S. Mint), Česko a Československo (ČNB). Odškrtni, co máš, nebo přidej do Hledám.', 'Coin series and commemoratives: €2 (ECB), United States (U.S. Mint), Czechia and Czechoslovakia (ČNB). Tick what you have or add to Wanted.')),
     }) +
     SET_GROUPS.map(([cc, name]) => {
       const sets = r.sets.filter((x) => x.country === cc);
@@ -651,7 +1047,7 @@ export async function missingView(q) {
 }
 
 async function missingSet(q) {
-  const r = await api('v2/coins/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + t('cs', 'en'));
+  const r = await api('v2/coins/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + state.lang);
   const only = q.only === 'missing';
   const owned = r.coins.filter((c) => c.owned).length;
   const rows = r.coins.filter((c) => !only || !c.owned);
@@ -659,7 +1055,7 @@ async function missingSet(q) {
   const row = (c) =>
     '<li class="c-miss' + (c.owned ? ' is-owned' : c.wanted ? ' is-wanted' : '') + '">' +
     '<span class="c-miss-year">' + e(String(c.year)) + (c.order ? ' <small>' + e(c.order) + '</small>' : '') + '</span>' +
-    '<span class="c-miss-name"><b>' + e(euro ? c.country : c.name) + '</b><small>' +
+    '<span class="c-miss-name"><b>' + e(euro ? countryName(c.country) : c.name) + '</b><small>' +
     e([euro ? c.name : '', c.mintage ? t('náklad ', 'mintage ') + f(c.mintage) + (c.proof ? ' + ' + f(c.proof) + ' proof' : '') : '', c.numista ? 'N# ' + c.numista : ''].filter(Boolean).join(' · ')) +
     '</small></span><span class="c-miss-act">' +
     (c.owned
@@ -672,7 +1068,7 @@ async function missingSet(q) {
   return (
     pageHead({
       title: t(...r.set.name),
-      sub: e(owned + ' / ' + r.coins.length + ' · ' + t('zdroj ', 'source ') + (euro ? 'ECB' : 'ČNB')),
+      sub: e(owned + ' / ' + r.coins.length + ' · ' + t('zdroj ', 'source ') + (r.set.by || (euro ? 'ECB' : 'ČNB'))),
       back: ['c-missing', {}, t('Chybí mi', 'Missing')],
       actions: anchor('c-missing', { set: q.set, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen chybějící', 'Missing only')) + '</span>', 'btn btn-ghost'),
     }) +
@@ -680,7 +1076,7 @@ async function missingSet(q) {
     (rows.length
       ? '<ul class="panel c-miss-list">' + rows.map(row).join('') + '</ul>'
       : empty(t('Máš je všechny', 'You have them all'), '', '', 'check')) +
-    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + (euro ? 'ECB' : 'ČNB') + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
+    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + e(r.set.by || (euro ? 'ECB' : 'ČNB')) + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
   );
 }
 document.addEventListener('click', async (ev) => {
@@ -689,7 +1085,7 @@ document.addEventListener('click', async (ev) => {
   ev.preventDefault();
   b.disabled = true;
   try {
-    const it = await api('v2/coins/mark', { space: sp(), ref: b.dataset.ref, state: b.dataset.cCoinMark, lang: t('cs', 'en') });
+    const it = await api('v2/coins/mark', { space: sp(), ref: b.dataset.ref, state: b.dataset.cCoinMark, lang: state.lang });
     if (it.id) offerUndo(b.dataset.cCoinMark === 'wanted' ? t('Přidáno do Hledám: ', 'Added to Wanted: ') + it.title : t('Přidáno: ', 'Added: ') + it.title, ctx);
     refresh();
   } catch (err) {
@@ -740,7 +1136,7 @@ export async function valueView(q) {
     (v.unconverted ? '<p class="notice">' + e(t('Kurz ČNB není čerstvý, část odhadů nejde převést.', 'No fresh ČNB rate; some estimates cannot be converted.')) + '</p>' : '') +
     (v.top.length
       ? '<section class="panel"><div class="panel-head"><h2>' + t('Nejcennější', 'Most valuable') + '</h2></div><div class="list">' +
-        v.top.map((x) => anchor('c-item', { id: x.id }, '<span class="row-main"><span class="row-title">' + e(x.title) + (x.qty > 1 ? ' <small class="muted">' + f(x.qty) + '×</small>' : '') + '</span></span><span class="row-end">' + e(money(x.amount, cur, 100)) + '</span>', 'row')).join('') +
+        v.top.map((x) => anchor('c-item', { id: x.id }, '<span class="row-main"><span class="row-title">' + e(x.title) + (x.qty > 1 ? ' <small class="muted">' + f(x.qty) + '×</small>' : '') + '</span></span><span class="row-end">' + e(money(x.amount, cur)) + '</span>', 'row')).join('') +
         '</div></section>'
       : empty(t('Zatím nic oceněného', 'Nothing priced yet'), t('Odhad hodnoty zadáš ve formuláři předmětu.', 'Add an estimate in the item form.'), '', 'downtrend'))
   );
@@ -820,7 +1216,7 @@ function markPicker(value, palette) {
 
 /* ---------------- New collection ---------------- */
 export async function newView(q) {
-  const r = await api('v2/collections');
+  const r = await api('v2/collections?lang=' + state.lang);
   const presets = r.presets;
   const p = presets.find((x) => x.key === q.preset);
   if (!p)
@@ -828,7 +1224,7 @@ export async function newView(q) {
       pageHead({ title: t('Nová sbírka', 'New collection'), sub: e(t('Vyber, co sbíráš. Všechno půjde později změnit.', 'Pick what you collect. Everything can be changed later.')) }) +
       '<div class="c-kinds">' +
       (presets.find((x) => x.kind === 'coins')
-        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Katalog českých, československých a slovenských mincí s Numista N#, pamětní mince ČNB a 2 €, stupnice zachovalosti.', 'Catalogue of Czech, Czechoslovak and Slovak coins with Numista N#, ČNB and €2 commemoratives, grading scale.'), 'gold')
+        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Světový katalog mincí (přes 140 000 typů z 240 zemí) s Numista N#, pamětní 2 € a ČNB, rozpoznání z fotky.', 'World coin catalogue (over 140,000 types from 240 countries) with Numista N#, €2 and ČNB commemoratives, photo recognition.'), 'gold')
         : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
       kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
       '</div>' +
@@ -860,27 +1256,29 @@ async function save(form) {
   const k = form.dataset.form;
   const b = Object.fromEntries(new FormData(form));
   if (k === 'c-filter') {
-    const q = Object.fromEntries(Object.entries(b).filter(([, v]) => v));
-    return go(form.dataset.route, q);
+    // The search box of the filter bar: the chips keep their choices in the address.
+    const q = route().q;
+    return go(form.dataset.route, { ...clean(q), view: q.view, q: b.q || undefined, page: undefined });
   }
   if (k === 'c-item') {
     const next = form.querySelector('button[name=next]:focus')?.value || form._next || 'detail';
     delete b.next;
-    const files = form.querySelector('[data-c-photo]')?.files;
+    const picked = [...form.querySelectorAll('[data-c-photo]')].filter((x) => x.files?.length);
     for (const [key, v] of Object.entries(b)) if (v instanceof File) delete b[key];
     if (!b.id) b.space = sp();
     // Empty number fields mean "not filled"; the server keeps types strict.
     const it = await api('v2/items', b);
-    if (files?.length) {
-      const out = form.querySelector('.c-picked');
+    if (picked.length) {
+      const out = form.querySelector('.form-error');
       const { uploadAll } = await import('./collections-photos.js');
-      await uploadAll(it.id, files, (i, n) => out && (out.textContent = t('Nahrávám fotku ', 'Uploading photo ') + (i + 1) + ' / ' + n));
+      // Obverse before reverse, so the obverse is the cover.
+      for (const x of picked) await uploadAll(it.id, x.files, () => out && (out.textContent = t('Nahrávám fotky…', 'Uploading photos…')), x.dataset.role || 'front');
+      if (out) out.textContent = '';
     }
     offerUndo(b.id ? t('Uloženo', 'Saved') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     if (next === 'again') {
       form.reset();
-      const out = form.querySelector('.c-picked');
-      if (out) out.textContent = '';
+      for (const x of form.querySelectorAll('[data-c-photo]')) showPicked(x);
       form.querySelector('[name=title]')?.focus();
       return;
     }
@@ -910,7 +1308,7 @@ async function save(form) {
   }
   if (k === 'c-new') {
     // The server takes the kind from the preset (coins); the other presets are custom collections.
-    const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom' });
+    const s = await api('v2/collections', { name: b.name, preset: b.preset, palette: b.palette, mark: b.mark, kind: 'custom', lang: state.lang });
     await loadSpaces();
     toast(t('Sbírka založena', 'Collection created'));
     location.hash = '#dashboard?sp=' + s.id;
@@ -941,19 +1339,11 @@ document.addEventListener(
 );
 document.addEventListener('change', (ev) => {
   const el = ev.target;
-  if (el.matches?.('[data-c-filter]')) {
-    ev.stopImmediatePropagation();
-    return el.form.requestSubmit();
-  }
   if (el.matches?.('[data-c-photo]')) {
     ev.stopImmediatePropagation();
     const n = el.files.length;
     // In the new-item form the photos wait for Save; on the detail they upload at once.
-    if (!el.dataset.cPhoto) {
-      const out = el.closest('form')?.querySelector('.c-picked');
-      if (out) out.textContent = n ? n + ' ' + t('vybráno', 'selected') : '';
-      return;
-    }
+    if (!el.dataset.cPhoto) return showPicked(el);
     return uploadHere(el);
   }
   if (el.name === 'palette' && el.closest('[data-form=c-new],[data-form=c-space]'))
@@ -982,11 +1372,29 @@ document.addEventListener('click', async (ev) => {
     b.disabled = false;
   }
 });
+/** Photos picked in the new-item form, shown at once: a coin side fills its circle, others line up. */
+function showPicked(el) {
+  const form = el.closest('form');
+  for (const u of el._urls || []) URL.revokeObjectURL(u);
+  el._urls = [...el.files].filter((x) => x.type.startsWith('image/')).map((x) => URL.createObjectURL(x));
+  if (el.dataset.role) {
+    const slot = el.closest('.c-side-coin');
+    slot.querySelector('img')?.remove();
+    slot.classList.toggle('has-photo', !!el._urls.length);
+    slot.classList.toggle('is-empty', !el._urls.length);
+    if (el._urls.length) slot.insertAdjacentHTML('afterbegin', '<img src="' + el._urls[0] + '" alt="">');
+    const go = form?.querySelector('[data-c-coin-scan-go]');
+    if (go) go.disabled = !slotFiles(form).length;
+    return;
+  }
+  const out = form?.querySelector('.c-picked');
+  if (out) out.innerHTML = el._urls.map((u) => '<img src="' + u + '" alt="">').join('');
+}
 async function uploadHere(el) {
   const out = el.closest('.c-detail-art')?.querySelector('.c-upload');
   const { uploadAll } = await import('./collections-photos.js');
   try {
-    await uploadAll(el.dataset.cPhoto, el.files, (i, n) => out && (out.textContent = t('Nahrávám fotku ', 'Uploading photo ') + (i + 1) + ' / ' + n));
+    await uploadAll(el.dataset.cPhoto, el.files, (i, n) => out && (out.textContent = t('Nahrávám fotku ', 'Uploading photo ') + (i + 1) + ' / ' + n), el.dataset.role || 'front');
     offerUndo(t('Fotka přidána', 'Photo added'), ctx);
     refresh();
   } catch (err) {
@@ -996,6 +1404,7 @@ async function uploadHere(el) {
 }
 async function act(a, b) {
   const id = b.dataset.id;
+  if (a === 'pick') return pickFilter(b);
   if (a === 'got') {
     await api('v2/items', { id, state: 'owned' });
     offerUndo(t('Přesunuto do sbírky', 'Moved into the collection'), ctx);

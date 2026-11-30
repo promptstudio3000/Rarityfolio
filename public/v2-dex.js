@@ -256,7 +256,7 @@ export async function binderView(q) {
     .join('');
   return (
     pageHead({
-      title: t('Plán binderu', 'Binder plan'),
+      title: 'Binder',
       sub: e(p.title + ' · ' + f(p.owned) + ' / ' + f(p.total) + ' ' + t('ve sbírce', 'owned') + ' · ' + f(p.pages.length) + ' ' + t('stran', 'pages')),
       actions:
         '<button type="button" class="btn btn-secondary" data-action="v2-print">' +

@@ -28,7 +28,7 @@ export const GUIDE_URL = 'https://downloads.s3.cardmarket.com/productCatalog/pri
 export const productUrl = (id) => 'https://www.cardmarket.com/en/YuGiOh/Products?idProduct=' + id;
 export const CARD_SIZE_MM = [59, 86];
 /** Loader version: bump when loadYgoCatalogue writes the same data differently. */
-export const YGO_LOADER = 'ygo-loader-1';
+export const YGO_LOADER = 'ygo-loader-2';
 export const TCG = 'https://tcgcsv.com/tcgplayer/2/';
 export const tcgProductUrl = (id) => 'https://www.tcgplayer.com/product/' + id;
 const ROWS = `printing_id LIKE 'ygo-%' AND (source LIKE '${GUIDE_URL}%' OR source LIKE '${TCG}%')`;
@@ -43,6 +43,9 @@ const imageDir = () => join(root, 'public', IMAGES);
 const imageFiles = () => (existsSync(imageDir()) ? new Set(readdirSync(imageDir()).filter((f) => f.endsWith('.jpg'))) : new Set());
 /** seed() version suffix: the loader and how many thumbnails are present. */
 export const ygoLoaderVersion = () => YGO_LOADER + '@' + imageFiles().size;
+/** YGOPRODeck writes some names with HTML entities ("Legendary 5D&apos;s Decks"). */
+const ENTITIES = { amp: '&', apos: "'", quot: '"', lt: '<', gt: '>', '#39': "'", '#039': "'" };
+export const plainName = (text) => String(text || '').replace(/&(amp|apos|quot|lt|gt|#0?39);/g, (_, k) => ENTITIES[k]);
 const packUrl = (name) => 'https://ygoprodeck.com/pack/' + encodeURIComponent(name);
 /** A print code as printed: 2–6 letters or digits, a dash, then region + number ("EN001", "E001", "001"). */
 export const CODE = /\b([A-Z0-9]{2,6})-([A-Z]{0,3}\d{1,4}[A-Z]?|[A-Z]{2}[A-Z]\d{2})\b/;
@@ -78,7 +81,7 @@ export function loadYgoCatalogue(raw) {
     const names = new Map();
     for (const [prefix, name, released] of raw.sets || []) {
       if (!/^[A-Z0-9]{2,6}$/.test(prefix || '')) continue;
-      names.set(prefix, String(name || prefix));
+      names.set(prefix, plainName(name || prefix));
       run(
         `INSERT INTO sets VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET code=excluded.code,name=excluded.name,
          series=excluded.series,released=excluded.released,logo=excluded.logo,source=excluded.source`,

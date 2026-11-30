@@ -836,6 +836,103 @@ export const migrations = [
       `);
     },
   },
+  {
+    // Template fields of type barcode (EAN / UPC / ISBN, public/barcode.js normalizes and checks
+    // them). Same rebuild of space_fields as migration 24, only the CHECK of type grows.
+    v: 25,
+    name: 'collection-barcode-field',
+    up(db) {
+      db.exec(`
+        CREATE TABLE space_fields_v25(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          key TEXT NOT NULL CHECK(key GLOB '[a-z]*'),
+          label TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('text','number','date','select','bool','dimensions','longtext','url','barcode')),
+          unit TEXT,
+          options TEXT CHECK(options IS NULL OR json_valid(options)),
+          position INTEGER NOT NULL DEFAULT 0,
+          retired TEXT,
+          PRIMARY KEY(space_id, key)
+        );
+        INSERT INTO space_fields_v25(space_id,key,label,type,unit,options,position,retired)
+          SELECT space_id,key,label,type,unit,options,position,retired FROM space_fields;
+        DROP TABLE space_fields;
+        ALTER TABLE space_fields_v25 RENAME TO space_fields;
+      `);
+    },
+  },
+  {
+    // Records of an item made in Spacesnaiper (object walk-around, video, spin), asked for through
+    // spacesnaiper-capture:// and answered through rarityfolio://capture (server/collections-captures.mjs).
+    // The originals stay in Spacesnaiper; a row keeps the request (state, PKCE verifier) and the
+    // answer (space and revision ids). Light previews come later in their own columns.
+    v: 26,
+    name: 'item-captures',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS item_captures(
+          id INTEGER PRIMARY KEY,
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          mode TEXT NOT NULL CHECK(mode IN ('object','video','spin')),
+          status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','captured','exported','cancelled','failed')),
+          state TEXT NOT NULL UNIQUE,
+          verifier TEXT NOT NULL,
+          remote_space TEXT,
+          remote_revision TEXT,
+          error TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS item_captures_item ON item_captures(item_id, created);
+      `);
+    },
+  },
+  {
+    // Light previews of a Spacesnaiper record (server/collections-captures.mjs importPreviews):
+    // a poster, a short video, spin frames and a small splat or GLB, fetched once through
+    // Spacesnaiper's PKCE exchange. Files sit on disk like item photos (<media>/<2 hex>/<sha256>.<ext>).
+    v: 27,
+    name: 'item-capture-previews',
+    up(db) {
+      db.exec(`
+        ALTER TABLE item_captures ADD COLUMN remote_request TEXT;
+        ALTER TABLE item_captures ADD COLUMN remote_code TEXT;
+        ALTER TABLE item_captures ADD COLUMN preview TEXT CHECK(preview IN ('queued','ready','failed','none'));
+        ALTER TABLE item_captures ADD COLUMN preview_error TEXT;
+        CREATE TABLE IF NOT EXISTS item_capture_files(
+          id INTEGER PRIMARY KEY,
+          capture_id INTEGER NOT NULL REFERENCES item_captures(id) ON DELETE CASCADE,
+          role TEXT NOT NULL CHECK(role IN ('poster','video','frame','splat','mesh')),
+          position INTEGER NOT NULL DEFAULT 0,
+          hash TEXT NOT NULL,
+          mime TEXT NOT NULL,
+          bytes INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS item_capture_files_capture ON item_capture_files(capture_id, role, position);
+      `);
+    },
+  },
+  {
+    // Daily value of the other card games' collections (server/portfolio.mjs snapshot).
+    // portfolio_snapshots has one row per user and day and stays Pokémon's; with a second game
+    // the last collection the collector looked at overwrote the day's value.
+    v: 28,
+    name: 'portfolio-game-snapshots',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS portfolio_game_snapshots(
+          user_id INTEGER NOT NULL REFERENCES users,
+          game TEXT NOT NULL,
+          day TEXT NOT NULL,
+          usd REAL NOT NULL,
+          priced INTEGER NOT NULL,
+          copies INTEGER NOT NULL,
+          PRIMARY KEY(user_id, game, day)
+        ) WITHOUT ROWID;
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

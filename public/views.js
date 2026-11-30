@@ -2,9 +2,12 @@ import { historyLinks } from './history.js';
 import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
 import { catalogueControls, pickGroups } from './catalogue-controls.js';
+import { pickSheet } from './picker.js';
+import './tile-menu.js';
+import { seriesName, seriesOrder } from './game-filters.js';
 import { printPrices, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
-import { isMtg, mtgCredit, mtgPrices, mtgLangChips } from './mtg-detail.js';
+import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
 import { isOp, opCredit, opPrices } from './op-detail.js';
 import {
@@ -22,6 +25,7 @@ import {
   icon,
   api,
   anchor,
+  href,
   action,
   label,
   select,
@@ -97,6 +101,139 @@ function topValued(rows) {
   }
   return [...seen.values()].sort((a, b) => (inShown(b.amount, b.currency) ?? b.amount) - (inShown(a.amount, a.currency) ?? a.amount));
 }
+/** The last 30 days of the collection's value as a small line; decoration next to the number. */
+function sparkline(points) {
+  if (!points || points.length < 2) return '';
+  const min = Math.min(...points),
+    span = Math.max(...points) - min || 1,
+    w = 96,
+    h = 36;
+  const xy = points.map((v, i) => ((i * w) / (points.length - 1)).toFixed(1) + ',' + (h - 4 - ((v - min) / span) * (h - 8)).toFixed(1));
+  return (
+    '<svg class="spark ' +
+    (points.at(-1) < points[0] ? 'down' : 'up') +
+    '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' +
+    xy.join(' ') +
+    '"/></svg>'
+  );
+}
+/** One currency in a row of the dashboard; the source amount and its date wait in the tooltip. */
+const todayRow = (name, q, lead, title, sub, side = '') =>
+  anchor(
+    name,
+    q,
+    lead + '<span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + sub + '</span></span>' + side + icon('right', 18),
+    'row today-row',
+  );
+const todayIcon = (name, cls = '') => '<span class="today-ic ' + cls + '">' + icon(name, 20) + '</span>';
+/**
+ * "Dnes": at most five things worth a look right now. What rose in my collection, an offer or a
+ * collector that matches my wishes, the goal (or set) closest to completion, a set about to come out.
+ */
+function todayBlock(d, started) {
+  const td = d.today || {},
+    rows = [];
+  if (td.traders)
+    rows.push(
+      todayRow(
+        'v2-trades',
+        { tab: 'matches' },
+        todayIcon('trade'),
+        f(td.traders) + ' ' + plural(td.traders, ['sběratel nabízí', 'sběratelé nabízejí', 'sběratelů nabízí'], ['collector offers', 'collectors offer']) + ' ' + t('karty, které hledáš', 'cards you are looking for'),
+        t('Shody ve výměnách', 'Trade matches'),
+      ),
+    );
+  if (td.alerts)
+    rows.push(
+      todayRow(
+        'wishlist',
+        {},
+        todayIcon('bell'),
+        f(td.alerts) + ' ' + plural(td.alerts, ['nová nabídka', 'nové nabídky', 'nových nabídek'], ['new offer', 'new offers']) + ' ' + t('na karty z tvých přání', 'for cards on your wishlist'),
+        t('Seznam přání', 'Wishlist'),
+      ),
+    );
+  for (const x of (td.risers || []).slice(0, 2))
+    rows.push(
+      todayRow(
+        'card',
+        { id: x.id },
+        '<span class="row-thumb">' + photo(x) + '</span>',
+        e(x.name),
+        '<span class="today-up">▲ ' + e(pct(x.now_usd - x.base_usd, x.base_usd)) + '</span> ' + t('za ', 'in ') + f(td.days) + t(' dní', ' days') + ' · ' + e(x.code),
+        '<span class="today-side" title="' + e(money(x.now_usd, 'USD') + ' · ' + x.variant) + '"><b>' + e(approx(x.now_usd, 'USD', { short: true })) + '</b></span>',
+      ),
+    );
+  const near = started[0];
+  if (td.goal) {
+    const g = td.goal,
+      left = g.total - g.owned;
+    rows.push(
+      todayRow(
+        'v2-goal',
+        { id: g.id },
+        ring(g.owned, g.total, 40, g.name),
+        e(g.name),
+        t('Do cíle chybí ', 'To the goal: ') + f(left) + ' ' + (g.unit === 'printings' ? plural(left, ['tisk', 'tisky', 'tisků'], ['printing', 'printings']) : cardsWord(left)),
+      ),
+    );
+  } else if (near) {
+    const left = near.total - near.owned;
+    rows.push(
+      todayRow(
+        'missing',
+        { set: near.id },
+        ring(near.owned, near.total, 40, near.name),
+        e(near.name),
+        t('Do kompletní edice chybí ', 'To a complete set: ') + f(left) + ' ' + cardsWord(left),
+      ),
+    );
+  }
+  if (td.release) {
+    const days = Math.round((Date.parse(td.release.date) - Date.parse(new Date().toISOString().slice(0, 10))) / 86400000);
+    rows.push(
+      todayRow(
+        td.release.set ? 'cards' : 'v2-calendar',
+        td.release.set ? { set: td.release.set } : {},
+        todayIcon('clock'),
+        e(td.release.name),
+        days <= 0 ? t('Vychází dnes', 'Out today') : days === 1 ? t('Vychází zítra', 'Out tomorrow') : t('Vychází za ', 'Out in ') + f(days) + ' ' + plural(days, ['den', 'dny', 'dní'], ['day', 'days']),
+      ),
+    );
+  }
+  if (d.totals.pending_copies)
+    rows.push(
+      todayRow(
+        'unidentified',
+        {},
+        todayIcon('layers'),
+        f(d.totals.pending_copies) + ' ' + plural(d.totals.pending_copies, ['kus čeká', 'kusy čekají', 'kusů čeká'], ['copy waits', 'copies wait']) + ' ' + t('na přiřazení', 'to be assigned'),
+        t('Přiřadit ke kartám katalogu', 'Assign to catalogue cards'),
+      ),
+    );
+  if (!rows.length) return '';
+  return '<section class="panel today">' + section(t('Dnes', 'Today')) + '<div class="list">' + rows.slice(0, 5).join('') + '</div></section>';
+}
+/** The other ways to add cards, behind the one main action (Skenovat). */
+function addMenu(btn) {
+  const lead = (name) => '<span class="q-icon">' + icon(name, 20) + '</span>';
+  pickSheet({
+    title: t('Přidat jinak', 'Other ways to add'),
+    anchor: btn,
+    search: false,
+    options: [
+      { value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('layers') },
+      { value: href('v2-import', { welcome: 1 }), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: t('Collectr, TCGplayer, Cardmarket, Tabulky Google', 'Collectr, TCGplayer, Cardmarket, Google Sheets'), lead: lead('upload') },
+      { value: href('cards'), label: t('Najít v katalogu', 'Find in the catalogue'), sub: t('Podle názvu, čísla nebo edice', 'By name, number or set'), lead: lead('search') },
+      { value: href('scanner', { mode: 'grade' }), label: t('AI Grading', 'AI Grading'), sub: t('Centrování, rohy a odhad známky', 'Centering, corners and a grade estimate'), lead: lead('award') },
+    ],
+    pick: (o) => (location.hash = o.value),
+  });
+}
+document.addEventListener('click', (ev) => {
+  const btn = ev.target instanceof Element && ev.target.closest('[data-home-add]');
+  if (btn) addMenu(btn);
+});
 export async function home() {
   const cur = shownCurrency();
   const [d, sets] = await Promise.all([api('dashboard?currency=' + cur), api('sets')]);
@@ -112,6 +249,7 @@ export async function home() {
     .map((c) => '<img src="' + e(art(c)) + '" alt="" loading="lazy">')
     .join('');
   const pf = d.portfolio;
+  // One currency here; the source currency and the date of the rate are on the Value page behind it.
   const valueRow =
     pf && pf.copies
       ? anchor(
@@ -124,69 +262,44 @@ export async function home() {
             '</b>' +
             delta(pf.change30, t('30 dní', '30 days')) +
             '</span>' +
+            sparkline(pf.spark) +
             icon('right', 20),
           'hero-value',
         )
       : '';
+  // Progress is measured by the sets the collector actually collects, never against the whole catalogue.
+  const inSets = sets.filter((s) => s.owned > 0).length;
+  const counts = n.copies
+    ? anchor(
+        'collection',
+        {},
+        '<b>' + f(n.copies) + '</b> ' + plural(n.copies, ['kus', 'kusy', 'kusů'], ['copy', 'copies']) +
+          ' · <b>' + f(n.owned) + '</b> ' + plural(n.owned, ['různá karta', 'různé karty', 'různých karet'], ['unique card', 'unique cards']) +
+          (inSets ? ' · <b>' + f(inSets) + '</b> ' + plural(inSets, ['edice', 'edice', 'edic'], ['set', 'sets']) : ''),
+        'hero-counts',
+        'title="' +
+          e(f(n.owned_prints) + ' ' + plural(n.owned_prints, ['tisk', 'tisky', 'tisků'], ['printing', 'printings']) +
+            (n.pending_copies ? ' · ' + t('včetně ', 'includes ') + f(n.pending_copies) + ' ' + t('čekajících na přiřazení', 'awaiting assignment') : '')) +
+          '"',
+      )
+    : '';
+  const actions = n.copies
+    ? '<div class="hero-actions">' +
+      anchor('scanner', {}, icon('scan', 20) + '<span>' + t('Skenovat', 'Scan') + '</span>', 'btn btn-primary') +
+      '<button type="button" class="btn btn-glass" data-home-add aria-haspopup="dialog">' + icon('plus', 20) + '<span>' + t('Přidat jinak', 'Other ways') + '</span></button></div>'
+    : '';
   const hero =
-    '<section class="hero night on-dark"><div class="stack"><div class="hero-top">' +
-    anchor(
-      'sets',
-      { owned: 1 },
-      ring(n.owned, n.total, 92, t('Kompletace katalogu', 'Catalogue completion')) +
-        '<span>' +
-        t('katalogu', 'of catalogue') +
-        '</span>',
-      'hero-ring',
-      'title="' +
-        e(t('Vlastníš aspoň jeden tisk u ', 'You own at least one printing of ') + f(n.owned) + t(' z ', ' of ') + f(n.total) + t(' karet katalogu', ' catalogue cards')) +
-        '"',
-    ) +
-    '<div><span class="hero-greet">' +
+    '<section class="hero night on-dark home-hero"><div class="stack"><div class="hero-top"><div><span class="hero-greet">' +
     (u.member ? t('Ahoj, ', 'Hi, ') + e(u.handle) : t('Vítej, sběrateli', 'Welcome, collector')) +
     '</span><h1>' +
     t('Moje sbírka', 'My collection') +
-    '</h1><p>' +
-    f(n.owned) +
-    ' / ' +
-    f(n.total) +
-    ' ' +
-    t('karet katalogu', 'catalogue cards') +
-    '</p></div></div>' +
+    '</h1></div></div>' +
     valueRow +
-    '<div class="hero-stats">' +
-    anchor(
-      'collection',
-      {},
-      '<b>' + f(n.copies) + '</b><span>' + t('Kusů', 'Copies') + '</span>',
-      'glass-stat',
-      n.pending_copies
-        ? 'title="' + e(t('Včetně ', 'Includes ') + f(n.pending_copies) + ' ' + t('čekajících na přiřazení', 'awaiting assignment')) + '"'
-        : '',
-    ) +
-    anchor('collection', {}, '<b>' + f(n.owned) + '</b><span>' + t('Různých karet', 'Unique cards') + '</span>', 'glass-stat') +
-    anchor('missing', { mode: 'missingPrints' }, '<b>' + f(n.owned_prints) + '</b><span>' + t('Tisků', 'Printings') + '</span>', 'glass-stat') +
-    '</div></div><div class="hero-fan" aria-hidden="true">' +
+    counts +
+    actions +
+    '</div><div class="hero-fan" aria-hidden="true">' +
     fan +
     '</div></section>';
-  const quick =
-    '<nav class="quick" aria-label="' +
-    t('Rychlé akce', 'Quick actions') +
-    '">' +
-    anchor('scanner', {}, '<span class="q-icon">' + icon('scan', 22) + '</span><span>' + t('Skenovat', 'Scan') + '</span>') +
-    anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, '<span class="q-icon">' + icon('layers', 22) + '</span><span>' + t('Hromada', 'Pile scan') + '</span>') +
-    '<a href="#cards" data-action="search"><span class="q-icon">' + icon('search', 22) + '</span><span>' + t('Hledat', 'Search') + '</span></a>' +
-    anchor('v2-import', { welcome: 1 }, '<span class="q-icon">' + icon('upload', 22) + '</span><span>' + t('Import', 'Import') + '</span>') +
-    '</nav>';
-  const scanHub =
-    '<section class="dash-tools" aria-label="' +
-    e(t('Skener a rychlé přidání do portfolia', 'Scanner & quick portfolio tools')) +
-    '">' +
-    anchor('scanner', {}, '<span class="dash-tool-ic is-grad">' + icon('scan', 18) + '</span><span><b>' + e(t('Skenovat kartu', 'Scan a card')) + '</b><small>' + e(t('Rychlé rozpoznání + cena', 'Instant match + price')) + '</small></span>', 'dash-tool') +
-    anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, '<span class="dash-tool-ic">' + icon('layers', 18) + '</span><span><b>' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Více karet z jedné fotky najednou', 'Add multiple cards from one photo')) + '</small></span>', 'dash-tool') +
-    anchor('v2-import', { welcome: 1 }, '<span class="dash-tool-ic">' + icon('upload', 18) + '</span><span><b>' + e(t('Import z odkazu / CSV', 'Import from link / CSV')) + '</b><small>' + e(t('Collectr, TCGplayer, Cardmarket, Sheets…', 'Collectr, TCGplayer, Cardmarket, Sheets…')) + '</small></span>', 'dash-tool') +
-    anchor('scanner', { mode: 'grade' }, '<span class="dash-tool-ic">' + icon('award', 18) + '</span><span><b>' + e(t('AI Grading', 'AI Grading')) + '</b><small>' + e(t('Centrování, rohy a odhad PSA', 'Centering, corners & PSA estimate')) + '</small></span>', 'dash-tool') +
-    '</section>';
   // Sets in progress: started but not complete, the closest to completion first.
   const started = sets
     .filter((s) => s.owned > 0 && s.owned < s.total)
@@ -200,13 +313,6 @@ export async function home() {
     ) +
     '<div class="progress-list">' +
     (started.length ? started : sets.slice(0, 5)).map(progressItem).join('') +
-    '</div></section>';
-  const missing =
-    '<section class="panel">' +
-    section(t('Co mi chybí', 'Still to collect'), more('missing', {}, t('Otevřít', 'Open'))) +
-    '<div class="miss-cards">' +
-    anchor('missing', { mode: 'missing' }, '<span>' + t('Chybějící karty', 'Missing cards') + '</span><b>' + f(n.total - n.owned) + '</b><span>' + t('z', 'of') + ' ' + f(n.total) + '</span>', 'miss-card') +
-    anchor('missing', { mode: 'missingPrints' }, '<span>' + t('Chybějící tisky', 'Missing printings') + '</span><b>' + f(n.printings - n.owned_prints) + '</b><span>' + t('z', 'of') + ' ' + f(n.printings) + '</span>', 'miss-card') +
     '</div></section>';
   const valuable =
     '<section class="panel">' +
@@ -230,7 +336,7 @@ export async function home() {
         '</p>') +
     '</section>';
   const recentBlock = recent.length
-    ? '<section class="section">' +
+    ? '<section class="section home-recent">' +
       section(t('Nejnovější přírůstky', 'Recent additions'), more('collection', {}, t('Celá sbírka', 'All'))) +
       '<div class="carousel">' +
       recent.map((c, i) => cardTile(c, { index: i })).join('') +
@@ -270,23 +376,11 @@ export async function home() {
     gallery.map((c, i) => cardTile(c, { index: i })).join('') +
     '</div></section>';
   // An empty collection gets one way in: the welcome panel (import, pile, scan), the newest sets
-  // and the catalogue. Quick actions would repeat the welcome panel, and the missing and most
-  // valuable panels have nothing to say yet. Series live in the catalogue (Edice).
+  // and the catalogue. The value, the actions and the Dnes block have nothing to say yet.
   if (!recent.length && !n.copies) return hero + recentBlock + '<div class="section">' + progress + '</div>' + highlights;
-  return (
-    hero +
-    quick +
-    scanHub +
-    recentBlock +
-    '<div class="split section">' +
-    '<div class="stack">' +
-    progress +
-    '</div><div class="stack">' +
-    missing +
-    valuable +
-    '</div></div>' +
-    highlights
-  );
+  // A phone reads top to bottom: Dnes, the newest cards, sets, the ranking. From a tablet up the
+  // panels sit in two columns and the carousel runs under them (app.css, .home-grid).
+  return hero + '<div class="home-grid">' + todayBlock(d, started) + recentBlock + progress.replace('class="panel"', 'class="panel home-sets"') + valuable.replace('class="panel"', 'class="panel home-top"') + '</div>' + highlights;
 }
 
 /* ================= Expansions ================= */
@@ -360,15 +454,23 @@ export async function editions(q) {
   const everything = await api('sets?ja=1' + (q.album ? '&album=' + encodeURIComponent(q.album) : ''));
   const hidden = everything.filter((s) => s.hidden);
   const sets = everything.filter((s) => !s.hidden && (q.lang !== 'ja' || s.lang === 'ja'));
-  const series = [...new Set(sets.map((s) => s.series))];
+  const series = seriesOrder([...new Set(sets.map((s) => s.series))]);
   const inScope = sets.filter((s) => !q.series || q.series === s.series);
   const list = inScope.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned));
-  const groups = q.series ? [[q.series, list]] : series.map((x) => [x, list.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  // Announced sets (release still ahead) wait in their own folded section: the list opens with what is out.
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = list.filter((s) => s.released > today);
+  const out = soon.length && soon.length < list.length ? list.filter((s) => !(s.released > today)) : list;
+  const announced = out === list ? [] : soon;
+  const groups = q.series ? [[q.series, out]] : series.map((x) => [x, out.filter((s) => s.series === x)]).filter(([, l]) => l.length);
+  // One series (Yu-Gi-Oh!, One Piece) needs no chips to choose from.
   const pills =
-    '<div class="chip-scroll">' +
-    anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
-    series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(x), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
-    '</div>';
+    series.length < 2
+      ? ''
+      : '<div class="chip-scroll">' +
+        anchor('sets', { owned: q.owned, missing: q.missing }, t('Všechny série', 'All series'), 'pill-link' + (q.series ? '' : ' is-active')) +
+        series.map((x) => anchor('sets', { series: x, owned: q.owned, missing: q.missing }, e(seriesName(x)), 'pill-link' + (q.series === x ? ' is-active' : ''))).join('') +
+        '</div>';
   const dist = (state.opts.distributions || []).filter(() => !q.series && !q.owned && !q.missing);
   const have = inScope.filter((s) => s.owned > 0).length;
   let index = 0;
@@ -394,15 +496,14 @@ export async function editions(q) {
     '" aria-label="' +
     t('Najít edici', 'Find an expansion') +
     '"></label>' +
-    '</div><div style="margin:12px 0 4px">' +
-    pills +
     '</div>' +
+    (pills ? '<div style="margin:12px 0 4px">' + pills + '</div>' : '') +
     (list.length
       ? groups
           .map(
             ([name, items]) =>
               '<section class="section" style="margin-top:20px">' +
-              section(e(name) + ' <span class="muted">' + f(items.length) + '</span>') +
+              section(e(seriesName(name)) + ' <span class="muted">' + f(items.length) + '</span>') +
               '<div class="set-grid">' +
               items.map((s) => setTile(s, index++)).join('') +
               '</div></section>',
@@ -413,6 +514,15 @@ export async function editions(q) {
           t('Přidej kartu a edice se objeví mezi tvými.', 'Add a card and its set will appear here.'),
           anchor('sets', {}, t('Všechny edice', 'All expansions'), 'btn btn-secondary'),
         )) +
+    (announced.length
+      ? '<details class="announced-sets"><summary class="btn btn-ghost">' +
+        icon('clock', 18) +
+        '<span>' +
+        e(t('Ohlášené edice', 'Announced sets') + ' · ' + f(announced.length)) +
+        '</span></summary><div class="set-grid">' +
+        announced.map((s) => setTile(s, index++)).join('') +
+        '</div></details>'
+      : '') +
     (q.series || q.lang ? '' : hiddenJapanese(hidden.filter((s) => (!q.owned || s.owned > 0) && (!q.missing || !s.owned)))) +
     (dist.length
       ? '<section class="section">' +
@@ -440,7 +550,7 @@ function setHero(s) {
     '<section class="set-hero night on-dark"><div class="stack"><div class="set-hero-top"><span class="set-hero-logo">' +
     setLogo(s) +
     '</span><div style="min-width:0"><span class="eyebrow" style="color:#d8c4ff">' +
-    e(s.series) +
+    e(seriesName(s.series)) +
     '</span><h1>' +
     e(s.name) +
     '</h1></div>' +
@@ -466,6 +576,8 @@ function setHero(s) {
 export async function catalogue(name, q) {
   const mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
   const params = { ...q, mode };
+  // Missing opens on the sets already started; "scope=all" widens it to the whole catalogue.
+  if (name === 'missing' && ['missing', 'missingPrints'].includes(mode) && !q.set && !q.series && q.scope !== 'all') params.started = '1';
   const scoped = name === 'collection' && mode === 'owned' && q.album;
   const [list, allSets] = await Promise.all([
     api('cards?' + new URLSearchParams(params)),
@@ -508,13 +620,14 @@ export async function catalogue(name, q) {
     }).replace('class="page-head"', 'class="page-head is-compact"');
   } else if (name === 'missing') {
     head = pageHead({
-      title: s ? s.name : t('Chybějící', 'Missing'),
+      title: s ? s.name : t('Chybí mi', 'Missing'),
       hint: s ? null : ['missing', t('Co ti chybí do kompletních edic. Přepni mezi kartami, tisky a rozpracovanými edicemi.', 'What you still need to complete your sets. Switch between cards, printings and sets in progress.')],
       sub: s
         ? t('Chybí', 'Missing') + ' ' + f(s.total - s.owned) + ' ' + cardsWord(s.total - s.owned) + ' · ' + t('do kompletu zbývá', 'to complete') + ' ' + f(s.printing_total - s.owned_printings) + ' ' + plural(s.printing_total - s.owned_printings, ['tisk', 'tisky', 'tisků'], ['printing', 'printings'])
         : '',
       back: s ? ['cards', { set: s.id }, s.name] : null,
     });
+    if (!s) head = head.replace('class="page-head"', 'class="page-head is-compact"');
     tabs = segmented(
       [
         ['missing', { ...q, mode: 'missing', page: undefined }, t('Karty', 'Cards'), mode === 'missing'],
@@ -522,7 +635,7 @@ export async function catalogue(name, q) {
         ['missing', { ...q, mode: 'partial', page: undefined }, t('Rozpracované', 'Partial'), mode === 'partial'],
         ['missing', { ...q, mode: 'complete', page: undefined }, t('Kompletní', 'Complete'), mode === 'complete'],
       ],
-      t('Chybějící', 'Missing'),
+      t('Chybí mi', 'Missing'),
     );
   } else if (s) {
     head = anchor('sets', { series: s.series }, icon('left', 18) + '<span>' + t('Edice', 'Expansions') + '</span>', 'back-link') + setHero(s);
@@ -540,7 +653,7 @@ export async function catalogue(name, q) {
       hint: jpOn()
         ? ['cards', t('Celý katalog anglických i japonských karet. Hledej podle názvu nebo čísla, „+“ přidá kartu do sbírky.', 'The full English and Japanese catalogue. Search by name or number; “+” adds a card to your collection.')]
         : ['cards', t('Celý katalog anglických karet. Hledej podle názvu nebo čísla, „+“ přidá kartu do sbírky.', 'The full English catalogue. Search by name or number; “+” adds a card to your collection.')],
-    });
+    }).replace('class="page-head"', 'class="page-head is-compact"');
     tabs = segmented(
       [
         ['cards', { ...q, mode: undefined, page: undefined }, t('Vše', 'All'), !mode],
@@ -562,7 +675,7 @@ export async function catalogue(name, q) {
   list.rows.forEach((c, i) => {
     if (bySet && c.set_id !== lastSet) {
       const x = stat.get(c.set_id) || { id: c.set_id, name: c.set_name, code: c.code };
-      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(x.series) + '</span>' : '';
+      const series = bySeries && x.series !== lastSeries ? '<span class="eyebrow">' + e(seriesName(x.series)) + '</span>' : '';
       tiles.push(
         '<h2 class="grid-group' +
           (series ? ' has-series' : '') +
@@ -592,6 +705,7 @@ export async function catalogue(name, q) {
         dim: !!s && !mode,
         album: name === 'collection' ? q.album : undefined,
         missing: mode === 'missingPrints' ? c.missing : null,
+        bare: bySet || !!s,
       }),
     );
   });
@@ -636,7 +750,7 @@ export async function catalogue(name, q) {
   return (
     head +
     (tabs ? '<div class="view-switch">' + tabs + '</div>' : '') +
-    catalogueControls(name, q, mode, list.total) +
+    catalogueControls(name, q, mode, list.total, { started: !!list.started }) +
     (list.rows.length ? grid(tiles) : list.ja ? '' : noResults) +
     pager(name, q, list.page, pages) +
     jaBlock +
@@ -683,9 +797,31 @@ export function updateOriginFilter(printingId) {
   const results = document.querySelector('#origin-results');
   if (results && state.card) results.innerHTML = cardOriginsView(state.card.origins, state.lang, printingId || null);
 }
-/** Printings of a card with steppers for the chosen binder. Shared by detail page and quick-add sheet. */
-export function printingsEditor(c, album) {
+const printName = (p) => [p.variant, p.edition].filter(Boolean).join(' · ');
+const printAttrs = (p, album) => 'data-id="' + e(p.id) + '" data-album="' + album + '" data-label="' + e(printName(p)) + '"';
+/** − N + of one printing in one binder. */
+function stepper(c, p, album) {
+  const n = c.holdings.find((h) => h.printing_id === p.id && h.album_id === album)?.qty || 0,
+    name = printName(p),
+    attrs = printAttrs(p, album);
+  return (
+    '<div class="stepper">' +
+    action('quantity', icon('minus', 18), '', attrs + ' data-delta="-1" aria-label="' + e(t('Odebrat kus: ', 'Remove copy: ') + name) + '"' + (n ? '' : ' disabled')) +
+    '<output data-out="' + e(p.id) + '" aria-live="polite">' + f(n) + '</output>' +
+    action('quantity', icon('plus', 18), 'plus', attrs + ' data-delta="1" aria-label="' + e(t('Přidat kus: ', 'Add copy: ') + name) + '"') +
+    '</div>'
+  );
+}
+/**
+ * Printings of a card with steppers for the chosen binder. Shared by detail page and quick-add sheet.
+ * { lone: true } (the detail of a card with one printing): no heading and no list; the counter is
+ * up in the summary (stepper()), this row keeps the printing's name, the binder and `tail`.
+ */
+export function printingsEditor(c, album, { lone = false, tail = '' } = {}) {
   const albums = state.opts.albums;
+  const albumPick = albums.length
+    ? '<label class="album-pick">' + icon('binder', 16) + select('album-pick', albums.map((a) => [a.id, a.name]), album, '', t('Album', 'Binder'), '').replace('class="select"', 'class="select sm"') + '</label>'
+    : '';
   // Copies of a printing kept in other binders than the selected one: "2× v albu Binder 02".
   const elsewhere = (id) =>
     c.holdings
@@ -694,43 +830,44 @@ export function printingsEditor(c, album) {
       .join(', ');
   const rows = c.printings.map((p) => {
     const n = c.holdings.find((h) => h.printing_id === p.id && h.album_id === album)?.qty || 0;
-    const name = [p.variant, p.edition].filter(Boolean).join(' · ');
-    const attrs = 'data-id="' + e(p.id) + '" data-album="' + album + '" data-label="' + e(name) + '"';
+    const name = printName(p);
+    const attrs = printAttrs(p, album);
     return (
       '<div class="print-row' +
-      (p.qty ? ' is-owned' : '') +
+      (p.qty && !lone ? ' is-owned' : '') +
       '"><div class="print-main"><span class="print-name">' +
       e(p.variant) +
       (p.edition ? '<span class="mini-chip">' + e(p.edition) + '</span>' : '') +
-      '</span><span class="print-meta"><span>' +
-      (p.qty
-        ? t('Máš', 'Owned') + ' ' + f(p.qty) + '×' + (albums.length > 1 && p.qty !== n ? ' · ' + elsewhere(p.id) : '')
-        : t('Nemáš', 'Not owned')) +
       '</span>' +
-      source(p.source, t('Doklad', 'Source')) +
-      (n > 1
-        ? action('remove-printing', t('Odebrat vše', 'Remove all'), 'source', 'data-id="' + e(p.id) + '" data-album="' + album + '" data-qty="' + n + '"')
-        : '') +
-      '</span></div>' +
+      (lone
+        ? // The counter says how many; only copies kept in another binder need a line.
+          albums.length > 1 && p.qty !== n && p.qty
+          ? '<span class="print-meta"><span>' + elsewhere(p.id) + '</span></span>'
+          : ''
+        : '<span class="print-meta"><span>' +
+          (p.qty
+            ? t('Máš', 'Owned') + ' ' + f(p.qty) + '×' + (albums.length > 1 && p.qty !== n ? ' · ' + elsewhere(p.id) : '')
+            : t('Nemáš', 'Not owned')) +
+          '</span>' +
+          source(p.source, t('Doklad', 'Source')) +
+          (n > 1
+            ? action('remove-printing', t('Odebrat vše', 'Remove all'), 'source', 'data-id="' + e(p.id) + '" data-album="' + album + '" data-qty="' + n + '"')
+            : '') +
+          '</span>') +
+      '</div>' +
+      // One printing: binder and buttons travel together, so a long name sends them to a line of their own.
+      (lone ? '<div class="print-tools">' + albumPick : '') +
       // One tap for a pulled copy: adds it with origin "pack" (V2 copies), undo in the toast.
       action('pull', icon('pack', 18), 'icon-btn sm pull-btn', attrs + ' aria-label="' + e(t('Vylosoval jsem: ', 'I pulled: ') + name) + '" title="' + e(t('Vylosoval jsem', 'I pulled this')) + '"') +
-      '<div class="stepper">' +
-      action('quantity', icon('minus', 18), '', attrs + ' data-delta="-1" aria-label="' + e(t('Odebrat kus: ', 'Remove copy: ') + name) + '"' + (n ? '' : ' disabled')) +
-      '<output data-out="' + e(p.id) + '" aria-live="polite">' + f(n) + '</output>' +
-      action('quantity', icon('plus', 18), 'plus', attrs + ' data-delta="1" aria-label="' + e(t('Přidat kus: ', 'Add copy: ') + name) + '"') +
-      '</div></div>'
+      (lone ? tail + '</div>' : stepper(c, p, album)) +
+      '</div>'
     );
   });
   return (
-    '<div><div class="panel-head"><h2>' +
-    t('Tisky', 'Printings') +
-    ' <span class="muted">' +
-    f(c.printings.length) +
-    '</span></h2>' +
-    (albums.length
-      ? '<label class="album-pick">' + icon('binder', 16) + select('album-pick', albums.map((a) => [a.id, a.name]), album, '', t('Album', 'Binder'), '').replace('class="select"', 'class="select sm"') + '</label>'
-      : '') +
-    '</div>' +
+    '<div' + (lone ? ' class="prints-lone"' : '') + '>' +
+    (lone
+      ? ''
+      : '<div class="panel-head"><h2>' + t('Tisky', 'Printings') + ' <span class="muted">' + f(c.printings.length) + '</span></h2>' + albumPick + '</div>') +
     (c.pending || [])
       .map(
         (p) =>
@@ -784,7 +921,9 @@ function marketDetail(c) {
     )
     .join('');
 }
-const TABS = ['prices', 'origin', 'note'];
+const TABS = ['prices', 'copies', 'about'];
+/** Grading is offered on the page from this price up (USD or EUR; CZK counts 25 to one). */
+const GRADE_FROM = 20;
 const SHOP_STATUS = {
   synced_guide: ['Denní ceny', 'Daily guide'],
   synced_market: ['Denní trh', 'Daily market'],
@@ -938,26 +1077,46 @@ export async function detail(q) {
       action('refresh-prices', label('refresh', t('Ověřit', 'Check'), 16), 'btn btn-sm btn-ghost') +
       '</div>' +
       (isMtg(c) ? mtgPrices(c) : isYgo(c) ? ygoPrices(c) : isOp(c) ? opPrices(c) : historyBlock(c, hist) + marketDetail(c) + cardmarketBlock(c) + continentalShopsBlock(c)),
-    origin:
-      '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>',
-    note:
-      '<form data-form="note" class="form-grid"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
+    // Filled by v2-copies.js (mountCopies): condition, price, date and origin of each copy.
+    copies: '<div data-v2-copies><div class="sk sk-block" style="height:72px"></div></div>',
+    // Everything about the card that is not a price or a copy: species and illustrator
+    // (v2-copies.js fills #card-traits), formats, where to get it, the private note.
+    about:
+      '<div class="chip-row v2-traits" id="card-traits" hidden></div>' +
+      mtgFormats(c) +
+      (c.printings.length === 1 && c.printings[0].source ? '<p class="fineprint about-source">' + source(c.printings[0].source, t('Doklad tisku', 'Source of the printing')) + '</p>' : '') +
+      '<div class="panel-head"><h2>' + t('Kde kartu získat', 'Where to get it') + '</h2></div>' + originPicker + '<div id="origin-results">' + cardOriginsView(c.origins, state.lang) + '</div>' +
+      '<form data-form="note" class="form-grid about-note"><div class="panel-head" style="margin:0"><h2>' + t('Soukromá poznámka', 'Private note') + '</h2>' + icon('lock', 16) + '</div><textarea class="input" name="note" maxlength="4000" placeholder="' + t('Stav, odkud karta je, plány…', 'Condition, where it came from, plans…') + '">' + e(c.note) + '</textarea><div><button class="btn btn-secondary">' + t('Uložit poznámku', 'Save note') + '</button></div></form>',
   };
-  const tabLabels = { prices: t('Ceny', 'Prices'), origin: t('Původ', 'Origin'), note: t('Poznámka', 'Note') + (c.note ? ' •' : '') };
+  const tabLabels = {
+    prices: t('Ceny', 'Prices'),
+    copies: t('Moje kusy', 'My copies') + (owned ? ' <span class="tab-count">' + f(owned) + '</span>' : ''),
+    about: t('O kartě', 'About') + (c.note ? ' •' : ''),
+  };
   const headline = summaryPrice(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
   const headlinePrice =
     headline.kind !== 'unavailable'
       ? '<span class="detail-price" title="' +
         e([headline.printLabel, headline.label, headline.amountText].filter(Boolean).join(' · ')) +
         '"><b>' +
-        e(headline.amount && headline.currency ? approx(headline.amount, headline.currency) : headline.amountText) +
+        e(headline.amount && headline.currency ? approx(headline.amount, headline.currency, { short: true }) : headline.amountText) +
         '</b><small>' +
         e(headline.printLabel || headline.label || '') +
         '</small></span>'
       : '';
+  // One way into grading on the page, and only where it can pay off: from a price up, or a top
+  // rarity without a known price. Every card still has it in the ⋯ sheet.
+  const perUnit = headline.amount && headline.currency ? headline.amount / (headline.currency === 'CZK' ? 25 : 1) : null;
+  const gradeWorthy = perUnit != null ? perUnit >= GRADE_FROM : ['secret', 'ultra'].includes(tier(c.rarity));
+  const lone = c.printings.length === 1;
+  // Watching a price is the everyday action; the rest (Radar, trade, grading, certificate,
+  // price check) is in the ⋯ sheet, so the page has no second row of the same buttons.
+  const more2 =
+    action('wish-dialog', icon('heart', 20), 'icon-btn outlined', 'aria-label="' + t('Hlídat cenu', 'Watch price') + '" title="' + t('Hlídat cenu', 'Watch price') + '"') +
+    action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"');
   return (
     detailBack(c) +
-    '<div class="detail"><div class="detail-art"><div class="card3d" data-tier="' +
+    '<div class="detail"' + (gradeWorthy ? ' data-grade' : '') + '><div class="detail-art"><div class="card3d" data-tier="' +
     tier(c.rarity) +
     '"><div class="card3d-inner">' +
     photo(c, true) +
@@ -981,29 +1140,24 @@ export async function detail(q) {
       ? anchor('history', { rarity: c.rarity }, rarityChip(c.rarity).replace(/^<span class="chip chip-rarity"([^>]*)>/, '').replace(/<\/span>$/, '') + icon('clock', 12), 'chip chip-rarity', 'data-tier="' + tier(c.rarity) + '" title="' + e(t('Rarita v historii', 'Rarity in history')) + '"')
       : rarityChip(c.rarity)) +
     (c.type ? '<span class="chip">' + e(c.type) + '</span>' : '') +
+    mtgChips(c) +
     (isMtg(c) ? mtgLangChips(c) : '<span class="chip">' + (c.printings?.some((p) => p.lang === 'ja') ? (c.op && c.printings.some((p) => p.lang === 'en') ? 'EN · JA' : 'JA') : 'EN') + '</span>') +
     liquidityChip(c.liquidity) +
-    '</div><div class="chip-row v2-traits" id="card-traits" hidden></div><div class="own-summary' +
+    '</div></div><section class="panel own-panel"><div class="own-summary' +
     (owned ? ' is-owned' : '') +
     '"><span class="row-icon">' +
     icon(owned ? 'check' : isMtg(c) || isYgo(c) ? 'cards' : 'pokeball', 18) +
     '</span><span class="row-main"><b>' +
-    (owned ? f(owned) + ' ' + t('ks ve sbírce', 'in collection') : t('Zatím ji nemáš', 'Not in your collection yet')) +
+    (owned ? t('Mám ', 'I have ') + f(owned) : t('Zatím ji nemáš', 'Not in your collection yet')) +
     '</b>' +
-    f(ownedPrints) +
-    ' / ' +
-    f(c.printings.length) +
-    ' ' +
-    t('tisků', 'printings') +
-    (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '') +
+    (lone
+      ? ''
+      : f(ownedPrints) + ' / ' + f(c.printings.length) + ' ' + t('tisků', 'printings') + (ownedPrints && ownedPrints === c.printings.length ? ' · ' + t('kompletní', 'complete') : '')) +
     '</span>' +
-    // Watching a price is the everyday action; the rest (Radar, trade, grading, certificate,
-    // price check) is in the ⋯ sheet, so the page has no second row of the same buttons.
-    action('wish-dialog', icon('heart', 20), 'icon-btn outlined', 'aria-label="' + t('Hlídat cenu', 'Watch price') + '" title="' + t('Hlídat cenu', 'Watch price') + '"') +
-    action('card-actions', icon('dots', 20), 'icon-btn outlined', 'aria-label="' + t('Další akce', 'More actions') + '"') +
-    '</div></div><section class="panel">' +
-    printingsEditor(c, album) +
-    '</section><section class="panel"><div class="segmented full" role="tablist">' +
+    (lone ? stepper(c, c.printings[0], album) : more2) +
+    '</div>' +
+    printingsEditor(c, album, { lone, tail: more2 }) +
+    '</section><section class="panel detail-tabs"><div class="segmented full" role="tablist">' +
     TABS.map((k) => '<button type="button" role="tab" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
     '</div>' +
     TABS.map((k) => '<div class="tab-panel" role="tabpanel" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +

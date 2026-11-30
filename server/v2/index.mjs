@@ -34,6 +34,8 @@ import '../coins-sets.mjs';
 import '../coins-scan.mjs';
 import '../numista.mjs';
 import '../collections-media.mjs';
+import '../isbn.mjs';
+import '../collections-captures.mjs';
 import { runPush } from './notify.mjs';
 
 let release = null;

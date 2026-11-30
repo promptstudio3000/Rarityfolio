@@ -7,13 +7,13 @@
 // Separate from the card scanner on purpose (Lubos, 29. 11. 2026): it runs only for a collection of
 // kind 'coins', has its own route and prompt and never looks at the card catalogues, and the card
 // scanner (scan-games.mjs) never sees coins. A photo of a card here gets "not a coin", not a card.
-import { fail, str } from './db.mjs';
+import { fail, str, one } from './db.mjs';
 import { register } from './v2/routes.mjs';
-import { ownSpace } from './collections.mjs';
+import { ownSpace, COIN_MATERIALS } from './collections.mjs';
 import { photoOf, aiEnabled } from './scan-ai.mjs';
 import { ollamaJson } from './ollama.mjs';
 import { cached } from './numista.mjs';
-import { catalogue, coinView, COUNTRY, countryName } from './coins-catalogue.mjs';
+import { catalogue, coinView, COUNTRY, countryName, langOf } from './coins-catalogue.mjs';
 
 const model = () => process.env.OLLAMA_COIN_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 const SURE = 0.6;
@@ -23,15 +23,15 @@ export const COIN_PROMPT = `These photos show one physical coin (obverse and, if
 {
   "is_coin": true,                 // false when the photo shows no coin (a card, a stamp, a banknote, nothing)
   "what_else": "",                 // when is_coin is false: "card", "stamp", "banknote", "medal" or "other"
-  "country": "",                   // issuing country in English as written or implied by the legend ("Czech Republic", "Czechoslovakia", "Slovakia", "Germany")
-  "country_code": "",              // ISO 3166 alpha-2; "CS" for Czechoslovakia (ČSR, ČSSR, ČSFR)
-  "denomination": null,            // the number on the coin (50 for "50 haléřů", 2 for "2 EURO")
-  "unit": "",                      // as written: "Kč", "Kčs", "haléřů", "Sk", "EURO", "cent", "Mark"…
+  "country": "",                   // issuing country in English as written or implied by the legend ("United States", "Japan", "Germany", "Czechoslovakia")
+  "country_code": "",              // ISO 3166 alpha-2 ("US", "JP", "DE"); "CS" for Czechoslovakia (ČSR, ČSSR, ČSFR)
+  "denomination": null,            // the number on the coin (50 for "50 CENTS", 2 for "2 EURO", 0.25 for "QUARTER DOLLAR")
+  "unit": "",                      // as written: "cent", "dollar", "EURO", "yen", "pence", "Mark", "Kč", "haléřů"…
   "year": null,                    // the year struck on the coin; null if not readable
   "mint_mark": "",                 // mint mark or mint master initials if visible
   "legend": "",                    // the text around the rim, exactly as written
   "motif": "",                     // short description of the design in English
-  "material": "",                  // best guess: silver, gold, copper, brass, bronze, nickel, steel, aluminium, bimetal
+  "material": "",                  // best guess: silver, gold, platinum, copper, brass, bronze, nickel, copper-nickel, steel, aluminium, bimetal, zinc
   "commemorative": false,          // a commemorative issue rather than a circulation coin
   "confidence": { "country": 0, "denomination": 0, "year": 0 },   // 0..1 each
   "notes": ""                      // what was hard to read, e.g. "year worn, maybe 196?"
@@ -51,7 +51,9 @@ function limit(user) {
 }
 
 const MINOR = /hal[eé]ř|halier|cent/i;
-const MATERIAL = { silver: 'stříbro', gold: 'zlato', copper: 'měď', brass: 'mosaz', bronze: 'bronz', nickel: 'nikl', steel: 'ocel', aluminium: 'hliník', aluminum: 'hliník', bimetal: 'bimetal', bimetallic: 'bimetal' };
+// What the model may write → the English name in COIN_MATERIALS.
+const MATERIAL = { aluminum: 'aluminium', bimetallic: 'bimetal', cupronickel: 'copper-nickel', 'copper nickel': 'copper-nickel', 'cupro-nickel': 'copper-nickel' };
+const MATERIAL_EN = COIN_MATERIALS.map((m) => m[0]);
 const UNITS = { CZ: ['CZK', 'Kč'], CS: ['CSK', 'Kčs'], SK: ['SKK', 'Sk'] };
 const EURO = new Set(Object.keys(COUNTRY).filter((c) => !['CZ', 'CS', 'SK', 'EU'].includes(c)));
 const fold = (s) =>
@@ -84,7 +86,7 @@ export function tidyCoin(r) {
     mint: String(r.mint_mark || '').slice(0, 40) || null,
     legend: String(r.legend || '').slice(0, 300) || null,
     motif: String(r.motif || '').slice(0, 300) || null,
-    material: MATERIAL[fold(r.material).trim()] || null,
+    material: ((m) => (MATERIAL_EN.includes(m) ? m : MATERIAL[m] || null))(fold(r.material).trim()),
     commemorative: !!r.commemorative,
     notes: String(r.notes || '').slice(0, 300) || null,
     confidence: { country: Number(conf.country) || 0, denomination: Number(conf.denomination) || 0, year: Number(conf.year) || 0 },
@@ -123,12 +125,36 @@ export function matchCoins(read, limit_ = 6) {
   return out.slice(0, limit_).map(([, c]) => c);
 }
 
+/**
+ * The material as the collection's Material field offers it: the field's options are in the language
+ * the collection was made in (Czech or English, same order as COIN_MATERIALS); anything else, English.
+ */
+export function materialFor(en, options) {
+  if (!en) return null;
+  const i = MATERIAL_EN.indexOf(en);
+  if (Array.isArray(options) && i >= 0) {
+    if (options.includes(en)) return en;
+    const cs = COIN_MATERIALS[i][1];
+    if (options.includes(cs)) return cs;
+  }
+  return en;
+}
+
 /** The item form's fields from what was read (only the sure ones). */
-export function formFrom(read, lang = 'cs') {
+export function formFrom(read, lang = 'en', materials = null) {
   if (!read?.is_coin) return {};
+  lang = langOf(lang);
   const name = read.code ? countryName(read.code, lang) : null;
   const unit = read.currency === 'EUR' ? '€' : UNITS[read.code]?.[1] || read.unit || '';
-  const value = read.value != null ? read.value.toLocaleString('cs-CZ') + (unit ? ' ' + unit : '') : '';
+  let num = '';
+  if (read.value != null) {
+    try {
+      num = read.value.toLocaleString(lang);
+    } catch {
+      num = String(read.value);
+    }
+  }
+  const value = read.value != null ? num + (unit ? ' ' + unit : '') : '';
   return {
     title: [value, read.year, read.motif && read.commemorative ? '· ' + read.motif : ''].filter(Boolean).join(' ').slice(0, 200) || null,
     country: name && name !== read.code ? name : read.country,
@@ -137,8 +163,8 @@ export function formFrom(read, lang = 'cs') {
     year_from: read.year,
     year_to: read.year,
     f_mint: read.mint,
-    f_material: read.material,
-    note: [read.legend ? (lang === 'en' ? 'Legend: ' : 'Opis: ') + read.legend : '', read.notes ? '✦ ' + read.notes : ''].filter(Boolean).join('\n') || null,
+    f_material: materialFor(read.material, materials),
+    note: [read.legend ? (lang === 'cs' ? 'Opis: ' : 'Legend: ') + read.legend : '', read.notes ? '✦ ' + read.notes : ''].filter(Boolean).join('\n') || null,
   };
 }
 
@@ -160,15 +186,20 @@ export async function scanCoin(u, b, { fetchImpl = fetch } = {}) {
   } catch (err) {
     console.error('coin-scan', err.message);
   }
-  const lang = b.lang === 'en' ? 'en' : 'cs';
+  const lang = langOf(b.lang);
   const ms = Date.now() - started;
   console.log('coin-scan ' + JSON.stringify({ ok: !!read, coin: read?.is_coin ?? null, code: read?.code ?? null, value: read?.value ?? null, year: read?.year ?? null, ms }));
   if (!read) return { status: 'failed', read: null, form: {}, candidates: [], ms };
   if (!read.is_coin) return { status: 'not_coin', read, form: {}, candidates: [], ms };
   const candidates = matchCoins(read).map((c) => coinView(c, lang));
-  return { status: candidates.length ? 'choose' : 'read', read, form: formFrom(read, lang), candidates, ms };
+  const field = one("SELECT options FROM space_fields WHERE space_id=? AND key='material'", s.id);
+  let materials = null;
+  try {
+    materials = field?.options ? JSON.parse(field.options) : null;
+  } catch {}
+  return { status: candidates.length ? 'choose' : 'read', read, form: formFrom(read, lang, materials), candidates, ms };
 }
 
 register({
-  'POST coins/scan': { auth: 'user', fn: ({ u, b }) => scanCoin(u, { ...b, lang: str(String(b.lang || 'cs'), 2) }) },
+  'POST coins/scan': { auth: 'user', fn: ({ u, b }) => scanCoin(u, { ...b, lang: str(String(b.lang || 'en'), 2) }) },
 });

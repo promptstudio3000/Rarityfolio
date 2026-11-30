@@ -109,9 +109,9 @@ try {
     assert.equal(await page.locator('main .segmented').count(), 0, label + ' collection header has no catalogue tabs');
     await page.locator('.grid-group').filter({ hasText: 'Battle Styles' }).waitFor();
     const controls = await page
-      .locator('.catalog-controls .toolbar > *')
+      .locator('.filter-bar .filter-chips > *:visible')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-    assert.equal(new Set(controls).size, 1, label + ' collection controls fit one row');
+    assert.equal(new Set(controls).size, 1, label + ' collection filter chips fit one row');
     await page.locator('[data-action=set-picker]').click();
     const own = page.locator('#dialog [data-set-picker]');
     await own.locator('a.set-pick').filter({ hasText: 'Battle Styles' }).waitFor();
@@ -119,7 +119,7 @@ try {
     if (evidence) await page.screenshot({ path: join(evidence, label + '-collection-sets.png') });
     await own.locator('a.set-pick').filter({ hasText: 'Battle Styles' }).click();
     await page.waitForURL((u) => u.hash === '#collection?set=swsh5');
-    await page.locator('.toolbar-meta .pill-link').filter({ hasText: 'Battle Styles' }).waitFor();
+    await page.locator('.filter-chip.is-on').filter({ hasText: 'Battle Styles' }).waitFor();
     if (evidence) await page.screenshot({ path: join(evidence, label + '-collection.png') });
 
     // Collection value from the dashboard hero, with its chart.
@@ -190,7 +190,7 @@ try {
     await page.goto(addr + '/#cards');
     await page.getByRole('button', { name: 'Filtry', exact: true }).click();
     const filterForm = page.locator('[data-form=catalog-filters]');
-    await filterForm.locator('[name=rarity]').waitFor();
+    await filterForm.locator('[name=rarity]').first().waitFor({ state: 'attached' });
     if (evidence) await page.screenshot({ path: join(evidence, label + '-filters.png') });
     await page.locator('#dialog [data-action=close]').click();
     await page.locator('[data-action=set-picker]').click();
@@ -202,7 +202,8 @@ try {
     if (evidence) await page.screenshot({ path: join(evidence, label + '-set-picker.png') });
     await picker.locator('a.set-pick').filter({ hasText: 'Pokémon GO' }).click();
     await page.getByRole('heading', { name: 'Pokémon GO', exact: true }).waitFor();
-    await page.locator('select[name=catalog-order]').selectOption('number-desc');
+    await page.locator('[data-action=pick-sort]').click();
+    await page.locator('#picker .picker-row').filter({ hasText: 'Číslo ↓' }).click();
     await page.waitForURL('**/*sort=number-desc*');
     await page.locator('.pager a[aria-label="Další"]').click();
     await page.waitForURL('**/*page=2*');

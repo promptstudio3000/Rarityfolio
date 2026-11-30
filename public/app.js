@@ -1,4 +1,5 @@
-import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker } from './catalogue-controls.js';
+import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker, openListSearch, pickSort, pickFilter, countFiltered } from './catalogue-controls.js';
+import { installSelectPicker, pickSheet } from './picker.js';
 import { openCamera, closeCamera, captureCard, freeze } from './camera.js';
 let liveMod = null;
 const stopLive = () => liveMod?.stopLive();
@@ -44,6 +45,11 @@ import {
   setTips,
   jpOn,
   setJp, setShownCurrency,
+  spaceLink,
+  LANGS,
+  langName,
+  setLang,
+  loadLang,
 } from './ui.js';
 import { wishView } from './wishlist.js';
 import { scanner, scanQuote, scanAddSummary } from './pack.js';
@@ -330,7 +336,7 @@ function ensureShell() {
     '</div><nav class="nav">' +
     groups +
     '</nav><div class="sidebar-foot"><div class="quick-prefs">' +
-    action('language', label('globe', state.lang === 'en' ? 'English' : 'Čeština', 16), 'btn btn-ghost btn-sm') +
+    action('language', label('globe', langName(state.lang), 16), 'btn btn-ghost btn-sm', 'aria-haspopup="dialog"') +
     action('theme', label(themeIcon(), t('Motiv', 'Theme'), 16), 'btn btn-ghost btn-sm', 'title="' + e(themeName()) + '"') +
     '</div>' +
     anchor(
@@ -352,7 +358,7 @@ function ensureShell() {
     '<span>' +
     (isOwn() ? t('Hledat ve sbírce', 'Search the collection') : t('Hledat kartu, číslo nebo edici', 'Search card, number or set')) +
     '</span><kbd>/</kbd></button><div class="topbar-actions">' +
-    action('language', icon('globe', 18) + (state.lang === 'en' ? 'EN' : 'CS'), 'icon-btn lang', 'aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
+    action('language', icon('globe', 18) + e(state.lang.toUpperCase()), 'icon-btn lang', 'aria-haspopup="dialog" aria-label="' + t('Změnit jazyk', 'Change language') + '"') +
     iconAction('theme', themeIcon(), themeName(), 'theme') +
     anchor('profile', {}, avatar(u), 'icon-btn account-btn', 'aria-label="' + e(t('Profil a nastavení', 'Profile & settings')) + '"') +
     '</div></header><main id="main" tabindex="-1" aria-busy="true"></main></div><nav class="tabbar" aria-label="' +
@@ -531,7 +537,10 @@ async function render(soft = false) {
     history.replaceState(null, '', '#profile');
     return render();
   }
+  // Sets, rarities and variants offered by the filters belong to one game: read them again when the game changes.
+  const game = spaceLink.headers['X-Collector-Game'] || '';
   syncSpace(q);
+  if ((spaceLink.headers['X-Collector-Game'] || '') !== game) state.opts = await api('options');
   // A screen the collection does not have (an old link, Pokédex in Magic…) opens its overview.
   if ((ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) || misplaced(name)) {
     history.replaceState(history.state, '', href('dashboard'));
@@ -645,6 +654,35 @@ const refresh = () => (isQuickOpen() ? renderQuick() : render(true));
 /* ---------------- Boot ---------------- */
 // What the V2 extension may call back into.
 const appContext = { render, refresh: () => refresh(), ask, formModal, download, route, href };
+/* ---------- Language ---------- */
+// The globe in the menu and the top bar opens the list of languages; each row shows the language's
+// own name and, under it, the name in the current language ("Deutsch · German").
+function pickLanguage(btn) {
+  let names = null;
+  try {
+    names = new Intl.DisplayNames([state.lang], { type: 'language' });
+  } catch {
+    /* an old browser: own names only */
+  }
+  pickSheet({
+    title: t('Jazyk', 'Language'),
+    anchor: btn,
+    value: state.lang,
+    options: LANGS.map(([value, own]) => {
+      const local = names?.of(value);
+      return { value, label: own, sub: local && local.toLowerCase() !== own.toLowerCase() ? local : '' };
+    }),
+    pick: (o) => switchLanguage(o.value),
+  });
+}
+async function switchLanguage(lang) {
+  if (!LANGS.some(([c]) => c === lang) || lang === state.lang) return;
+  if (state.user) state.user = await api('profile', { lang, visible: state.user.visible });
+  await setLang(lang);
+  shellKey = '';
+  return render(true);
+}
+
 async function boot() {
   // A shared profile link /u/<handle> opens that collector's profile (#collector) in the app.
   const shared = /^\/u\/([^/]+)\/?$/.exec(location.pathname);
@@ -664,9 +702,9 @@ async function boot() {
   ext = (await import('./v2.js').catch(() => null))?.default || {};
   ext.init?.(appContext);
   try {
+    await loadLang();
     state.user = await api('start', { lang: state.lang });
-    state.lang = state.user.lang || state.lang;
-    localStore('pokelandia-lang', state.lang);
+    await setLang(state.user.lang || state.lang);
     [state.opts, state.featured] = await Promise.all([
       api('options'),
       fetch('/assets/featured.json', { cache: 'no-cache' })
@@ -719,7 +757,8 @@ function openSearch() {
   // An own collection searches its items on its Items screen.
   if (isOwn()) {
     if (route().name !== 'c-items') location.hash = href('c-items');
-    setTimeout(() => document.querySelector('.c-filters [name=q]')?.focus(), route().name === 'c-items' ? 0 : 400);
+    // The search box of the filter bar (one chip on a phone, opened by openListSearch).
+    setTimeout(openListSearch, route().name === 'c-items' ? 0 : 400);
     return;
   }
   const d = $('#search');
@@ -1030,14 +1069,9 @@ async function clicked(btn) {
       syncTheme();
       return render(true);
     case 'language':
-    case 'set-lang': {
-      const lang = a === 'set-lang' ? btn.dataset.value : state.lang === 'cs' ? 'en' : 'cs';
-      state.user = await api('profile', { lang, visible: state.user.visible });
-      state.lang = lang;
-      localStore('pokelandia-lang', lang);
-      shellKey = '';
-      return render(true);
-    }
+      return pickLanguage(btn);
+    case 'set-lang':
+      return switchLanguage(btn.dataset.value);
     case 'guest':
       localStore('poke-guest', '1');
       location.hash = 'dashboard';
@@ -1104,6 +1138,12 @@ async function clicked(btn) {
       return boot();
     case 'catalog-filters':
       return openCatalogueFilters();
+    case 'filter-search':
+      return openListSearch();
+    case 'pick-sort':
+      return pickSort(btn);
+    case 'pick-filter':
+      return pickFilter(btn);
     case 'filter-reset':
       return filterAction(a);
     case 'set-picker':
@@ -1463,7 +1503,7 @@ async function submitted(form) {
     state.user = res;
     localStore('poke-guest', null);
     state.opts = await api('options');
-    state.lang = state.user.lang;
+    await setLang(state.user.lang);
     toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
     shellKey = '';
     // A new account (or first sign-in with an empty collection) starts with the guided onboarding hub.
@@ -1495,7 +1535,7 @@ async function submitted(form) {
     state.user = res;
     localStore('poke-guest', null);
     state.opts = await api('options');
-    state.lang = state.user.lang;
+    await setLang(state.user.lang);
     close();
     shellKey = '';
     toast(t('Heslo změněno', 'Password updated'));
@@ -1590,6 +1630,7 @@ document.addEventListener('change', async (ev) => {
   const el = ev.target;
   if (ext.change?.(el, appContext)) return;
   if (el.name === 'origin-printing') return updateOriginFilter(el.value);
+  if (el.closest('[data-form=catalog-filters]')) return countFiltered();
   if (el.name === 'catalog-order') {
     location.hash = href(route().name, { ...route().q, sort: el.value, page: undefined });
     return;
@@ -1677,6 +1718,9 @@ document.addEventListener('input', (ev) => {
     }
     const n = document.querySelector('#set-count');
     if (n) n.textContent = f(shown);
+    // A match among the announced sets opens their folded section.
+    const later = document.querySelector('.announced-sets');
+    if (later && needle) later.open = !!later.querySelector('[data-set-name]:not([hidden])');
   }
 });
 document.addEventListener(
@@ -1747,6 +1791,7 @@ $('#search').addEventListener('click', (ev) => {
     $('#search').close();
   }
 });
+installSelectPicker();
 $('#dialog').addEventListener('click', (ev) => {
   if (ev.target.id === 'dialog') close();
 });

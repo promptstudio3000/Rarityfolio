@@ -13,11 +13,14 @@
     "backup": "node scripts/manage.mjs backup",
     "ios:web": "node ios/scripts/build-web.mjs",
     "ios:sync": "node ios/scripts/build-web.mjs && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "i18n": "node scripts/i18n-extract.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",
     "@capacitor/core": "8.6.3",
-    "@capacitor/ios": "8.6.3"
+    "@capacitor/ios": "8.6.3",
+    "acorn": "8.15.0",
+    "acorn-walk": "8.3.4"
   }
 }

@@ -66,6 +66,19 @@ test('items: common fields, template fields, tags, filters, wanted list and vali
   assert.equal(call('GET items', ann, {}, { sp, f_sent: '1' }).total, 1);
   assert.equal(call('GET items', ann, {}, { sp, album }).total, 1);
   assert.equal(call('GET items', ann, {}, { sp, unpriced: '1' }).total, 0);
+  // The list filters by decade and face value; the collection says which of them it has.
+  call('POST items', ann, { space: sp, title: 'Pamětní 200', year_from: 1993, face_value: 200, face_unit: 'Kč' });
+  assert.equal(call('GET items', ann, {}, { sp, decade: '1920' }).total, 1);
+  assert.equal(call('GET items', ann, {}, { sp, decade: '1990' }).items[0].title, 'Pamětní 200');
+  assert.equal(call('GET items', ann, {}, { sp, decade: '1925' }).total, 0, 'a decade starts at a round year');
+  assert.equal(call('GET items', ann, {}, { sp, face: '200 Kč' }).total, 1);
+  assert.equal(call('GET items', ann, {}, { sp, face: '200 €' }).total, 0);
+  assert.equal(call('GET items', ann, {}, { sp, face: 'dvě stě' }).total, 0);
+  const meta = call('GET collection', ann, {}, { sp });
+  assert.deepEqual(meta.decades.map((d) => d.decade), [1920, 1990]);
+  assert.deepEqual(meta.faces.map((x) => [x.face_value, x.face_unit]), [[200, 'Kč']]);
+  assert.deepEqual(meta.field_values, { sent: [1] }, 'only values some item holds');
+  call('POST items/remove', ann, { id: call('GET items', ann, {}, { sp, face: '200 Kč' }).items[0].id });
   // Partial update keeps the rest.
   const b = call('POST items', ann, { id: a.id, note: 'Prošlá poštou 1926' });
   assert.equal(b.title, 'Praha, Karlův most');
@@ -163,7 +176,9 @@ test('collection modes: every preset has a group, a capture hint, a known mark a
     for (const [k, , type, , options] of p.fields) {
       assert.match(k, /^[a-z][a-z0-9_]*$/, key + '.' + k);
       assert.ok(FIELD_TYPES.includes(type), key + '.' + k);
-      if (type === 'select') assert.ok(options.length >= 2, key + '.' + k);
+      // Options are a list, or { cs, en } lists of the same length (the coin scanner maps by position).
+      const lists = Array.isArray(options) ? [options] : options ? [options.cs, options.en] : [];
+      if (type === 'select') for (const o of lists) assert.ok(o.length >= 2 && o.length === lists[0].length, key + '.' + k);
     }
   }
   const music = call('POST collections', ann, { name: 'Desky', preset: 'music', mark: 'disc' });

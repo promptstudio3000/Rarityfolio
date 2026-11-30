@@ -54,6 +54,23 @@ test('migration 24 keeps template fields and allows the new field types', () => 
   assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'size','Dup','text')"), /UNIQUE/);
 });
 
+test('migration 25 keeps template fields and allows the barcode type', () => {
+  const db = fresh();
+  migrate(db, migrations.filter((m) => m.v < 25));
+  db.exec("INSERT INTO users(handle,password) VALUES('ash','x')");
+  db.exec("INSERT INTO spaces(user_id,kind,name,palette,mark) VALUES(1,'custom','S','indigo','box')");
+  db.exec("INSERT INTO space_fields(space_id,key,label,type,unit,options,position) VALUES(1,'box','Krabice','dimensions','cm',NULL,2)");
+  db.exec(`INSERT INTO space_fields(space_id,key,label,type,options,position) VALUES(1,'g','Stav','select','["a","b"]',3)`);
+  assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'c','C','barcode')"), /CHECK/);
+  migrate(db);
+  assert.deepEqual(db.prepare('SELECT key,type,unit,options,position FROM space_fields ORDER BY position').all().map((r) => ({ ...r })), [
+    { key: 'box', type: 'dimensions', unit: 'cm', options: null, position: 2 },
+    { key: 'g', type: 'select', unit: null, options: '["a","b"]', position: 3 },
+  ]);
+  db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'c','C','barcode')");
+  assert.throws(() => db.exec("INSERT INTO space_fields(space_id,key,label,type) VALUES(1,'z','Z','color')"), /CHECK/);
+});
+
 test('a database from a newer release is left alone (code rollback)', () => {
   const db = fresh();
   db.exec('PRAGMA user_version=999');

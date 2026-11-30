@@ -1,6 +1,6 @@
 // Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
-const cache = 'pokelandia-shell-69';
+const cache = 'pokelandia-shell-84';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
 // file in /assets/scan/ changes, otherwise returning visitors keep the old one for ever.
 const scanCache = 'pokelandia-scan-v1';
@@ -23,6 +23,8 @@ const shell = [
   '/skins.css',
   '/collections-views.js',
   '/collections-photos.js',
+  '/barcode.js',
+  '/barcode-scan.js',
   '/views.js',
   '/chart.js',
   '/card-origins.js',
@@ -38,6 +40,9 @@ const shell = [
   '/lot-scan.js',
   '/lot-view.js',
   '/catalogue-controls.js',
+  '/picker.js',
+  '/tile-menu.js',
+  '/game-filters.js',
   '/wishlist.js',
   '/price-view.js',
   '/cardmarket-pick.js',
@@ -117,7 +122,7 @@ self.addEventListener('fetch', (e) => {
   if (
     e.request.method !== 'GET' ||
     u.origin !== location.origin ||
-    (!shell.includes(u.pathname) && !u.pathname.startsWith('/assets/'))
+    (!shell.includes(u.pathname) && !u.pathname.startsWith('/assets/') && !u.pathname.startsWith('/i18n/'))
   )
     return;
   if (u.pathname.startsWith('/assets/ocr/')) return;
@@ -136,7 +141,9 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if (shell.includes(u.pathname)) {
+  // Dictionaries of other languages (/i18n/<lang>.json) are not precached: only the chosen one is
+  // fetched, then kept like a shell file.
+  if (shell.includes(u.pathname) || u.pathname.startsWith('/i18n/')) {
     // Entry shell files use Network-First so new deployments appear immediately on mobile PWAs,
     // while falling back cleanly to cache when offline.
     if (NETWORK_FIRST.has(u.pathname)) {
