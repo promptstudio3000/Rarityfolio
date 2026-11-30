@@ -146,6 +146,7 @@ function navSections() {
       }),
     ].filter(Boolean),
     [
+      { key: 'forum', icon: 'chat', name: t('Fórum', 'Forum'), tabs: [['forum']] },
       sec({
         key: 'sets',
         icon: 'layers',

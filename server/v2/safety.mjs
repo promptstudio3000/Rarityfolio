@@ -12,7 +12,7 @@ import { deleteLot } from '../lots.mjs';
 import { hiddenDemo } from '../demo.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade'];
+export const REPORT_KINDS = ['user', 'offer', 'lot', 'review', 'trade', 'forum_thread', 'forum_post'];
 export const REPORT_REASONS = ['spam', 'scam', 'fake', 'offensive', 'sexual', 'other'];
 const REPORTS_PER_DAY = 30;
 const MAX_BLOCKS = 1000;
@@ -115,6 +115,13 @@ function resolveTarget(u, kind, b) {
     if (!r) fail('not_found', 404);
     return { subject: r.author, ref: r.trade_id + ':' + r.author, snapshot: { handle: r.handle, rating: r.rating, comment: r.comment || '' } };
   }
+  // Forum (server/forum.mjs): a thread's opening text or one reply; Rarityfolio's own posts have no author to report.
+  if (kind === 'forum_thread' || kind === 'forum_post') {
+    const table = kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
+    const p = one(`SELECT x.id,x.user_id,x.body${kind === 'forum_thread' ? ',x.title' : ''},u.handle FROM ${table} x JOIN users u ON u.id=x.user_id WHERE x.id=? AND x.hidden IS NULL`, int(Number(b.ref), 1, MAX));
+    if (!p) fail('not_found', 404);
+    return { subject: p.user_id, ref: String(p.id), snapshot: { handle: p.handle, title: p.title || '', body: p.body.slice(0, 1000) } };
+  }
   // A trade proposal is private: only its two sides can report what the other wrote.
   const t = one('SELECT id,a_user,b_user,note FROM trade2 WHERE id=? AND (a_user=? OR b_user=?)', int(Number(b.ref), 1, MAX), u, u);
   if (!t) fail('trade_not_found', 404);
@@ -191,6 +198,17 @@ function removeContent(r) {
   if (r.kind === 'review') {
     const [trade, author] = r.ref.split(':').map(Number);
     return run('UPDATE trade_reviews SET comment=NULL WHERE trade_id=? AND author=?', trade, author).changes > 0;
+  }
+  if (r.kind === 'forum_thread' || r.kind === 'forum_post') {
+    const table = r.kind === 'forum_thread' ? 'forum_threads' : 'forum_posts';
+    const x = one(`SELECT * FROM ${table} WHERE id=? AND hidden IS NULL`, Number(r.ref));
+    if (!x) return false;
+    run(`UPDATE ${table} SET hidden='moderator' WHERE id=?`, x.id);
+    if (r.kind === 'forum_post') {
+      run('UPDATE forum_threads SET replies=max(0,replies-1) WHERE id=?', x.thread_id);
+      run('DELETE FROM forum_fts WHERE post_id=?', x.id);
+    } else run('DELETE FROM forum_fts WHERE thread_id=?', x.id);
+    return true;
   }
   if (r.kind === 'trade') return run('UPDATE trade2 SET note=NULL WHERE id=? AND a_user=?', Number(r.ref), r.subject).changes > 0;
   // A reported profile loses its bio; the handle stays (suspend the user for an offensive name).

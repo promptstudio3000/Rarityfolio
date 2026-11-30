@@ -209,6 +209,7 @@ export function spaceSections() {
         ],
       },
     ],
+    [{ key: 'forum', icon: 'chat', name: t('Fórum', 'Forum'), tabs: [['forum']] }],
   ];
 }
 export const getSpace = (key) => spaces.get(key) || spaces.get('pokemon');

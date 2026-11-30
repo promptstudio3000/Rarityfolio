@@ -967,6 +967,65 @@ export const migrations = [
       addUserColumn(db, 'interests', 'TEXT CHECK(interests IS NULL OR json_valid(interests))');
     },
   },
+  {
+    // Fórum (server/forum.mjs): threads and replies per topic, a full-text index over both, and
+    // forum posts as reportable content (ugc_reports is rebuilt for its wider kind check).
+    v: 32,
+    name: 'forum',
+    up(db) {
+      db.exec(`
+        CREATE TABLE forum_threads(
+          id INTEGER PRIMARY KEY,
+          topic TEXT NOT NULL,
+          region TEXT,
+          user_id INTEGER REFERENCES users,
+          seed TEXT,
+          title TEXT NOT NULL CHECK(length(title)<=140),
+          body TEXT NOT NULL CHECK(length(body)<=8000),
+          replies INTEGER NOT NULL DEFAULT 0,
+          last_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          edited TEXT,
+          hidden TEXT,
+          locked TEXT
+        );
+        CREATE INDEX forum_threads_topic ON forum_threads(topic, last_at);
+        CREATE INDEX forum_threads_user ON forum_threads(user_id, created);
+        CREATE UNIQUE INDEX forum_threads_seed ON forum_threads(topic, seed) WHERE seed IS NOT NULL;
+        CREATE TABLE forum_posts(
+          id INTEGER PRIMARY KEY,
+          thread_id INTEGER NOT NULL REFERENCES forum_threads,
+          user_id INTEGER REFERENCES users,
+          body TEXT NOT NULL CHECK(length(body)<=8000),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          edited TEXT,
+          hidden TEXT
+        );
+        CREATE INDEX forum_posts_thread ON forum_posts(thread_id, id);
+        CREATE INDEX forum_posts_user ON forum_posts(user_id, created);
+        CREATE VIRTUAL TABLE forum_fts USING fts5(title, body, topic UNINDEXED, thread_id UNINDEXED, post_id UNINDEXED, tokenize='unicode61 remove_diacritics 2');
+        CREATE TABLE ugc_reports_new(
+          id INTEGER PRIMARY KEY,
+          reporter INTEGER NOT NULL REFERENCES users,
+          subject INTEGER NOT NULL REFERENCES users,
+          kind TEXT NOT NULL CHECK(kind IN ('user','offer','lot','review','trade','forum_thread','forum_post')),
+          ref TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL CHECK(reason IN ('spam','scam','fake','offensive','sexual','other')),
+          note TEXT CHECK(note IS NULL OR length(note)<=500),
+          snapshot TEXT,
+          state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','removed','suspended','dismissed')),
+          resolved_by INTEGER,
+          resolved TEXT,
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO ugc_reports_new SELECT * FROM ugc_reports;
+        DROP TABLE ugc_reports;
+        ALTER TABLE ugc_reports_new RENAME TO ugc_reports;
+        CREATE INDEX ugc_reports_state ON ugc_reports(state, created);
+        CREATE INDEX ugc_reports_subject ON ugc_reports(subject, state);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
