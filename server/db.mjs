@@ -1,16 +1,11 @@
-import { env } from './env.mjs';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, readFileSync, openSync, closeSync, existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, readFileSync, openSync, closeSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { migrate } from './migrations.mjs';
-export const root = fileURLToPath(new URL('../', import.meta.url));
-// Without RARITYFOLIO_DB a local copy keeps using runtime/pokelandia.sqlite from before the rename.
-const legacyFile = root + 'runtime/pokelandia.sqlite';
-const defaultFile = !existsSync(root + 'runtime/rarityfolio.sqlite') && existsSync(legacyFile) ? legacyFile : root + 'runtime/rarityfolio.sqlite';
-export const databaseFile = resolve(env('DB') || defaultFile);
+import { root, databaseFile } from './db-file.mjs';
+export { root, databaseFile };
 mkdirSync(dirname(databaseFile), { recursive: true, mode: 0o700 });
 closeSync(openSync(databaseFile, 'a', 0o600));
 export const db = new DatabaseSync(databaseFile);

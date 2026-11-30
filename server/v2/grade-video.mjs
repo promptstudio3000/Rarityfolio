@@ -2,9 +2,10 @@
 // a table while the camera circles it once (public/v2-grade-video.js); clips are stored as files
 // beside the database (never bloating SQLite with 20 MB BLOBs) and streamed in partial byte ranges
 // without loading the whole clip into RAM. Legacy SQLite BLOB rows remain transparently readable.
-import { closeSync, existsSync, mkdirSync, openSync, readSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { databaseFile, one, run, fail } from '../db.mjs';
+import { one, run, fail } from '../db.mjs';
+import { mediaDirs } from '../db-file.mjs';
 import { register } from './routes.mjs';
 
 export const VIDEO = { bytes: 20000000, part: 2100000, parts: 12, seconds: 30 };
@@ -15,7 +16,7 @@ const uploads = new Map(); // `${user}:${report}:${upload}` → { user, parts: B
 const ownReport = (u, id) => one('SELECT id FROM grade_reports WHERE id=? AND user_id=?', Number(id) || 0, u) || fail('report_not_found', 404);
 
 function videoDir() {
-  const dir = join(dirname(databaseFile), 'media', 'grade-videos');
+  const dir = mediaDirs()['grade-videos'];
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
@@ -24,7 +25,7 @@ function filePathFor(ref) {
   if (!ref || typeof ref !== 'string' || !ref.startsWith(FILE_PREFIX)) return null;
   const name = ref.slice(FILE_PREFIX.length);
   if (!/^[\w.-]+$/.test(name) || name.includes('..')) return null;
-  return join(dirname(databaseFile), 'media', 'grade-videos', name);
+  return join(mediaDirs()['grade-videos'], name);
 }
 
 function refOfBytes(bytes) {
@@ -95,10 +96,16 @@ export function saveVideo(u, b) {
   if (!mime) fail('invalid_video');
   const duration = Number(b.duration);
   const secs = Number.isFinite(duration) && duration > 0 ? Math.min(VIDEO.seconds, Math.round(duration * 10) / 10) : null;
-  removeVideoFile(r.id);
+  // The old clip stays until the new one is on disk and recorded (audit N08): a failed write
+  // leaves the previous video playable.
+  const old = one('SELECT bytes FROM grade_videos WHERE report_id=?', r.id);
+  const oldPath = old ? filePathFor(refOfBytes(old.bytes)) : null;
   const ext = mime === 'video/webm' ? '.webm' : '.mp4';
   const filename = `report-${r.id}${ext}`;
-  writeFileSync(join(videoDir(), filename), buf, { mode: 0o600 });
+  const target = join(videoDir(), filename);
+  const tmp = target + '.' + process.pid + '.partial';
+  writeFileSync(tmp, buf, { mode: 0o600 });
+  renameSync(tmp, target);
   run(
     'INSERT INTO grade_videos(report_id,user_id,mime,bytes,duration) VALUES(?,?,?,?,?) ON CONFLICT(report_id) DO UPDATE SET mime=excluded.mime,bytes=excluded.bytes,duration=excluded.duration,created=CURRENT_TIMESTAMP',
     r.id,
@@ -107,6 +114,11 @@ export function saveVideo(u, b) {
     Buffer.from(FILE_PREFIX + filename),
     secs,
   );
+  if (oldPath && oldPath !== target && existsSync(oldPath)) {
+    try {
+      unlinkSync(oldPath);
+    } catch {}
+  }
   return { done: true, video: videoOf(r.id) };
 }
 

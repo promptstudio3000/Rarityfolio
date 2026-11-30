@@ -69,7 +69,11 @@ npm test
 node scripts/benchmark.mjs
 npm run backup
 node scripts/manage.mjs restore-copy cesta/k/zaloze.sqlite nove-misto/obnovena.sqlite
+node scripts/manage.mjs backup-full runtime/backups/uplna
+node scripts/manage.mjs restore-full runtime/backups/uplna nove-misto/obnovena.sqlite [slozka-medii]
 ```
+
+`backup` a `restore-copy` kopírují jen databázi a zdrojovou databázi otevírají pouze pro čtení: neinicializují ani nemigrují ji. `backup-full` uloží snímek databáze, všechny soubory médií (fotky předmětů, záznamy ze Spacesnaiperu, fotky lotů, videa gradingu) a `manifest.json` s velikostí a SHA-256 každého souboru. Když databáze odkazuje na soubor, který na disku chybí, příkaz skončí kódem 2 a manifest má `complete: false`. `restore-full` nejdřív ověří všechny soubory proti manifestu, pak zapíše databázi do nové cesty a média do `<složka databáze>/media` (nebo do zadané složky pro `RARITYFOLIO_MEDIA`), které musí být prázdné.
 
 Záloha používá databázové rozhraní pro konzistentní snímek i za běhu. Obnova zapisuje do nové cesty. Před použitím obnovené databáze nastavte `RARITYFOLIO_DB` na její cestu. Adresář `runtime` obsahuje soukromá data včetně záloh.
 
