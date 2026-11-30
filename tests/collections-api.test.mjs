@@ -31,7 +31,7 @@ test('a preset collection starts with its fields; the list counts items and keep
   assert.deepEqual(pins.noun.cs, ['odznak', 'odznaky', 'odznaků']);
   const detail = call('GET collection', ann, {}, { sp: pins.id });
   assert.deepEqual(detail.fields.map((f) => f.key), ['material', 'fastening', 'size', 'theme']);
-  const sports = call('POST collections', ann, { name: 'Hokej', preset: 'sports' });
+  const sports = call('POST collections', ann, { name: 'Hokej', preset: 'sports', lang: 'cs' });
   assert.equal(sports.palette, 'indigo', 'an unchosen palette falls back to the default');
   assert.ok(call('GET collection', ann, {}, { sp: sports.id }).fields.some((f) => f.key === 'player'));
   const list = call('GET collections', ann);
@@ -45,7 +45,7 @@ test('a preset collection starts with its fields; the list counts items and keep
 });
 
 test('items: common fields, template fields, tags, filters, wanted list and validation', () => {
-  const sp = call('POST collections', ann, { name: 'Pohledy', preset: 'postcards' }).id;
+  const sp = call('POST collections', ann, { name: 'Pohledy', preset: 'postcards', lang: 'cs' }).id;
   const album = call('POST collection/album', ann, { space: sp, name: 'Krabice A' }).albums[0].id;
   const a = call('POST items', ann, {
     space: sp, title: 'Praha, Karlův most', qty: 2, year_from: 1925, country: 'ČSR', album,
@@ -106,7 +106,7 @@ test("another collector's collection and items stay private", () => {
 });
 
 test('fields: a similar field is offered instead of a second one; a used field keeps its type', () => {
-  const sp = call('POST collections', ann, { name: 'Figurky', preset: 'figures' }).id;
+  const sp = call('POST collections', ann, { name: 'Figurky', preset: 'figures', lang: 'cs' }).id;
   assert.throws(() => call('POST collection/field', ann, { space: sp, label: 'Série', type: 'text' }), /field_exists/);
   const added = call('POST collection/field', ann, { space: sp, label: 'Rok výroby', type: 'number' });
   assert.equal(added.key, 'rok_vyroby');
@@ -123,10 +123,19 @@ test('fields: a similar field is offered instead of a second one; a used field k
 });
 
 test('dimensions, long text and link fields (migration 24); LEGO and objects presets', () => {
-  const lego = call('POST collections', ann, { name: 'LEGO', preset: 'lego' });
+  const lego = call('POST collections', ann, { name: 'LEGO', preset: 'lego', lang: 'cs' });
   const fields = call('GET collection', ann, {}, { sp: lego.id }).fields;
-  assert.deepEqual(fields.find((f) => f.key === 'dimensions'), { key: 'dimensions', label: 'Rozměry', type: 'dimensions', unit: 'cm', options: null, position: 8, retired: null, private: false });
+  assert.deepEqual(fields.find((f) => f.key === 'dimensions'), { key: 'dimensions', label: 'Rozměry', type: 'dimensions', unit: 'cm', options: null, position: 8, retired: null, private: false, i18n: { label: ['Rozměry', 'Dimensions'] } });
   assert.equal(fields.find((f) => f.key === 'link').type, 'url');
+  // Preset fields carry both languages: a collection made in Czech still reads in English (and back).
+  assert.deepEqual(fields.find((f) => f.key === 'build').i18n.options[0], ['postaveno', 'Built']);
+  assert.deepEqual(fields.find((f) => f.key === 'pieces').i18n.unit, ['ks', 'pcs']);
+  const en = call('GET collection', ann, {}, { sp: call('POST collections', ann, { name: 'LEGO EN', preset: 'lego', lang: 'en' }).id }).fields;
+  assert.equal(en.find((f) => f.key === 'build').label, 'Condition');
+  assert.deepEqual(en.find((f) => f.key === 'build').options, ['Built', 'Disassembled', 'In the box', 'Sealed']);
+  assert.deepEqual(en.find((f) => f.key === 'build').i18n.label, ['Stav', 'Condition']);
+  const own = call('POST collection/field', ann, { space: lego.id, key: 'theme', label: 'Moje téma', type: 'text' }).fields;
+  assert.equal(own.find((f) => f.key === 'theme').i18n, undefined, "a renamed field keeps the collector's own label");
   // The form sends the three sides; other clients may send an object or "38 x 26 x 19".
   const a = call('POST items', ann, {
     space: lego.id, title: 'Hogwarts Castle', f_set_number: '71043', f_pieces: '6020',
@@ -144,7 +153,7 @@ test('dimensions, long text and link fields (migration 24); LEGO and objects pre
   assert.throws(() => call('POST items', ann, { id: a.id, f_link: 'javascript:alert(1)' }), /invalid_url/);
   assert.throws(() => call('POST items', ann, { id: a.id, f_link: 'ftp://x.cz' }), /invalid_url/);
 
-  const obj = call('POST collections', ann, { name: 'Věci', preset: 'objects' }).id;
+  const obj = call('POST collections', ann, { name: 'Věci', preset: 'objects', lang: 'cs' }).id;
   const long = 'Řádek 1\n'.repeat(300);
   assert.equal(call('POST items', ann, { space: obj, title: 'Lampa', f_description: long }).fields.description, long.trim());
   assert.throws(() => call('POST items', ann, { space: obj, title: 'X', f_description: 'x'.repeat(4001) }), /invalid_text/);
@@ -207,7 +216,7 @@ test('value counts only priced items, converts currencies and reports how many a
 });
 
 test('CSV export: template columns, quoting and no formula injection', () => {
-  const sp = call('POST collections', ann, { name: 'Export', preset: 'coasters' }).id;
+  const sp = call('POST collections', ann, { name: 'Export', preset: 'coasters', lang: 'cs' }).id;
   call('POST items', ann, { space: sp, title: '=HYPERLINK("x")', f_brewery: 'Plzeň, "Prazdroj"', note: 'řádek\nnový' });
   const res = { head: null, body: '', writeHead(s, h) { this.head = [s, h]; }, end(b) { this.body = b; } };
   routes.get('GET collection/export').fn({ u: ann, q: { sp }, res });

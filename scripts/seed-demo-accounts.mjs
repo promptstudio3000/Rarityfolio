@@ -20,7 +20,7 @@ import { db, one, all, run, transaction, changeQuantity } from '../server/db.mjs
 import { routes } from '../server/v2/routes.mjs';
 import '../server/v2/index.mjs';
 import { proposeTrade, actTrade, reviewTrade, free } from '../server/v2/trades.mjs';
-import { saveSpace, saveItem, saveOrder } from '../server/collections.mjs';
+import { saveSpace, saveItem, saveOrder, PRESETS } from '../server/collections.mjs';
 import { markCoin, setView } from '../server/coins-sets.mjs';
 import { purgeUser, TERMS_VERSION } from '../server/account.mjs';
 import { demoIds, saveDemoIds } from '../server/demo.mjs';
@@ -394,7 +394,7 @@ function collectOwn(u, a) {
   if (!a.own) return 0;
   const r = rng(a.handle + ':own');
   const pins = a.own === 'pins';
-  const space = saveSpace(u, { preset: a.own, name: pins ? 'Odznaky' : 'Pohlednice' });
+  const space = saveSpace(u, { preset: a.own, name: pins ? 'Odznaky' : 'Pohlednice', lang: 'cs' });
   const albums = pins ? ['Sport', 'Sběratelské hry', 'Ostatní'] : ['Čechy', 'Morava a Slovensko', 'Zahraničí'];
   const albumIds = albums.map(
     (name, i) => Number(run('INSERT INTO space_albums(space_id,name,position) VALUES(?,?,?)', space.id, name, i).lastInsertRowid),
@@ -473,7 +473,10 @@ function mergeInto(c, sources) {
   const spaces = new Map();
   let items = 0;
   for (const s of all(`SELECT * FROM spaces WHERE user_id IN (SELECT value FROM json_each(?)) AND archived IS NULL ORDER BY id`, ids)) {
-    if (!spaces.has(s.preset)) spaces.set(s.preset, saveSpace(c, { preset: s.preset, name: s.name, palette: s.palette, mark: s.mark }).id);
+    // The copy is made in the language of the source, so its stored field values fit the options.
+    const first = PRESETS[s.preset]?.fields[0]?.[1];
+    const lang = first?.cs && one('SELECT label FROM space_fields WHERE space_id=? ORDER BY position LIMIT 1', s.id)?.label === first.cs ? 'cs' : 'en';
+    if (!spaces.has(s.preset)) spaces.set(s.preset, saveSpace(c, { preset: s.preset, name: s.name, palette: s.palette, mark: s.mark, lang }).id);
     const target = spaces.get(s.preset);
     for (const a of all('SELECT name,position FROM space_albums WHERE space_id=? ORDER BY position', s.id))
       if (!one('SELECT 1 FROM space_albums WHERE space_id=? AND name=?', target, a.name))
