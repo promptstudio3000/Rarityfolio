@@ -187,3 +187,21 @@ test('Missing: Royal Mint and Royal Canadian Mint series', () => {
   assert.equal(call('POST coins/mark', ann, { space: sp, ref: 'rcm:c125-1992-6' }).country, 'Canada');
   assert.equal(searchCoins({ q: 'olympic 50p archery' }).coins[0].ref, 'rm:oly-2011-2');
 });
+
+test('Missing: Australian commemoratives, the other UK 50p, mintages from Wikipedia', () => {
+  const sp = call('POST collections', ann, { name: 'Australia', preset: 'coins' }).id;
+  const sets = call('GET coins/sets', ann, {}, { sp }).sets;
+  for (const k of ['ram-c2', 'ram-c1', 'ram-c50', 'rm-c50']) assert.ok(sets.find((s) => s.key === k)?.total > 20, k);
+  const c2 = call('GET coins/set', ann, {}, { sp, key: 'ram-c2' });
+  assert.equal(c2.set.data, 'Wikipedia');
+  assert.equal(c2.set.by, 'Royal Australian Mint');
+  assert.match(c2.coins[0].title, /^\$2 Remembrance Day/);
+  assert.ok(c2.coins.filter((c) => c.mintage > 0).length > 60, 'mintages');
+  const sq = call('GET coins/set', ann, {}, { sp, key: 'usm-sq' }).coins;
+  assert.equal(sq[0].mintage, 373400000 + 401424000, 'Philadelphia + Denver');
+  const aw = call('GET coins/set', ann, {}, { sp, key: 'usm-aw' }).coins;
+  assert.equal(aw.find((c) => c.year === 2024 && c.order === '1').name, 'Dr. Pauli Murray', 'the Mint\'s release order');
+  const uk = call('GET coins/set', ann, {}, { sp, key: 'rm-c50' }).coins;
+  assert.ok(!uk.some((c) => /Beatrix Potter|Paddington|Olympics/.test(c.name)), 'those have their own sets');
+  assert.equal(call('POST coins/mark', ann, { space: sp, ref: c2.coins[0].ref }).country, 'Australia');
+});

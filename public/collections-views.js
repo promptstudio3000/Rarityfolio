@@ -1019,6 +1019,7 @@ const SET_GROUPS = [
   ['US', ['USA (U.S. Mint)', 'United States (U.S. Mint)']],
   ['GB', ['Velká Británie (Royal Mint)', 'United Kingdom (Royal Mint)']],
   ['CA', ['Kanada (Royal Canadian Mint)', 'Canada (Royal Canadian Mint)']],
+  ['AU', ['Austrálie (Royal Australian Mint)', 'Australia (Royal Australian Mint)']],
   ['CZ', ['Česko (ČNB od 1993)', 'Czechia (ČNB since 1993)']],
   ['CS', ['Československo (1953–1993)', 'Czechoslovakia (1953–1993)']],
 ];
@@ -1078,7 +1079,7 @@ async function missingSet(q) {
     (rows.length
       ? '<ul class="panel c-miss-list">' + rows.map(row).join('') + '</ul>'
       : empty(t('Máš je všechny', 'You have them all'), '', '', 'check')) +
-    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + e(r.set.by || (euro ? 'ECB' : 'ČNB')) + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
+    '<p class="muted c-source"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(r.set.source) + '" target="_blank" rel="noopener">' + e(r.set.data || r.set.by || (euro ? 'ECB' : 'ČNB')) + '</a>. ' + t('N# odkazuje do katalogu Numista.', 'N# refers to the Numista catalogue.') + '</small></p>'
   );
 }
 document.addEventListener('click', async (ev) => {

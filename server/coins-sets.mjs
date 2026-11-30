@@ -77,7 +77,7 @@ export function setView(u, sp, key, lang) {
     const c = coinByRef(ref);
     return { ...coinView(c, lang), order: c.order || '', ...statusOf(c, map) };
   });
-  return { set: { key: set.key, name: set.name, country: set.country, source: set.source, by: set.by }, coins };
+  return { set: { key: set.key, name: set.name, country: set.country, source: set.source, by: set.by, data: set.data || null }, coins };
 }
 
 /** "Mám" / "Hledám" from a set: a new item from the catalogue, or a wanted one moved to the collection. */
