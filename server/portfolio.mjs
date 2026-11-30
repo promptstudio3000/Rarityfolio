@@ -118,6 +118,8 @@ export function portfolioSummary(user, currency) {
     ...now,
     value: shown,
     change30: d30 && { ...d30, amount: d30.usd * shown.rate, currency: shown.currency },
+    // The last 30 days for the dashboard's small chart (the shape only, so no conversion).
+    spark: ready ? ready.slice(-30).map((p) => Math.round(p.usd * 100) / 100) : null,
   };
 }
 
