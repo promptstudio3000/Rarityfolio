@@ -3,7 +3,7 @@
 Mini-aplikace na `/screenreview` (např. `https://rarityfolio.promptstudio3000.com/screenreview`) pro
 procházení posledních snímků aplikace a psaní komentářů, které pak vlákna opraví.
 
-- **Snímky** podle sbírky (Pokémon, Magic, Yu-Gi-Oh!, Mince, vlastní sbírka, Společné), obrazovky a
+- **Snímky** podle sbírky (Pokémon, Magic, Yu-Gi-Oh!, One Piece, Mince, vlastní sbírka, Společné), obrazovky a
   zařízení (Desktop 1440, Tablet 820, Mobil web 390, iPhone app, iPad app), světlý i tmavý režim.
 - Výchozí pohled „Nejnovější ze všech sad“ ukáže u každé obrazovky poslední snímek z libovolné sady,
   takže webová sada a iOS sada se doplňují. Starší sady jsou ve výběru „Sada“.
@@ -41,7 +41,7 @@ node scripts/screenreview-capture.mjs \
   přibudou samy. Navíc stavy za kliknutím (`EXTRAS`): detail karty a edice, filtry, hledání, detail
   a nová položka, přepínač sbírek, menu na telefonu, přihlášení a registrace.
 - Mince a vlastní sbírka se berou z účtu (první sbírka mincí a první vlastní). Snímky jsou v jazyce účtu.
-- Volby: `--devices=desktop,tablet,mobile`, `--collections=pokemon,mtg,ygo,coins,custom,common`,
+- Volby: `--devices=desktop,tablet,mobile`, `--collections=pokemon,mtg,ygo,op,coins,custom,common`,
   `--dark=key|all|none` (výchozí `key`: tmavý jen u hlavních obrazovek), `--match=karta`, `--max-height=3`
   (výška snímku v násobcích obrazovky), `--out=…`. Bez `--upload` zůstane sada jen lokálně v `runtime/screenreview/<sada>`,
   nahrát jde i později: `node scripts/screenreview-upload.mjs runtime/screenreview/<sada> --to=https://…`.

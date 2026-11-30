@@ -8,7 +8,7 @@
 //   node scripts/screenreview-capture.mjs --base=https://rarityfolio.promptstudio3000.com --token=<poke_session> \
 //     --upload=https://rarityfolio.promptstudio3000.com          # token from RARITYFOLIO_SCREENREVIEW_TOKEN
 //
-// Options: --devices=desktop,tablet,mobile  --collections=pokemon,mtg,ygo,coins,custom,common
+// Options: --devices=desktop,tablet,mobile  --collections=pokemon,mtg,ygo,op,coins,custom,common
 //          --dark=key|all|none (default key: dark only for the main screens)  --match=<substring of screen>
 //          --out=runtime/screenreview/<run>  --label="po PR #44"  --max-height=3 (page heights per picture)
 // The screens are not listed by hand: the desktop sidebar of each collection says which routes
@@ -29,7 +29,7 @@ const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace
 const runId = arg('run', stamp + '-web');
 const out = resolve(arg('out', join('runtime', 'screenreview', runId)));
 const wantDevices = list(arg('devices', 'desktop,tablet,mobile'));
-const wantCollections = list(arg('collections', 'pokemon,mtg,ygo,coins,custom,common'));
+const wantCollections = list(arg('collections', 'pokemon,mtg,ygo,op,coins,custom,common'));
 const darkMode = arg('dark', 'key');
 const match = arg('match', '');
 const maxHeight = Number(arg('max-height', '3'));
@@ -150,6 +150,7 @@ async function collections(page) {
     { key: 'pokemon', kind: 'pokemon', name: 'Pokémon', sp: '' },
     { key: 'mtg', kind: 'tcg', name: 'Magic', sp: 'sp=mtg' },
     { key: 'ygo', kind: 'tcg', name: 'Yu-Gi-Oh!', sp: 'sp=ygo' },
+    { key: 'op', kind: 'tcg', name: 'One Piece', sp: 'sp=op' },
   ];
   const coins = r.spaces.find((s) => s.kind === 'coins');
   const own = r.spaces.find((s) => s.kind === 'custom');
