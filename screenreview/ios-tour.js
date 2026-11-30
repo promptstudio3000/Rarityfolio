@@ -24,16 +24,27 @@
     var r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  var loading = function (main) {
+    return !main || main.getAttribute('aria-busy') !== 'false' || !!main.querySelector('.skeleton-page');
+  };
+  var imagesPending = function () {
+    return Array.prototype.some.call(document.querySelectorAll('main img'), function (img) {
+      var r = img.getBoundingClientRect();
+      return !img.complete && r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+  };
   async function ready() {
     // The hash change renders on the next tick; until then aria-busy still says "false" from the
-    // previous screen. Then wait for the new content: not busy and no loading skeleton left.
+    // previous screen. Then wait for the new content (not busy, no skeleton, up to 45 s) and for the
+    // pictures in view (up to 10 s more). What is still loading is reported with the shot.
+    var started = Date.now();
     await sleep(300);
-    for (var i = 0; i < 80; i++) {
-      var main = document.querySelector('main');
-      if (main && main.getAttribute('aria-busy') === 'false' && !main.querySelector('.skeleton-page')) break;
-      await sleep(250);
-    }
-    await sleep(1400);
+    while (loading(document.querySelector('main')) && Date.now() - started < 45000) await sleep(250);
+    var content = Date.now() - started;
+    var still = loading(document.querySelector('main'));
+    while (!still && imagesPending() && Date.now() - started < content + 10000) await sleep(250);
+    await sleep(1200);
+    return { readyMs: Date.now() - started, contentMs: content, stillLoading: still, imagesPending: imagesPending() };
   }
   async function signIn(login) {
     // Signed in once per launch, then the app starts again with the session (the flag stops a loop).
@@ -53,10 +64,11 @@
     for (;;) {
       var step = await call('/next');
       if (!step || step.done) break;
-      var failed = null;
+      var failed = null,
+        timing = {};
       try {
         location.hash = step.route.replace(/^#?/, '#');
-        await ready();
+        timing = await ready();
         window.scrollTo(0, 0);
         var sel = STEPS[step.screen];
         if (sel) {
@@ -71,7 +83,7 @@
       } catch (e) {
         failed = String(e && e.message || e);
       }
-      await call('/shot', { i: step.i, failed: failed, h1: (document.querySelector('main h1') || {}).textContent || null });
+      await call('/shot', { i: step.i, failed: failed, timing: timing, h1: (document.querySelector('main h1') || {}).textContent || null });
     }
   }
   // After the app's own start-up (session, collections).

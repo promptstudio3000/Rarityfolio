@@ -207,7 +207,10 @@ try {
       const shot = {
         collection: s.collection, collectionName: s.collectionName, screen: s.screen, title: s.title, route: s.bareRoute, sp: s.sp,
         device, theme: s.theme, file, order: s.order || order, capturedAt: new Date().toISOString(),
-        facts: { h1: b.h1 || null }, ...(b.failed ? { failed: b.failed, failedPicture: true } : {}),
+        facts: {
+          h1: b.h1 || null, readyMs: b.timing?.readyMs,
+          errors: [...(b.timing?.stillLoading ? ['still loading after ' + Math.round(b.timing.contentMs / 1000) + ' s'] : []), ...(b.timing?.imagesPending ? ['images still loading'] : [])],
+        }, ...(b.failed ? { failed: b.failed, failedPicture: true } : {}),
       };
       console.log(device, s.theme, s.collection, s.screen, b.failed ? 'FAILED ' + b.failed : 'ok');
       return shot;
