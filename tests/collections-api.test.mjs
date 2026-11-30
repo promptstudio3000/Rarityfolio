@@ -109,6 +109,43 @@ test('fields: a similar field is offered instead of a second one; a used field k
   assert.throws(() => call('POST collection/field', ann, { space: sp, label: 'Stav', type: 'select', options: '' }), /options_required/);
 });
 
+test('dimensions, long text and link fields (migration 24); LEGO and objects presets', () => {
+  const lego = call('POST collections', ann, { name: 'LEGO', preset: 'lego' });
+  const fields = call('GET collection', ann, {}, { sp: lego.id }).fields;
+  assert.deepEqual(fields.find((f) => f.key === 'dimensions'), { key: 'dimensions', label: 'Rozměry', type: 'dimensions', unit: 'cm', options: null, position: 8, retired: null });
+  assert.equal(fields.find((f) => f.key === 'link').type, 'url');
+  // The form sends the three sides; other clients may send an object or "38 x 26 x 19".
+  const a = call('POST items', ann, {
+    space: lego.id, title: 'Hogwarts Castle', f_set_number: '71043', f_pieces: '6020',
+    f_dimensions: '', f_dimensions__l: '69', f_dimensions__w: '43,5', f_dimensions__h: '58', f_link: 'brickset.com/sets/71043-1',
+  });
+  assert.deepEqual(a.fields.dimensions, { l: 69, w: 43.5, h: 58 });
+  assert.equal(a.fields.link, 'https://brickset.com/sets/71043-1');
+  assert.deepEqual(call('POST items', ann, { id: a.id, f_dimensions: '70 x 44 × 58' }).fields.dimensions, { l: 70, w: 44, h: 58 });
+  assert.deepEqual(call('POST items', ann, { id: a.id, fields: { dimensions: { l: 1, h: 2 } } }).fields.dimensions, { l: 1, h: 2 });
+  const cleared = call('POST items', ann, { id: a.id, f_dimensions: '', f_dimensions__l: '', f_dimensions__w: '', f_dimensions__h: '' });
+  assert.equal(cleared.fields.dimensions, undefined, 'all sides empty clears the field');
+  assert.equal(cleared.fields.pieces, 6020, 'a field not in the body stays');
+  assert.throws(() => call('POST items', ann, { id: a.id, f_dimensions__l: '-1' }), /invalid_number/);
+  assert.throws(() => call('POST items', ann, { id: a.id, f_dimensions: '1x2x3x4' }), /invalid_dimensions/);
+  assert.throws(() => call('POST items', ann, { id: a.id, f_link: 'javascript:alert(1)' }), /invalid_url/);
+  assert.throws(() => call('POST items', ann, { id: a.id, f_link: 'ftp://x.cz' }), /invalid_url/);
+
+  const obj = call('POST collections', ann, { name: 'Věci', preset: 'objects' }).id;
+  const long = 'Řádek 1\n'.repeat(300);
+  assert.equal(call('POST items', ann, { space: obj, title: 'Lampa', f_description: long }).fields.description, long.trim());
+  assert.throws(() => call('POST items', ann, { space: obj, title: 'X', f_description: 'x'.repeat(4001) }), /invalid_text/);
+  // A dimensions field takes a length unit only.
+  assert.equal(call('POST collection/field', ann, { space: obj, label: 'Krabice', type: 'dimensions', unit: 'mm' }).fields.at(-1).unit, 'mm');
+  assert.throws(() => call('POST collection/field', ann, { space: obj, label: 'Obal', type: 'dimensions', unit: 'kg' }), /invalid_choice/);
+  assert.equal(call('POST collection/field', ann, { space: obj, label: 'Obal 2', type: 'dimensions' }).fields.at(-1).unit, 'cm');
+
+  const res = { head: null, body: '', writeHead(s, h) { this.head = [s, h]; }, end(b) { this.body = b; } };
+  call('POST items', ann, { id: a.id, fields: { dimensions: { l: 69, w: 43.5 } } });
+  routes.get('GET collection/export').fn({ u: ann, q: { sp: lego.id }, res });
+  assert.ok(res.body.includes('69 × 43.5 × ?'), 'CSV writes dimensions as text');
+});
+
 test('value counts only priced items, converts currencies and reports how many are priced', () => {
   const sp = call('POST collections', ann, { name: 'Hodnota' }).id;
   call('POST items', ann, { space: sp, title: 'A', qty: 3, est_amount: 100, est_currency: 'CZK', paid_amount: 50, paid_currency: 'CZK' });

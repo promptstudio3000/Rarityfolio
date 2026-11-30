@@ -16,7 +16,9 @@ export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest'
 export const MARKS = ['box', 'star', 'tag', 'award', 'image', 'folder', 'sparkles', 'cards', 'pack', 'heart', 'coin'];
 export const CURRENCIES = ['CZK', 'EUR', 'USD'];
 export const ORIGINS = ['shop', 'auction', 'trade', 'gift', 'inheritance', 'pack', 'other'];
-export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool'];
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'bool', 'dimensions', 'longtext', 'url'];
+/** Units a dimensions field can measure in (L × W × H). */
+export const LENGTH_UNITS = ['mm', 'cm', 'm', 'in'];
 const MAX_SPACES = 50;
 const MAX_ITEMS = 20000;
 const PAGE = 60;
@@ -44,6 +46,40 @@ export const PRESETS = {
     ],
   },
   blank: { name: ['Moje sbírka', 'My collection'], palette: 'indigo', mark: 'box', noun: null, fields: [] },
+  // Anything that can be photographed, filmed or scanned (3D comes with item captures).
+  objects: {
+    name: ['Předměty', 'Objects'],
+    palette: 'sand',
+    mark: 'box',
+    noun: { cs: ['předmět', 'předměty', 'předmětů'], en: ['object', 'objects'] },
+    fields: [
+      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
+      ['weight', 'Hmotnost', 'number', 'g'],
+      ['material', 'Materiál', 'text'],
+      ['maker', 'Výrobce / autor', 'text'],
+      ['description', 'Popis', 'longtext'],
+      ['link', 'Odkaz', 'url'],
+    ],
+  },
+  lego: {
+    name: ['LEGO sety', 'LEGO sets'],
+    palette: 'ruby',
+    mark: 'box',
+    noun: { cs: ['set', 'sety', 'setů'], en: ['set', 'sets'] },
+    fields: [
+      ['set_number', 'Číslo setu', 'text'],
+      ['theme', 'Série / téma', 'text'],
+      ['pieces', 'Počet dílků', 'number', 'ks'],
+      ['minifigs', 'Minifigurky', 'number', 'ks'],
+      ['build', 'Stav', 'select', null, ['postaveno', 'rozložené', 'v krabici', 'zapečetěno']],
+      ['box', 'Krabice', 'bool'],
+      ['instructions', 'Návod', 'bool'],
+      ['complete', 'Kompletní', 'bool'],
+      ['dimensions', 'Rozměry', 'dimensions', 'cm'],
+      ['weight', 'Hmotnost', 'number', 'g'],
+      ['link', 'Odkaz (BrickLink, Brickset)', 'url'],
+    ],
+  },
   pins: {
     name: ['Odznaky', 'Pins'],
     palette: 'ruby',
@@ -297,7 +333,7 @@ export function saveField(u, b) {
   const s = ownSpace(u, b.space);
   const label = str(String(b.label ?? ''), 40);
   const type = pick(b.type, FIELD_TYPES) || 'text';
-  const unit = opt(b.unit, 12);
+  const unit = type === 'dimensions' ? pick(b.unit || 'cm', LENGTH_UNITS) : opt(b.unit, 12);
   let options = null;
   if (type === 'select') {
     const raw = Array.isArray(b.options) ? b.options : String(b.options || '').split(/[\n,]/);
@@ -400,9 +436,54 @@ const COMMON = new Set([
   'location', 'note', 'tags', 'ident',
 ]);
 
+/**
+ * A dimensions value: {l, w, h} in the field's unit, from an object, from the form's
+ * f_<key>__l / __w / __h inputs or from text like "38 x 26 x 19". Missing sides stay out;
+ * an all-empty value clears the field. Returns undefined when the input does not mention it.
+ */
+function dimensionsOf(key, input) {
+  let v = input['f_' + key] ?? input.fields?.[key];
+  const parts = ['l', 'w', 'h'].map((k) => input['f_' + key + '__' + k]);
+  if (v === undefined && parts.every((p) => p === undefined)) return undefined;
+  if (v === undefined || v === '') v = { l: parts[0], w: parts[1], h: parts[2] };
+  else if (typeof v === 'string') {
+    const n = v.split(/\s*[x×*]\s*/i);
+    if (n.length > 3) fail('invalid_dimensions');
+    v = { l: n[0], w: n[1], h: n[2] };
+  } else if (typeof v !== 'object' || v === null || Array.isArray(v)) fail('invalid_dimensions');
+  const out = {};
+  for (const k of ['l', 'w', 'h']) {
+    const n = num(v[k], 0, 1e6);
+    if (n != null) out[k] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** "38 × 26 × 19" (sides that are missing show as "?"); empty for no value. */
+export const dimensionsText = (d) =>
+  d && typeof d === 'object' ? ['l', 'w', 'h'].map((k) => (d[k] == null ? '?' : String(d[k]))).join(' × ') : d ?? null;
+/** http(s) links only, so a stored value can never become a javascript: link. */
+function urlOf(v) {
+  const text = str(String(v).trim(), 500);
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text);
+  } catch {
+    fail('invalid_url');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') fail('invalid_url');
+  return u.href;
+}
+
 function templateValues(s, input, before = {}) {
   const out = { ...before };
   for (const f of fieldsOf(s.id)) {
+    if (f.type === 'dimensions') {
+      const d = dimensionsOf(f.key, input);
+      if (d === undefined) continue;
+      if (d === null) delete out[f.key];
+      else out[f.key] = d;
+      continue;
+    }
     const v = input['f_' + f.key] ?? input.fields?.[f.key];
     if (v === undefined) continue;
     if (v === '' || v == null) {
@@ -413,6 +494,8 @@ function templateValues(s, input, before = {}) {
     else if (f.type === 'bool') out[f.key] = v === true || v === 'on' || v === '1' || v === 'true';
     else if (f.type === 'date') out[f.key] = day(v);
     else if (f.type === 'select') out[f.key] = f.options.includes(v) ? v : fail('invalid_choice');
+    else if (f.type === 'url') out[f.key] = urlOf(v);
+    else if (f.type === 'longtext') out[f.key] = str(String(v), 4000);
     else out[f.key] = str(String(v), 500);
   }
   return out;
@@ -746,7 +829,8 @@ export function exportCsv(u, sp) {
       [
         r.id, r.state === 'wanted' ? 'hledám' : 'vlastním', r.title, r.qty, r.year_from, r.year_to, r.country, r.condition,
         r.face_value, r.face_unit, r.est_amount, r.est_currency, r.est_source, r.est_date, r.paid_amount, r.paid_currency,
-        r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note, ...fields.map((x) => f[x.key]),
+        r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note,
+        ...fields.map((x) => (x.type === 'dimensions' ? dimensionsText(f[x.key]) : f[x.key])),
       ]
         .map(csvCell)
         .join(','),
