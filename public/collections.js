@@ -156,6 +156,7 @@ export async function loadSpaces() {
       key: String(x.id),
       id: x.id,
       kind: x.kind,
+      preset: x.preset,
       name: [x.name, x.name],
       palette: x.palette,
       mark: x.mark,

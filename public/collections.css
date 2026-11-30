@@ -1270,3 +1270,43 @@ a.c-set:hover {
   align-items: flex-start;
   font-size: 0.92em;
 }
+
+/* Přečíst štítek (labelReader in collections-views.js). */
+.c-label {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.c-label-out:empty {
+  display: none;
+}
+.c-label-out {
+  display: grid;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-2, var(--surface));
+}
+.c-label-head {
+  margin: 0;
+  font-weight: 600;
+}
+.c-label-list {
+  display: grid;
+  gap: var(--s-2);
+}
+.c-label-row small {
+  font-size: var(--fs-xs);
+}
+.c-label-actions {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.c-label-text pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: var(--fs-xs);
+}

@@ -694,6 +694,7 @@ export async function editView(q) {
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
     (coins ? coinFinder(it, !editing) : '') +
+    (coins ? '' : labelReader(d.fields)) +
     '<div class="c-form-quick">' +
     field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(coins ? t('Např. 2 € Slovensko 2024', 'e.g. €2 Slovakia 2024') : t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
@@ -729,6 +730,85 @@ export async function editView(q) {
     '</div></form>'
   );
 }
+
+/* ---------------- Label reader (public/label-scan.js, public/label-parse.js) ---------------- */
+/**
+ * "Přečíst štítek": a photo of a label, box or copyright page is read on the device and offers
+ * values for the form. A field that already holds something is offered unticked, so nothing the
+ * collector typed is overwritten without asking.
+ */
+function labelReader(fields) {
+  const spec = fields.filter((x) => !x.retired).map((x) => ({ key: x.key, label: x.label, type: x.type }));
+  return (
+    '<div class="c-label" data-c-label data-fields="' + e(JSON.stringify(spec)) + '">' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek', 'Read a label') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-label-file hidden></label>' +
+    '<small class="muted">' + e(t('Vyfoť krabici, štítek nebo tiráž. Text se přečte v telefonu a navrhne údaje.', 'Photograph a box, label or copyright page. The text is read on the device and suggests details.')) + '</small>' +
+    '<div class="c-label-out" aria-live="polite"></div></div>'
+  );
+}
+async function readLabelInto(box, file, turn = 0) {
+  const out = box.querySelector('.c-label-out');
+  box._file = file;
+  box._turn = turn;
+  out.innerHTML = '<p class="muted">' + e(t('Čtu text…', 'Reading the text…')) + '</p>';
+  const [{ readLabel }, { proposals }] = await Promise.all([import('./label-scan.js'), import('./label-parse.js')]);
+  const text = await readLabel(file, turn);
+  const form = box.closest('form');
+  const list = proposals(text, JSON.parse(box.dataset.fields || '[]'), activeSpace()?.preset, t);
+  const current = (name) => form.elements[name]?.value?.trim() || '';
+  out.innerHTML =
+    (list.length
+      ? '<p class="c-label-head">' + e(t('Návrhy ze štítku. Zaškrtni, co sedí:', 'Suggestions from the label. Tick what is right:')) + '</p>' +
+        '<div class="c-label-list">' +
+        list.filter((x) => form.elements[x.name]).map((x) => {
+          const now = current(x.name);
+          const same = now && now.replace(/\s/g, '') === x.value;
+          return '<label class="c-check c-label-row"><input type="checkbox" data-c-label-pick="' + e(x.name) + '" value="' + e(x.value) + '"' + (!now ? ' checked' : '') + (same ? ' disabled' : '') + '>' +
+            '<span><b>' + e(x.label) + ':</b> ' + e(x.shown) + '<small class="muted"> · ' + e(same ? t('už vyplněno', 'already filled') : now ? t('teď: ', 'now: ') + now : x.why) + '</small></span></label>';
+        }).join('') + '</div>'
+      : '<p class="muted">' + e(t('Ze štítku jsem nic nepoznal. Zkus fotku otočit, přiblížit, nebo vyplň údaje ručně.', 'Nothing recognised on the label. Try turning or closing in on the photo, or fill in the details by hand.')) + '</p>') +
+    '<div class="form-actions c-label-actions">' +
+    (list.length ? '<button type="button" class="btn btn-primary sm" data-c-label-apply>' + icon('check', 16) + '<span>' + t('Doplnit vybrané', 'Fill in the ticked') + '</span></button>' : '') +
+    '<button type="button" class="btn btn-ghost sm" data-c-label-turn>' + icon('refresh', 16) + '<span>' + t('Otočit a přečíst znovu', 'Turn and read again') + '</span></button>' +
+    (text.trim() && form.elements.note ? '<button type="button" class="btn btn-ghost sm" data-c-label-note>' + icon('edit', 16) + '<span>' + t('Text do poznámky', 'Text to the note') + '</span></button>' : '') +
+    '</div>' +
+    (text.trim() ? '<details class="c-label-text"><summary>' + e(t('Přečtený text', 'Text read')) + '</summary><pre>' + e(text.trim()) + '</pre></details>' : '');
+  box._text = text.trim();
+}
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-label-file]') || !el.files?.[0]) return;
+  ev.stopImmediatePropagation();
+  const box = el.closest('[data-c-label]');
+  readLabelInto(box, el.files[0]).catch((err) => (box.querySelector('.c-label-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  el.value = '';
+}, true);
+document.addEventListener('click', (ev) => {
+  const box = ev.target.closest('[data-c-label]');
+  if (!box) return;
+  const form = box.closest('form');
+  if (ev.target.closest('[data-c-label-turn]') && box._file)
+    return readLabelInto(box, box._file, ((box._turn || 0) + 1) % 4).catch((err) => toast(message(err), { tone: 'error' }));
+  if (ev.target.closest('[data-c-label-note]')) {
+    const note = form.elements.note;
+    note.value = (note.value.trim() ? note.value.trim() + '\n\n' : '') + box._text;
+    for (const d of form.querySelectorAll('details.c-group')) if (d.contains(note)) d.open = true;
+    return toast(t('Text je v poznámce', 'The text is in the note'));
+  }
+  if (!ev.target.closest('[data-c-label-apply]')) return;
+  let n = 0;
+  for (const c of box.querySelectorAll('[data-c-label-pick]:checked:not(:disabled)')) {
+    const el = form.elements[c.dataset.cLabelPick];
+    if (!el) continue;
+    el.value = c.value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const group = el.closest('details.c-group');
+    if (group) group.open = true;
+    n++;
+  }
+  box.querySelector('.c-label-out').innerHTML = '<p class="muted">' + e(n ? t('Doplněno: ', 'Filled in: ') + n + '. ' + t('Zkontroluj a ulož.', 'Check and save.') : t('Nic nebylo vybráno.', 'Nothing was ticked.')) + '</p>';
+});
 
 /* ---------------- Barcodes and ISBN (public/barcode.js, public/barcode-scan.js, server/isbn.mjs) ---------------- */
 const isIsbn = (v) => normalizeBarcode(v)?.kind === 'isbn';
