@@ -63,7 +63,7 @@ test('off until published; the owner picks fields, private ones are never offere
   assert.deepEqual(s.offered.map((f) => f.label), ['Výrobce']);
   const all = s.offered.map((f) => f.key);
   const secret = call('GET collection', ann, {}, { sp }).fields.find((f) => f.private).key;
-  const on = call('POST collection/showcase', ann, { sp, intro: 'Moje odznaky', fields: [...all, secret], show_value: '1', show_photos: '1' });
+  const on = call('POST collection/showcase', ann, { sp, intro: 'Moje odznaky', fields: [...all, secret], show_value: '1', show_photos: '1', scope: 'all' });
   assert.equal(on.on, true);
   assert.match(on.path, /^\/s\/[A-Za-z0-9_-]{16,32}$/);
   assert.deepEqual(on.fields, all, 'the private field is dropped');
@@ -131,4 +131,29 @@ test('blocks hide it both ways; reports and moderation remove it; revoking ends 
   call('POST collection/showcase/revoke', ann, { sp });
   assert.throws(() => call('GET showcase', 0, {}, { t: again }), /not_found/);
   assert.equal(call('GET collection/showcase', ann, {}, { sp }).on, false);
+});
+
+test('K06: a new showcase shows only the picked items; the owner can show the whole collection', () => {
+  const sp2 = call('POST collections', ann, { name: 'Mince', palette: 'gold', mark: 'coin' }).id;
+  const a = call('POST items', ann, { space: sp2, title: 'Dukát' }).id;
+  call('POST items', ann, { space: sp2, title: 'Groš' });
+  const on = call('POST collection/showcase', ann, { sp: sp2 });
+  assert.equal(on.scope, 'picked', 'picked items by default');
+  assert.equal(on.picked, 0);
+  assert.equal(call('GET showcase', 0, {}, { t: on.token }).count, 0, 'nothing until the owner picks');
+  assert.deepEqual(call('POST collection/showcase/item', ann, { id: a, on: '1' }), { on: true, scope: 'picked', picked: true, owned: true });
+  assert.throws(() => call('POST collection/showcase/item', ben, { id: a, on: '1' }), /not_found/);
+  const p = call('GET showcase', 0, {}, { t: on.token });
+  assert.deepEqual(p.items.map((i) => i.title), ['Dukát']);
+  const later = call('POST items', ann, { space: sp2, title: 'Tolar' }).id;
+  assert.equal(call('GET showcase', 0, {}, { t: on.token }).count, 1, 'new items stay out until picked');
+  assert.throws(() => call('GET showcase/item', 0, {}, { t: on.token, id: later }), /not_found/);
+  assert.equal(call('POST collection/showcase', ann, { sp: sp2, intro: 'x' }).scope, 'picked', 'saving without a scope keeps it');
+  assert.equal(call('POST collection/showcase', ann, { sp: sp2, scope: 'all' }).scope, 'all');
+  assert.equal(call('GET showcase', 0, {}, { t: on.token }).count, 3);
+  call('POST collection/showcase/revoke', ann, { sp: sp2 });
+  const again = call('POST collection/showcase', ann, { sp: sp2 });
+  assert.equal(again.picked, 1, 'picks outlive the link');
+  call('POST collection/showcase/item', ann, { id: a, on: '0' });
+  assert.equal(call('GET collection/showcase', ann, {}, { sp: sp2 }).picked, 0);
 });

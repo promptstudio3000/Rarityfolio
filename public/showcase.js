@@ -125,6 +125,16 @@ export function showcaseSettings(s, sc) {
         anchor('showcase', { t: sc.token }, icon('eye', 18) + '<span>' + t('Náhled', 'Preview') + '</span>', 'btn btn-ghost') + '</div>'
       : '') +
     '<form class="form-grid" data-form="c-showcase"><input type="hidden" name="sp" value="' + s.id + '">' +
+    // K06: picked items by default; the owner may show the whole collection instead.
+    '<fieldset class="field"><legend class="field-label">' + t('Co výloha ukazuje', 'What the showcase shows') + '</legend><div class="choice-group">' +
+    [['picked', t('Vybrané předměty', 'Picked items')], ['all', t('Celou sbírku', 'Whole collection')]]
+      .map(([v, text]) => '<label class="choice"><input type="radio" name="scope" value="' + v + '"' + (sc.scope === v ? ' checked' : '') + '><span>' + e(text) + '</span></label>')
+      .join('') +
+    '</div><small class="field-hint">' +
+    e(sc.scope === 'all'
+      ? t('Ukáže všechno, co vlastníš, i předměty přidané později.', 'Shows everything you own, including items you add later.')
+      : t('Ukáže jen předměty, které přidáš do výlohy v jejich detailu. Vybráno: {0}.', 'Shows only the items you add to the showcase on their page. Picked: {0}.', [sc.picked || 0])) +
+    '</small></fieldset>' +
     '<label class="field"><span class="field-label">' + t('Úvodní text (nepovinné)', 'Intro (optional)') + '</span><textarea class="input" name="intro" rows="2" maxlength="500">' + e(sc.intro) + '</textarea></label>' +
     toggle('show_photos', t('Ukázat fotky', 'Show photos'), sc.show_photos, t('Doklady (účtenky, certifikáty) zůstanou skryté.', 'Documents (receipts, certificates) stay hidden.')) +
     toggle('show_value', t('Ukázat odhad hodnoty', 'Show estimated value'), sc.show_value) +
