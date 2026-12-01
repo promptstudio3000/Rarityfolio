@@ -15,7 +15,7 @@ for game in op ygo; do
   [[ -d "$pics" ]] || { echo "$game: no pictures in $pics, skipped"; continue; }
   out=$("$base/venv/bin/python" "$app/deploy/scan-service/gallery.py" --game "$game" --images "$pics" --models "$models" --threads "${SCAN_THREADS:-2}" | tail -1)
   echo "$out"
-  [[ "$out" =~ ,\ 0\ new$ ]] || changed=1
+  [[ "$out" == *"changed=0" ]] || changed=1
 done
 chmod -R a+rX,go-w "$models/galleries" 2>/dev/null || true
 if (( changed )); then touch "$models/galleries/.changed"; fi

@@ -15,9 +15,15 @@ site=/opt/ps3000/config/caddy/rarityfolio.caddy
 exec 9>/var/lock/rarityfolio-release.lock
 flock -n 9
 mkdir -p "$base/releases" "$base/backups"
-candidate="$base/releases/$release"
-[[ ! -e "$candidate" ]]
-mkdir "$candidate"
+final="$base/releases/$release"
+[[ ! -e "$final" ]]
+candidate=$(mktemp -d "$base/releases/.incoming-$release.XXXXXX")
+backup_tmp=
+cleanup_candidate() {
+  if [[ -n "$backup_tmp" ]]; then rm -rf -- "$backup_tmp"; fi
+  if [[ -n "$candidate" && "$candidate" != "$final" ]]; then rm -rf -- "$candidate"; fi
+}
+trap cleanup_candidate EXIT
 tar --no-same-owner -xzf "$archive" -C "$candidate"
 # Artwork can travel in a separate archive. Both parts are verified before switching releases.
 if [[ -n "${RARITYFOLIO_FRONTS_ARCHIVE:-}" ]]; then
@@ -36,7 +42,10 @@ chmod -R u+rwX,go+rX,go-w "$candidate"
 if [[ -e "$candidate/data/card-images.json.gz" ]]; then
   /usr/local/bin/node "$candidate/scripts/check-card-images.mjs" "$candidate"
 fi
-[[ -f "$candidate/server/main.mjs" && -f "$candidate/data/catalog.json.gz" ]]
+[[ -f "$candidate/server/main.mjs" && -f "$candidate/data/catalog.json.gz" && -s "$candidate/deploy/rarityfolio.service" && -s "$candidate/deploy/rarityfolio.caddy" ]]
+/usr/local/bin/node -e 'const fs=require("node:fs");process.exitCode=JSON.parse(fs.readFileSync(process.argv[1])).id===process.argv[2]?0:1' "$candidate/RELEASE.json" "$release"
+/usr/local/bin/node --check "$candidate/server/main.mjs"
+/usr/local/bin/node "$candidate/scripts/check-release.mjs" "$candidate"
 previous=$(readlink "$base/current" || true)
 if [[ -n "${RARITYFOLIO_EXPECTED:-}" && "$previous" != "$RARITYFOLIO_EXPECTED" ]]; then
   echo 'Current release changed since preflight' >&2
@@ -55,8 +64,9 @@ JS
   fi
   if ss -Hlt 'sport = :4397' | rg -q .; then echo 'Port already in use' >&2; exit 1; fi
 fi
-backup="$base/backups/$release"
-install -d -m 0700 "$backup"
+[[ ! -e "$base/backups/$release" ]]
+backup_tmp=$(mktemp -d "$base/backups/.incoming-$release.XXXXXX")
+backup="$backup_tmp"
 [[ ! -f "$unit" ]] || cp -a "$unit" "$backup/unit"
 [[ ! -f "$site" ]] || cp -a "$site" "$backup/site"
 if [[ -f /var/lib/rarityfolio/rarityfolio.sqlite ]]; then
@@ -77,6 +87,12 @@ rollback(){
 if ! getent passwd rarityfolio >/dev/null;then
   useradd --system --user-group --home-dir /var/lib/rarityfolio --no-create-home --shell /usr/sbin/nologin rarityfolio
 fi
+# Move only a validated candidate into the release namespace; a failed preflight is retryable.
+mv -T "$backup_tmp" "$base/backups/$release"
+backup_tmp=
+backup="$base/backups/$release"
+mv -T "$candidate" "$final"
+candidate="$final"
 trap rollback ERR
 ln -s "$candidate" "$tmp"
 mv -Tf "$tmp" "$base/current"
@@ -88,7 +104,8 @@ systemctl enable rarityfolio
 systemctl restart rarityfolio
 ready=0
 for i in $(seq 1 50); do
-  if curl --max-time 3 -fsS http://127.0.0.1:4397/api/health 2>/dev/null | rg -q '"app":"Rarityfolio".*"ok":true';then ready=1;break;fi
+  if curl --max-time 3 -fsS http://127.0.0.1:4397/api/health 2>/dev/null | rg -q '"app":"Rarityfolio".*"ok":true' &&
+     curl --max-time 3 -fsS http://127.0.0.1:4397/api/v2/health | /usr/local/bin/node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{process.exitCode=JSON.parse(s).release===process.argv[1]?0:1}catch{process.exitCode=1}})' "$release";then ready=1;break;fi
   sleep 1
 done
 [[ "$ready" == 1 ]]
@@ -103,7 +120,9 @@ if [[ -n "$collector" ]];then
 fi
 systemctl reload caddy
 # The scanner service (deploy/scan-service) reads its code and the catalogue from the running release.
-systemctl try-restart rarityfolio-scan 2>/dev/null || true
+if systemctl is-active --quiet rarityfolio-scan; then
+  systemctl try-restart rarityfolio-scan || echo 'Optional scanner restart failed' >&2
+fi
 printf '%s\n' "$release" > "$backup/activated"
 # Keep the disk in check: every release adds ~1 GB (a database backup and an unpacked release).
 # The newest RARITYFOLIO_KEEP (default 5) of each stay, and the running and the previous release always stay.

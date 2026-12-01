@@ -497,7 +497,7 @@ export async function publicProfilePanel() {
     field(t('O mně', 'About me'), '<textarea class="input" name="bio" rows="2" maxlength="200" placeholder="' + e(t('Např. sbírám Eevee a vintage holo karty', 'E.g. I collect Eevee and vintage holos')) + '">' + e(s.bio) + '</textarea>') +
     field(
       t('Sbírám od roku', 'Collecting since'),
-      '<input class="input" name="since" type="number" inputmode="numeric" min="1996" max="' + year + '" step="1" value="' + e(s.since ?? '') + '" placeholder="' + (year - 5) + '">',
+      '<input class="input" name="since" type="number" inputmode="numeric" min="1900" max="' + year + '" step="1" value="' + e(s.since ?? '') + '" placeholder="' + (year - 5) + '">',
     ) +
     '<div class="form-actions"><button class="btn btn-secondary" type="submit">' +
     t('Uložit', 'Save') +

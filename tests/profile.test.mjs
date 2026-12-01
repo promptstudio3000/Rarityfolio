@@ -124,7 +124,8 @@ test('the owner chooses sections; the value and prices appear only when switched
   assert.equal(p.top, null);
   assert.ok(p.value, 'other sections stay as they were');
   assert.throws(() => call('POST collector-settings', misty, { bio: 'x'.repeat(201) }), /invalid_text/);
-  assert.throws(() => call('POST collector-settings', misty, { since: 1990 }), /invalid_number/);
+  assert.equal(call('POST collector-settings', misty, { since: 1985 }).since, 1985);
+  assert.throws(() => call('POST collector-settings', misty, { since: new Date().getFullYear() + 1 }), /invalid_number/);
   call('POST collector-settings', misty, { stats: true, top: true, value: false, since: '' });
   assert.equal(call('GET collector-settings', misty).since, null);
 });
