@@ -11,6 +11,7 @@ import { fail, str, one } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownSpace, COIN_MATERIALS } from './collections.mjs';
 import { photoOf, aiEnabled } from './scan-ai.mjs';
+import { requireAiConsent, hasAiConsent } from './account.mjs';
 import { ollamaJson } from './ollama.mjs';
 import { cached } from './numista.mjs';
 import { catalogue, coinView, COUNTRY, countryName, langOf } from './coins-catalogue.mjs';
@@ -171,6 +172,7 @@ export function formFrom(read, lang = 'en', materials = null) {
 export async function scanCoin(u, b, { fetchImpl = fetch } = {}) {
   const s = ownSpace(u, b.space);
   if (s.kind !== 'coins') fail('not_a_coin_collection', 409);
+  requireAiConsent(u);
   if (!aiEnabled()) fail('ai_unavailable', 503);
   const images = [photoOf(b.front), ...(b.back ? [photoOf(b.back)] : [])];
   limit(u);
@@ -201,5 +203,9 @@ export async function scanCoin(u, b, { fetchImpl = fetch } = {}) {
 }
 
 register({
-  'POST coins/scan': { auth: 'user', fn: ({ u, b }) => scanCoin(u, { ...b, lang: str(String(b.lang || 'en'), 2) }) },
+  'GET coins/scan': {
+    auth: 'user',
+    fn: ({ u, user }) => ({ enabled: aiEnabled() && !!user?.password && hasAiConsent(u), consent: hasAiConsent(u), member: !!user?.password }),
+  },
+  'POST coins/scan': { auth: 'member', fn: ({ u, b }) => scanCoin(u, { ...b, lang: str(String(b.lang || 'en'), 2) }) },
 });

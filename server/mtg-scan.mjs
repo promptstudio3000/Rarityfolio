@@ -126,11 +126,19 @@ export function identifyMtg(text, hints = {}, filter = {}) {
   const textWords = new Set(norm(nameText).split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
   const names = new Set();
   for (const w of textWords) for (const n of words.get(w) || []) names.add(n);
+  const typed = raw.length <= 40;
+  const queryScore = (n) => {
+    const base = nameScore(n, nameText);
+    if (base >= 0.6 || !typed || !textWords.size) return base;
+    const nw = n.split(' ');
+    const hit = [...textWords].filter((w) => nw.some((x) => x === w || (w.length >= 3 && x.startsWith(w)))).length;
+    return hit === textWords.size ? 0.55 : 0;
+  };
   const named = [...names]
-    .map((n) => ({ n, s: nameScore(n, nameText) }))
-    .filter((x) => x.s >= 0.6)
+    .map((n) => ({ n, s: queryScore(n) }))
+    .filter((x) => x.s >= (typed ? 0.5 : 0.6))
     .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
-    .slice(0, 6);
+    .slice(0, typed ? 10 : 6);
   for (const { n } of named) for (const c of byName.get(n)) consider(c);
   // The prints the picture layer found (server/mtg-match.mjs): one name, the number picks the print.
   const picked = new Set((Array.isArray(hints.pool) ? hints.pool : []).filter((id) => byId.has(id)).slice(0, 40));
@@ -143,8 +151,9 @@ export function identifyMtg(text, hints = {}, filter = {}) {
     const withTotal = numbers.some((n) => n.key === c.key && n.total);
     const code = codeList.length ? codeList.includes(c.set.code) : null;
     const name = Math.max(...faces(c.name).map((f) => nameScore(f, nameText)));
+    const partial = name >= 0.6 ? name : Math.max(...faces(c.name).map((f) => queryScore(norm(f))));
     const artist = c.artist ? nameScore(c.artist, raw) : 0;
-    const score = (num && code ? 70 : num ? 15 : 0) + (code ? 25 : code === false ? -10 : 0) + name * 30 + (artist >= 0.8 ? 10 : 0) + (withTotal ? 8 : 0);
+    const score = (num && code ? 70 : num ? 15 : 0) + (code ? 25 : code === false ? -10 : 0) + partial * 30 + (artist >= 0.8 ? 10 : 0) + (withTotal ? 8 : 0);
     scored.push({ c, num, code, name, artist, score });
   }
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));

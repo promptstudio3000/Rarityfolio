@@ -1,6 +1,6 @@
 // P8 · many-for-many trades: proposals, two-way matching, the trade composer, handover
 // confirmation by both sides, reviews, trading region, binder showcase and a counterfeit guide.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel, approx, pager } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel, approx, pager, spaceLink } from './ui.js';
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
@@ -493,7 +493,13 @@ async function marketParts(q, withPeople) {
             // Cardmarket sells within Europe: outside it the card page is the useful link.
             (!hub.market?.region || hub.market.region === 'EU'
               ? '<a class="btn btn-sm btn-ghost" href="' +
-                e(c.cm_url || 'https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=' + encodeURIComponent(c.name + ' ' + (c.number || ''))) +
+                e(
+                  c.cm_url ||
+                    'https://www.cardmarket.com/en/' +
+                      ({ mtg: 'Magic', ygo: 'YuGiOh', op: 'OnePiece' }[spaceLink.headers?.['X-Collector-Game']] || 'Pokemon') +
+                      '/Products/Search?searchString=' +
+                      encodeURIComponent(c.name + ' ' + (c.number || '')),
+                ) +
                 '" target="_blank" rel="noopener noreferrer">CM ↗</a>'
               : '') +
             '</div>',

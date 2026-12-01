@@ -261,9 +261,18 @@ async function ecbYear(year) {
     if (!feature) continue;
     const code = ISO[country] || (/joint|all euro/i.test(country) ? 'EU' : country.slice(0, 2).toUpperCase());
     seen[code] = (seen[code] || 0) + 1;
-    const volume = count((field('Issuing volume').match(/[\d\s]+(?:\s*million)?/) || [''])[0].trim());
-    const million = /million/i.test(field('Issuing volume'));
-    coins.push([`ecb:${year}-${code}-${seen[code]}`, 2, year, code, feature, volume != null ? (million ? volume * 1e6 : volume) : null, field('Issuing date') || null, country]);
+    const rawVol = field('Issuing volume');
+    const milMatch = rawVol.match(/(\d+(?:[.,]\d+)?)\s*million/i);
+    const thouMatch = rawVol.match(/(\d+(?:[.,]\d+)?)\s*thousand/i);
+    const plainMatch = rawVol.match(/(\d[\d,\s.]*\d|\d+)/);
+    const volume = milMatch
+      ? Math.round(Number(milMatch[1].replace(',', '.')) * 1e6)
+      : thouMatch
+        ? Math.round(Number(thouMatch[1].replace(',', '.')) * 1e3)
+        : plainMatch
+          ? count(plainMatch[1].replace(/,/g, ''))
+          : null;
+    coins.push([`ecb:${year}-${code}-${seen[code]}`, 2, year, code, feature, volume && volume > 0 ? volume : null, field('Issuing date') || null, country]);
   }
   return coins;
 }

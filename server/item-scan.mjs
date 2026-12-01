@@ -1,0 +1,243 @@
+// Universal preset-aware item scanner for own collections (OCR + free catalog cascade + Vision AI).
+// Cascading order (frugal by design):
+//   1. On-device OCR / barcode text passed by client → free catalog lookup first (ISBN, MusicBrainz/
+//      Discogs, Rebrickable LEGO set, Open Food/Products Facts, iNaturalist/GBIF) — 0 AI cost!
+//   2. Only when free/local lookup did not resolve (or user explicitly asks for AI): Vision AI
+//      (Ollama Cloud / Gemini Flash / OpenRouter via server/vision-ai.mjs) reads the photo together
+//      with any on-device OCR text and maps visible details onto the collection's actual fields.
+// Guarded by member auth + requireAiConsent(u) + per-member rate limits. Nothing is saved here.
+import { all, fail, str } from './db.mjs';
+import { register } from './v2/routes.mjs';
+import { ownSpace } from './collections.mjs';
+import { requireAiConsent, hasAiConsent } from './account.mjs';
+import { photoOf } from './scan-ai.mjs';
+import { visionEnabled, activeVisionProvider, visionJson } from './vision-ai.mjs';
+import { lookupIsbn } from './isbn.mjs';
+import { lookupRecord } from './music.mjs';
+import { lookupBarcode } from './products-lookup.mjs';
+import { lookupLegoSet } from './lego.mjs';
+import { normalizeBarcode } from '../public/barcode.js';
+
+const recent = new Map();
+function limit(u) {
+  const now = Date.now();
+  const list = (recent.get(u) || []).filter((t) => t > now - 864e5);
+  if (list.filter((t) => t > now - 36e5).length >= 20 || list.length >= 60) fail('try_later', 429);
+  list.push(now);
+  recent.set(u, list);
+  if (recent.size > 5000) for (const [k, v] of recent) if (!v.some((t) => t > now - 864e5)) recent.delete(k);
+}
+
+const ITEM_SYSTEM =
+  'You are a meticulous collectibles cataloguer. Report only what is clearly visible on the physical item, box, or label in the photo(s), assisted by any OCR text provided. Never invent details that cannot be seen. Reply with one JSON object and nothing else.';
+
+function buildPrompt(space, fields, lang, ocrText, barcode) {
+  const spec = fields
+    .filter((f) => !f.retired && !f.private)
+    .slice(0, 14)
+    .map((f) => {
+      let opts = null;
+      try {
+        opts = f.options ? JSON.parse(f.options) : null;
+      } catch {}
+      return {
+        key: f.key,
+        label: f.label,
+        type: f.type,
+        ...(f.unit ? { unit: f.unit } : {}),
+        ...(Array.isArray(opts) && opts.length ? { options: opts } : {}),
+      };
+    });
+  const langName = lang === 'cs' ? 'Czech (keep original brand/model/title names as printed)' : 'English';
+  return `Collection: ${space.name} (preset: ${space.preset || 'custom'}).
+Language for descriptions/country: ${langName}.
+${barcode ? `Barcode read on device: ${barcode}\n` : ''}${ocrText ? `Text read on device (OCR, may contain typos): ${JSON.stringify(ocrText.slice(0, 800))}\n` : ''}
+Collection fields to fill when visible:
+${JSON.stringify(spec)}
+
+Return this JSON object:
+{
+  "title": string | null,        // concise item name / brand + model / title
+  "year": number | null,         // 4-digit year if visible or clearly identifiable
+  "country": string | null,      // country of origin if visible
+  "condition": string | null,    // brief visible condition only if obvious
+  "fields": { "<key>": string | number | boolean | null }, // ONLY keys from the list above; for type "select" pick ONLY from its "options"
+  "confidence": 0..1,
+  "notes": string | null         // short visible details or uncertainties
+}
+Rules: never guess; use null for unreadable fields.`;
+}
+
+function mapForm(read, fields) {
+  if (!read || typeof read !== 'object') return {};
+  const form = {};
+  if (typeof read.title === 'string' && read.title.trim()) form.title = read.title.trim().slice(0, 200);
+  const year = Number(read.year);
+  if (Number.isInteger(year) && year >= 1400 && year <= new Date().getFullYear() + 1) form.year_from = year;
+  if (typeof read.country === 'string' && read.country.trim()) form.country = read.country.trim().slice(0, 60);
+  if (typeof read.condition === 'string' && read.condition.trim()) form.condition = read.condition.trim().slice(0, 40);
+  if (typeof read.notes === 'string' && read.notes.trim()) form.note = '✦ ' + read.notes.trim().slice(0, 300);
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const rawFields = read.fields && typeof read.fields === 'object' ? read.fields : {};
+  for (const [k, v] of Object.entries(rawFields)) {
+    const def = byKey.get(k);
+    if (!def || v == null || v === '') continue;
+    if (def.type === 'bool') form['f_' + k] = v ? '1' : '';
+    else if (def.type === 'number') {
+      const n = Number(v);
+      if (Number.isFinite(n)) form['f_' + k] = String(n);
+    } else if (def.type === 'select') {
+      let opts = [];
+      try {
+        opts = def.options ? JSON.parse(def.options) : [];
+      } catch {}
+      const match = opts.find((o) => String(o).toLowerCase() === String(v).trim().toLowerCase());
+      if (match) form['f_' + k] = match;
+    } else if (def.type === 'barcode') {
+      const n = normalizeBarcode(String(v));
+      if (n) form['f_' + k] = n.code;
+    } else if (def.type === 'text' || def.type === 'longtext' || def.type === 'url') {
+      form['f_' + k] = String(v).trim().slice(0, def.type === 'longtext' ? 1000 : 200);
+    }
+  }
+  return form;
+}
+
+/** Tries zero-AI free catalog APIs from barcode / OCR before calling Vision AI. */
+async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
+  const code = barcode ? normalizeBarcode(barcode) : null;
+  if (code) {
+    if (code.kind === 'isbn') {
+      const r = await lookupIsbn(code.code, { fetchImpl }).catch(() => null);
+      if (r?.book) {
+        return {
+          via: r.book.source || 'openlibrary',
+          form: {
+            title: r.book.title,
+            year_from: r.book.year,
+            f_isbn: code.code,
+            f_author: r.book.authors?.join(', ') || null,
+            f_publisher: r.book.publisher,
+            f_edition: r.book.edition,
+            f_series: r.book.series,
+          },
+          summary: [r.book.title, r.book.authors?.join(', '), r.book.year].filter(Boolean).join(' · '),
+        };
+      }
+    } else if (space.preset === 'music') {
+      const r = await lookupRecord(code.code, { fetchImpl }).catch(() => null);
+      if (r?.record) {
+        return {
+          via: r.record.source || 'musicbrainz',
+          form: {
+            title: [r.record.artist, r.record.title].filter(Boolean).join(' – '),
+            year_from: r.record.year,
+            f_code: code.code,
+            f_artist: r.record.artist,
+            f_album: r.record.title,
+            f_label: r.record.label,
+            f_catno: r.record.catno,
+            f_pressing: r.record.pressing,
+          },
+          summary: [r.record.artist, r.record.title, r.record.year].filter(Boolean).join(' · '),
+        };
+      }
+    } else {
+      const r = await lookupBarcode(code.code, { preset: space.preset || '', fetchImpl }).catch(() => null);
+      if (r?.product) {
+        return {
+          via: r.product.source || 'openproductsfacts',
+          form: {
+            title: r.product.title,
+            country: r.product.country,
+            f_code: code.code,
+            f_brand: r.product.brand,
+            f_producer: r.product.brand,
+            f_maker: r.product.brand,
+            f_volume: r.product.volume,
+            f_abv: r.product.abv,
+          },
+          summary: [r.product.brand, r.product.title].filter(Boolean).join(' · '),
+        };
+      }
+    }
+  }
+  if (space.preset === 'lego' && ocrText) {
+    const m = String(ocrText).match(/\b(\d{4,6})\b/);
+    if (m) {
+      const r = await lookupLegoSet(m[1], { fetchImpl }).catch(() => null);
+      if (r?.set) {
+        return {
+          via: 'rebrickable',
+          form: {
+            title: r.set.title,
+            year_from: r.set.year,
+            f_set_number: r.set.set_number,
+            f_pieces: r.set.pieces,
+            f_theme: r.set.theme,
+            f_link: r.set.url,
+          },
+          summary: [r.set.set_number, r.set.title, r.set.year].filter(Boolean).join(' · '),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+export async function scanItem(u, b, { fetchImpl = fetch } = {}) {
+  const space = ownSpace(u, b.space);
+  const lang = /^[a-z]{2}$/.test(b.lang) ? b.lang : 'en';
+  const ocrText = str(b.ocrText || '', 2000, false);
+  const barcode = str(b.barcode || '', 32, false);
+  const started = Date.now();
+
+  // Level 1: Zero-AI free catalog cascade when barcode / LEGO set number is available.
+  if (!b.forceAi && (barcode || ocrText)) {
+    const free = await tryFreeCascade(space, barcode, ocrText, fetchImpl);
+    if (free) {
+      return { status: 'read', via: free.via, provider: null, form: free.form, summary: free.summary, read: null, ms: Date.now() - started };
+    }
+  }
+
+  // Level 2: Vision AI fallback (requires consent + configured provider).
+  requireAiConsent(u);
+  if (!visionEnabled()) fail('ai_unavailable', 503);
+  const images = [photoOf(b.image), ...(b.image2 ? [photoOf(b.image2)] : [])];
+  limit(u);
+  const fields = all('SELECT key,label,type,unit,options,private,retired FROM space_fields WHERE space_id=? ORDER BY position,key', space.id);
+  let read = null;
+  try {
+    read = await visionJson(ITEM_SYSTEM, buildPrompt(space, fields, lang, ocrText, barcode), images, { fetchImpl, timeout: 40000 });
+  } catch (err) {
+    console.error('item-scan', err.message);
+  }
+  const ms = Date.now() - started;
+  if (!read) return { status: 'failed', via: 'ai', provider: activeVisionProvider(), form: {}, read: null, ms };
+  const form = mapForm(read, fields);
+  return {
+    status: Object.keys(form).length ? 'read' : 'empty',
+    via: 'ai',
+    provider: activeVisionProvider(),
+    form,
+    summary: [form.title, form.year_from, form.country].filter(Boolean).join(' · '),
+    read,
+    ms,
+  };
+}
+
+register({
+  'GET items/scan': {
+    auth: 'user',
+    fn: ({ u, user }) => ({
+      enabled: visionEnabled() && !!user?.password && hasAiConsent(u),
+      provider: activeVisionProvider(),
+      consent: hasAiConsent(u),
+      member: !!user?.password,
+    }),
+  },
+  'POST items/scan': {
+    auth: 'member',
+    fn: ({ u, b }) => scanItem(u, { ...b, lang: str(String(b.lang || 'en'), 2) }),
+  },
+});

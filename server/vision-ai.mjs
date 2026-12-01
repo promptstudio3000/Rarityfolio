@@ -1,0 +1,104 @@
+// Multi-provider Vision AI client for custom collection scanners (coins, nature, universal items).
+// Pokémon card scanning (server/scan-ai.mjs) keeps using server/ollama.mjs directly so nothing in
+// Pokémon changes. Here we support:
+//   1. Ollama Cloud (OLLAMA_API_KEY, default model kimi-k3 / OLLAMA_VISION_MODEL)
+//   2. Google Gemini API (GEMINI_API_KEY, default gemini-2.5-flash / GEMINI_VISION_MODEL; free tier available)
+//   3. OpenRouter (OPENROUTER_API_KEY, default OPENROUTER_VISION_MODEL)
+// Provider order: RARITYFOLIO_VISION_PROVIDER=ollama|gemini|openrouter|auto (default: auto).
+import { env } from './env.mjs';
+import { extractJson, ollamaJson } from './ollama.mjs';
+
+const ollamaModel = () => process.env.OLLAMA_ITEM_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
+const geminiModel = () => process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash';
+const openrouterModel = () => process.env.OPENROUTER_VISION_MODEL || 'qwen/qwen2.5-vl-72b-instruct:free';
+
+export function activeVisionProvider() {
+  if (env('SCAN_AI') === 'off') return null;
+  const pref = String(env('VISION_PROVIDER') || 'auto').toLowerCase();
+  const has = {
+    ollama: !!process.env.OLLAMA_API_KEY,
+    gemini: !!process.env.GEMINI_API_KEY,
+    openrouter: !!process.env.OPENROUTER_API_KEY,
+  };
+  if (pref !== 'auto') return has[pref] ? pref : null;
+  if (has.ollama) return 'ollama';
+  if (has.gemini) return 'gemini';
+  if (has.openrouter) return 'openrouter';
+  return null;
+}
+
+export const visionEnabled = () => !!activeVisionProvider();
+
+async function askGemini(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = geminiModel() } = {}) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+  const parts = [
+    { text: prompt },
+    ...images.map((b64) => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } })),
+  ];
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+    }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!res.ok) throw Object.assign(new Error('gemini_http_' + res.status), { status: res.status });
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  return extractJson(text);
+}
+
+async function askOpenRouter(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = openrouterModel() } = {}) {
+  const res = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
+      'HTTP-Referer': 'https://rarityfolio.promptstudio3000.com',
+      'X-Title': 'Rarityfolio',
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            ...images.map((b64) => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } })),
+          ],
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!res.ok) throw Object.assign(new Error('openrouter_http_' + res.status), { status: res.status });
+  const data = await res.json();
+  const text = data.choices?.[0]?.message?.content || '';
+  return extractJson(text);
+}
+
+/**
+ * Calls the active Vision AI provider with a system prompt, user prompt and base64 JPEG images,
+ * returning the parsed JSON object or null.
+ */
+export async function visionJson(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = null } = {}) {
+  const provider = activeVisionProvider();
+  if (!provider) return null;
+  if (provider === 'ollama') {
+    return ollamaJson(
+      model || ollamaModel(),
+      [
+        { role: 'system', content: system },
+        { role: 'user', content: prompt, images },
+      ],
+      { fetchImpl, timeout },
+    );
+  }
+  if (provider === 'gemini') return askGemini(system, prompt, images, { fetchImpl, timeout, model: model || geminiModel() });
+  return askOpenRouter(system, prompt, images, { fetchImpl, timeout, model: model || openrouterModel() });
+}

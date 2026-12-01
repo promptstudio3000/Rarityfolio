@@ -114,11 +114,20 @@ export function identifyOp(text, hints = {}, filter = {}) {
   const textWords = new Set(norm(nameText).split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
   const names = new Set();
   for (const w of textWords) for (const n of words.get(w) || []) names.add(n);
+  const typed = raw.length <= 40;
+  const queryScore = (n) => {
+    const base = nameScore(n, nameText);
+    if (base >= 0.6 || !typed || !textWords.size) return base;
+    // Manual search ("Luffy", "Zoro", "Ace"): match multi-word names like "Monkey.D.Luffy".
+    const nw = n.split(' ');
+    const hit = [...textWords].filter((w) => nw.some((x) => x === w || (w.length >= 3 && x.startsWith(w)))).length;
+    return hit === textWords.size ? 0.55 : 0;
+  };
   const named = [...names]
-    .map((n) => ({ n, s: nameScore(n, nameText) }))
-    .filter((x) => x.s >= 0.6)
+    .map((n) => ({ n, s: queryScore(n) }))
+    .filter((x) => x.s >= (typed ? 0.5 : 0.6))
     .sort((a, b) => b.s - a.s || b.n.length - a.n.length)
-    .slice(0, 4);
+    .slice(0, typed ? 12 : 4);
   for (const { n } of named) for (const c of byName.get(n)) consider(c);
   // The cards the picture layer found (server/scan-match.mjs): the printed code picks one of them.
   const picked = new Set((Array.isArray(hints.pool) ? hints.pool : []).filter((id) => byId.has(id)).slice(0, 40));
@@ -127,13 +136,13 @@ export function identifyOp(text, hints = {}, filter = {}) {
   const scored = [...pool.values()].map((c) => {
     const code = codes.includes(c.code);
     const name = nameScore(c.name, nameText);
-    return { c, code, name, score: (code ? 70 : 0) + name * 30 + (picked.has(c.id) ? 20 : 0) };
+    const partial = name >= 0.6 ? name : queryScore(norm(c.name));
+    return { c, code, name, score: (code ? 70 : 0) + partial * 30 + (picked.has(c.id) ? 20 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || (b.c.set.released || '').localeCompare(a.c.set.released || '') || a.c.id.localeCompare(b.c.id));
   // Certain: one code read that fits the name; a typed code alone, when it is the only one, too.
   // A code alone is enough only when it was typed (a short query): in a photo's text OCR can misread
   // one digit of the set ("OPOS" for OP09) and the name must agree.
-  const typed = raw.length <= 40;
   const located = scored.filter((s) => s.code && (s.name >= CERTAIN_NAME || (typed && codes.length === 1)));
   let sure = located.length === 1 ? located[0] : null;
   // The picture named the card: a read code that is one of its cards settles which.

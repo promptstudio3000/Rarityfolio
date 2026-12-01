@@ -1,13 +1,15 @@
-// Books by ISBN for own collections (Knihy a komiksy, field type barcode): Open Library
-// (openlibrary.org, free, no key). Asked only when the collector presses "Doplnit podle ISBN"; the
-// answer is kept in catalog_refs (source 'openlibrary') for 30 days, a miss for 1 day, so the same
-// book never asks twice. Open Library asks API users to identify themselves with a User-Agent and
-// to keep the request rate low.
+// Books by ISBN for own collections (Knihy a komiksy, field type barcode):
+// Cascading strategy:
+//   1. SQLite cache (catalog_refs, 30 days hit / 1 day miss)
+//   2. Open Library (openlibrary.org, 100% free, no key)
+//   3. Google Books API fallback (googleapis.com/books/v1, works free; huge coverage of Czech & EU books!)
 import { one, run, fail } from './db.mjs';
+import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 
 const API = 'https://openlibrary.org';
+const GOOGLE_API = 'https://www.googleapis.com/books/v1/volumes';
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
 const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (collection app; book lookup)', Accept: 'application/json' };
@@ -35,6 +37,25 @@ export function tidyEdition(ed, authors = []) {
   };
 }
 
+/** The parts of a Google Books volume a collection uses (fallback for Czech / EU / newer books). */
+export function tidyGoogleBook(vol) {
+  const info = vol?.volumeInfo;
+  if (!info || !info.title) return null;
+  const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+  return {
+    title: text([info.title, info.subtitle].filter(Boolean).join(': '), 200),
+    authors: (Array.isArray(info.authors) ? info.authors : []).map((a) => text(a, 120)).filter(Boolean).slice(0, 5),
+    publisher: text(info.publisher, 120),
+    year: yearOf(info.publishedDate),
+    pages: Number.isInteger(info.pageCount) && info.pageCount > 0 ? info.pageCount : null,
+    edition: null,
+    series: null,
+    cover: thumb ? String(thumb).replace(/^http:/, 'https:').slice(0, 500) : null,
+    url: typeof info.infoLink === 'string' && /^https?:\/\//.test(info.infoLink) ? info.infoLink : null,
+    source: 'googlebooks',
+  };
+}
+
 function cached(isbn) {
   const r = one("SELECT data,fetched FROM catalog_refs WHERE source='openlibrary' AND external_id=?", isbn);
   return r ? { data: JSON.parse(r.data), fetched: r.fetched } : null;
@@ -48,7 +69,23 @@ function keep(isbn, data) {
   );
 }
 
-/** One book by ISBN: { book } or { book: null } when Open Library does not know it. */
+async function googleBooksFallback(isbn, fetchImpl) {
+  if (env('GOOGLE_BOOKS') === 'off') return null;
+  try {
+    const key = process.env.GOOGLE_BOOKS_API_KEY ? `&key=${encodeURIComponent(process.env.GOOGLE_BOOKS_API_KEY)}` : '';
+    const res = await fetchImpl(`${GOOGLE_API}?q=isbn:${encodeURIComponent(isbn)}&maxResults=1${key}`, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res?.ok) return null;
+    const body = await res.json();
+    return tidyGoogleBook(body?.items?.[0]);
+  } catch {
+    return null;
+  }
+}
+
+/** One book by ISBN: { book } or { book: null } when neither Open Library nor Google Books knows it. */
 export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = {}) {
   const n = normalizeBarcode(raw);
   if (!n || n.kind !== 'isbn') fail('invalid_isbn');
@@ -58,12 +95,27 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
     if (age < (hit.data.missing ? MISS_DAYS : KEEP_DAYS)) return { isbn: n.code, book: hit.data.missing ? null : hit.data, cached: true };
   }
   const get = (path) => fetchImpl(API + path, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
-  const res = await get(`/isbn/${n.code}.json`);
-  if (res.status === 404) {
+  let res = null;
+  try {
+    res = await get(`/isbn/${n.code}.json`);
+  } catch {
+    res = null;
+  }
+  if (res?.status === 404) {
+    const gb = await googleBooksFallback(n.code, fetchImpl);
+    if (gb) {
+      keep(n.code, gb);
+      return { isbn: n.code, book: gb, cached: false };
+    }
     keep(n.code, { missing: true });
     return { isbn: n.code, book: null, cached: false };
   }
-  if (!res.ok) {
+  if (!res?.ok) {
+    const gb = await googleBooksFallback(n.code, fetchImpl);
+    if (gb) {
+      keep(n.code, gb);
+      return { isbn: n.code, book: gb, cached: false };
+    }
     if (hit && !hit.data.missing) return { isbn: n.code, book: hit.data, cached: true, stale: true };
     fail('isbn_lookup_failed', 502);
   }

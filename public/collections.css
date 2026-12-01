@@ -1140,11 +1140,16 @@ a.c-set:hover {
   white-space: normal;
 }
 
-/* Barcode field: the digits, a scan button beside them, and the Open Library answer below. */
+/* Barcode field: the digits, a scan button beside them, and the lookup answer below. */
 .c-barcode-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--s-2);
+}
+@media (max-width: 440px) {
+  .c-barcode-row {
+    grid-template-columns: 1fr;
+  }
 }
 .c-barcode .c-isbn-btn {
   justify-self: start;
@@ -1303,6 +1308,93 @@ a.c-set:hover {
 .c-label-actions {
   margin: 0;
   flex-wrap: wrap;
+}
+.c-label-btns,
+.c-smart-row,
+.c-barcode-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+  max-width: 100%;
+}
+.c-smart-row .btn,
+.c-label-btns .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  min-height: var(--h-sm);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.c-smart-box {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-2, var(--surface));
+}
+.c-smart-out:empty {
+  display: none;
+}
+.c-smart-hit {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.c-nature-warn {
+  margin: 0 0 var(--s-2);
+}
+.c-live-barcode {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+}
+.c-live-barcode-box {
+  width: min(460px, 100%);
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.c-live-barcode-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.c-live-barcode-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: #000;
+}
+.c-live-barcode-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.c-live-barcode-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+.c-live-barcode-hint {
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 .c-label-text pre {
   max-height: 180px;

@@ -219,15 +219,27 @@ function todayBlock(d, started) {
 /** The other ways to add cards, behind the one main action (Skenovat). */
 function addMenu(btn) {
   const lead = (name) => '<span class="q-icon">' + icon(name, 20) + '</span>';
+  const importSub =
+    spaceLink.headers?.['X-Collector-Game'] === 'mtg'
+      ? t('ManaBox, Moxfield, CSV nebo Tabulky Google', 'ManaBox, Moxfield, CSV or Google Sheets')
+      : spaceLink.headers?.['X-Collector-Game'] === 'ygo'
+        ? t('TCGplayer, YGOPRODeck, Dragon Shield, Cardmarket', 'TCGplayer, YGOPRODeck, Dragon Shield, Cardmarket')
+        : t('Collectr, TCGplayer, Cardmarket, Tabulky Google', 'Collectr, TCGplayer, Cardmarket, Google Sheets');
   pickSheet({
     title: t('Přidat jinak', 'Other ways to add'),
     anchor: btn,
     search: false,
     options: [
-      { value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('layers') },
-      { value: href('v2-import', { welcome: 1 }), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: t('Collectr, TCGplayer, Cardmarket, Tabulky Google', 'Collectr, TCGplayer, Cardmarket, Google Sheets'), lead: lead('upload') },
+      ...(can('scanImage')
+        ? [{ value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('layers') }]
+        : []),
+      ...(can('import')
+        ? [{ value: href('v2-import', { welcome: 1 }), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: importSub, lead: lead('upload') }]
+        : []),
       { value: href('cards'), label: t('Najít v katalogu', 'Find in the catalogue'), sub: t('Podle názvu, čísla nebo edice', 'By name, number or set'), lead: lead('search') },
-      { value: href('scanner', { mode: 'grade' }), label: t('AI Grading', 'AI Grading'), sub: t('Centrování, rohy a odhad známky', 'Centering, corners and a grade estimate'), lead: lead('award') },
+      ...(can('grading')
+        ? [{ value: href('scanner', { mode: 'grade' }), label: t('AI Grading', 'AI Grading'), sub: t('Centrování, rohy a odhad známky', 'Centering, corners and a grade estimate'), lead: lead('award') }]
+        : []),
     ],
     pick: (o) => (location.hash = o.value),
   });
@@ -363,12 +375,14 @@ export async function home() {
             'v2-onboard-tile',
           )
         : '') +
-      anchor(
-        'scanner',
-        { mode: 'lot', lotMode: 'portfolio' },
-        '<b>' + icon('layers', 18) + ' ' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Rozlož karty na stůl a vyfoť je najednou — rozpoznáme všechny a uložíme do vybraného alba.', 'Spread cards on a table and snap one photo — we identify all of them and save to your binder.')) + '</small>',
-        'v2-onboard-tile',
-      ) +
+      (can('scanImage')
+        ? anchor(
+            'scanner',
+            { mode: 'lot', lotMode: 'portfolio' },
+            '<b>' + icon('layers', 18) + ' ' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Rozlož karty na stůl a vyfoť je najednou — rozpoznáme všechny a uložíme do vybraného alba.', 'Spread cards on a table and snap one photo — we identify all of them and save to your binder.')) + '</small>',
+            'v2-onboard-tile',
+          )
+        : '') +
       anchor(
         'scanner',
         {},

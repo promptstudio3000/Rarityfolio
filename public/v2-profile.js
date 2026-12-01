@@ -470,7 +470,7 @@ export async function publicProfilePanel() {
     shareButton(s, 'btn btn-sm btn-soft') +
     '</div>' +
     row(toggle('visible', t('Veřejný profil', 'Public profile'), s.visible, t('Ostatní uvidí tvou sbírku, nabídky a hledané karty a můžou ti navrhnout výměnu.', 'Others see your collection, offers and wanted cards and can propose trades.'))) +
-    row(toggle('cp-stats', t('Sbírka v číslech', 'Collection in numbers'), s.stats, t('Počty karet, tisků, edic a Pokémonů', 'Counts of cards, printings, sets and Pokémon'))) +
+    row(toggle('cp-stats', t('Sbírka v číslech', 'Collection in numbers'), s.stats, t('Počty karet, tisků a edic', 'Counts of cards, printings and sets'))) +
     row(toggle('cp-top', t('Hvězdy sbírky', 'Collection highlights'), s.top, t('Až pět karet podle tvého výběru', 'Up to five cards you choose'))) +
     picksBlock(s.highlights) +
     row(toggle('cp-value', t('Hodnota sbírky', 'Collection value'), s.value, t('Celková hodnota a ceny nejcennějších karet', 'Total value and prices of the top cards'))) +

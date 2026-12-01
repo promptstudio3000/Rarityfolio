@@ -85,16 +85,17 @@ function strip(source, from, to, scale) {
 import { withOcr } from './ocr-worker.js';
 async function read(worker, canvas, game = scanGame()) {
   // Number strip: bottom 13 % of the card, both corners (older cards print the number right). The
-  // dash stays in: One Piece and Yu-Gi-Oh! codes are "OP01-001", "LOB-EN001".
-  await worker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' });
+  // dash and dot stay in: One Piece and Yu-Gi-Oh! codes are "OP01-001", "LOB-EN001", names "Monkey.D.Luffy".
+  await worker.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/.-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' });
   const bottom = (await worker.recognize(strip(canvas, 0.86, 1, 2.2))).data.text;
   // Yu-Gi-Oh! prints its code under the artwork, right ("LOB-EN001"), about 72 % down the card.
   const middle = game === 'ygo' ? (await worker.recognize(strip(canvas, 0.69, 0.79, 2.2))).data.text : '';
-  // Name strip: top 13 % (stage label, name, HP).
+  // Name strip: top 13 % (stage label, name, HP); One Piece prints the card name in the lower band (74–90 %).
   await worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
   const top = (await worker.recognize(strip(canvas, 0, 0.13, 1.6))).data.text;
+  const opName = game === 'op' ? (await worker.recognize(strip(canvas, 0.74, 0.9, 1.8))).data.text : '';
   const clean = (t) => t.replace(/\s+/g, ' ').trim();
-  return { top: clean(top), bottom: clean(bottom + ' ' + middle) };
+  return { top: clean(top + ' ' + opName), bottom: clean(bottom + ' ' + middle) };
 }
 
 /**
@@ -121,7 +122,8 @@ async function straighten(work) {
     const h = Math.round(Math.max(side(q[0], q[3]), side(q[1], q[2])));
     // Too small to read: a fifth of the photo or less is a part of the card (the artwork), not the card.
     if (h < 300 || h < 0.2 * Math.max(work.width, work.height)) return null;
-    return warpQuad(framed, q, Math.round((h * 63) / 88), h);
+    const ratio = scanGame() === 'ygo' ? 59 / 86 : 63 / 88;
+    return warpQuad(framed, q, Math.round(h * ratio), h);
   } catch (err) {
     console.warn('scan straighten', err);
     return null;
@@ -337,7 +339,7 @@ async function scanSteps(file) {
       }
       if (ai.reason === 'card_back') return say(status, t('Na fotce je zadní strana karty. Vyfoť přední stranu.', 'This is the card back. Photograph the front.'));
       // Older servers only; current ones answer not_recognised with the device's candidates.
-      if (ai.reason === 'not_a_card') return say(status, t('Na fotce nevidím kartu Pokémon.', 'No Pokémon card found in the photo.'));
+      if (ai.reason === 'not_a_card') return say(status, t('Na fotce nevidím kartu.', 'No card found in the photo.'));
       // A likely match opens as the result; the other candidates wait under "Další návrhy".
       const pool = first(ai.candidates || [], ai.hint);
       if (ai.hint && pool[0]?.id === ai.hint) {
@@ -435,7 +437,18 @@ function renderCandidates(rows, { hint, reason, scan = false }) {
           'search',
         ) +
         '</div></div>'
-      : empty(t('Žádná jasná shoda', 'No clear match'), t('Zkus název nebo číslo karty, např. 148/193.', 'Try the card name or number, e.g. 148/193.'), '', 'search');
+      : empty(
+          t('Žádná jasná shoda', 'No clear match'),
+          scanGame() === 'op'
+            ? t('Zkus název nebo kód karty, např. OP01-001.', 'Try the card name or code, e.g. OP01-001.')
+            : scanGame() === 'ygo'
+              ? t('Zkus název nebo kód karty, např. LOB-EN001.', 'Try the card name or code, e.g. LOB-EN001.')
+              : scanGame() === 'mtg'
+                ? t('Zkus název nebo číslo karty, např. BLB 280.', 'Try the card name or number, e.g. BLB 280.')
+                : t('Zkus název nebo číslo karty, např. 148/193.', 'Try the card name or number, e.g. 148/193.'),
+          '',
+          'search',
+        );
   // After a scan the candidates sit right under the status line: bring both into view.
   const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   const status = document.querySelector('#scan-status');
@@ -522,8 +535,9 @@ export async function identifyPhoto(file, onStatus = () => {}) {
     }
   }
   const aiCall = hasAi ? api('scan-ai', { image: b64, text: '' }, { timeout: 32000 }).catch(() => null) : null;
+  const picturePool = m?.status === 'choose' && m.pool && m.candidates?.length ? m.candidates : null;
   let local = null;
-  if (!m?.candidates?.length) {
+  if (!m?.candidates?.length || picturePool) {
     onStatus(t('Čtu číslo a název karty…', 'Reading the number and name…'));
     let text = '';
     try {
@@ -533,7 +547,8 @@ export async function identifyPhoto(file, onStatus = () => {}) {
     } catch (err) {
       console.error('ocr', err);
     }
-    local = await api('identify', { text: text || '?' }, { timeout: 15000 }).catch(() => null);
+    local = await api('identify', { text: text || '?', ...(picturePool ? { pool: picturePool.map((c) => c.id) } : {}) }, { timeout: 15000 }).catch(() => null);
+    if (picturePool && local?.certain && !picturePool.some((c) => c.id === local.certain.id)) local.certain = null;
   }
   if (aiCall) onStatus(t('Ověřuji kartu pomocí AI…', 'Checking the card with AI…'));
   const ai = aiCall ? await Promise.race([aiCall, wait(20000)]) : null;

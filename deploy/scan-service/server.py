@@ -104,11 +104,11 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
-        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number", "/mtg/match", "/gallery/match"):
+        if self.path not in ("/match", "/detect", "/identify", "/embed-crops", "/read-number", "/mtg/match", "/gallery/match", "/mtg/embed-crops", "/gallery/embed-crops"):
             return self.reply(404, {"error": "not_found"})
-        if self.path == "/mtg/match" and mtg is None:
+        if self.path in ("/mtg/match", "/mtg/embed-crops") and mtg is None:
             return self.reply(404, {"error": "not_found"})
-        if self.path == "/gallery/match" and self.headers.get("X-Game") not in gallery:
+        if self.path in ("/gallery/match", "/gallery/embed-crops") and self.headers.get("X-Game") not in gallery:
             return self.reply(404, {"error": "not_found"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -118,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(413, {"error": "too_large"})
         raw = self.rfile.read(size)
         langs = languages_of(self.headers.get("X-Langs"))
-        if self.path == "/embed-crops":
+        if self.path in ("/embed-crops", "/mtg/embed-crops", "/gallery/embed-crops"):
             try:
                 payload = json.loads(raw)
                 items = payload.get("crops") if isinstance(payload, dict) else None
@@ -126,6 +126,11 @@ class Handler(BaseHTTPRequestHandler):
                 crops = [ImageOps.exif_transpose(Image.open(io.BytesIO(base64.b64decode(b)))).convert("RGB") for b in items]
             except Exception:
                 return self.reply(400, {"error": "invalid_image"})
+            if self.path == "/mtg/embed-crops":
+                return self.work("busy", busy, lambda: {"results": [mtg.match(c, crop=True) for c in crops]})
+            if self.path == "/gallery/embed-crops":
+                g = self.headers.get("X-Game")
+                return self.work("busy", busy, lambda: {"results": [gallery_match(g, c, crop=True) for c in crops]})
             return self.work("busy", busy, lambda: {"results": scanner.embed_crops(crops, langs=langs)})
         try:
             img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")

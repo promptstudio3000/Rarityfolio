@@ -94,9 +94,9 @@ test('ISBN lookup: Open Library edition and authors, kept 30 days, a miss for on
   const miss = stub({});
   assert.deepEqual(await lookupIsbn('9780804429573', { fetchImpl: miss.fetchImpl }), { isbn: '9780804429573', book: null, cached: false });
   assert.equal((await lookupIsbn('9780804429573', { fetchImpl: miss.fetchImpl })).cached, true);
-  assert.equal(miss.asked.length, 1);
+  assert.equal(miss.asked.length, 2, 'Open Library then Google Books fallback');
   await lookupIsbn('9780804429573', { fetchImpl: miss.fetchImpl, now: new Date(Date.now() + 2 * 864e5) });
-  assert.equal(miss.asked.length, 2, 'a miss is asked again after a day');
+  assert.equal(miss.asked.length, 4, 'a miss is asked again after a day');
   assert.ok(one("SELECT 1 FROM catalog_refs WHERE source='openlibrary' AND external_id='9780804429573'"));
 
   await assert.rejects(lookupIsbn('5901234123457', { fetchImpl: miss.fetchImpl }), /invalid_isbn/, 'an EAN that is not a book');

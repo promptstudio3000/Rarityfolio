@@ -61,3 +61,99 @@ export async function readBarcode(file) {
   }
   return null;
 }
+
+/**
+ * Live camera barcode scanner modal (zero shutter clicks): uses native BarcodeDetector when
+ * available, else samples video frames into ZXing WASM every ~350 ms. Resolves with { code, kind }
+ * or null when cancelled / camera unavailable.
+ */
+export async function scanBarcodeLive({ title = 'Scan barcode', closeLabel = 'Close', hint = 'Point the camera at the barcode' } = {}) {
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  } catch {
+    return null;
+  }
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'c-live-barcode';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', title);
+    wrap.innerHTML =
+      '<div class="c-live-barcode-box">' +
+      '<div class="c-live-barcode-head"><b></b><button type="button" class="icon-btn sm" data-close></button></div>' +
+      '<div class="c-live-barcode-stage"><video autoplay muted playsinline></video><div class="c-live-barcode-line" aria-hidden="true"></div></div>' +
+      '<p class="muted c-live-barcode-hint"></p>' +
+      '</div>';
+    wrap.querySelector('b').textContent = title;
+    const closeBtn = wrap.querySelector('[data-close]');
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', closeLabel);
+    wrap.querySelector('.c-live-barcode-hint').textContent = hint;
+    document.body.append(wrap);
+    const video = wrap.querySelector('video');
+    video.srcObject = stream;
+    video.play().catch(() => {});
+
+    let stopped = false;
+    let timer = 0;
+    const finish = (result) => {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      stream.getTracks().forEach((tr) => tr.stop());
+      wrap.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+    const onKey = (ev) => ev.key === 'Escape' && finish(null);
+    document.addEventListener('keydown', onKey);
+    closeBtn.addEventListener('click', () => finish(null));
+    wrap.addEventListener('click', (ev) => ev.target === wrap && finish(null));
+
+    const canvas = document.createElement('canvas');
+    let nativeDet = null;
+    const initDetector = async () => {
+      if ('BarcodeDetector' in globalThis) {
+        try {
+          const sup = await BarcodeDetector.getSupportedFormats();
+          const fmts = FORMATS.filter((x) => sup.includes(x));
+          if (fmts.length) nativeDet = new BarcodeDetector({ formats: fmts });
+        } catch {}
+      }
+      if (!nativeDet) await loadZxing().catch(() => null);
+    };
+
+    const tick = async () => {
+      if (stopped) return;
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          let raw = [];
+          if (nativeDet) {
+            const found = await nativeDet.detect(video);
+            raw = found.map((b) => b.rawValue);
+          } else if (globalThis.ZXingWASM) {
+            canvas.width = Math.min(960, video.videoWidth);
+            canvas.height = Math.round((video.videoHeight * canvas.width) / video.videoWidth);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.8));
+            if (blob) {
+              const res = await globalThis.ZXingWASM.readBarcodes(blob, { formats: ZXING_FORMATS, maxNumberOfSymbols: 3 });
+              raw = res.filter((r) => r.isValid).map((r) => r.text);
+            }
+          }
+          for (const r of raw) {
+            const n = normalizeBarcode(r);
+            if (n) return finish(n);
+          }
+        } catch {}
+      }
+      if (!stopped) timer = setTimeout(tick, nativeDet ? 180 : 380);
+    };
+    initDetector().then(() => {
+      if (!stopped) timer = setTimeout(tick, 250);
+    });
+  });
+}

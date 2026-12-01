@@ -7,7 +7,7 @@
 // a severity and a confidence; public/v2-grade-score.js turns them into subgrades, the
 // Rarityfolio score and per-company odds. Inputs are deleted when the job ends.
 import { env } from '../env.mjs';
-import { one, all, run, str, fail, transaction } from '../db.mjs';
+import { one, all, run, str, fail, transaction, gameOf } from '../db.mjs';
 import { clientAddress } from '../auth.mjs';
 import { ollamaJson } from '../ollama.mjs';
 import { requireAiConsent, hasAiConsent } from '../account.mjs';
@@ -56,9 +56,19 @@ Severity: 0 = only under magnification, 1 = visible at a close look, 2 = visible
 - ding: a dent or crushed spot. soft_corner: a rounded, fuzzy or frayed tip. chip: a missing flake of ink or paper. rough_cut: an uneven, wavy factory cut. silvering: foil showing along the edge of a foil card.
 A flawless corner or edge has "defects": []. Prefer an empty list to a guess; a confidence below 0.5 means you are unsure.`;
 
-export function surfacePrompt(list) {
+const GAME_LABEL = { pokemon: 'Pokémon', mtg: 'Magic: The Gathering', ygo: 'Yu-Gi-Oh!', op: 'One Piece' };
+export function cornersPrompt(game = 'pokemon') {
+  if (!game || game === 'pokemon') return CORNERS_PROMPT;
+  const name = GAME_LABEL[game] || 'trading';
+  return CORNERS_PROMPT
+    .replace('ONE Pokémon card', `ONE ${name} card`)
+    .replace('on the blue back these are', 'on the card back these are');
+}
+
+export function surfacePrompt(list, game = 'pokemon') {
+  const name = GAME_LABEL[game] || 'Pokémon';
   const lines = list.map((k, i) => `Image ${i + 1}: ` + ({ front: 'front, straight on, diffuse light', front_tilt_h: 'front photographed at an angle, top edge further away (raking light), straightened', front_tilt_v: 'front photographed at an angle, left edge further away (raking light), straightened', back: 'back, straight on' })[k] + '.');
-  return `These images show ONE Pokémon card, each already straightened to the card outline:
+  return `These images show ONE ${name} card, each already straightened to the card outline:
 ${lines.join('\n')}
 Find surface defects: scratch (a thin line that catches the light), holo_scratch (a scratch on the foil), print_line (a straight factory line in the print, often across the card), dent (a small pressed-in spot that changes the reflection), crease (a fold line, the paper is broken), wave (the card is not flat), stain, ink_defect (missing ink or an ink spot), fingerprint (a smudge).
 A real scratch or dent stays at the same place of the card in every image; a reflection or the holo pattern moves or changes between the angled images. The artwork, the holo pattern, card texture and text are not defects.
@@ -229,12 +239,12 @@ export function centeringOf(report) {
  * base64 images by kind, metrics the pixel whitening. Used by the job worker and by the model
  * benchmark (research/grade-eval).
  */
-export async function evaluate(inputs, metrics = {}) {
+export async function evaluate(inputs, metrics = {}, game = 'pokemon') {
   const surfaceKinds = ['front', 'front_tilt_h', 'front_tilt_v', 'back'].filter((k) => inputs[k]);
   const sides = ['front', 'back'].filter((s) => surfaceKinds.some((k) => k.startsWith(s)));
   const [edgeReply, surfaceReply] = await Promise.all([
-    ask(CORNERS_PROMPT, [inputs.corners, inputs.edges]).catch(() => null),
-    ask(surfacePrompt(surfaceKinds), surfaceKinds.map((k) => inputs[k])).catch(() => null),
+    ask(cornersPrompt(game), [inputs.corners, inputs.edges]).catch(() => null),
+    ask(surfacePrompt(surfaceKinds, game), surfaceKinds.map((k) => inputs[k])).catch(() => null),
   ]);
   if (!edgeReply && !surfaceReply) throw new Error('ai_failed');
   const tiles = edgeReply ? cleanTiles(edgeReply) : { corners: {}, edges: {}, unassessable: [...CORNER_IDS, ...EDGE_IDS].map((id) => ({ id, reason: 'ai_failed' })) };
@@ -257,9 +267,11 @@ export async function runJob(job) {
     return;
   }
   const started = Date.now();
+  const report0 = one('SELECT printing_id, card_id FROM grade_reports WHERE id=?', job.report_id);
+  const game = gameOf(report0?.printing_id || report0?.card_id || '');
   const inputs = Object.fromEntries(all('SELECT kind,bytes FROM grade_ai_inputs WHERE job_id=?', job.id).map((x) => [x.kind, Buffer.from(x.bytes).toString('base64')]));
   const metrics = job.metrics ? JSON.parse(job.metrics) : {};
-  const { findings, partial } = await evaluate(inputs, metrics);
+  const { findings, partial } = await evaluate(inputs, metrics, game);
   const report = one('SELECT * FROM grade_reports WHERE id=?', job.report_id);
   if (!report) return;
   const score = estimate(findings, centeringOf(report));

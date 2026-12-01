@@ -40,9 +40,30 @@ const label = (list, key) => {
 const PRESET_GROUPS = [
   ['toys', ['Hračky a modely', 'Toys and models']],
   ['media', ['Hudba, knihy a hry', 'Music, books and games']],
+  ['nature', ['Příroda a nálezy', 'Nature and sightings']],
   ['paper', ['Karty, pohlednice a samolepky', 'Cards, postcards and stickers']],
   ['other', ['Cokoliv dalšího', 'Anything else']],
 ];
+const NATURE_PRESETS = new Set(['plants', 'animals', 'mushrooms']);
+const TITLE_PLACEHOLDER = {
+  books: ['Např. 1984 · George Orwell', 'e.g. 1984 · George Orwell'],
+  music: ['Např. Pink Floyd – Dark Side of the Moon', 'e.g. Pink Floyd – Dark Side of the Moon'],
+  lego: ['Např. Millennium Falcon 75192', 'e.g. Millennium Falcon 75192'],
+  games: ['Např. The Legend of Zelda: Ocarina of Time', 'e.g. The Legend of Zelda: Ocarina of Time'],
+  drinks: ['Např. Lagavulin 16yo Single Malt', 'e.g. Lagavulin 16yo Single Malt'],
+  watches: ['Např. Seiko SKX007', 'e.g. Seiko SKX007'],
+  cars: ['Např. Škoda 110 R 1:43', 'e.g. Porsche 911 GT3 1:43'],
+  cameras: ['Např. Olympus OM-1', 'e.g. Olympus OM-1'],
+  plants: ['Např. Dub letní', 'e.g. English oak'],
+  animals: ['Např. Červenka obecná', 'e.g. European robin'],
+  mushrooms: ['Např. Hřib smrkový', 'e.g. Penny bun'],
+  films: ['Např. Pelíšky (Blu-ray)', 'e.g. Blade Runner (4K UHD)'],
+  pins: ['Např. Odznak Praha 1968', 'e.g. Prague pin 1968'],
+  postcards: ['Např. Karlův most 1935', 'e.g. Charles Bridge 1935'],
+  coasters: ['Např. Pilsner Urquell 1995', 'e.g. Pilsner Urquell 1995'],
+  figures: ['Např. Darth Vader Black Series', 'e.g. Darth Vader Black Series'],
+  sports: ['Např. Jaromír Jágr 1990 Upper Deck', 'e.g. Wayne Gretzky Rookie'],
+};
 const sp = () => activeSpace().id;
 const word = (n) => nounOf(activeSpace(), n);
 /** "128 odznaků" in the collection's own words. */
@@ -681,16 +702,39 @@ export async function addView() {
   const file = (via, ic, title, sub, attrs = 'capture="environment"') =>
     '<label class="row c-add-opt">' + body(ic, title, sub) + '<input type="file" accept="image/*" ' + attrs + ' data-c-add="' + via + '" hidden></label>';
   const link = (q, ic, title, sub) => anchor('c-edit', q, body(ic, title, sub), 'row c-add-opt');
+  const preset = activeSpace().preset || '';
+  const isNature = NATURE_PRESETS.has(preset);
+  const labelSub =
+    preset === 'lego'
+      ? t('Číslo setu, počet dílků, rok a název. Čte se v zařízení.', 'Set number, piece count, year and title. Read on the device.')
+      : preset === 'books'
+        ? t('ISBN, název a rok z tiráže nebo obálky. Čte se v zařízení.', 'ISBN, title and year from the cover or copyright page. Read on the device.')
+        : preset === 'drinks'
+          ? t('Objem, alkohol, ročník a název z etikety. Čte se v zařízení.', 'Volume, ABV, vintage and name from the label. Read on the device.')
+          : t('Čárový kód, rok a text ze štítku nebo obalu. Čte se v zařízení.', 'Barcode, year and text from a label or box. Read on the device.');
+  const barcodeSub =
+    preset === 'books'
+      ? t('Kniha se doplní podle ISBN (Open Library / Google Books).', 'The book is filled in from the ISBN (Open Library / Google Books).')
+      : preset === 'music'
+        ? t('Nahrávka se doplní podle EAN (MusicBrainz / Discogs).', 'The record is filled in from the EAN (MusicBrainz / Discogs).')
+        : t('Produkt se doplní podle čárového kódu (Open Food/Products Facts).', 'The product is filled in from the barcode (Open Food/Products Facts).');
   const rows = coins
     ? [
         file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Líc, případně i rub. Najde ji v katalogu a doplní údaje.', 'Obverse, optionally the reverse. It is found in the catalogue and the details filled in.'), 'multiple'),
         link({ via: 'find' }, 'search', t('Najít v katalogu', 'Find in the catalogue'), t('Podle nominálu, roku a země.', 'By face value, year and country.')),
       ]
-    : [
-        code ? file('barcode', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), t('Kniha nebo deska se doplní podle kódu.', 'A book or record is filled in from the code.')) : '',
-        file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), t('Číslo setu, počet dílků, rok a název. Čte se v telefonu.', 'Set number, piece count, year and title. Read on the device.')),
-        file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
-      ];
+    : isNature
+      ? [
+          link({ via: 'nature-find' }, 'search', t('Najít druh v katalogu (zdarma)', 'Find species in catalogue (free)'), t('Vyhledání v iNaturalist a GBIF podle českého nebo latinského názvu.', 'Search iNaturalist and GBIF by common or scientific name.')),
+          file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Kaskáda: lokální model → Pl@ntNet / AI s ověřením v katalogu.', 'Cascade: local model → Pl@ntNet / AI verified against taxonomy.')),
+          file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
+        ]
+      : [
+          code ? file('barcode', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub) : '',
+          file('label', 'scan', t('Přečíst štítek nebo obal (OCR)', 'Read a label or box (OCR)'), labelSub),
+          file('ai-item', 'sparkles', t('Vyfotit a rozpoznat (OCR + AI ✦)', 'Photograph and identify (OCR + AI ✦)'), t('Nejdřív lokální OCR/katalog zdarma, teprve pak AI.', 'Local OCR/catalogue for free first, AI only if needed.')),
+          file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
+        ];
   return (
     pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), sub: e(t('Vyber, jak chceš začít.', 'Choose how to start.')), back: ['c-items', {}, nounTitle()] }) +
     '<section class="panel"><div class="list c-add">' +
@@ -722,9 +766,18 @@ function applyHandoff(via) {
     const form = document.querySelector('form[data-form=c-item]');
     if (!form) return Date.now() < until && requestAnimationFrame(tick);
     if (via === 'find') return form.querySelector('[data-c-coin-q]')?.focus();
+    if (via === 'nature-find') return form.querySelector('[data-c-nature-q]')?.focus();
     if (!h) return;
     if (via === 'photo') put(form.querySelector('.c-form-photo [data-c-photo]'), h.files);
     if (via === 'label') put(form.querySelector('[data-c-label-file]'), h.files.slice(0, 1));
+    if (via === 'ai-item') {
+      put(form.querySelector('.c-form-photo [data-c-photo]'), h.files.slice(0, 2));
+      put(form.querySelector('[data-c-ai-item-file]'), h.files.slice(0, 1));
+    }
+    if (via === 'nature') {
+      put(form.querySelector('.c-form-photo [data-c-photo]'), h.files.slice(0, 2));
+      put(form.querySelector('[data-c-nature-file]'), h.files.slice(0, 1));
+    }
     if (via === 'barcode') put(form.querySelector('[data-c-barcode-scan]'), h.files.slice(0, 1));
     if (via === 'coin') {
       put(form.querySelector('[data-c-photo][data-role=front]'), h.files.slice(0, 1));
@@ -768,9 +821,12 @@ export async function editView(q) {
   const filled = (...keys) => keys.some((k) => it[k] != null && it[k] !== '');
   const editing = !!q.id;
   const coins = activeSpace().kind === 'coins';
+  const preset = activeSpace().preset || '';
+  const isNature = NATURE_PRESETS.has(preset);
+  const titleHint = coins ? t('Např. 2 € Slovensko 2024', 'e.g. €2 Slovakia 2024') : t(...(TITLE_PLACEHOLDER[preset] || ['Např. Název položky', 'e.g. Item title']));
   const sideSlot = (role, caption) =>
-    '<figure class="c-side"><label class="c-side-coin is-empty c-photo-btn">' + icon('camera', 26) +
-    '<input type="file" accept="image/*" data-c-photo="" data-role="' + role + '" hidden></label><figcaption>' + e(caption) + '</figcaption></figure>';
+    '<figure class="c-side"><label class="c-side-coin is-empty c-photo-btn" aria-label="' + e(caption) + '">' + icon('camera', 26) +
+    '<input type="file" accept="image/*" data-c-photo="" data-role="' + role + '" aria-label="' + e(caption) + '" hidden></label><figcaption>' + e(caption) + '</figcaption></figure>';
   const photoDrop = () =>
     '<div class="c-form-photo"><label class="c-drop c-photo-btn">' + icon('camera', 24) + '<b>' + t('Vyfotit nebo přidat fotky', 'Take or add photos') + '</b>' +
     '<small class="muted">' + t('První fotka bude titulní. Další můžeš přidat i později.', 'The first photo becomes the cover. More can follow later.') + '</small>' +
@@ -786,9 +842,12 @@ export async function editView(q) {
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
     (coins ? coinFinder(it, !editing) : '') +
-    (coins ? '' : labelReader(d.fields)) +
+    (isNature ? natureFinder(preset) : '') +
+    (preset === 'lego' ? legoTools() : '') +
+    (preset === 'games' ? gameFinder() : '') +
+    (coins ? '' : labelReader(d.fields, preset)) +
     '<div class="c-form-quick">' +
-    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(coins ? t('Např. 2 € Slovensko 2024', 'e.g. €2 Slovakia 2024') : t('Např. Odznak Praha 1968', 'e.g. Prague pin 1968')) + '"' + (editing ? '' : ' autofocus'))) +
+    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
     '</div>' +
     (d.fields.length ? box(t('Pole sbírky', 'Collection fields'), d.fields.map(tplField).join(''), true) : '') +
@@ -829,13 +888,26 @@ export async function editView(q) {
  * values for the form. A field that already holds something is offered unticked, so nothing the
  * collector typed is overwritten without asking.
  */
-function labelReader(fields) {
+function labelReader(fields, preset = '') {
   const spec = fields.filter((x) => !x.retired).map((x) => ({ key: x.key, label: x.label, type: x.type }));
+  const isNature = NATURE_PRESETS.has(preset);
+  const ocrTip =
+    preset === 'lego'
+      ? t('Vyfoť krabici nebo štítek. OCR v zařízení přečte číslo setu a dílky; AI jen když chceš.', 'Photograph a box or label. On-device OCR reads the set number and pieces; AI only if needed.')
+      : preset === 'books'
+        ? t('Vyfoť obálku nebo tiráž. OCR v zařízení najde ISBN, název a rok; AI jen když chceš.', 'Photograph the cover or copyright page. On-device OCR reads ISBN, title and year; AI only if needed.')
+        : t('Vyfoť štítek, etiketu nebo předmět. OCR běží zdarma v zařízení, AI doplní zbytek na vyžádání.', 'Photograph a label or item. OCR runs free on-device; AI fills in the rest on request.');
   return (
     '<div class="c-label" data-c-label data-fields="' + e(JSON.stringify(spec)) + '">' +
-    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek', 'Read a label') + '</span>' +
+    '<div class="c-label-btns">' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek (OCR)', 'Read a label (OCR)') + '</span>' +
     '<input type="file" accept="image/*" capture="environment" data-c-label-file hidden></label>' +
-    '<small class="muted">' + e(t('Vyfoť krabici, štítek nebo tiráž. Text se přečte v telefonu a navrhne údaje.', 'Photograph a box, label or copyright page. The text is read on the device and suggests details.')) + '</small>' +
+    (!isNature
+      ? '<label class="btn btn-ghost c-photo-btn">' + icon('sparkles', 18) + '<span>' + t('Rozpoznat předmět (OCR + AI ✦)', 'Identify item (OCR + AI ✦)') + '</span>' +
+        '<input type="file" accept="image/*" capture="environment" data-c-ai-item-file hidden></label>'
+      : '') +
+    '</div>' +
+    '<small class="muted">' + e(ocrTip) + '</small>' +
     '<div class="c-label-out" aria-live="polite"></div></div>'
   );
 }
@@ -902,11 +974,13 @@ document.addEventListener('click', (ev) => {
   box.querySelector('.c-label-out').innerHTML = '<p class="muted">' + e(n ? t('Doplněno: ', 'Filled in: ') + n + '. ' + t('Zkontroluj a ulož.', 'Check and save.') : t('Nic nebylo vybráno.', 'Nothing was ticked.')) + '</p>';
 });
 
-/* ---------------- Barcodes and ISBN (public/barcode.js, public/barcode-scan.js, server/isbn.mjs) ---------------- */
+/* ---------------- Barcodes, ISBN, Music & General Product Lookup ---------------- */
 const isIsbn = (v) => normalizeBarcode(v)?.kind === 'isbn';
-/** A record's EAN/UPC in the music collection offers "Doplnit podle čárového kódu" (MusicBrainz). */
+/** A record's EAN/UPC in the music collection offers "Doplnit podle čárového kódu" (MusicBrainz / Discogs). */
 const isRecordCode = (v) => activeSpace()?.preset === 'music' && !!normalizeBarcode(v) && !isIsbn(v);
-/** Digits typed or read from a photo; an ISBN also offers "Doplnit podle ISBN" (Open Library). */
+/** Any other retail EAN/UPC offers "Doplnit produkt" (Open Food/Products Facts → UPCitemdb). */
+const isProductCode = (v) => activeSpace()?.preset !== 'music' && !!normalizeBarcode(v) && !isIsbn(v);
+/** Digits typed or read from a live camera / photo; triggers the right free catalogue cascade. */
 function barcodeField(x, v) {
   const name = 'f_' + x.key;
   return (
@@ -914,11 +988,14 @@ function barcodeField(x, v) {
     '<label class="field-label" for="c-' + e(name) + '">' + e(x.label) + '</label>' +
     '<div class="c-barcode-row">' +
     input(name, 'text', 'id="c-' + e(name) + '" value="' + e(v ? formatBarcode(v) : '') + '" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="' + e(t('EAN, UPC nebo ISBN', 'EAN, UPC or ISBN')) + '"') +
-    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Načíst', 'Scan') + '</span>' +
+    '<div class="c-barcode-btns">' +
+    '<button type="button" class="btn btn-ghost" data-c-barcode-live title="' + e(t('Skenovat živou kamerou', 'Scan with live camera')) + '">' + icon('camera', 18) + '<span>' + t('Kamera', 'Camera') + '</span></button>' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Z fotky', 'Photo') + '</span>' +
     '<input type="file" accept="image/*" capture="environment" data-c-barcode-scan hidden></label>' +
-    '</div>' +
+    '</div></div>' +
     '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-isbn' + (isIsbn(v) ? '' : ' hidden') + '>' + icon('book', 16) + '<span>' + t('Doplnit podle ISBN', 'Fill in from the ISBN') + '</span></button>' +
     '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-music' + (isRecordCode(v) ? '' : ' hidden') + '>' + icon('disc', 16) + '<span>' + t('Doplnit podle čárového kódu', 'Fill in from the barcode') + '</span></button>' +
+    '<button type="button" class="btn btn-ghost sm c-isbn-btn" data-c-product' + (isProductCode(v) ? '' : ' hidden') + '>' + icon('search', 16) + '<span>' + t('Doplnit podle čárového kódu', 'Fill in from the barcode') + '</span></button>' +
     '<small class="c-barcode-note muted" aria-live="polite"></small>' +
     '</div>'
   );
@@ -927,6 +1004,17 @@ function barcodeChanged(box) {
   const v = box.querySelector('input.input').value;
   box.querySelector('[data-c-isbn]').hidden = !isIsbn(v);
   box.querySelector('[data-c-music]').hidden = !isRecordCode(v);
+  const prod = box.querySelector('[data-c-product]');
+  if (prod) prod.hidden = !isProductCode(v);
+}
+function applyScannedBarcode(box, n) {
+  const note = box.querySelector('.c-barcode-note');
+  box.querySelector('input.input').value = formatBarcode(n.code);
+  note.textContent = (n.kind === 'isbn' ? 'ISBN ' : t('Kód ', 'Code ')) + formatBarcode(n.code);
+  barcodeChanged(box);
+  if (n.kind === 'isbn') fillFromIsbn(box);
+  else if (isRecordCode(n.code)) fillFromMusic(box);
+  else if (isProductCode(n.code)) fillFromProduct(box);
 }
 async function scanBarcode(fileInput) {
   const box = fileInput.closest('[data-c-barcode]');
@@ -941,11 +1029,53 @@ async function scanBarcode(fileInput) {
     note.textContent = t('Kód jsem na fotce nenašel. Zkus ho vyfotit zblízka a rovně, nebo ho opiš.', 'No barcode found. Take the photo closer and straight on, or type it in.');
     return;
   }
-  box.querySelector('input.input').value = formatBarcode(n.code);
-  note.textContent = (n.kind === 'isbn' ? 'ISBN ' : t('Kód ', 'Code ')) + formatBarcode(n.code);
-  barcodeChanged(box);
-  if (n.kind === 'isbn') fillFromIsbn(box);
-  else if (isRecordCode(n.code)) fillFromMusic(box);
+  applyScannedBarcode(box, n);
+}
+async function scanBarcodeWithCamera(btn) {
+  const box = btn.closest('[data-c-barcode]');
+  const note = box.querySelector('.c-barcode-note');
+  const { scanBarcodeLive } = await import('./barcode-scan.js');
+  const n = await scanBarcodeLive({
+    title: t('Načíst čárový kód', 'Scan barcode'),
+    closeLabel: t('Zavřít', 'Close'),
+    hint: t('Namiř kameru na čárový kód nebo ISBN — načte se sám.', 'Point the camera at a barcode or ISBN — it reads automatically.'),
+  });
+  if (n) applyScannedBarcode(box, n);
+  else if (!note.textContent) note.textContent = t('Skenování zrušeno nebo kamera není dostupná. Můžeš nahrát fotku.', 'Scan cancelled or camera unavailable. You can upload a photo.');
+}
+/** Fills empty fields of a product/bottle/toy from Open Food/Products Facts → UPCitemdb. */
+async function fillFromProduct(box) {
+  const form = box.closest('form');
+  const note = box.querySelector('.c-barcode-note');
+  const code = box.querySelector('input.input').value;
+  note.textContent = t('Hledám produkt podle čárového kódu…', 'Looking up the product from the barcode…');
+  const r = await api('v2/lookup/barcode?code=' + encodeURIComponent(code) + '&preset=' + encodeURIComponent(activeSpace()?.preset || ''));
+  const p = r.product;
+  if (!p) {
+    note.textContent = t('Produkt s tímto kódem v otevřených databázích není. Vyplň ho ručně nebo zkus AI.', 'No product with this barcode in open databases. Fill in by hand or try AI.');
+    return;
+  }
+  const filled = [];
+  const set = (name, v) => {
+    const el = form.elements[name];
+    if (!el || v == null || v === '' || el.value) return;
+    el.value = v;
+    filled.push(name);
+  };
+  set('title', p.title);
+  set('country', p.country);
+  set('f_brand', p.brand);
+  set('f_producer', p.brand);
+  set('f_maker', p.brand);
+  set('f_volume', p.volume);
+  set('f_abv', p.abv);
+  for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  const srcName = p.source === 'openfoodfacts' ? 'Open Food Facts' : p.source === 'openproductsfacts' ? 'Open Products Facts' : 'UPCitemdb';
+  note.innerHTML =
+    (p.image ? '<img class="c-isbn-cover" src="' + e(p.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
+    '<span>' + e([p.brand, p.title].filter(Boolean).join(' · ')) +
+    '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Pole už jsou vyplněná. Zdroj: ', 'Fields are already filled. Source: ')) +
+    (p.url ? '<a href="' + e(p.url) + '" target="_blank" rel="noopener">' + e(srcName) + '</a>' : e(srcName)) + '</span>';
 }
 async function musicFromBrowser(code) {
   const { tidyRelease, barcodeVariants, searchUrl, matching } = await import('./music-release.js');
@@ -997,11 +1127,12 @@ async function fillFromMusic(box) {
   set('f_catno', r.catno);
   set('f_pressing', r.pressing);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  const srcLabel = r.source === 'discogs' ? 'Discogs' : 'MusicBrainz';
   note.innerHTML =
     (r.cover ? '<img class="c-isbn-cover" src="' + e(r.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([r.artist, r.title, r.year].filter(Boolean).join(' · ')) +
     '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Nic k doplnění, pole už jsou vyplněná. Zdroj: ', 'Nothing to fill, the fields are already set. Source: ')) +
-    (r.url ? '<a href="' + e(r.url) + '" target="_blank" rel="noopener">MusicBrainz</a>' : 'MusicBrainz') + '</span>';
+    (r.url ? '<a href="' + e(r.url) + '" target="_blank" rel="noopener">' + e(srcLabel) + '</a>' : e(srcLabel)) + '</span>';
 }
 // Cover Art Archive has no front cover for every release: drop the empty picture.
 document.addEventListener('error', (ev) => ev.target.matches?.('[data-c-hide-broken]') && ev.target.remove(), true);
@@ -1032,11 +1163,12 @@ async function fillFromIsbn(box) {
   set('f_series', b.series);
   set('f_pages', b.pages);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
+  const srcLabel = b.source === 'googlebooks' ? 'Google Books' : 'Open Library';
   note.innerHTML =
-    (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy">' : '') +
+    (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([b.title, b.authors.join(', '), b.year].filter(Boolean).join(' · ')) +
     '<br>' + (filled.length ? t('Doplněno z ', 'Filled in from ') : t('Nic k doplnění, pole už jsou vyplněná. Zdroj: ', 'Nothing to fill, the fields are already set. Source: ')) +
-    (b.url ? '<a href="' + e(b.url) + '" target="_blank" rel="noopener">Open Library</a>' : 'Open Library') + '</span>';
+    (b.url ? '<a href="' + e(b.url) + '" target="_blank" rel="noopener">' + e(srcLabel) + '</a>' : e(srcLabel)) + '</span>';
 }
 document.addEventListener('change', (ev) => {
   const el = ev.target;
@@ -1051,12 +1183,20 @@ document.addEventListener('input', (ev) => {
   if (box && ev.target.matches('input.input')) barcodeChanged(box);
 });
 document.addEventListener('click', (ev) => {
-  const btn = ev.target.closest('[data-c-isbn], [data-c-music]');
+  const liveBtn = ev.target.closest('[data-c-barcode-live]');
+  if (liveBtn) return void scanBarcodeWithCamera(liveBtn).catch((err) => toast(message(err), { tone: 'error' }));
+  const btn = ev.target.closest('[data-c-isbn], [data-c-music], [data-c-product]');
   if (!btn) return;
   const box = btn.closest('[data-c-barcode]');
-  (btn.matches('[data-c-music]') ? fillFromMusic(box) : fillFromIsbn(box)).catch((err) => {
-    box.querySelector('.c-barcode-note').textContent = message(err);
-  });
+  btn.disabled = true;
+  const runLookup = btn.matches('[data-c-music]') ? fillFromMusic(box) : btn.matches('[data-c-product]') ? fillFromProduct(box) : fillFromIsbn(box);
+  runLookup
+    .catch((err) => {
+      box.querySelector('.c-barcode-note').textContent = message(err);
+    })
+    .finally(() => {
+      btn.disabled = false;
+    });
 });
 
 /* ---------------- Coin catalogue (server/coins-catalogue.mjs) ---------------- */
@@ -1139,15 +1279,31 @@ function hitList(coins, total = coins.length, none = '') {
 }
 /* Coin scanner (server/coins-scan.mjs): only in a coin collection, never the card scanner. */
 let coinRead = null;
-/** A photo as a JPEG data URL of at most 1280 px on the long side (the server takes ≤ 1.6 MB). */
+/** A photo as a JPEG data URL of at most 1280 px on the long side, respecting EXIF orientation. */
 async function shrink(file) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * k);
-  c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.85);
+  let img;
+  try {
+    img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      img = new Image();
+      img.src = url;
+      await img.decode();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  try {
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k));
+    c.height = Math.max(1, Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally {
+    img.close?.();
+  }
 }
 /** Photos waiting in the two slots of a new coin (obverse first); they upload on Save. */
 const slotFiles = (form) =>
@@ -1178,7 +1334,7 @@ document.addEventListener('change', (ev) => {
   if (!el.matches?.('[data-c-coin-scan]')) return;
   ev.stopImmediatePropagation();
   scanCoin(el.closest('form'), el.files, el).catch((err) => {
-    el.closest('form').querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>';
+    el.closest('form').querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(aiGateMessage(err)) + '</p>';
   });
 }, true);
 document.addEventListener('click', (ev) => {
@@ -1188,7 +1344,7 @@ document.addEventListener('click', (ev) => {
   go.disabled = true;
   scanCoin(form, slotFiles(form))
     .catch((err) => {
-      form.querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>';
+      form.querySelector('.c-coin-results').innerHTML = '<p class="form-error">' + e(aiGateMessage(err)) + '</p>';
     })
     .finally(() => {
       go.disabled = false;
@@ -1263,6 +1419,327 @@ document.addEventListener('click', (ev) => {
     const form = un.closest('form');
     form.elements.catalog_ref.value = '';
     un.closest('.c-coin-ref').textContent = '';
+  }
+});
+
+/* ---------------- Smart Category Tools (LEGO, Games, Nature, Universal OCR + AI) ---------------- */
+function applyFormMap(form, data) {
+  let n = 0;
+  for (const [k, v] of Object.entries(data || {})) {
+    const el = form.elements[k];
+    if (!el || v == null || v === '') continue;
+    if (el.type === 'checkbox') {
+      el.checked = !!v && v !== '0';
+      n++;
+      continue;
+    }
+    if (el.value) continue;
+    const val = el.tagName === 'SELECT' ? OPTION_ALIAS.get(k)?.get(String(v)) ?? v : v;
+    if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(val))) continue;
+    el.value = String(val);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    n++;
+  }
+  for (const d of form.querySelectorAll('details.c-group')) {
+    if (Object.keys(data || {}).some((k) => d.querySelector('[name="' + k + '"]'))) d.open = true;
+  }
+  return n;
+}
+
+function aiGateMessage(err) {
+  if (err?.message === 'member_required') return t('AI rozpoznávání je pro přihlášené členy. Založ si účet zdarma nebo použij lokální OCR.', 'AI identification is for registered members. Create a free account or use on-device OCR.');
+  if (err?.message === 'ai_consent_required') return t('Zapni souhlas s AI rozpoznáváním v Profilu → Nastavení.', 'Turn on AI recognition consent in Profile → Settings.');
+  if (err?.message === 'ai_unavailable') return t('Vzdálená AI není na serveru zapnutá. Použij lokální OCR nebo katalog.', 'Remote AI is not enabled on this server. Use on-device OCR or the catalogue.');
+  return message(err);
+}
+
+/* ---- LEGO: Rebrickable set lookup + Brickognize visual recognition ---- */
+function legoTools() {
+  return (
+    '<section class="c-smart-box" data-c-lego>' +
+    '<div class="c-smart-row">' +
+    '<button type="button" class="btn btn-ghost sm" data-c-lego-lookup>' + icon('search', 16) + '<span>' + t('Doplnit set podle čísla (Rebrickable)', 'Look up set by number (Rebrickable)') + '</span></button>' +
+    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Rozpoznat kostku / minifigurku (Brickognize ✦)', 'Identify brick / minifig (Brickognize ✦)') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-lego-visual hidden></label>' +
+    '</div>' +
+    '<div class="c-smart-out" aria-live="polite"></div>' +
+    '</section>'
+  );
+}
+let legoHits = [];
+async function runLegoSetLookup(box) {
+  const form = box.closest('form');
+  const out = box.querySelector('.c-smart-out');
+  const setNum = form.elements.f_set_number?.value?.trim() || form.elements.title?.value?.match(/\b(\d{4,6})\b/)?.[1] || '';
+  if (!setNum) {
+    out.innerHTML = '<p class="muted">' + e(t('Nejdřív zadej číslo setu (např. 75192) nebo vyfoť krabici přes OCR.', 'Enter a set number first (e.g. 75192) or read the box with OCR.')) + '</p>';
+    return;
+  }
+  out.innerHTML = '<p class="muted">' + e(t('Hledám LEGO set…', 'Looking up LEGO set…')) + '</p>';
+  const r = await api('v2/lookup/lego?set=' + encodeURIComponent(setNum));
+  if (!r.set) {
+    out.innerHTML =
+      '<p class="muted">' +
+      e(r.configured === false ? t('Rebrickable klíč není nastavený. Odkazy pro set ', 'Rebrickable key is not configured. Links for set ') : t('Set nebyl nalezen. Odkazy pro set ', 'Set not found. Links for set ')) +
+      e(r.set_number) +
+      ': <a href="' + e(r.links.brickset) + '" target="_blank" rel="noopener">Brickset</a> · <a href="' + e(r.links.bricklink) + '" target="_blank" rel="noopener">BrickLink</a></p>';
+    return;
+  }
+  const s = r.set;
+  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_theme: s.theme, f_link: s.url });
+  out.innerHTML =
+    '<div class="c-smart-hit">' +
+    (s.image ? '<img class="c-isbn-cover" src="' + e(s.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
+    '<span><b>' + e(s.set_number + ' · ' + s.title) + '</b><br><small class="muted">' + e([s.theme, s.year, s.pieces ? s.pieces + ' pcs' : ''].filter(Boolean).join(' · ')) + (n ? ' · ' + t('Doplněno z Rebrickable', 'Filled from Rebrickable') : '') + '</small></span></div>';
+}
+async function runLegoVisual(box, file) {
+  const out = box.querySelector('.c-smart-out');
+  out.innerHTML = '<p class="muted">' + e(t('Rozpoznávám LEGO dílek / minifigurku…', 'Identifying LEGO brick / minifigure…')) + '</p>';
+  const image = await shrink(file);
+  const r = await api('v2/lookup/lego/visual', { image });
+  legoHits = r.items || [];
+  if (!legoHits.length) {
+    out.innerHTML = '<p class="muted">' + e(t('Brickognize nenašel jasnou shodu. Zkus ostřejší fotku na jednobarevném pozadí.', 'Brickognize found no clear match. Try a sharper photo on a plain background.')) + '</p>';
+    return;
+  }
+  out.innerHTML =
+    '<ul class="c-coin-list">' +
+    legoHits
+      .map((it, i) => '<li><button type="button" class="c-coin-hit" data-c-lego-pick="' + i + '"><b>' + e(it.name) + '</b><small>' + e([it.id, it.type, it.category, Math.round(it.score * 100) + ' %'].filter(Boolean).join(' · ')) + '</small></button></li>')
+      .join('') +
+    '</ul>';
+}
+
+/* ---- Video Games: IGDB / Wikidata lookup ---- */
+function gameFinder() {
+  return (
+    '<section class="c-smart-box" data-c-game>' +
+    field(t('Najít hru v katalogu (IGDB / Wikidata)', 'Find game in catalogue (IGDB / Wikidata)'),
+      '<div class="c-barcode-row"><input class="input" type="search" data-c-game-q autocomplete="off" placeholder="' + e(t('Např. Zelda Ocarina of Time, Metal Gear Solid', 'e.g. Zelda Ocarina of Time, Metal Gear Solid')) + '">' +
+      '<button type="button" class="btn btn-ghost" data-c-game-go>' + icon('search', 16) + '<span>' + t('Najít', 'Find') + '</span></button></div>') +
+    '<div class="c-smart-out" aria-live="polite"></div>' +
+    '</section>'
+  );
+}
+let gameHits = [];
+async function runGameLookup(box) {
+  const q = box.querySelector('[data-c-game-q]')?.value?.trim() || '';
+  const out = box.querySelector('.c-smart-out');
+  if (q.length < 2) return;
+  out.innerHTML = '<p class="muted">' + e(t('Hledám hru…', 'Searching games…')) + '</p>';
+  const r = await api('v2/lookup/game?q=' + encodeURIComponent(q));
+  gameHits = r.games || [];
+  out.innerHTML = gameHits.length
+    ? '<ul class="c-coin-list">' +
+      gameHits.map((g, i) => '<li><button type="button" class="c-coin-hit" data-c-game-pick="' + i + '"><b>' + e(g.title) + '</b><small>' + e([g.year, g.platform, g.source].filter(Boolean).join(' · ')) + '</small></button></li>').join('') +
+      '</ul>'
+    : '<p class="muted">' + e(t('Hra nebyla nalezena. Vyplň údaje ručně.', 'No game found. Fill in details by hand.')) + '</p>';
+}
+
+/* ---- Nature (Plants, Animals, Mushrooms): Free iNaturalist/GBIF first → local → Pl@ntNet → AI ---- */
+function natureFinder(preset) {
+  const placeholder =
+    preset === 'plants'
+      ? t('Např. Dub letní, Quercus robur, kopřiva', 'e.g. English oak, Quercus robur, nettle')
+      : preset === 'mushrooms'
+        ? t('Např. Hřib smrkový, Boletus edulis, muchomůrka', 'e.g. Penny bun, Boletus edulis, fly agaric')
+        : t('Např. Červenka obecná, Erithacus rubecula, liška', 'e.g. European robin, Erithacus rubecula, fox');
+  const organSel =
+    preset === 'plants'
+      ? select('nature_organ', [['auto', t('Celá rostlina (auto)', 'Whole plant (auto)')], ['leaf', t('List', 'Leaf')], ['flower', t('Květ', 'Flower')], ['fruit', t('Plod', 'Fruit')], ['bark', t('Kůra', 'Bark')]], 'auto', '', t('Část rostliny', 'Plant organ'))
+      : '';
+  return (
+    '<section class="c-smart-box" data-c-nature data-kind="' + e(preset) + '">' +
+    field(t('1. Najít druh v katalogu zdarma (iNaturalist / GBIF)', '1. Find species in free catalogue (iNaturalist / GBIF)'),
+      '<div class="c-barcode-row"><input class="input" type="search" data-c-nature-q autocomplete="off" placeholder="' + e(placeholder) + '">' +
+      '<button type="button" class="btn btn-ghost" data-c-nature-search>' + icon('search', 16) + '<span>' + t('Najít', 'Find') + '</span></button></div>') +
+    '<div class="c-smart-row">' +
+    organSel +
+    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('2. Určit z fotky (kaskáda ✦)', '2. Identify from photo (cascade ✦)') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-nature-file hidden></label>' +
+    '</div>' +
+    '<small class="muted">' + e(preset === 'plants'
+      ? t('Nejprve lokální vyhledávání/model, poté Pl@ntNet (limit zdarma), až nakonec AI.', 'Local search/model first, then Pl@ntNet (free quota), AI only as fallback.')
+      : t('Nejprve lokální vyhledávání/model, teprve pak AI s ověřením druhu v iNaturalist/GBIF.', 'Local search/model first, then AI verified against iNaturalist/GBIF taxonomy.')) + '</small>' +
+    '<div class="c-smart-out" aria-live="polite"></div>' +
+    '</section>'
+  );
+}
+let natureHits = [];
+let natureForm = null;
+async function runNatureSearch(box) {
+  const q = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
+  const kind = box.dataset.kind || 'plants';
+  const out = box.querySelector('.c-smart-out');
+  if (q.length < 2) return;
+  out.innerHTML = '<p class="muted">' + e(t('Hledám v iNaturalist / GBIF…', 'Searching iNaturalist / GBIF…')) + '</p>';
+  const r = await api('v2/lookup/nature?q=' + encodeURIComponent(q) + '&kind=' + encodeURIComponent(kind) + '&lang=' + encodeURIComponent(state.lang));
+  natureHits = r.taxa || [];
+  out.innerHTML = natureHits.length
+    ? '<ul class="c-coin-list">' +
+      natureHits.map((tx, i) => '<li><button type="button" class="c-coin-hit" data-c-nature-pick="' + i + '"><b>' + e(tx.common || tx.latin) + '</b><small>' + e([tx.latin, tx.family, tx.source].filter(Boolean).join(' · ')) + '</small></button></li>').join('') +
+      '</ul>'
+    : '<p class="muted">' + e(t('Druh nebyl nalezen. Zkus latinský název nebo určení z fotky.', 'No species found. Try the scientific name or photo identification.')) + '</p>';
+}
+async function runNatureIdentify(box, file) {
+  const out = box.querySelector('.c-smart-out');
+  const kind = box.dataset.kind || 'plants';
+  const organ = box.querySelector('[name=nature_organ]')?.value || 'auto';
+  const hint = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
+  out.innerHTML = '<p class="muted">' + e(t('Určuji druh z fotky (lokální → Pl@ntNet → AI)…', 'Identifying species from photo (local → Pl@ntNet → AI)…')) + '</p>';
+  const image = await shrink(file);
+  const r = await api('v2/nature/identify', { space: sp(), kind, organ, hint, image, forceVisual: true, lang: state.lang });
+  natureHits = r.candidates || [];
+  natureForm = r.form || null;
+  const warn = r.warning ? '<p class="notice c-nature-warn">' + icon('info', 16) + '<span>' + e(r.warning) + '</span></p>' : '';
+  if (r.status === 'not_match') {
+    out.innerHTML = warn + '<p class="form-error">' + e(t('Na fotce jsem odpovídající přírodní nález nerozpoznal.', 'Could not recognise a matching organism in the photo.')) + '</p>';
+    return;
+  }
+  if (r.status === 'failed') {
+    out.innerHTML = warn + '<p class="form-error">' + e(t('Rozpoznání selhalo. Zkus ostřejší fotku nebo vyhledej druh ručně.', 'Identification failed. Try a sharper photo or search by hand.')) + '</p>';
+    return;
+  }
+  const viaLabel = { taxonomy: 'iNaturalist / GBIF', 'local-model': t('Lokální model', 'Local model'), plantnet: 'Pl@ntNet', ai: 'AI + iNaturalist' }[r.via] || r.via;
+  out.innerHTML =
+    warn +
+    '<p class="c-coin-read">✦ ' + e(t('Zdroj: ', 'Source: ') + viaLabel) + '</p>' +
+    (natureHits.length
+      ? '<ul class="c-coin-list">' +
+        natureHits.map((tx, i) => '<li><button type="button" class="c-coin-hit" data-c-nature-pick="' + i + '"><b>' + e(tx.common || tx.latin) + '</b><small>' + e([tx.latin, tx.family, tx.score ? Math.round(tx.score * 100) + ' %' : '', tx.source].filter(Boolean).join(' · ')) + '</small></button></li>').join('') +
+        '</ul>'
+      : '') +
+    (natureForm && Object.values(natureForm).some(Boolean)
+      ? '<button type="button" class="btn btn-ghost sm" data-c-nature-use>' + icon('check', 16) + '<span>' + t('Použít rozpoznané údaje', 'Use identified details') + '</span></button>'
+      : '');
+}
+
+/* ---- Universal OCR + AI Item Scanner ---- */
+let aiItemForm = null;
+async function runAiItemScan(box, file) {
+  const out = box.querySelector('.c-label-out');
+  out.innerHTML = '<p class="muted">' + e(t('1/2 Čtu čárový kód a text v zařízení (zdarma)…', '1/2 Reading barcode and text on device (free)…')) + '</p>';
+  let barcode = '';
+  let ocrText = '';
+  try {
+    const [{ readBarcode }, { readLabel }] = await Promise.all([import('./barcode-scan.js'), import('./label-scan.js')]);
+    const bc = await readBarcode(file).catch(() => null);
+    if (bc) barcode = bc.code;
+    ocrText = await readLabel(file, 0).catch(() => '');
+  } catch {}
+  out.innerHTML = '<p class="muted">' + e(t('2/2 Ověřuji v otevřených katalozích a případně AI…', '2/2 Checking open catalogues and AI if needed…')) + '</p>';
+  const image = await shrink(file);
+  const r = await api('v2/items/scan', { space: sp(), image, ocrText, barcode, lang: state.lang });
+  aiItemForm = r.form || {};
+  if (r.status === 'failed' || !Object.keys(aiItemForm).length) {
+    out.innerHTML = '<p class="form-error">' + e(t('Předmět se nepodařilo rozpoznat. Zkus lepší světlo nebo zadej údaje ručně.', 'Could not identify the item. Try better lighting or enter details by hand.')) + '</p>';
+    return;
+  }
+  const via = r.via === 'ai' ? 'AI (' + (r.provider || 'vision') + ')' : r.via;
+  out.innerHTML =
+    '<p class="c-coin-read">✦ ' + e((r.summary || t('Údaje přečteny', 'Details read')) + ' · ' + via) + '</p>' +
+    '<div class="form-actions c-label-actions">' +
+    '<button type="button" class="btn btn-primary sm" data-c-ai-item-use>' + icon('check', 16) + '<span>' + t('Doplnit prázdná pole', 'Fill empty fields') + '</span></button>' +
+    '</div>';
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter') return;
+  if (ev.target.matches?.('[data-c-game-q]')) {
+    ev.preventDefault();
+    const box = ev.target.closest('[data-c-game]');
+    runGameLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  } else if (ev.target.matches?.('[data-c-nature-q]')) {
+    ev.preventDefault();
+    const box = ev.target.closest('[data-c-nature]');
+    runNatureSearch(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  }
+});
+
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el.matches?.('[data-c-ai-item-file]') && el.files?.[0]) {
+    ev.stopImmediatePropagation();
+    const box = el.closest('[data-c-label]');
+    const f0 = el.files[0];
+    el.value = '';
+    runAiItemScan(box, f0).catch((err) => (box.querySelector('.c-label-out').innerHTML = '<p class="form-error">' + e(aiGateMessage(err)) + '</p>'));
+    return;
+  }
+  if (el.matches?.('[data-c-lego-visual]') && el.files?.[0]) {
+    ev.stopImmediatePropagation();
+    const box = el.closest('[data-c-lego]');
+    const f0 = el.files[0];
+    el.value = '';
+    runLegoVisual(box, f0).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(aiGateMessage(err)) + '</p>'));
+    return;
+  }
+  if (el.matches?.('[data-c-nature-file]') && el.files?.[0]) {
+    ev.stopImmediatePropagation();
+    const box = el.closest('[data-c-nature]');
+    const f0 = el.files[0];
+    el.value = '';
+    runNatureIdentify(box, f0).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(aiGateMessage(err)) + '</p>'));
+  }
+}, true);
+
+document.addEventListener('click', (ev) => {
+  const legoBtn = ev.target.closest('[data-c-lego-lookup]');
+  if (legoBtn) {
+    const box = legoBtn.closest('[data-c-lego]');
+    return void runLegoSetLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  }
+  const legoPick = ev.target.closest('[data-c-lego-pick]');
+  if (legoPick) {
+    const it = legoHits[Number(legoPick.dataset.cLegoPick)];
+    if (!it) return;
+    const n = applyFormMap(legoPick.closest('form'), { title: it.name, f_set_number: it.type === 'set' ? it.id.replace(/-\d+$/, '') : '', f_theme: it.category, f_link: it.url });
+    toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Pole už jsou vyplněná.', 'Fields are already filled.'));
+    return;
+  }
+  const gameGo = ev.target.closest('[data-c-game-go]');
+  if (gameGo) {
+    const box = gameGo.closest('[data-c-game]');
+    return void runGameLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  }
+  const gamePick = ev.target.closest('[data-c-game-pick]');
+  if (gamePick) {
+    const g = gameHits[Number(gamePick.dataset.cGamePick)];
+    if (!g) return;
+    const form = gamePick.closest('form');
+    if (form.elements.title) form.elements.title.value = g.title;
+    applyFormMap(form, { year_from: g.year, f_platform: g.platform });
+    gamePick.closest('.c-smart-out').innerHTML = '<p class="muted">' + e(t('Vybráno: ', 'Selected: ') + g.title) + '</p>';
+    return;
+  }
+  const natSearch = ev.target.closest('[data-c-nature-search]');
+  if (natSearch) {
+    const box = natSearch.closest('[data-c-nature]');
+    return void runNatureSearch(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  }
+  const natPick = ev.target.closest('[data-c-nature-pick]');
+  if (natPick) {
+    const tx = natureHits[Number(natPick.dataset.cNaturePick)];
+    if (!tx) return;
+    const form = natPick.closest('form');
+    if (form.elements.title) form.elements.title.value = tx.common || tx.latin;
+    if (form.elements.f_latin && tx.latin) form.elements.f_latin.value = tx.latin;
+    applyFormMap(form, { f_family: tx.family, f_link: tx.url });
+    toast(t('Druh doplněn. Zkontroluj a ulož.', 'Species filled in. Check and save.'));
+    return;
+  }
+  const natUse = ev.target.closest('[data-c-nature-use]');
+  if (natUse && natureForm) {
+    applyFormMap(natUse.closest('form'), natureForm);
+    natUse.remove();
+    toast(t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.'));
+    return;
+  }
+  const aiUse = ev.target.closest('[data-c-ai-item-use]');
+  if (aiUse && aiItemForm) {
+    const n = applyFormMap(aiUse.closest('form'), aiItemForm);
+    aiUse.remove();
+    toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Všechna rozpoznaná pole už byla vyplněná.', 'All recognised fields were already filled.'));
   }
 });
 

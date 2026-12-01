@@ -41,6 +41,11 @@ import '../numista.mjs';
 import '../collections-media.mjs';
 import '../isbn.mjs';
 import '../music.mjs';
+import '../products-lookup.mjs';
+import '../lego.mjs';
+import '../games-lookup.mjs';
+import '../nature.mjs';
+import '../item-scan.mjs';
 import '../collections-captures.mjs';
 import { runPush } from './notify.mjs';
 

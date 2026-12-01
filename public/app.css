@@ -307,7 +307,13 @@ textarea.input {
   transition:
     border-color var(--dur-2) var(--ease),
     box-shadow var(--dur-2) var(--ease);
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
+}
+select.input::-ms-expand,
+.select select::-ms-expand {
+  display: none;
 }
 textarea.input {
   height: auto;

@@ -311,10 +311,14 @@ async function startStream(s, deviceId) {
     if (!stream) {
       // The browser is about to ask again although the camera was allowed before: explain how to allow it for good.
       if (await askedBefore()) s.message.textContent = t('Připravuji kameru…', 'Starting camera…') + ' ' + permanentHint();
-      stream = await navigator.mediaDevices
-        .getUserMedia({ audio: false, video: target })
-        // A remembered camera that is gone (unplugged) falls back to the default one.
-        .catch((err) => (deviceId && err.name === 'OverconstrainedError' ? navigator.mediaDevices.getUserMedia({ audio: false, video: true }) : Promise.reject(err)));
+      const camTimeout = new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'NotFoundError' })), 8000));
+      stream = await Promise.race([
+        navigator.mediaDevices
+          .getUserMedia({ audio: false, video: target })
+          // A remembered camera that is gone (unplugged) falls back to the default one.
+          .catch((err) => (deviceId && err.name === 'OverconstrainedError' ? navigator.mediaDevices.getUserMedia({ audio: false, video: true }) : Promise.reject(err))),
+        camTimeout,
+      ]);
       // Pick the closest-focusing single physical rear lens BEFORE showing video (sharp close-up, zero jump!).
       if (!deviceId && isTouch && current() && s.closeUp) {
         stream = await pickBestCloseUpLens(stream, baseVideo);

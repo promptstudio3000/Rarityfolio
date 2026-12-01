@@ -2,7 +2,7 @@
 // see its price and add it to a binder or a list. Two modes on one screen: "Rozpoznat kartu"
 // (one card, then the result) and "Live view" (labels over every card on the table, live-scan.js).
 import { cameraStage } from './camera.js';
-import { can } from './collections.js';
+import { can, activeSpace } from './collections.js';
 import { summaryPrice } from './price-view.js';
 import { scanPhoto, suggestPrinting, attachPhoto, scanConflict } from './scan-flow.js';
 import {
@@ -209,7 +209,7 @@ function result(card, q) {
     rarityChip(card.rarity) +
     (owned
       ? '<span class="chip ok">' + icon('check', 14) + t('Máš ji', 'You own it') + ' · ' + f(owned) + '×</span>'
-      : '<span class="chip chip-new">' + icon('pokeball', 14) + t('Zatím ji nemáš', 'Not in your collection') + '</span>') +
+      : '<span class="chip chip-new">' + icon(activeSpace().kind === 'pokemon' ? 'pokeball' : 'cards', 14) + t('Zatím ji nemáš', 'Not in your collection') + '</span>') +
     '</div></div><div id="scan-quote" class="scan-price" aria-live="polite"></div>' +
     '<fieldset class="scan-prints"><legend class="field-label">' +
     t('Tisk', 'Printing') +
@@ -241,7 +241,7 @@ function result(card, q) {
     '<p class="form-error" role="alert"></p>' +
     '<div class="list scan-nexts">' +
     nextRow('wish-dialog', 'heart', t('Chci ji – na wishlist', 'I want it – add to wishlist'), t('Dám vědět, až cena klesne pod tvůj limit', 'I’ll tell you when the price drops below your limit')) +
-    nextRow('track-dialog', 'radar', t('Hlídat cenu v Radaru', 'Watch the price in Radar'), t('Jen sleduju vývoj ceny, do sbírky se nepřidá', 'Just follows the price, nothing is added to your collection')) +
+    (can('radar') ? nextRow('track-dialog', 'radar', t('Hlídat cenu v Radaru', 'Watch the price in Radar'), t('Jen sleduju vývoj ceny, do sbírky se nepřidá', 'Just follows the price, nothing is added to your collection')) : '') +
     nextRow('list-dialog', 'trade', t('Nabídnout nebo hledat k výměně', 'Offer or request for trade'), t('Uvidí ji ostatní sběratelé ve Výměnách', 'Other collectors see it in Trades')) +
     '</div></form></section>' +
     alts
@@ -341,7 +341,13 @@ export async function scanner(q = {}) {
     e(q.find || '') +
     '" placeholder="' +
     t('Hledat ručně: název nebo číslo', 'Search by hand: name or number') +
-    '"></label><details class="sg-narrow"><summary class="icon-btn" aria-label="' +
+    '"></label><button type="submit" class="icon-btn sg-go" aria-label="' +
+    e(t('Hledat', 'Search')) +
+    '" title="' +
+    e(t('Hledat', 'Search')) +
+    '">' +
+    icon('right', 18) +
+    '</button><details class="sg-narrow"><summary class="icon-btn" aria-label="' +
     e(t('Zúžit na sérii nebo edici', 'Narrow to a series or set')) +
     '" title="' +
     e(t('Zúžit na sérii nebo edici', 'Narrow to a series or set')) +

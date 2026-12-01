@@ -22,6 +22,7 @@ const reply = (obj) => async (url, init) => {
 let ann, coins, pins;
 before(() => {
   ann = Number(run("INSERT INTO users(handle,password,visible) VALUES('ann','x',1)").lastInsertRowid);
+  run('INSERT INTO ai_consent(user_id) VALUES(?)', ann);
   coins = call('POST collections', ann, { name: 'Mince', preset: 'coins' }).id;
   pins = call('POST collections', ann, { name: 'Odznaky', preset: 'pins' }).id;
 });
@@ -78,10 +79,13 @@ test('scan: only in a coin collection, both photos to the model, a card is "not 
   assert.equal(one('SELECT count(*) n FROM items WHERE user_id=?', ann).n, 0, 'the scanner saves nothing');
 });
 
-test('the AI coin reader is limited to 20 readings an hour per collector', async () => {
+test('the AI coin reader requires member auth and AI consent, and is limited to 20/h', async () => {
+  assert.equal(routes.get('POST coins/scan').auth, 'member');
   const ben = Number(run("INSERT INTO users(handle,password,visible) VALUES('ben','x',1)").lastInsertRowid);
   const sp = call('POST collections', ben, { name: 'Mince', preset: 'coins' }).id;
   const ok = reply({ is_coin: false, what_else: 'other' });
+  await assert.rejects(scanCoin(ben, { space: sp, front: jpeg }, { fetchImpl: ok }), /ai_consent_required/);
+  run('INSERT INTO ai_consent(user_id) VALUES(?)', ben);
   for (let i = 0; i < 20; i++) await scanCoin(ben, { space: sp, front: jpeg }, { fetchImpl: ok });
   await assert.rejects(scanCoin(ben, { space: sp, front: jpeg }, { fetchImpl: ok }), /try_later/);
 });

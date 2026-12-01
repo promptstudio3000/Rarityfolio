@@ -66,6 +66,39 @@ export function titleIn(text) {
   return good.sort((a, b) => b.length - a.length)[0] || null;
 }
 
+/** Volume on bottle labels: "700 ml", "0.75 l", "75 cl" → ml. */
+export function volumeMlIn(text) {
+  const s = String(text || '').replace(',', '.');
+  const ml = s.match(/(\d{2,4}(?:\.\d+)?)\s*ml\b/i);
+  if (ml) return Math.round(Number(ml[1]));
+  const cl = s.match(/(\d{1,3}(?:\.\d+)?)\s*cl\b/i);
+  if (cl) return Math.round(Number(cl[1]) * 10);
+  const l = s.match(/(\d(?:\.\d+)?)\s*l\b/i);
+  if (l && Number(l[1]) <= 10) return Math.round(Number(l[1]) * 1000);
+  return null;
+}
+
+/** Alcohol by volume on bottle labels: "40% vol", "13.5 % alc". */
+export function abvIn(text) {
+  const m = String(text || '').replace(',', '.').match(/(\d{1,2}(?:\.\d)?)\s*%\s*(?:vol|alc|abv|obj)/i);
+  const n = m ? Number(m[1]) : null;
+  return n && n > 0 && n <= 96 ? n : null;
+}
+
+/** Model car scale: "1:64", "1:43", "1:18", "1/24". */
+export function scaleIn(text) {
+  const m = String(text || '').match(/\b1\s*[:/]\s*(12|18|24|43|64)\b/);
+  return m ? '1:' + m[1] : null;
+}
+
+/** Scientific binomial name on plaques/tags (e.g. "Quercus robur", "Boletus edulis"). */
+export function latinNameIn(text) {
+  const m = String(text || '').match(/\b([A-Z][a-z]{3,18}\s+[a-z]{3,20})\b/);
+  if (!m) return null;
+  if (/^(Made|Printed|Product|Warning|Copyright|Edition|Volume|Limited|Original|Series)\b/i.test(m[1])) return null;
+  return m[1];
+}
+
 /**
  * Proposals for the item form: [{ name, label, value, shown, why }]. `fields` are the collection's
  * template fields ({ key, label, type }); `preset` its preset key; `t` the translation helper.
@@ -82,6 +115,10 @@ export function proposals(text, fields, preset, t = (cs, en) => en) {
     }
     if (preset === 'lego' && f.key === 'set_number') add('f_' + f.key, f.label, legoSetNumber(text), t('Číslo, které je na krabici nejčastěji', 'The number printed most often on the box'));
     if (f.key === 'pieces') add('f_' + f.key, f.label, pieceCount(text), t('Počet u „pcs“ nebo „dílků“', 'The count next to “pcs”'));
+    if (f.key === 'volume') add('f_' + f.key, f.label, volumeMlIn(text), t('Objem na etiketě', 'Volume on the label'));
+    if (f.key === 'abv') add('f_' + f.key, f.label, abvIn(text), t('Obsah alkoholu na etiketě', 'Alcohol content on the label'));
+    if (f.key === 'scale') add('f_' + f.key, f.label, scaleIn(text), t('Měřítko na krabičce', 'Scale on the box'));
+    if (f.key === 'latin') add('f_' + f.key, f.label, latinNameIn(text), t('Latinský název na štítku', 'Scientific name on the plaque'));
   }
   add('title', t('Název', 'Title'), titleIn(text), t('Nejdelší řádek s písmeny', 'The longest line of words'));
   add('year_from', t('Rok od', 'Year from'), yearIn(text), t('Rok uvedený na štítku', 'The year printed on the label'));
