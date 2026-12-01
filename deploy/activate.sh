@@ -133,14 +133,16 @@ if [[ "$keep" =~ ^[0-9]+$ && "$keep" -ge 2 ]]; then
   prior=$([[ -n "$previous" ]] && readlink -f "$previous" || true)
   ls -1dt "$base/releases"/*/ 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do
     old=$(readlink -f "${old%/}")
-    [[ "$old" == "$running" || "$old" == "$prior" ]] || rm -rf -- "$old"
+    [[ "$old" == "$running" || "$old" == "$prior" ]] || { echo "Pruned release $(basename "$old")"; rm -rf -- "$old"; }
   done
   # A backup lives exactly as long as its release, so every kept release can still be rolled back.
   # (Directory mtimes of backups and releases drift apart, so sorting each by age kept different sets.)
   for old in "$base/backups"/*/; do
     [[ -d "$old" ]] || continue
     name=$(basename "${old%/}")
-    [[ "$name" == "$release" || -d "$base/releases/$name" ]] || rm -rf -- "${old%/}"
+    [[ "$name" == "$release" || -d "$base/releases/$name" ]] || { echo "Pruned backup $name (its release is gone)"; rm -rf -- "${old%/}"; }
   done
+  echo "Releases kept: $(cd "$base/releases" && ls -1d */ 2>/dev/null | tr -d / | tr '\n' ' ')"
+  echo "Backups kept: $(cd "$base/backups" && ls -1d */ 2>/dev/null | tr -d / | tr '\n' ' ')"
 fi
 echo "Active Rarityfolio release $release"
