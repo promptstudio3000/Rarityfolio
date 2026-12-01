@@ -1146,6 +1146,26 @@ export const migrations = [
         ALTER TABLE user_profiles_new RENAME TO user_profiles;`);
     },
   },
+  {
+    // Výloha shows the items the owner picked (K06, Lubos 2026-12-01), or the whole collection
+    // when they choose so. New links start with picked items; links that already exist keep
+    // showing everything, as their visitors saw it until now. Picks belong to the collection,
+    // so revoking and re-creating the link keeps them (server/showcase.mjs).
+    v: 36,
+    name: 'showcase-picked-items',
+    up(db) {
+      db.exec(`
+        ALTER TABLE space_showcases ADD COLUMN scope TEXT NOT NULL DEFAULT 'picked' CHECK(scope IN ('picked','all'));
+        UPDATE space_showcases SET scope='all';
+        CREATE TABLE space_showcase_items(
+          space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          added TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(space_id, item_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX space_showcase_items_item ON space_showcase_items(item_id);`);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

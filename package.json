@@ -13,6 +13,7 @@
     "backup": "node scripts/manage.mjs backup",
     "ios:web": "node ios/scripts/build-web.mjs",
     "ios:sync": "node ios/scripts/build-web.mjs && cap sync ios",
+    "ios:store": "node scripts/check-legal.mjs && node ios/scripts/build-web.mjs && cap sync ios",
     "ios:open": "cap open ios",
     "i18n": "node scripts/i18n-extract.mjs"
   },

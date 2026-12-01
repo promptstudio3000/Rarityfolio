@@ -4,15 +4,31 @@
 // - every listed file exists and index.html loads only listed files;
 // - named imports between the modules exist in the module they come from;
 // - the former /v2/ worker (public/v2-retired-sw.js) exists and intercepts no requests;
-// - nothing is left of the separate public-v2/ edition.
+// - nothing is left of the separate public-v2/ edition;
+// - a final release (RELEASE.json "final", build-release.mjs --final, or RARITYFOLIO_FINAL=1) has
+//   no draft legal text (check-legal.mjs, K07). Other releases only warn about it.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { legalDrafts } from './check-legal.mjs';
 
 const WORKERS = new Set(['sw.js', 'v2-retired-sw.js']);
 
-export function checkRelease(root) {
+/** Whether this tree is meant as the final version, where draft legal texts are not allowed. */
+export function isFinal(root, env = process.env) {
+  if (env.RARITYFOLIO_FINAL === '1') return true;
+  try {
+    return JSON.parse(readFileSync(join(root, 'RELEASE.json'), 'utf8')).final === true;
+  } catch {
+    return false;
+  }
+}
+
+export function checkRelease(root, { final = isFinal(root), warn = () => {} } = {}) {
   const problems = [];
+  const drafts = legalDrafts(root);
+  if (drafts.length && final) problems.push(...drafts.map((d) => 'final release with a draft legal text: ' + d));
+  else if (drafts.length) warn(`legal texts are still a draft (${drafts.length} places); a final release will refuse them`);
   const pub = join(root, 'public');
   if (existsSync(join(root, 'public-v2'))) problems.push('public-v2/ still exists; the app has one edition in public/');
   const src = readFileSync(join(pub, 'sw.js'), 'utf8');
@@ -53,7 +69,7 @@ export function checkRelease(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] || fileURLToPath(new URL('../', import.meta.url)));
-  const problems = checkRelease(root);
+  const problems = checkRelease(root, { final: isFinal(root) || process.argv.includes('--final'), warn: (w) => console.warn('! ' + w) });
   for (const p of problems) console.error('✗ ' + p);
   if (problems.length) process.exit(1);
   console.log('release checks passed');

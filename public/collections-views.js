@@ -375,7 +375,11 @@ function pickFilter(btn) {
 
 /* ---------------- Detail ---------------- */
 export async function itemView(q) {
-  const [it, d] = await Promise.all([api('v2/item?id=' + encodeURIComponent(q.id)), collectionData()]);
+  const [it, d, sc] = await Promise.all([
+    api('v2/item?id=' + encodeURIComponent(q.id)),
+    collectionData(),
+    api('v2/collection/showcase/item?id=' + encodeURIComponent(q.id)).catch(() => null),
+  ]);
   const coin = it.catalog_ref ? (await api('v2/coins/coin?ref=' + encodeURIComponent(it.catalog_ref) + '&lang=' + state.lang).catch(() => null))?.coin : null;
   const rows = (pairs) =>
     pairs.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => '<div class="c-dl-row"><dt>' + e(k) + '</dt><dd>' + v + '</dd></div>').join('');
@@ -432,6 +436,11 @@ export async function itemView(q) {
     (coin?.numista ? numistaBox(coin.numista) : '') +
     (it.note ? '<section class="c-dl"><h3>' + t('Poznámka', 'Note') + '</h3><p class="c-note">' + e(it.note) + '</p></section>' : '') +
     '<div class="form-actions c-detail-actions">' +
+    // K06: a showcase of picked items shows this one only once it is added here.
+    (sc?.on && sc.scope === 'picked' && sc.owned
+      ? '<button type="button" class="btn btn-ghost" data-c-action="showcase-pick" data-id="' + it.id + '" data-on="' + (sc.picked ? '0' : '1') + '" aria-pressed="' + sc.picked + '">' +
+        icon(sc.picked ? 'eyeoff' : 'eye', 18) + '<span>' + (sc.picked ? t('Odebrat z výlohy', 'Remove from showcase') : t('Přidat do výlohy', 'Add to showcase')) + '</span></button>'
+      : '') +
     (it.qty > 1 ? '<button type="button" class="btn btn-ghost" data-c-action="split" data-id="' + it.id + '">' + icon('layers', 18) + '<span>' + t('Rozdělit', 'Split') + '</span></button>' : '') +
     anchor('c-edit', { copy: it.id }, icon('plus', 18) + '<span>' + t('Duplikovat', 'Duplicate') + '</span>', 'btn btn-ghost') +
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="remove" data-id="' + it.id + '">' + icon('trash', 18) + '<span>' + t('Smazat', 'Delete') + '</span></button>' +
@@ -1700,7 +1709,7 @@ async function save(form) {
   }
   if (k === 'c-showcase') {
     const fields = [...form.querySelectorAll('input[name=fields]:checked')].map((x) => x.value);
-    const r = await api('v2/collection/showcase', { sp: b.sp, intro: b.intro, fields, show_value: !!b.show_value, show_photos: !!b.show_photos });
+    const r = await api('v2/collection/showcase', { sp: b.sp, intro: b.intro, fields, show_value: !!b.show_value, show_photos: !!b.show_photos, scope: b.scope || 'picked' });
     toast(t('Výloha uložena', 'Showcase saved'));
     await refresh();
     if (r.path) document.getElementById('c-showcase')?.scrollIntoView({ block: 'start' });
@@ -1828,6 +1837,12 @@ async function act(a, b) {
   if (a === 'got') {
     await api('v2/items', { id, state: 'owned' });
     offerUndo(t('Přesunuto do sbírky', 'Moved into the collection'), ctx);
+    return refresh();
+  }
+  if (a === 'showcase-pick') {
+    const on = b.dataset.on === '1';
+    await api('v2/collection/showcase/item', { id, on });
+    toast(on ? t('Přidáno do výlohy', 'Added to the showcase') : t('Odebráno z výlohy', 'Removed from the showcase'));
     return refresh();
   }
   if (a === 'remove') {

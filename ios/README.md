@@ -18,6 +18,10 @@ npm run ios:sync           # postaví ios/www a zkopíruje ho do Xcode projektu
 npm run ios:open           # otevře ios/App/App.xcodeproj
 ```
 
+Build pro App Store (Archive) stav vždy přes `npm run ios:store`. Ten nejdřív spustí
+`scripts/check-legal.mjs` a skončí chybou, dokud jsou v právních textech (`data/legal/`) poznámka
+KONCEPT nebo zástupná pole v hranatých závorkách. Do finální verze se dostat nesmí.
+
 V Xcode: target **App** › Signing & Capabilities › Team = tvůj tým, pak vyber iPhone nebo
 simulátor a Run (⌘R). Balíčky Swift (capacitor-swift-pm) se stáhnou samy při prvním otevření,
 CocoaPods nejsou potřeba.

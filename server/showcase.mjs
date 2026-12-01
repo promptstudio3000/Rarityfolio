@@ -4,6 +4,8 @@
 // country, condition, face value) are always shown; what the owner paid, when and where from,
 // where an item is kept, notes, tags, albums and document photos never are. Only owned items.
 // Revoking deletes the link; a new one gets a new token. Tables come from migration 33.
+// It shows the items the owner picked (space_showcase_items) or, with scope 'all', every owned
+// item (K06, migration 36).
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { one, all, run, str, int, fail, root } from './db.mjs';
@@ -34,11 +36,17 @@ function settings(row, spaceId) {
     intro: row?.intro || '',
     show_value: !!row?.show_value,
     show_photos: row ? !!row.show_photos : true,
+    scope: row?.scope || 'picked',
+    picked: one(`SELECT count(*) n FROM space_showcase_items k JOIN items i ON i.id=k.item_id WHERE k.space_id=? AND ${OWNED}`, spaceId, spaceId, row?.user_id ?? ownerOf(spaceId)).n,
     views: row?.views || 0,
     fields: picked,
     offered: offered.map((f) => ({ key: f.key, label: f.label, ...(f.i18n ? { i18n: f.i18n } : {}) })),
   };
 }
+
+const ownerOf = (spaceId) => one('SELECT user_id FROM spaces WHERE id=?', spaceId)?.user_id ?? 0;
+/** 'all' or 'picked'; null (keep what it is) when the request leaves it out. */
+const scopeOf = (v) => (v == null || v === '' ? null : v === 'all' ? 'all' : 'picked');
 
 /** GET collection/showcase?sp= → the owner's settings (off when there is no link). */
 export function showcaseSettings(u, sp) {
@@ -46,7 +54,7 @@ export function showcaseSettings(u, sp) {
   return settings(one('SELECT * FROM space_showcases WHERE space_id=?', s.id), s.id);
 }
 
-/** POST collection/showcase {sp, intro, fields[], show_value, show_photos} → publishes or updates. */
+/** POST collection/showcase {sp, intro, fields[], show_value, show_photos, scope} → publishes or updates. */
 export function saveShowcase(u, b) {
   const s = ownSpace(u, b.sp);
   if (suspended(u)) fail('account_suspended', 403);
@@ -56,15 +64,41 @@ export function saveShowcase(u, b) {
   const was = one('SELECT token FROM space_showcases WHERE space_id=?', s.id);
   if (was)
     run(
-      'UPDATE space_showcases SET intro=?,fields=?,show_value=?,show_photos=?,updated=CURRENT_TIMESTAMP WHERE space_id=?',
-      intro, JSON.stringify(fields), flag(b.show_value), flag(b.show_photos), s.id,
+      'UPDATE space_showcases SET intro=?,fields=?,show_value=?,show_photos=?,scope=coalesce(?,scope),updated=CURRENT_TIMESTAMP WHERE space_id=?',
+      intro, JSON.stringify(fields), flag(b.show_value), flag(b.show_photos), scopeOf(b.scope), s.id,
     );
   else
     run(
-      'INSERT INTO space_showcases(space_id,user_id,token,intro,fields,show_value,show_photos) VALUES(?,?,?,?,?,?,?)',
-      s.id, u, newToken(), intro, JSON.stringify(fields), flag(b.show_value), flag(b.show_photos),
+      'INSERT INTO space_showcases(space_id,user_id,token,intro,fields,show_value,show_photos,scope) VALUES(?,?,?,?,?,?,?,?)',
+      s.id, u, newToken(), intro, JSON.stringify(fields), flag(b.show_value), flag(b.show_photos), scopeOf(b.scope) || 'picked',
     );
   return showcaseSettings(u, s.id);
+}
+
+/** The owner's own item and its collection, or 404. */
+function ownedItem(u, id) {
+  const i = one('SELECT id,space_id,user_id,state,removed FROM items WHERE id=?', int(Number(id), 1, MAX));
+  if (!i || i.user_id !== u || i.removed) fail('not_found', 404);
+  ownSpace(u, i.space_id);
+  return i;
+}
+/** GET collection/showcase/item?id= → whether the item is picked for the showcase and how the showcase is set. */
+export function showcaseItemState(u, id) {
+  const i = ownedItem(u, id);
+  const row = one('SELECT scope FROM space_showcases WHERE space_id=?', i.space_id);
+  return {
+    on: !!row,
+    scope: row?.scope || 'picked',
+    picked: !!one('SELECT 1 x FROM space_showcase_items WHERE space_id=? AND item_id=?', i.space_id, i.id),
+    owned: i.state === 'owned',
+  };
+}
+/** POST collection/showcase/item {id, on} → picks the item for the showcase or takes it out. */
+export function pickShowcaseItem(u, b) {
+  const i = ownedItem(u, b.id);
+  if (flag(b.on)) run('INSERT OR IGNORE INTO space_showcase_items(space_id,item_id) VALUES(?,?)', i.space_id, i.id);
+  else run('DELETE FROM space_showcase_items WHERE space_id=? AND item_id=?', i.space_id, i.id);
+  return showcaseItemState(u, i.id);
 }
 
 /** POST collection/showcase/revoke {sp} → the link stops working at once. */
@@ -103,6 +137,9 @@ function publicItem(row, fields, i) {
 const COLS = `i.id,i.title,i.qty,i.year_from,i.year_to,i.country,i.condition,i.face_value,i.face_unit,i.est_amount,i.est_currency,i.fields,
   (SELECT id FROM item_photos p WHERE p.item_id=i.id AND p.role IN ('front','back','detail') ORDER BY p.position,p.id LIMIT 1) photo`;
 const OWNED = "i.space_id=? AND i.user_id=? AND i.state='owned' AND i.removed IS NULL";
+/** What a visitor sees: the owned items, only the picked ones unless the scope is 'all'. Args: space, space, user. */
+const SHOWN = `${OWNED} AND (? = 'all' OR i.id IN (SELECT item_id FROM space_showcase_items k WHERE k.space_id=?))`;
+const shownArgs = (row) => [row.space_id, row.user_id, row.scope || 'picked', row.space_id];
 
 /** What every showcase answer carries: the collection, whose it is (to the owner only), what it shows. */
 const head = (row, fields, viewer) => ({
@@ -117,15 +154,15 @@ const head = (row, fields, viewer) => ({
 export function showcase(q, viewer = 0) {
   const row = byToken(q.t, viewer);
   const fields = shownFields(row);
-  const where = [OWNED];
-  const args = [row.space_id, row.user_id];
+  const where = [SHOWN];
+  const args = shownArgs(row);
   if (q.q) {
     where.push("i.title LIKE ? ESCAPE '\\'");
     args.push('%' + String(q.q).slice(0, 80).replace(/[\\%_]/g, (c) => '\\' + c) + '%');
   }
   const page = Math.max(1, Math.min(10000, Number(q.page) || 1));
   const total = one(`SELECT count(*) n FROM items i WHERE ${where.join(' AND ')}`, ...args).n;
-  const stats = one(`SELECT count(*) n, coalesce(sum(qty),0) pieces FROM items i WHERE ${OWNED}`, row.space_id, row.user_id);
+  const stats = one(`SELECT count(*) n, coalesce(sum(qty),0) pieces FROM items i WHERE ${SHOWN}`, ...shownArgs(row));
   const items = all(`SELECT ${COLS} FROM items i WHERE ${where.join(' AND ')} ORDER BY i.title COLLATE NOCASE, i.id LIMIT ? OFFSET ?`, ...args, PAGE, (page - 1) * PAGE);
   // One view per page load of the first page by someone else; the owner sees the count.
   if (page === 1 && !q.q && !q.nocount && viewer !== row.user_id) run('UPDATE space_showcases SET views=views+1 WHERE space_id=?', row.space_id);
@@ -144,7 +181,7 @@ export function showcase(q, viewer = 0) {
 /** GET showcase/item?t=&id= → one item with its public photos. */
 export function showcaseItem(q, viewer = 0) {
   const row = byToken(q.t, viewer);
-  const i = one(`SELECT ${COLS} FROM items i WHERE ${OWNED} AND i.id=?`, row.space_id, row.user_id, int(Number(q.id), 1, MAX));
+  const i = one(`SELECT ${COLS} FROM items i WHERE ${SHOWN} AND i.id=?`, ...shownArgs(row), int(Number(q.id), 1, MAX));
   if (!i) fail('not_found', 404);
   const fields = shownFields(row);
   const out = { ...publicItem(row, fields, i), showcase: head(row, fields, viewer) };
@@ -159,10 +196,9 @@ export function showcasePhoto(q, viewer = 0) {
   const row = byToken(q.t, viewer);
   if (!row.show_photos) fail('not_found', 404);
   const p = one(
-    `SELECT p.hash,p.mime,p.role FROM item_photos p JOIN items i ON i.id=p.item_id WHERE p.id=? AND ${OWNED}`,
+    `SELECT p.hash,p.mime,p.role FROM item_photos p JOIN items i ON i.id=p.item_id WHERE p.id=? AND ${SHOWN}`,
     int(Number(q.id), 1, MAX),
-    row.space_id,
-    row.user_id,
+    ...shownArgs(row),
   );
   if (!p || !PUBLIC_ROLES.includes(p.role)) fail('not_found', 404);
   const small = q.thumb === '1' && existsSync(pathOf(p.hash, p.mime, true));
@@ -188,7 +224,7 @@ export const removeShowcase = (token) => run('DELETE FROM space_showcases WHERE 
 export function showcaseMeta(token) {
   try {
     const row = byToken(token);
-    return { name: row.name, intro: row.intro || '', items: one(`SELECT count(*) n FROM items i WHERE ${OWNED}`, row.space_id, row.user_id).n };
+    return { name: row.name, intro: row.intro || '', items: one(`SELECT count(*) n FROM items i WHERE ${SHOWN}`, ...shownArgs(row)).n };
   } catch {
     return null;
   }
@@ -218,6 +254,8 @@ export function showcasePage(pathname) {
 register({
   'GET collection/showcase': { auth: 'user', fn: ({ u, q }) => showcaseSettings(u, q.sp) },
   'POST collection/showcase': { auth: 'member', fn: ({ u, b }) => saveShowcase(u, b) },
+  'GET collection/showcase/item': { auth: 'user', fn: ({ u, q }) => showcaseItemState(u, q.id) },
+  'POST collection/showcase/item': { auth: 'user', fn: ({ u, b }) => pickShowcaseItem(u, b) },
   'POST collection/showcase/revoke': { auth: 'user', fn: ({ u, b }) => revokeShowcase(u, b) },
   'GET showcase': { auth: 'none', fn: ({ u, q }) => showcase(q, u) },
   'GET showcase/item': { auth: 'none', fn: ({ u, q }) => showcaseItem(q, u) },
