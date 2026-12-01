@@ -1,6 +1,6 @@
 // P8 · many-for-many trades: proposals, two-way matching, the trade composer, handover
 // confirmation by both sides, reviews, trading region, binder showcase and a counterfeit guide.
-import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel, approx } from './ui.js';
+import { state, t, e, f, icon, api, action, anchor, href, pageHead, empty, segmented, toast, money, photo, date, modal, close, tr, csOrEn, countryLabel, approx, pager } from './ui.js';
 import { balance } from './v2-trade-math.js';
 import { tradePanels } from './features.js';
 import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel } from './v2-geo.js';
@@ -252,11 +252,11 @@ function matchesPanel(list) {
         '</div>' +
         trustChips(m.partner) +
         '<div class="v2-match-sides"><div><small class="muted">' +
-        e(t('Má ' + m.get.length + ' z tvých hledaných', 'Has ' + m.get.length + ' of your wanted') + ' · ' + czk(m.balance.get)) +
+        e(t('Má {0} z tvých hledaných', 'Has {0} of your wanted', [m.get.length]) + ' · ' + czk(m.balance.get)) +
         '</small><div class="v2-minis">' +
         (m.get.length ? mini(m.get) : '<span class="muted">—</span>') +
         '</div></div><div><small class="muted">' +
-        e(t('Chce ' + m.give.length + ' z tvých karet', 'Wants ' + m.give.length + ' of your cards') + ' · ' + czk(m.balance.give)) +
+        e(t('Chce {0} z tvých karet', 'Wants {0} of your cards', [m.give.length]) + ' · ' + czk(m.balance.give)) +
         '</small><div class="v2-minis">' +
         (m.give.length ? mini(m.give) : '<span class="muted">—</span>') +
         '</div></div></div></section>',
@@ -417,6 +417,7 @@ async function marketParts(q, withPeople) {
       'v2/market-hub?' +
         new URLSearchParams({
           q: q.q || '',
+          page: q.page || 1,
           continent: cont,
           channel,
           sort,
@@ -590,17 +591,18 @@ async function marketParts(q, withPeople) {
       icon('tag', 18) +
       e(t('Živé nabídky karet', 'Live card offers')) +
       ' <small class="muted">(' +
-      f(liveList.length) +
+      f(hub.total ?? liveList.length) +
       ')</small></h2>' +
       anchor('radar', {}, e(t('Všechny e-shopy', 'All shops')), 'btn btn-sm btn-ghost') +
       '</div>' +
       (liveList.length
-        ? '<div class="v2-shop-grid">' + liveList.slice(0, 36).map(offerItemCard).join('') + '</div>'
+        ? '<div class="v2-shop-grid">' + liveList.map(offerItemCard).join('') + '</div>'
         : '<p class="fineprint">' +
           e(
             t('Pro zadané filtry teď nemáme žádnou skladovou ani P2P nabídku. Zkus uvolnit filtr nebo proklikni e-shopy níže:', 'No offers match the current filters. Try loosening the filters or check the regional shops below:'),
           ) +
           '</p>') +
+      pager('v2-shops',q,hub.page || 1,hub.pages || 1) +
       (hub.shops.length
         ? '<div class="v2-shop-pills">' +
           hub.shops
@@ -823,7 +825,7 @@ function placeFields(p) {
           '"' +
           (value === 'C:' + k ? ' selected' : '') +
           '>' +
-          e(t('Jen ' + CONTINENTS[k][0].toLowerCase(), CONTINENTS[k][1] + ' only')) +
+          e(t('Jen {0}', '{0} only', [t(CONTINENTS[k][0].toLowerCase(), CONTINENTS[k][1])])) +
           '</option>' +
           list
             .map(([code, c]) => [code, countryLabel(code, c[lang])])
@@ -960,7 +962,7 @@ function summary() {
     (b.diff === 0 ? t('vyrovnáno', 'even') : czk(b.diff)) +
     '</b></div></div>' +
     (b.unbalanced ? '<p class="v2-alert">' + e(t('Dostáváš méně než 40 % hodnoty toho, co dáváš.', 'You get less than 40 % of the value you give.')) + '</p>' : '') +
-    (b.unpriced ? '<p class="fineprint">' + e(t(b.unpriced + ' ks bez tržní ceny, hodnotu ověř sám.', b.unpriced + ' pcs without a market price; check their value yourself.')) + '</p>' : '')
+    (b.unpriced ? '<p class="fineprint">' + e(t('{0} ks bez tržní ceny, hodnotu ověř sám.', '{0} pcs without a market price; check their value yourself.', [b.unpriced])) + '</p>' : '')
   );
 }
 function composer() {
@@ -999,7 +1001,7 @@ function composer() {
     (giveRows ? '<div class="list">' + giveRows + '</div>' : '<p class="muted">' + e(t('Přidej karty z vyhledávání níže.', 'Add cards from the search below.')) + '</p>') +
     (suggestions.length
       ? '<p class="field-label">' +
-        t('@' + p.handle + ' hledá od tebe', '@' + p.handle + ' wants from you') +
+        t('@{0} hledá od tebe', '@{0} wants from you', [p.handle]) +
         '</p><div class="list">' +
         suggestions.map((w) => itemRow(w, action('v2-trade-add', icon('plus', 16) + '<span>' + t('Přidat', 'Add') + '</span>', 'btn btn-sm btn-soft', 'data-printing="' + e(w.printing) + '" data-from="wants"'))).join('') +
         '</div>'
@@ -1131,13 +1133,13 @@ export function mountTrades(name, main) {
 /* ---------- Trade detail ---------- */
 function warningText(w) {
   return {
-    unbalanced: t('Dostáváš jen ' + Math.round((w.ratio || 0) * 100) + ' % hodnoty toho, co dáváš (pod 40 %). Ověř, že je to záměr.', 'You get only ' + Math.round((w.ratio || 0) * 100) + ' % of the value you give (below 40 %). Make sure that is intended.'),
-    unpriced: t(w.count + ' ks nemá tržní cenu, hodnotu ověř sám.', w.count + ' pcs have no market price; check their value yourself.'),
+    unbalanced: t('Dostáváš jen {0} % hodnoty toho, co dáváš (pod 40 %). Ověř, že je to záměr.', 'You get only {0} % of the value you give (below 40 %). Make sure that is intended.', [Math.round((w.ratio || 0) * 100)]),
+    unpriced: t('{0} ks nemá tržní cenu, hodnotu ověř sám.', '{0} pcs have no market price; check their value yourself.', [w.count]),
     new_trader: t('Partner zatím nemá žádnou dokončenou výměnu.', 'The partner has no completed trade yet.'),
-    new_account: t('Účet partnera existuje teprve ' + w.days + ' dní.', 'The partner’s account is only ' + w.days + ' days old.'),
-    low_rating: t('Partner má nízké hodnocení (' + w.rating + '/5).', 'The partner has a low rating (' + w.rating + '/5).'),
+    new_account: t('Účet partnera existuje teprve {0} dní.', 'The partner’s account is only {0} days old.', [w.days]),
+    low_rating: t('Partner má nízké hodnocení ({0}/5).', 'The partner has a low rating ({0}/5).', [w.rating]),
     no_region: t('Partner neuvádí region. Domluvte si předání předem.', 'The partner shows no region; agree on the handover first.'),
-    high_value: t('Výměna za ' + czk(w.value) + ': předávej osobně na veřejném místě, nebo pojištěnou zásilkou s videem balení.', 'Trade worth ' + czk(w.value) + ': meet in a public place or use insured shipping and film the packing.'),
+    high_value: t('Výměna za {0}: předávej osobně na veřejném místě, nebo pojištěnou zásilkou s videem balení.', 'Trade worth {0}: meet in a public place or use insured shipping and film the packing.', [czk(w.value)]),
   }[w.code];
 }
 let nearWalletInfo = null;
@@ -1222,7 +1224,7 @@ function protectionPanel(d, near = null) {
       '<div class="v2-near-flow">' +
       '<span>1. ' + e(t('Karta / NEAR Testnet', 'Card / NEAR Testnet')) + '</span>' +
       '<span>→ 2. ' + e(t('Smart kontrakt (0 % úschovy)', 'Smart contract (zero custody)')) + '</span>' +
-      '<span>→ 3. ' + e(t('Kód ' + p.tradeCode + ' & doručení', 'Code ' + p.tradeCode + ' & delivery')) + '</span>' +
+      '<span>→ 3. ' + e(t('Kód {0} & doručení', 'Code {0} & delivery', [p.tradeCode])) + '</span>' +
       '<span>→ 4. ' + e(t('Uvolnění na účet / IBAN', 'Release to wallet / IBAN')) + '</span>' +
       '</div>' +
       '<form class="v2-near-wallet" data-form="v2-near-lookup">' +
@@ -1332,7 +1334,7 @@ function protectionPanel(d, near = null) {
       ? '<form class="v2-prot-form" data-form="v2-trade-ship"><input type="hidden" name="id" value="' +
         d.id +
         '"><p class="field-label">' +
-        e(t('Zadat odeslání zásilky (natoč video balení s kódem ' + p.tradeCode + ')', 'Record shipment (film packing with code ' + p.tradeCode + ')')) +
+        e(t('Zadat odeslání zásilky (natoč video balení s kódem {0})', 'Record shipment (film packing with code {0})', [p.tradeCode])) +
         '</p><div class="v2-pair"><label class="field"><span class="field-label">' +
         e(t('Dopravce', 'Carrier')) +
         '</span><select class="input" name="carrier">' +
@@ -1353,7 +1355,7 @@ function protectionPanel(d, near = null) {
         '" required></label></div><label class="field"><span class="field-label">' +
         e(t('Poznámka k balení / odkaz na fotku (nepovinné)', 'Packing note (optional)')) +
         '</span><input class="input" name="packingNote" maxlength="400" placeholder="' +
-        e(t('Karta v toploaderu, video s kódem ' + p.tradeCode, 'Card in toploader, video with code ' + p.tradeCode)) +
+        e(t('Karta v toploaderu, video s kódem {0}', 'Card in toploader, video with code {0}', [p.tradeCode])) +
         '"></label><div class="v2-actions"><button class="btn btn-sm btn-secondary" type="submit">' +
         e(t('Zapsat odeslání', 'Save shipment')) +
         '</button></div></form>'
@@ -1381,7 +1383,7 @@ function protectionPanel(d, near = null) {
           .map(([k, l]) => '<option value="' + k + '">' + e(l) + '</option>')
           .join('') +
         '</select></label><label class="field"><span class="field-label">' +
-        e(t('Popis problému (uveď kód ' + p.tradeCode + ')', 'Describe the issue (include code ' + p.tradeCode + ')')) +
+        e(t('Popis problému (uveď kód {0})', 'Describe the issue (include code {0})', [p.tradeCode])) +
         '</span><textarea class="input" name="note" rows="2" maxlength="600" required></textarea></label><div class="v2-actions"><button class="btn btn-sm btn-secondary" type="submit">' +
         e(t('Otevřít spor a pozastavit', 'Open dispute & pause')) +
         '</button></div></form></details>'
@@ -1435,7 +1437,7 @@ export async function tradeView(q) {
     undo: action('v2-trade-act', t('Vzít potvrzení zpět', 'Withdraw confirmation'), 'btn btn-ghost', 'data-id="' + d.id + '" data-act="undo"'),
   };
   const status = {
-    proposed: d.me === 'b' ? t('@' + d.partner.handle + ' ti navrhuje výměnu. Přijetím se karty obou stran rezervují.', '@' + d.partner.handle + ' proposes a trade. Accepting reserves both sides’ cards.') : t('Čeká se na odpověď @' + d.partner.handle + '.', 'Waiting for @' + d.partner.handle + '.'),
+    proposed: d.me === 'b' ? t('@{0} ti navrhuje výměnu. Přijetím se karty obou stran rezervují.', '@{0} proposes a trade. Accepting reserves both sides’ cards.', [d.partner.handle]) : t('Čeká se na odpověď @{0}.', 'Waiting for @{0}.', [d.partner.handle]),
     accepted: t('Karty jsou rezervované. Až si je předáte a zkontrolujete, potvrďte to oba – teprve pak se přesunou mezi sbírkami.', 'Cards are reserved. Once you have exchanged and checked them, both confirm; only then do they move between collections.'),
     completed: t('Výměna je dokončená a karty jsou převedené.', 'The trade is complete and the cards have moved.'),
     declined: t('Návrh byl odmítnut.', 'The proposal was declined.'),
@@ -1620,7 +1622,7 @@ export const tradeActions = {
       toast(
         d.state === 'completed'
           ? t('@demo-trader potvrdil převzetí · výměna dokončena!', '@demo-trader confirmed · trade complete!')
-          : t('@demo-trader provedl krok: ' + btn.dataset.step, '@demo-trader completed step: ' + btn.dataset.step),
+          : t('@demo-trader provedl krok: {0}', '@demo-trader completed step: {0}', [btn.dataset.step]),
       );
     } catch (err) {
       toast(say(err));
@@ -1701,7 +1703,7 @@ export const tradeForms = {
       nearWalletInfo = await api('v2/near/account?id=' + encodeURIComponent(String(b.accountId || '').trim()));
       toast(
         nearWalletInfo.exists
-          ? t(`NEAR Testnet: ${nearWalletInfo.accountId} (${nearWalletInfo.nearBalance} NEAR)`, `NEAR Testnet: ${nearWalletInfo.accountId} (${nearWalletInfo.nearBalance} NEAR)`)
+          ? t('NEAR Testnet: {0} ({1} NEAR)', 'NEAR Testnet: {0} ({1} NEAR)', [nearWalletInfo.accountId, nearWalletInfo.nearBalance])
           : t('Účet na Testnetu zatím neexistuje', 'Account does not exist on Testnet yet'),
       );
     } catch (err) {

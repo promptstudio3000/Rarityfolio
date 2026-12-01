@@ -377,7 +377,7 @@ const meet = (a, b) => {
 };
 
 /** How well a quadrilateral fits the edges (0–1) and the parts of that score. */
-export function quadScore(E, c, { aspect = true } = {}) {
+export function quadScore(E, c, { aspect = true, cardMm = CARD_MM } = {}) {
   const { w, h, edge, ang } = E;
   const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const L = [0, 1, 2, 3].map((k) => len(c[k], c[(k + 1) % 4]));
@@ -415,7 +415,7 @@ export function quadScore(E, c, { aspect = true } = {}) {
   const short = (L[0] + L[2]) / 2,
     long = (L[1] + L[3]) / 2;
   const ratio = Math.min(short, long) / Math.max(short, long);
-  const dev = Math.abs(ratio / (CARD_MM.w / CARD_MM.h) - 1);
+  const dev = Math.abs(ratio / (cardMm.w / cardMm.h) - 1);
   const area = Math.abs(c.reduce((s, p, k) => s + p[0] * c[(k + 1) % 4][1] - c[(k + 1) % 4][0] * p[1], 0)) / 2 / (w * h);
   if (area < 0.04) return { score: 0 };
   const minS = Math.min(...support),
@@ -429,7 +429,7 @@ export function quadScore(E, c, { aspect = true } = {}) {
  * sits inside a slightly larger one that also fits (the printed frame inside the card cut), the
  * larger one is the card.
  */
-export function lineQuad(img, E = edgeMap(img), { aspect = true } = {}) {
+export function lineQuad(img, E = edgeMap(img), { aspect = true, cardMm = CARD_MM } = {}) {
   const lines = houghLines(E);
   const { w, h } = E;
   const cx = w / 2,
@@ -471,7 +471,7 @@ export function lineQuad(img, E = edgeMap(img), { aspect = true } = {}) {
         if ((a[0] - o[0]) * (b[1] - a[1]) - (a[1] - o[1]) * (b[0] - a[0]) <= 0) convex = false;
       }
       if (!convex) continue;
-      const s = quadScore(E, c, { aspect });
+      const s = quadScore(E, c, { aspect, cardMm });
       if (s.score > 0) candidates.push({ corners: c, ...s });
     }
   if (!candidates.length) return null;
@@ -537,10 +537,10 @@ function fitHullQuad(pts, w, h) {
 }
 
 /** Detector 3: gradient-closed silhouette + multi-threshold edge contour quad. */
-export function adaptiveQuad(img, E, { aspect = true } = {}) {
+export function adaptiveQuad(img, E, { aspect = true, cardMm = CARD_MM } = {}) {
   const { w, h, mag } = E;
   const n = w * h;
-  const targetRatio = CARD_MM.w / CARD_MM.h;
+  const targetRatio = cardMm.w / cardMm.h;
   const borderMags = [];
   for (let x = 2; x < w - 2; x += 2) borderMags.push(mag[2 * w + x], mag[(h - 3) * w + x]);
   for (let y = 2; y < h - 2; y += 2) borderMags.push(mag[y * w + 2], mag[y * w + w - 3]);
@@ -625,7 +625,7 @@ export function adaptiveQuad(img, E, { aspect = true } = {}) {
     const fit = fitHullQuad(border, w, h);
     if (!fit) continue;
     if (aspect && Math.abs(fit.ratio / targetRatio - 1) > 0.22) continue;
-    const qs = quadScore(E, fit.corners);
+    const qs = quadScore(E, fit.corners, { aspect, cardMm });
     if (qs.min < 0.22) continue;
     const cand = { corners: fit.corners, score: qs.score * (bestBlob.touches ? 0.7 : 1), fill: bestBlob.area / n, ratio: fit.ratio, touches: bestBlob.touches };
     if (!bestCand || cand.score > bestCand.score) bestCand = cand;
@@ -634,9 +634,9 @@ export function adaptiveQuad(img, E, { aspect = true } = {}) {
 }
 
 /** Detector 4: multi-angle Sobel edge-projection detector (handles pale-on-pale & rich card art). */
-export function projectionQuad(img, E, { aspect = true } = {}) {
+export function projectionQuad(img, E, { aspect = true, cardMm = CARD_MM } = {}) {
   const { w, h, mag, ang } = E;
-  const targetRatio = CARD_MM.w / CARD_MM.h;
+  const targetRatio = cardMm.w / cardMm.h;
   const cx = w / 2,
     cy = h / 2;
   const diag = Math.ceil(Math.hypot(w, h));
@@ -704,7 +704,7 @@ export function projectionQuad(img, E, { aspect = true } = {}) {
             const pts = [toXY(u0, v0), toXY(u1, v0), toXY(u1, v1), toXY(u0, v1)];
             if (pts.some(([px, py]) => px < 0 || py < 0 || px > w || py > h)) continue;
             const corners = orderCorners(pts);
-            const qs = quadScore(E, corners);
+            const qs = quadScore(E, corners, { aspect, cardMm });
             if (qs.min < 0.25) continue;
             const area = bw * bh;
             const sc = qs.score * Math.sqrt(area / (w * h)) * (1 - 0.5 * Math.abs(ratio / targetRatio - 1));
@@ -881,7 +881,7 @@ function segmentLine(a, b) {
  * When `minEdges < 4`, any low-contrast edge keeps its input line instead of discarding the
  * entire card as long as at least `minEdges` edges refine cleanly!
  */
-export function refineQuad(img, corners, mode = 'auto', { partial = false, minEdges = null } = {}) {
+export function refineQuad(img, corners, mode = 'auto', { partial = false, minEdges = null, cardMm = CARD_MM } = {}) {
   const need = minEdges ?? (partial ? 2 : 4);
   let c = corners.map((p) => [...p]);
   let lines = null;
@@ -914,7 +914,7 @@ export function refineQuad(img, corners, mode = 'auto', { partial = false, minEd
     lines = next;
   }
   const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const sourcePpm = ((len(c[0], c[1]) + len(c[3], c[2])) / 2 / CARD_MM.w + (len(c[1], c[2]) + len(c[0], c[3])) / 2 / CARD_MM.h) / 2;
+  const sourcePpm = ((len(c[0], c[1]) + len(c[3], c[2])) / 2 / cardMm.w + (len(c[1], c[2]) + len(c[0], c[3])) / 2 / cardMm.h) / 2;
   // Perspective: opposite edges of a straight-on photo have the same length.
   const keystone = Math.max(Math.abs(len(c[0], c[1]) / len(c[3], c[2]) - 1), Math.abs(len(c[1], c[2]) / len(c[0], c[3]) - 1));
   return {
@@ -990,17 +990,17 @@ export function warp(img, H, width, height) {
 }
 
 /** The card from the photo as a straight 63 × 88 mm image with MARGIN_MM around it. */
-export function rectify(img, corners, sourcePpm) {
+export function rectify(img, corners, sourcePpm, cardMm = CARD_MM) {
   const ppm = Math.max(PPM.min, Math.min(PPM.max, Math.round(sourcePpm || PPM.good)));
-  const size = { w: CARD_MM.w + 2 * MARGIN_MM, h: CARD_MM.h + 2 * MARGIN_MM };
+  const size = { w: cardMm.w + 2 * MARGIN_MM, h: cardMm.h + 2 * MARGIN_MM };
   const W = Math.round(size.w * ppm),
     Hh = Math.round(size.h * ppm);
   const m = MARGIN_MM * ppm;
   const dst = [
     [m, m],
-    [m + CARD_MM.w * ppm, m],
-    [m + CARD_MM.w * ppm, m + CARD_MM.h * ppm],
-    [m, m + CARD_MM.h * ppm],
+    [m + cardMm.w * ppm, m],
+    [m + cardMm.w * ppm, m + cardMm.h * ppm],
+    [m, m + cardMm.h * ppm],
   ];
   const H = homography(dst, corners);
   if (!H) return null;
@@ -1011,12 +1011,17 @@ export function rectify(img, corners, sourcePpm) {
 
 const EDGES = ['left', 'right', 'top', 'bottom'];
 /** Line positions where the two editor handles sit and where borders are measured (mm). */
+export function cardDimensions(size) {
+  return size ? { w: size.w - 2 * MARGIN_MM, h: size.h - 2 * MARGIN_MM } : CARD_MM;
+}
+
 export function stations(size) {
+  const cardMm = cardDimensions(size);
   const m = MARGIN_MM;
   return {
-    handles: { y: [m + 0.15 * CARD_MM.h, m + 0.85 * CARD_MM.h], x: [m + 0.15 * CARD_MM.w, m + 0.85 * CARD_MM.w] },
+    handles: { y: [m + 0.15 * cardMm.h, m + 0.85 * cardMm.h], x: [m + 0.15 * cardMm.w, m + 0.85 * cardMm.w] },
     // 4 mm from the ends of each edge, past the rounded corners.
-    at: { y: [m + 4, m + CARD_MM.h - 4], x: [m + 4, m + CARD_MM.w - 4] },
+    at: { y: [m + 4, m + cardMm.h - 4], x: [m + 4, m + cardMm.w - 4] },
     size,
   };
 }
@@ -1055,6 +1060,7 @@ function fitST(ts, ss, minResidual) {
  * the border colour, located where the distance reaches half of its new level.
  */
 export function findBorders(rect) {
+  const cardMm = cardDimensions(rect.size);
   const { image: img, ppm, size } = rect;
   const W = img.width,
     Hh = img.height,
@@ -1079,7 +1085,7 @@ export function findBorders(rect) {
   const raw = {};
   for (const edge of EDGES) {
     const vertical = edge === 'left' || edge === 'right';
-    const along = vertical ? CARD_MM.h : CARD_MM.w;
+    const along = vertical ? cardMm.h : cardMm.w;
     const read = reader(edge);
     const lines = [];
     for (let k = 0; k < 56; k++) {
@@ -1299,19 +1305,19 @@ export function borderBands(rect, lines) {
  * browser makes it with a canvas); `corners` skips the automatic outline (manual corners).
  * Returns { error } when no card is found.
  */
-export function analyse(img, { small = null, corners = null, aiCorners = null, tilt = false } = {}) {
+export function analyse(img, { small = null, corners = null, aiCorners = null, tilt = false, cardMm = CARD_MM } = {}) {
   const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const ratioOf = (c) => (len(c[0], c[1]) + len(c[3], c[2])) / (len(c[1], c[2]) + len(c[0], c[3]));
   // An automatic outline whose edges are not straight or whose sides do not have the card's
   // proportions is probably not the card (a hand, a sleeve, the table): the user checks the
   // corners instead of seeing a confident wrong number (design/GRADING-AI.md, kap. 0).
   // An angled shot foreshortens the card, so only the straightness counts there.
-  const unsure = (q) => q.residual > UNSURE.residual || (!tilt && Math.abs(ratioOf(q.corners) / (CARD_MM.w / CARD_MM.h) - 1) > UNSURE.ratio);
+  const unsure = (q) => q.residual > UNSURE.residual || (!tilt && Math.abs(ratioOf(q.corners) / (cardMm.w / cardMm.h) - 1) > UNSURE.ratio);
   /** Quad → straightened card, lines and the border-band check. */
   const measure = (quad, via) => {
     const c = quad.corners;
-    const sourcePpm = quad.sourcePpm || ((len(c[0], c[1]) + len(c[3], c[2])) / 2 / CARD_MM.w + (len(c[1], c[2]) + len(c[0], c[3])) / 2 / CARD_MM.h) / 2;
-    const rect = rectify(img, c, tilt ? Math.min(sourcePpm, TILT_PPM) : sourcePpm);
+    const sourcePpm = quad.sourcePpm || ((len(c[0], c[1]) + len(c[3], c[2])) / 2 / cardMm.w + (len(c[1], c[2]) + len(c[0], c[3])) / 2 / cardMm.h) / 2;
+    const rect = rectify(img, c, tilt ? Math.min(sourcePpm, TILT_PPM) : sourcePpm, cardMm);
     if (!rect) return null;
     const keystone = {
       keystoneTB: quad.keystoneTB == null ? null : Math.round(quad.keystoneTB * 1000) / 1000,
@@ -1344,7 +1350,7 @@ export function analyse(img, { small = null, corners = null, aiCorners = null, t
         residual: quad.residual == null ? null : Math.round(quad.residual * 100) / 100,
         keystone: quad.keystone == null ? null : Math.round(quad.keystone * 1000) / 1000,
         ...keystone,
-        ratio: Math.round((ratioOf(c) / (CARD_MM.w / CARD_MM.h)) * 1000) / 1000,
+        ratio: Math.round((ratioOf(c) / (cardMm.w / cardMm.h)) * 1000) / 1000,
         touches: quad.touches ? 1 : 0,
         outline: via === 'lines' ? 2 : via === 'colour' ? 1 : 0,
         bandOdd: bands.odd.length,
@@ -1352,7 +1358,7 @@ export function analyse(img, { small = null, corners = null, aiCorners = null, t
     };
   };
   if (corners) {
-    const quad = refineQuad(img, corners) || { corners, sourcePpm: null, residual: null, found: null, keystone: null, manual: true };
+    const quad = refineQuad(img, corners, 'auto', { cardMm }) || { corners, sourcePpm: null, residual: null, found: null, keystone: null, manual: true };
     return measure(quad, 'manual') || { error: 'no_card' };
   }
   const sm = small || downscale(img, 640);
@@ -1368,16 +1374,16 @@ export function analyse(img, { small = null, corners = null, aiCorners = null, t
     candidates.push({ corners: orderCorners(aiCorners), fullScale: true, score: 1e9, via: 'neural', touches: false });
   }
   const byColour = coarseQuad(sm.image);
-  if (byColour) candidates.push({ ...byColour, score: quadScore(E, byColour.corners).score, via: 'colour' });
-  const byLines = lineQuad(sm.image, E, { aspect: !tilt });
+  if (byColour) candidates.push({ ...byColour, score: quadScore(E, byColour.corners, { cardMm }).score, via: 'colour' });
+  const byLines = lineQuad(sm.image, E, { aspect: !tilt, cardMm });
   if (byLines) candidates.push({ ...byLines, via: 'lines' });
-  const byAdaptive = adaptiveQuad(sm.image, E, { aspect: !tilt });
+  const byAdaptive = adaptiveQuad(sm.image, E, { aspect: !tilt, cardMm });
   if (byAdaptive) candidates.push({ ...byAdaptive, via: 'adaptive' });
-  const byProj = projectionQuad(sm.image, E, { aspect: !tilt });
+  const byProj = projectionQuad(sm.image, E, { aspect: !tilt, cardMm });
   if (byProj) candidates.push({ ...byProj, via: 'projection' });
   if (!candidates.length) return { error: 'no_card' };
   // Neural QuadDet corners go first when available; otherwise plain-mat colour or strongest edge score.
-  const plain = byColour && !byColour.touches && (tilt || Math.abs(byColour.ratio / (CARD_MM.w / CARD_MM.h) - 1) <= 0.1);
+  const plain = byColour && !byColour.touches && (tilt || Math.abs(byColour.ratio / (cardMm.w / cardMm.h) - 1) <= 0.1);
   candidates.sort(
     (a, b) =>
       (b.via === 'neural') - (a.via === 'neural') ||
@@ -1390,13 +1396,13 @@ export function analyse(img, { small = null, corners = null, aiCorners = null, t
     const rough = cand.fullScale ? cand.corners : cand.corners.map(([x, y]) => [x * sm.sx, y * sm.sy]);
     const isNeural = cand.via === 'neural';
     const mode = cand.via === 'lines' || isNeural || cand.via === 'projection' ? 'nearest' : 'auto';
-    let q = refineQuad(img, rough, mode, { minEdges: isNeural ? 2 : 3 });
+    let q = refineQuad(img, rough, mode, { minEdges: isNeural ? 2 : 3, cardMm });
     if (!q && isNeural) {
       // Neural QuadDet already located the card: even if all 4 edges have very soft contrast,
       // measure directly from the neural corners instead of falsely saying "no card"!
       const sourcePpm =
-        ((len(rough[0], rough[1]) + len(rough[3], rough[2])) / 2 / CARD_MM.w +
-          (len(rough[1], rough[2]) + len(rough[0], rough[3])) / 2 / CARD_MM.h) /
+        ((len(rough[0], rough[1]) + len(rough[3], rough[2])) / 2 / cardMm.w +
+          (len(rough[1], rough[2]) + len(rough[0], rough[3])) / 2 / cardMm.h) /
         2;
       q = {
         corners: rough,

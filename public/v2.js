@@ -6,6 +6,7 @@ import { state, route, jpOn, href } from './ui.js';
 const moved = (name, q) => (location.replace(href(name, q)), '');
 
 const loaded = new Map();
+let initialized = false;
 const actions = {};
 const forms = {};
 const changes = [];
@@ -20,7 +21,7 @@ function wire(mod) {
 }
 
 function load(path) {
-  if (!loaded.has(path)) loaded.set(path, import(path).then(wire));
+  if (!loaded.has(path)) loaded.set(path, import(path).then(wire).catch(error => { loaded.delete(path); throw error; }));
   return loaded.get(path);
 }
 
@@ -29,6 +30,8 @@ const profileKey = (q) => (!q.handle || ownHandle(q.handle) ? 'profile' : 'trade
 
 export default {
   init() {
+    if (initialized) return;
+    initialized = true;
     if (/^#v2(\?|$)/.test(location.hash)) history.replaceState(null, '', '#dashboard');
     // A dot on the profile button while a message is unread (public/messages.js).
     const unread = () => load('./messages.js').then((m) => m.checkUnread()).catch(() => {});

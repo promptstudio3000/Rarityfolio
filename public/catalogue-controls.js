@@ -4,11 +4,18 @@ import { pickSheet } from './picker.js';
 import { gameFilters, FILTER_KEYS, seriesName, seriesOrder } from './game-filters.js';
 
 const filters = ['series', 'set', ...FILTER_KEYS, 'album'];
+function selectedFilter(key, rows, value) {
+  if (key !== 'rarity' || !value) return value || '';
+  const normalized = value.trim().toLowerCase();
+  return rows.find(([v]) => v.trim().toLowerCase() === normalized)?.[0] || value;
+}
 function filterName(k, value) {
   if (k === 'set') return state.opts.sets.find((s) => s.id === value)?.name || value;
   if (k === 'album') return state.opts.albums.find((a) => String(a.id) === value)?.name || value;
   // The game's own word for the value ("mythic" → Mýtická, "grass" → Tráva).
-  return gameFilters().find((x) => x.key === k)?.rows.find(([v]) => v === value)?.[1] || value;
+  const rows = gameFilters().find((x) => x.key === k)?.rows || [];
+  const selected = selectedFilter(k, rows, value);
+  return rows.find(([v]) => v === selected)?.[1] || value;
 }
 /** Default order: newest release first; owned cards group by series, then set (server/catalog.mjs). */
 function sortChoices(mode) {
@@ -189,7 +196,7 @@ export function pickFilter(btn) {
   pickSheet({
     title: caption,
     options: [{ value: '', label: all }, ...rows.map(([value, label, group, lead]) => ({ value, label, group, lead }))],
-    value: q[key] || '',
+    value: selectedFilter(key, rows, q[key]),
     search: rows.length > 16,
     anchor: btn.closest('.filter-chip') || btn,
     pick: (o) => (location.hash = href(name, { ...q, [key]: o.value, page: undefined })),
@@ -200,6 +207,7 @@ export function pickFilter(btn) {
 const CHIPS_MAX = 14;
 /** Short lists are chips to tap; long ones open the picker. */
 function choices(caption, key, rows, all, value) {
+  value = selectedFilter(key, rows, value);
   if (rows.length > CHIPS_MAX) return field(caption, select(key, rows.map(([v, text]) => [v, text]), value, all, caption));
   const one = (v, text, _group, lead = '') =>
     '<label class="choice"><input type="radio" name="' + key + '" value="' + e(v) + '"' + (String(value || '') === String(v) ? ' checked' : '') + '><span>' + lead + e(text) + '</span></label>';
@@ -243,6 +251,12 @@ export function openCatalogueFilters() {
 }
 /** What the sheet would show: the count goes on its button while the choices change. */
 let counting = 0;
+export function catalogueParams(name, q) {
+  const mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
+  const params = {...q, mode};
+  if (name === 'missing' && ['missing','missingPrints'].includes(mode) && !q.set && !q.series && q.scope !== 'all') params.started = '1';
+  return params;
+}
 export async function countFiltered() {
   const form = document.querySelector('[data-form=catalog-filters]');
   const btn = form?.querySelector('[data-filter-count]');
@@ -250,8 +264,7 @@ export async function countFiltered() {
   const { name, q } = route();
   const b = Object.fromEntries(new FormData(form));
   if (b.mode === 'missing') b.album = '';
-  const params = { ...q, ...b, page: 1, limit: 1 };
-  params.mode = params.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
+  const params = catalogueParams(name, {...q,...b,page:1,limit:1});
   const mine = ++counting;
   try {
     const list = await api('cards?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)));

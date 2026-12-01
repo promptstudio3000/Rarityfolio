@@ -54,7 +54,7 @@ export async function batchView(q) {
               '<div class="row"><span class="row-main">' +
               anchor('grade-batch', { id: b.id }, e(b.title || t('Dávka ', 'Batch ') + b.id), 'row-title') +
               '<span class="row-sub">' +
-              e(t('hotovo ' + (b.done || 0) + ' z ' + b.total + ', čeká na focení ' + (b.draft || 0), (b.done || 0) + ' of ' + b.total + ' done, ' + (b.draft || 0) + ' to photograph') + ' · ' + date(b.created)) +
+              e(t('hotovo {0} z {1}, čeká na focení {2}', '{0} of {1} done, {2} to photograph', [b.done || 0, b.total, b.draft || 0]) + ' · ' + date(b.created)) +
               '</span></span><span class="row-end">' +
               action('gb-delete', icon('trash', 18), 'icon-btn sm', 'data-id="' + b.id + '" aria-label="' + e(t('Smazat dávku', 'Delete batch')) + '"') +
               '</span></div>',
@@ -114,7 +114,7 @@ function listHtml() {
       )
       .join('') +
     '</div>' +
-    (data.total > data.items.length ? '<p class="fineprint">' + e(t('Zobrazeno ' + data.items.length + ' nejcennějších z ' + data.total + '.', 'Showing the ' + data.items.length + ' most valuable of ' + data.total + '.')) + '</p>' : '')
+    (data.total > data.items.length ? '<p class="fineprint">' + e(t('Zobrazeno {0} nejcennějších z {1}.', 'Showing the {0} most valuable of {1}.', [data.items.length, data.total])) + '</p>' : '')
   );
 }
 
@@ -128,7 +128,7 @@ async function detail(id) {
       title: b.title || t('Dávka ', 'Batch ') + b.id,
       eyebrow: t('AI grading · dávka', 'AI grading · batch'),
       back: ['grade-batch', {}, t('Dávky', 'Batches')],
-      sub: e(t('Hotovo ' + b.counts.done + ' z ' + b.counts.total + '. Ve frontě ' + b.counts.queued + ', čeká na focení ' + b.counts.draft + '.', b.counts.done + ' of ' + b.counts.total + ' done. ' + b.counts.queued + ' queued, ' + b.counts.draft + ' to photograph.')),
+      sub: e(t('Hotovo {0} z {1}. Ve frontě {2}, čeká na focení {3}.', '{0} of {1} done. {2} queued, {3} to photograph.', [b.counts.done, b.counts.total, b.counts.queued, b.counts.draft])),
       actions: next ? anchor('centering', { report: next.report, batch: b.id }, icon('camera', 18) + '<span>' + t('Vyfotit další kartu', 'Photograph the next card') + '</span>', 'btn btn-primary') : '',
     }) +
     '<section class="panel gb-detail" data-gb-batch="' +
@@ -176,7 +176,7 @@ export function mountBatch(main, q) {
   const count = () => {
     const n = pick?.chosen.size || 0;
     const el = main.querySelector('[data-gb-count]');
-    if (el) el.textContent = t('Vybráno ' + n + ' z nejvýš 60.', n + ' picked, at most 60.');
+    if (el) el.textContent = t('Vybráno {0} z nejvýš 60.', '{0} picked, at most 60.', [n]);
   };
   list?.addEventListener('change', (ev) => {
     const box = ev.target.closest('input[type=checkbox]');

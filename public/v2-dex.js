@@ -1,5 +1,5 @@
 // P4 · Pokédex binder, collecting by Pokémon and illustrator, binder page planner.
-import { state, t, e, f, goalName, icon, api, href, anchor, select, field, modal, close, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, money, sourceCurrency, spaceLink } from './ui.js';
+import { state, t, e, f, goalName, icon, api, href, anchor, select, field, modal, close, pageHead, empty, segmented, bar, pct, photo, cardTile, grid, pager, money, sourceCurrency, spaceLink } from './ui.js';
 import { jpSpeciesSection } from './v2-jp.js';
 
 const cur = () => sourceCurrency();
@@ -101,7 +101,7 @@ export async function speciesView(q) {
       back: ['v2-dex', { gen: s.gen }, 'Pokédex'],
       eyebrow: num(s.dex) + ' · Gen ' + s.gen + (s.legendary ? ' · ' + t('legendární', 'legendary') : s.mythical ? ' · ' + t('mýtický', 'mythical') : ''),
       title: s.name,
-      sub: e((others ? others + ' · ' : '') + t('Karet: ', 'Cards: ') + r.cards.length + ' · ' + t('ve sbírce: ', 'owned: ') + mine),
+      sub: e((others ? others + ' · ' : '') + t('Karet: ', 'Cards: ') + r.total + ' · ' + t('ve sbírce: ', 'owned: ') + mine),
       actions: anchor('v2-binder', { source: 'species:' + s.dex }, icon('grid', 18) + '<span>' + t('Plán binderu', 'Binder plan') + '</span>', 'btn btn-secondary'),
     }) +
     (r.cards.length ? grid(r.cards.map((c, i) => cardTile(c, { index: i, dim: true }))) : empty(t('Žádné karty v katalogu', 'No cards in the catalogue'))) +
@@ -111,7 +111,7 @@ export async function speciesView(q) {
 
 /* ---------- Illustrators ---------- */
 export async function artistsView(q) {
-  const list = await api('v2/artists' + (q.q ? '?q=' + encodeURIComponent(q.q) : ''));
+  const {items:list,page,pages} = await api('v2/artists?' + new URLSearchParams({q:q.q || '',page:q.page || 1}));
   return (
     pageHead({
       title: t('Ilustrátoři', 'Illustrators'),
@@ -123,7 +123,6 @@ export async function artistsView(q) {
     e(q.q || '') +
     '"></form><section class="panel"><div class="list">' +
     list
-      .slice(0, 300)
       .map((a) =>
         anchor(
           'v2-artist',
@@ -144,20 +143,20 @@ export async function artistsView(q) {
         ),
       )
       .join('') +
-    '</div></section>'
+    '</div></section>' + pager('v2-artists',q,page,pages)
   );
 }
 export async function artistView(q) {
-  const r = await api('v2/artist?name=' + encodeURIComponent(q.name || '') + '&currency=' + cur());
-  const mine = r.cards.filter((c) => c.copies > 0).length;
+  const r = await api('v2/artist?name=' + encodeURIComponent(q.name || '') + '&currency=' + cur() + '&page=' + encodeURIComponent(q.page || 1));
+  const mine = r.owned;
   return (
     pageHead({
       back: ['v2-artists', {}, t('Ilustrátoři', 'Illustrators')],
       eyebrow: t('Ilustrátor', 'Illustrator'),
       title: r.name,
-      sub: e(t('Karet: ', 'Cards: ') + r.cards.length + ' · ' + t('ve sbírce: ', 'owned: ') + mine),
+      sub: e(t('Karet: ', 'Cards: ') + r.total + ' · ' + t('ve sbírce: ', 'owned: ') + mine),
       actions: anchor('v2-binder', { source: 'illustrator:' + r.name }, icon('grid', 18) + '<span>' + t('Plán binderu', 'Binder plan') + '</span>', 'btn btn-secondary'),
-    }) + grid(r.cards.slice(0, 600).map((c, i) => cardTile(c, { index: i, dim: true })))
+    }) + grid(r.cards.map((c, i) => cardTile(c, { index: i, dim: true }))) + pager('v2-artist',q,r.page,r.pages)
   );
 }
 

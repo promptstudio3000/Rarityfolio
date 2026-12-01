@@ -45,7 +45,7 @@ const by = (a) => (a.team ? '<b class="forum-team">' + icon('sparkles', 14) + ' 
 export async function forumView(q) {
   const { topics } = await api('v2/forum/topics?lang=' + lang());
   const topic = q.topic || topicOfSpace(activeSpace(), topics);
-  const params = new URLSearchParams({ topic, lang: lang(), ...(q.region ? { region: q.region } : {}) });
+  const params = new URLSearchParams({ topic, lang: lang(), page: String(Math.max(0, Math.trunc(Number(q.page)||0))), ...(q.region ? { region: q.region } : {}) });
   const [list, found] = await Promise.all([
     api('v2/forum?' + params),
     q.q ? api('v2/forum/search?' + new URLSearchParams({ q: q.q, topic, lang: lang(), ...(q.region ? { region: q.region } : {}) })) : null,
@@ -76,6 +76,7 @@ export async function forumView(q) {
     }) +
     picker + hits +
     (list.threads.length ? '<div class="list forum-list">' + list.threads.map(row).join('') + '</div>' : empty(t('Zatím tu nic není', 'Nothing here yet'), t('Založ první vlákno.', 'Start the first thread.'), '', 'chat')) +
+    (list.page ? anchor('forum', {...q, topic, page:list.page-1}, t('Novější vlákna','Newer threads'), 'btn btn-ghost') : '') +
     (list.more ? '<p>' + anchor('forum', { ...q, topic, page: (Number(q.page) || 0) + 1 }, t('Starší vlákna', 'Older threads'), 'btn btn-ghost') + '</p>' : '') +
     (state.user?.member ? '' : '<p class="fineprint">' + e(t('Psát mohou přihlášení členové. Číst může každý.', 'Members can write. Everyone can read.')) + '</p>')
   );

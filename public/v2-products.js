@@ -268,10 +268,7 @@ export async function packsView(q) {
         ? table(c.classes, 'community')
         : '<p class="muted">' +
           e(
-            t(
-              'Statistiky se ukážou od ' + s.threshold.packs + ' celých balíčků od ' + s.threshold.users + ' sběratelů, aby nebyly zavádějící.',
-              'Statistics appear from ' + s.threshold.packs + ' complete packs by ' + s.threshold.users + ' collectors so they are not misleading.',
-            ),
+            t('Statistiky se ukážou od {0} celých balíčků od {1} sběratelů, aby nebyly zavádějící.', 'Statistics appear from {0} complete packs by {1} collectors so they are not misleading.', [s.threshold.packs, s.threshold.users]),
           ) +
           '</p>' +
           bar(Math.min(c.packs, s.threshold.packs), s.threshold.packs, t('Balíčky', 'Packs'))) +

@@ -306,7 +306,7 @@ export async function copiesView() {
     '</p><p class="muted">' +
     e(
       s.priced
-        ? t('Kusy se zadanou cenou: ' + f(s.priced) + '. Součet je rozdělený podle měny.', 'Copies with a price: ' + f(s.priced) + '. Totals are split by currency.')
+        ? t('Kusy se zadanou cenou: {0}. Součet je rozdělený podle měny.', 'Copies with a price: {0}. Totals are split by currency.', [f(s.priced)])
         : t('Zatím žádný kus nemá nákupní cenu.', 'No copy has a purchase price yet.'),
     ) +
     '</p>' +

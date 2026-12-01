@@ -551,7 +551,12 @@ document.addEventListener('click', async (ev) => {
   btn.disabled = true;
   try {
     const { open3d } = await import('./capture-3d.js');
-    closers.set(box, await open3d(box, captureFile(box.dataset.c3d), box.dataset.kind));
+    const close = await open3d(box, captureFile(box.dataset.c3d), box.dataset.kind);
+    if (!box.isConnected) { close(); return; }
+    const observer = new MutationObserver(() => { if (!box.isConnected) dispose(); });
+    function dispose() { observer.disconnect(); close(); closers.delete(box); }
+    observer.observe(document.querySelector('#shell') || document.body,{childList:true,subtree:true});
+    closers.set(box, dispose);
     label.textContent = t('Zavřít 3D', 'Close 3D');
   } catch (err) {
     console.warn('3d', err);
@@ -1434,7 +1439,7 @@ export async function valueView(q) {
     '</div>' +
     historyChart(v, cur) +
     (missing
-      ? '<p class="notice">' + e(t(missing + ' ' + plural(missing, ['předmět nemá', 'předměty nemají', 'předmětů nemá'], ['item has', 'items have']) + ' odhad. Do součtu se nepočítají jako nula, jen chybí.', missing + ' ' + plural(missing, ['', ''], ['item has', 'items have']) + ' no estimate; they are left out, not counted as zero.')) + ' ' + anchor('c-items', { unpriced: '1' }, t('Doplnit', 'Add estimates')) + '</p>'
+      ? '<p class="notice">' + e(t('{0} {1} odhad. Do součtu se nepočítají jako nula, jen chybí.', '{0} {1} no estimate; they are left out, not counted as zero.', [missing, t(plural(missing, ['předmět nemá', 'předměty nemají', 'předmětů nemá'], ['item has', 'items have']), plural(missing, ['', ''], ['item has', 'items have']))])) + ' ' + anchor('c-items', { unpriced: '1' }, t('Doplnit', 'Add estimates')) + '</p>'
       : '') +
     (v.unconverted ? '<p class="notice">' + e(t('Kurz ČNB není čerstvý, část odhadů nejde převést.', 'No fresh ČNB rate; some estimates cannot be converted.')) + '</p>' : '') +
     (v.top.length
@@ -1499,7 +1504,8 @@ export async function settingsView() {
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>' +
     '<a class="btn btn-ghost" href="/api/v2/collection/export?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('CSV k předání', 'CSV to share') + '</span></a>' +
-    '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Export ZIP s fotkami', 'ZIP with photos') + '</span></a>' +
+    '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '" download>' + icon('download', 18) + '<span>' + t('Osobní ZIP s fotkami', 'Personal ZIP with photos') + '</span></a>' +
+    '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('ZIP k předání bez dokumentů', 'ZIP to share without documents') + '</span></a>' +
     '<button type="button" class="btn btn-ghost" data-c-action="space-hide">' + icon('eyeoff', 18) + '<span>' + t('Skrýt sbírku', 'Hide collection') + '</span></button>' +
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
     '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání odstraní sbírku i předměty; před ním si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it with its items; download the export first.')) + '</p>' +

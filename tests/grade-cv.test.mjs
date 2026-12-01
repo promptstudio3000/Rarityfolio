@@ -269,3 +269,17 @@ test('full-art / holo card with uneven border brightness and neural corners is m
   assert.ok(!r.error, r.error);
   assert.ok(r.lines && r.rect);
 });
+
+test('Yu-Gi-Oh! uses its 59 × 86 mm dimensions throughout the measurement', () => {
+  const cardMm = { w: 59, h: 86 };
+  const corners = askew(620, 920);
+  const image = photo({ width: 620, height: 920, corners, cardMm,
+    frame: { left: 2, right: 3, top: 3, bottom: 2 }, border: [240, 196, 60], paint: () => [70, 100, 150] });
+  const r = analyse(image, { corners, cardMm });
+  assert.ok(!r.error, r.error);
+  assert.deepEqual(r.rect.size, { w: 67, h: 94 });
+  assert.deepEqual(r.at, { x: [8, 59], y: [8, 86] });
+  const measured = measureLines(r.lines, r.at);
+  near(measured.left, 2, 0.18, 'left mm');
+  near(measured.right, 3, 0.18, 'right mm');
+});

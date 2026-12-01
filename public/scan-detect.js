@@ -3,6 +3,7 @@
 // live-scan.js and lot-scan.js so both modes share one verified, battle-tested pipeline).
 
 const DET_SIDE = 640;
+let retryAfter = 0;
 let ortState = 'idle'; // idle | loading | ready | failed
 let ortSession = null;
 let ortMod = null;
@@ -34,7 +35,7 @@ export function detectorModel() {
 }
 export async function ensureLocalDetector(model = detectorModel()) {
   if (ortState === 'ready') return true;
-  if (ortState === 'failed') return false;
+  if (ortState === 'failed' && Date.now() < retryAfter) return false;
   if (ortState === 'loading') {
     // Wait briefly if another caller started loading.
     for (let i = 0; i < 40 && ortState === 'loading'; i++) await new Promise((r) => setTimeout(r, 150));
@@ -56,6 +57,7 @@ export async function ensureLocalDetector(model = detectorModel()) {
     ortState = 'ready';
     return true;
   } catch (err) {
+    retryAfter = Date.now() + 30000;
     console.warn('local detector unavailable, falling back', err?.message || err);
     ortState = 'failed';
     return false;

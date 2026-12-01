@@ -36,7 +36,7 @@ import { watchTabs } from './wishlist.js';
 
 /* ================= Scanner ================= */
 // The scanner flow (OCR, catalogue match, AI fallback, photo) lives in scan-flow.js.
-export { runScan, showMatches } from './scan-flow.js';
+
 
 /* ================= Products ================= */
 function sparkline(prices) {
@@ -65,7 +65,7 @@ function sparkline(prices) {
 }
 async function compareProducts(list, q) {
   // Products with a known pack pool; the other sealed records have nothing to compare yet.
-  const choices = list.filter((p) => p.details?.comparable || [q.first, q.second].includes(p.id)).map((p) => [p.id, p.name]);
+  const choices = list.map((p) => [p.id, p.name]);
   if (choices.length < 2) return '';
   const form =
     '<form data-form="compare" class="form-grid">' +
@@ -80,10 +80,10 @@ async function compareProducts(list, q) {
     const chosen = [...new Set([q.first, q.second])].map((id) => list.find((p) => p.id === id)).filter(Boolean);
     const columns = await Promise.all(
       chosen.map(async (p) => {
-        const data = await api('advisor?id=' + encodeURIComponent(p.id));
+        const [data, detail] = await Promise.all([api('advisor?id=' + encodeURIComponent(p.id)), api('product?id=' + encodeURIComponent(p.id))]);
         const target = data.targets[0];
         return (
-          '<article class="panel"><span class="eyebrow">' + e(p.kind) + '</span><h3>' + anchor('products', { id: p.id }, e(p.name)) + '</h3><div style="margin:8px 0">' + price(p.prices[0]) + '</div>' +
+          '<article class="panel"><span class="eyebrow">' + e(detail.kind) + '</span><h3>' + anchor('products', { id: p.id }, e(p.name)) + '</h3><div style="margin:8px 0">' + price(detail.prices[0]) + '</div>' +
           data.coverage.map((c) => '<p class="fineprint">' + e(c.name) + ' · ' + t('chybí', 'missing') + ' ' + f(c.total - c.owned) + '/' + f(c.total) + '</p>' + bar(c.owned, c.total)).join('') +
           data.guaranteed.map((c) => '<p class="fineprint" style="margin-top:8px">★ ' + e(c.name) + (c.owned !== null ? ' · ' + t('mám', 'owned') + ' ' + c.owned : '') + '</p>').join('') +
           (target ? '<p class="fineprint" style="margin-top:8px">' + e(target.name) + ' #' + e(target.number) + ' · <b>' + new Intl.NumberFormat(state.lang, { style: 'percent', maximumFractionDigits: 2 }).format(target.chance) + '</b></p>' : '') +
@@ -96,19 +96,15 @@ async function compareProducts(list, q) {
   return '<details class="panel disclosure" style="padding:4px 20px"' + (q.first ? ' open' : '') + '><summary>' + icon('trade', 18) + t('Porovnat dvě balení', 'Compare two products') + icon('down', 18) + '</summary><div>' + form + result + '</div></details>';
 }
 export async function productView(q) {
-  const list = await api('products' + (q.id ? '?id=' + encodeURIComponent(q.id) : '')),
-    p = list.find((x) => x.id === q.id);
-  if (!p) {
-    const kinds = [...new Set(list.map((x) => x.kind))];
-    const matching = list.filter((x) => !q.kind || x.kind === q.kind);
-    const size = 48,
-      pages = Math.max(1, Math.ceil(matching.length / size)),
-      page = Math.min(pages, Math.max(1, Number(q.page) || 1));
-    const shown = matching.slice((page - 1) * size, page * size);
-    const documented = list.filter((x) => x.details?.contents_status !== 'unknown').length;
+  if (!q.id) {
+    const [pageData, choices] = await Promise.all([
+      api('product-page?' + new URLSearchParams({kind:q.kind || '',page:q.page || 1})),
+      api('product-choices?' + new URLSearchParams({compare:1,first:q.first || '',second:q.second || ''}))
+    ]);
+    const {items:shown,kinds,pages,page,documented,catalogueTotal} = pageData;
     return (
-      pageHead({ title: t('Produkty', 'Sealed products'), sub: f(list.length) + ' ' + t('balení · obsah doložen u', 'products · contents documented for') + ' ' + f(documented) }) +
-      (await compareProducts(list, q)) +
+      pageHead({ title: t('Produkty', 'Sealed products'), sub: f(catalogueTotal) + ' ' + t('balení · obsah doložen u', 'products · contents documented for') + ' ' + f(documented) }) +
+      (await compareProducts(choices, q)) +
       '<div class="chip-scroll" style="margin:16px calc(var(--gutter) * -1)">' +
       anchor('products', {}, t('Vše', 'All'), 'pill-link' + (q.kind ? '' : ' is-active')) +
       kinds.map((k) => anchor('products', { kind: k }, e(k), 'pill-link' + (q.kind === k ? ' is-active' : ''))).join('') +
@@ -128,7 +124,7 @@ export async function productView(q) {
       pager('products', { kind: q.kind }, page, pages)
     );
   }
-  const [advisor, links] = await Promise.all([api('advisor?id=' + encodeURIComponent(p.id)), historyLinks()]);
+  const [p, advisor, links] = await Promise.all([api('product?id=' + encodeURIComponent(q.id)), api('advisor?id=' + encodeURIComponent(q.id)), historyLinks()]);
   const details = p.details;
   const target = advisor.targets.find((x) => x.card_id === q.target) || advisor.targets[0];
   const pctf = (v) => new Intl.NumberFormat(state.lang, { style: 'percent', maximumFractionDigits: 2 }).format(v);

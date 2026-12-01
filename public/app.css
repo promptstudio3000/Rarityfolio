@@ -3402,6 +3402,12 @@ a.glass-stat:hover {
   z-index: 2;
   animation-delay: -3s;
 }
+@media (max-width: 359px) {
+  .auth .auth-cards { display:none; }
+  .auth .auth-tagline { max-width:100%; }
+  .panel-head:has(.v2-tags) { flex-wrap:wrap; }
+  .panel-head .v2-tags { max-width:100%; flex-wrap:wrap; }
+}
 .auth-cards img:nth-child(3) {
   right: 4px;
   transform: rotate(13deg);

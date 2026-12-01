@@ -538,9 +538,9 @@ async function guideView(q) {
         'Add a certificate to a card in Grading: PSA verifies the grade and label. Bulk certificate import is not available yet.',
       )
     : s.export === 'none'
-      ? t(s.name + ' export sbírky nenabízí.', s.name + ' has no collection export.')
+      ? t('{0} export sbírky nenabízí.', '{0} has no collection export.', [s.name])
       : s.export === 'paid'
-        ? t('Export je součástí ' + s.plan + '. Bez něj pomůže žádost o data níže.', 'Export is part of ' + s.plan + '. Without it, use the data request below.')
+        ? t('Export je součástí {0}. Bez něj pomůže žádost o data níže.', 'Export is part of {0}. Without it, use the data request below.', [s.plan])
         : '';
   const ai = s.export !== 'free' && !certs ? await api('v2/import-ai').catch(() => null) : null;
   const shots = s.export !== 'free' && !certs ? '<section class="panel">' + shotsForm(ai) + '</section>' : '';
@@ -567,8 +567,8 @@ async function guideView(q) {
       '<span>' +
       e(
         s.export === 'none'
-          ? t(`Poznali jsme odkaz ze služby ${s.name}. ${s.name} nepovoluje přímé stažení sbírky přes URL — nejrychlejší cesta jsou snímky obrazovky (AI) nebo vyfocení karet do portfolia níže.`, `Recognised your ${s.name} link. ${s.name} doesn’t expose a direct export URL — use AI screenshots or pile scanning below.`)
-          : t(`Poznali jsme odkaz ze služby ${s.name}. ${s.name} vyžaduje export souboru z účtu — postupuj podle kroků níže a soubor rovnou nahraj:`, `Recognised your ${s.name} link. ${s.name} requires exporting from your account — follow the steps below and drop the file here:`),
+          ? t('Poznali jsme odkaz ze služby {0}. {1} nepovoluje přímé stažení sbírky přes URL — nejrychlejší cesta jsou snímky obrazovky (AI) nebo vyfocení karet do portfolia níže.', 'Recognised your {0} link. {0} doesn’t expose a direct export URL — use AI screenshots or pile scanning below.', [s.name, s.name])
+          : t('Poznali jsme odkaz ze služby {0}. {1} vyžaduje export souboru z účtu — postupuj podle kroků níže a soubor rovnou nahraj:', 'Recognised your {0} link. {0} requires exporting from your account — follow the steps below and drop the file here:', [s.name, s.name]),
       ) +
       '</span></div>'
     : '';
@@ -750,7 +750,7 @@ async function importDetail(q) {
             select(
               'albums',
               [
-                ['source', t('Každé portfolio nebo složka jako album (' + f(v.albums) + ')', 'Each portfolio or folder as a binder (' + f(v.albums) + ')')],
+                ['source', t('Každé portfolio nebo složka jako album ({0})', 'Each portfolio or folder as a binder ({0})', [f(v.albums)])],
                 ['one', t('Vše do jednoho alba', 'Everything into one binder')],
               ],
               'source',
@@ -763,18 +763,12 @@ async function importDetail(q) {
             'include_previous',
             t('Přidat i dříve převedené', 'Add earlier imported rows too'),
             false,
-            t(
-              f(v.previous.rows) + ' řádků (' + f(v.previous.copies) + ' kusů) už je ve sbírce z dřívějšího importu stejné služby.',
-              f(v.previous.rows) + ' rows (' + f(v.previous.copies) + ' copies) are already in your collection from an earlier import of the same app.',
-            ),
+            t('{0} řádků ({1} kusů) už je ve sbírce z dřívějšího importu stejné služby.', '{0} rows ({1} copies) are already in your collection from an earlier import of the same app.', [f(v.previous.rows), f(v.previous.copies)]),
           )
         : '') +
       '<p class="muted">' +
       e(
-        t(
-          'Zapíše se ' + f(v.counts.matched?.copies || 0) + ' kusů ze spárovaných řádků. Stav, cena, datum a jazyk se uloží ke kusům. Celý import půjde vrátit v Historii změn.',
-          f(v.counts.matched?.copies || 0) + ' copies from matched rows will be added. Condition, price, date and language are kept per copy. The whole import can be undone in Change history.',
-        ),
+        t('Zapíše se {0} kusů ze spárovaných řádků. Stav, cena, datum a jazyk se uloží ke kusům. Celý import půjde vrátit v Historii změn.', '{0} copies from matched rows will be added. Condition, price, date and language are kept per copy. The whole import can be undone in Change history.', [f(v.counts.matched?.copies || 0)]),
       ) +
       '</p>' +
       (v.guessable
@@ -782,10 +776,7 @@ async function importDetail(q) {
           icon('sparkles', 18) +
           '<span>' +
           e(
-            t(
-              f(v.guessable) + ' řádků čeká na rozhodnutí. Můžu doplnit nejpravděpodobnější tisk: základní variantu nebo kartu s nejpodobnějším jménem. Odhady pak najdeš ve skupině Spárováno.',
-              f(v.guessable) + ' rows need a choice. I can fill in the most likely printing: the base variant or the card with the closest name. Guesses then show under Matched.',
-            ),
+            t('{0} řádků čeká na rozhodnutí. Můžu doplnit nejpravděpodobnější tisk: základní variantu nebo kartu s nejpodobnějším jménem. Odhady pak najdeš ve skupině Spárováno.', '{0} rows need a choice. I can fill in the most likely printing: the base variant or the card with the closest name. Guesses then show under Matched.', [f(v.guessable)]),
           ) +
           '</span>' +
           action('v2-import-auto', t('Doplnit odhadem', 'Fill in guesses'), 'btn btn-sm btn-secondary', 'data-id="' + v.id + '"') +
@@ -1016,7 +1007,8 @@ export const collectActions = {
   },
   'v2-import-auto': async (btn, app) => {
     const r = await api('v2/import-auto', { id: Number(btn.dataset.id) });
-    toast(t('Doplněno odhadem: ' + f(r.resolved) + (r.left ? ', bez návrhu zůstává ' + f(r.left) : ''), 'Guessed: ' + f(r.resolved) + (r.left ? ', ' + f(r.left) + ' left without a suggestion' : '')));
+    const remaining = r.left ? t(', bez návrhu zůstává {0}', ', {0} left without a suggestion', [r.left]) : '';
+    toast(t('Doplněno odhadem: {0}{1}', 'Guessed: {0}{1}', [r.resolved, remaining]));
     await app.refresh();
   },
   'v2-import-cancel': async (btn, app) => {
@@ -1051,7 +1043,7 @@ export const collectForms = {
       const picked = [...(form.querySelector('input[type="file"]')?.files || [])];
       if (!picked.length || !picked.some((x) => x.size)) throw new Error('empty_csv');
       const ids = await uploadAll(picked);
-      if (ids.length > 1) toast(t('Vytvořeno ' + f(ids.length) + ' importů', f(ids.length) + ' imports created'));
+      if (ids.length > 1) toast(t('Vytvořeno {0} importů', '{0} imports created', [f(ids.length)]));
       go('v2-import', ids.length === 1 ? { id: ids[0] } : {});
     } catch (err) {
       fail(form, err);
@@ -1065,12 +1057,12 @@ export const collectForms = {
       let id = null,
         added = 0;
       for (const [i, file] of files.entries()) {
-        if (say) say.textContent = t('Čtu snímek ' + (i + 1) + ' z ' + files.length + '…', 'Reading screenshot ' + (i + 1) + ' of ' + files.length + '…');
+        if (say) say.textContent = t('Čtu snímek {0} z {1}…', 'Reading screenshot {0} of {1}…', [i + 1, files.length]);
         const r = await api('v2/import-screenshot', { id: id || undefined, image: await shrink(file), filename: t('Snímky obrazovky', 'Screenshots') });
         id = r.id || id;
         added += r.added || 0;
       }
-      toast(t('Přečteno ' + f(added) + ' karet', f(added) + ' cards read'));
+      toast(t('Přečteno {0} karet', '{0} cards read', [f(added)]));
       go('v2-import', { id });
     } catch (err) {
       if (say) say.textContent = '';
@@ -1081,7 +1073,7 @@ export const collectForms = {
     try {
       const detected = detectPlatformFromUrl(b.url);
       if (detected && !detected.direct) {
-        toast(t(`Poznána platforma ${detected.label} — otevírám postup krok za krokem`, `Recognised ${detected.label} — opening step-by-step guide`));
+        toast(t('Poznána platforma {0} — otevírám postup krok za krokem', 'Recognised {0} — opening step-by-step guide', [detected.label]));
         go('v2-import', { service: detected.id, welcome: b.welcome ? 1 : undefined, fromLink: 1 });
         return;
       }
@@ -1148,7 +1140,7 @@ export function collectChange(el, app) {
   if (el.name === 'import-fix' && el.value) {
     api('v2/import-resolve', { id: Number(app.route().q.id), n: Number(el.dataset.n), printing: el.value })
       .then((r) => {
-        if (r.similar) toast(t('Stejně vyřešeno i ' + f(r.similar) + ' podobných řádků', f(r.similar) + ' similar rows settled the same way'));
+        if (r.similar) toast(t('Stejně vyřešeno i {0} podobných řádků', '{0} similar rows settled the same way', [f(r.similar)]));
         return app.refresh();
       })
       .catch((err) => toast(say(err), { tone: 'error' }));

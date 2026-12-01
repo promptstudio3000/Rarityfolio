@@ -769,6 +769,7 @@ export const historyForms = { 'history-filters': (_b, form) => applyFilters(form
 
 /* ---------- After render: scroll target, strip window, entry motion ---------- */
 let teardown = () => {};
+export function unmountHistory() { teardown(); }
 export function mountHistory(main) {
   teardown();
   const dex = main.querySelector('[data-pokedex] #history-q');
@@ -838,6 +839,10 @@ export function mountHistory(main) {
   teardown = () => {
     removeEventListener('scroll', onScroll);
     removeEventListener('resize', onScroll);
+    if (frame) cancelAnimationFrame(frame);
+    stripEl?.removeEventListener('pointerdown',down);
+    stripEl?.removeEventListener('pointermove',move);
+    stripEl?.removeEventListener('pointerup',up);
     io?.disconnect();
     teardown = () => {};
   };

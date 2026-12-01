@@ -20,8 +20,8 @@ const who = (w) => (w.owner ? w.label + ' · ' + t('majitel sbírky', 'collectio
 const text = (s) => e(s).replace(/\n/g, '<br>');
 
 /** #messages */
-export async function messagesView() {
-  const r = await api('v2/messages');
+export async function messagesView(q = {}) {
+  const r = await api('v2/messages?page=' + encodeURIComponent(q.page || 1));
   const row = (x) =>
     anchor('message', { id: x.id },
       '<span class="row-icon">' + icon(x.with.external ? 'user' : 'chat', 18) + '</span><span class="row-main"><span class="row-title">' + (x.unread ? '<b class="msg-dot" aria-label="' + e(t('Nepřečteno', 'Unread')) + '"></b>' : '') + e(who(x.with)) + '</span>' +
@@ -32,6 +32,8 @@ export async function messagesView() {
     (r.threads.length
       ? '<section class="panel"><div class="list">' + r.threads.map(row).join('') + '</div></section>'
       : empty(t('Zatím žádné zprávy', 'No messages yet'), t('Napsat můžeš majiteli z jeho výlohy. Když sdílíš svou výlohu, zprávy od ostatních přijdou sem.', 'You can write to an owner from their showcase. When you share your showcase, messages from others arrive here.'), '', 'chat')) +
+    (r.page > 1 ? anchor('messages', {...q,page:r.page-1}, t('Novější', 'Newer'), 'btn btn-ghost') : '') +
+    (r.more ? anchor('messages', {...q,page:r.page+1}, t('Starší', 'Older'), 'btn btn-ghost') : '') +
     '<p class="fineprint">' + e(t('Zprávy jsou jen text. Nikdy neposílej hesla, čísla karet ani adresu, dokud si nejste jistí. Nevhodnou zprávu nahlas.', 'Messages are text only. Never send passwords, card numbers or your address until you are sure. Report anything inappropriate.')) + '</p>'
   );
 }
@@ -41,7 +43,8 @@ export async function messageView(q) {
   let r;
   try {
     r = await api('v2/messages/thread?id=' + encodeURIComponent(q.id));
-  } catch {
+  } catch (error) {
+    if (error.status !== 404) throw error;
     return empty(t('Konverzace není dostupná', 'This conversation is not available'), '', anchor('messages', {}, t('Zprávy', 'Messages'), 'btn btn-primary'), 'chat');
   }
   // The owner sees a member visitor's handle; a guest has no account, so the form offers to close
@@ -75,7 +78,8 @@ export async function messageNewView(q) {
   let d;
   try {
     d = await api('v2/showcase?t=' + encodeURIComponent(q.t || '') + '&page=1&nocount=1');
-  } catch {
+  } catch (error) {
+    if (error.status !== 404) throw error;
     return empty(t('Výloha není dostupná', 'This showcase is not available'), '', '', 'eyeoff');
   }
   return (

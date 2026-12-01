@@ -3,20 +3,7 @@
 // card scanner, /assets/ocr, English model) and turns it into proposals (public/label-parse.js).
 // The photo never leaves the device and no AI or paid service is asked.
 
-let worker = null;
-function ocr() {
-  worker ||= import('/assets/ocr/tesseract.esm.min.js').then((mod) =>
-    mod.default.createWorker('eng', 1, {
-      workerPath: '/assets/ocr/worker.min.js',
-      corePath: '/assets/ocr/tesseract-core-lstm.wasm.js',
-      langPath: '/assets/ocr',
-      workerBlobURL: false,
-    }),
-  );
-  // A failed load (offline before the files were cached) is not remembered: the next try loads again.
-  worker.catch(() => (worker = null));
-  return worker;
-}
+import { withOcr } from './ocr-worker.js';
 
 async function bitmap(file) {
   try {
@@ -54,9 +41,11 @@ function prepare(src, turn) {
 /** The text on the photo, read sparsely (boxes and labels scatter their text). */
 export async function readLabel(file, turn = 0) {
   if (!file?.type?.startsWith('image/')) throw new Error('invalid_image');
-  const [w, src] = await Promise.all([ocr(), bitmap(file)]);
+  const src = await bitmap(file);
   const canvas = prepare(src, turn);
   src.close?.();
-  await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
-  return (await w.recognize(canvas)).data.text || '';
+  return withOcr(async w => {
+    await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
+    return (await w.recognize(canvas)).data.text || '';
+  });
 }

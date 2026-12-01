@@ -1,6 +1,6 @@
 // Public collector profile (#collector?handle=…, shared as /u/<handle>) and its settings panel
 // in Profile. Server: server/v2/profile.mjs. #v2-trader?handle=… opens the same page.
-import { state, t, e, f, icon, api, action, anchor, href, label, toggle, field, empty, toast, money, photo, art, date, tier, plural, cardsWord, message, modal } from './ui.js';
+import { publicUrl, state, t, e, f, icon, api, action, anchor, href, label, toggle, field, empty, toast, money, photo, art, date, tier, plural, cardsWord, message, modal } from './ui.js';
 import { REGION } from './v2-trades.js';
 // Report / block (App Store 1.2); v2.js wires the re-exported actions with this module.
 import { safetyMenu, blockedNotice } from './v2-safety.js';
@@ -15,7 +15,7 @@ const yearsWord = (n) => plural(n, ['rok', 'roky', 'let'], ['year', 'years']);
 // Day, month and year: Czech then uses the genitive month ("od 1. listopadu 2026").
 const longDate = (iso) => (iso ? new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')) : '');
 const initials = (h) => e([...String(h || '?')].slice(0, 2).join(''));
-const absolute = (path) => location.origin + path;
+const absolute = publicUrl;
 const own = (handle) => !!state.user?.member && String(handle || '').toLowerCase() === String(state.user.handle || '').toLowerCase();
 
 /** Navigation entry of a profile: my own profile, or someone's within Trades. */
@@ -340,7 +340,7 @@ export async function collectorView(q) {
     : '';
   const closed = !p.public && !p.self
     ? '<section class="panel">' +
-      empty(t('Sbírka je soukromá', 'This collection is private'), t('@' + p.handle + ' zatím svou sbírku nesdílí.', '@' + p.handle + ' does not share their collection yet.'), '', 'lock') +
+      empty(t('Sbírka je soukromá', 'This collection is private'), t('@{0} zatím svou sbírku nesdílí.', '@{0} does not share their collection yet.', [p.handle]), '', 'lock') +
       '</section>'
     : '';
   return (
@@ -402,8 +402,10 @@ async function savePicks(list, app) {
     await api('v2/collector-settings', { highlights: list });
   } catch (err) {
     toast(message(err), { tone: 'error' });
+    return false;
   }
   await app.render(true);
+  return true;
 }
 function pickRows(list) {
   if (!list.length) return '<p class="muted">' + e(t('Nic nenalezeno ve tvé sbírce.', 'Nothing found in your collection.')) + '</p>';
@@ -526,7 +528,7 @@ export const profileActions = {
   'collector-pick-add': async (btn, app) => {
     const ids = chosenIds();
     if (ids.length >= MAX_PICKS || ids.includes(btn.dataset.printing)) return;
-    await savePicks([...ids, btn.dataset.printing], app);
+    if (!await savePicks([...ids, btn.dataset.printing], app)) return;
     const box = document.querySelector('#dialog .cp-pick-results');
     if (box) box.innerHTML = pickRows(pickerList);
     toast(t('Přidáno do Hvězd sbírky', 'Added to your highlights'));

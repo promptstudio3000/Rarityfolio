@@ -286,7 +286,7 @@ async function revert(id, redo, ctx) {
     if (!r.ok && r.reason === 'later') {
       const n = r.later.length;
       const ok = await ctx.ask(
-        t('Stejné karty později změnil' + (n === 1 ? 'a 1 další úprava' : 'y další úpravy (' + n + ')') + ': ', 'Later edits changed the same cards (' + n + '): ') +
+        t('Stejné karty později změnil{0}: ', 'Later edits changed the same cards ({0}): ', [t(n === 1 ? 'a 1 další úprava' : 'y další úpravy (' + n + ')', n)]) +
           r.later.map(changeTitle).join(', ') + '. ' + t('Vrátit i je?', 'Undo them too?'),
         t('Vrátit vše', 'Undo all'),
         true,

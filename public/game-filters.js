@@ -129,7 +129,7 @@ export function gameFilters() {
   // A Yu-Gi-Oh! print is its rarity: the same card comes in several, each its own printing.
   if (game === 'ygo') return [kind, { ...variant, caption: rarity.caption, all: rarity.all }];
   // One Piece has Cardmarket's versions only ("Promo V.2", "The Best (Asia)"): too many for a chip.
-  if (game === 'op') return [{ ...variant, caption: t('Verze', 'Version'), all: t('Všechny verze', 'All versions'), quick: false }];
+  if (game === 'op') return [{...rarity, rows:o.rarities.map(v => [v,v])}, ...(kind.rows.length ? [kind] : []), { ...variant, caption: t('Verze', 'Version'), all: t('Všechny verze', 'All versions'), quick: false }];
   return [{ ...rarity, rows: o.rarities.map((v) => [v, v]) }, kind, variant];
 }
 /** Keys that narrow a list (for the count line and "clear filters"). */

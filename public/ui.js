@@ -77,7 +77,11 @@ export async function setLang(lang) {
 }
 /** The English text in the dictionary's language, or the English text itself. */
 export const tr = (en) => (dict && dictLang === state.lang && typeof en === 'string' && dict[en]) || en;
-export const t = (cs, en) => (state.lang === 'cs' ? cs : state.lang === 'en' ? en : tr(en));
+export const t = (cs, en, values) => {
+  const pattern = state.lang === 'cs' ? cs : state.lang === 'en' ? en : tr(en);
+  return values ? pattern.replace(/\{(\d+)\}/g, (_, i) =>
+    typeof values[i] === 'number' ? f(values[i]) : String(values[i] ?? '')) : pattern;
+};
 /** A goal's name: the server names an unnamed goal "<set> · všechny karty" (or English); the part after the dot follows the viewer's language. */
 const GOAL_MODES = [['základní set', 'base set'], ['všechny karty', 'all cards'], ['master set', 'master set'], ['vlastní výběr', 'custom selection']];
 export function goalName(name = '') {
@@ -349,7 +353,7 @@ export async function api(path, data, opts = {}) {
       json = await res.json();
     } catch (err) {
       if (ctl.signal.aborted) throw err;
-      throw new Error('request_failed');
+      throw Object.assign(new Error('request_failed'), {status:res.status});
     }
   } catch (err) {
     if (ctl.signal.aborted) throw new Error(timedOut ? 'timeout' : 'aborted');
@@ -358,7 +362,7 @@ export async function api(path, data, opts = {}) {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', onAbort);
   }
-  if (!res.ok) throw new Error(json.error || 'request_failed');
+  if (!res.ok) throw Object.assign(new Error(json.error || 'request_failed'), {status:res.status});
   // The change this request recorded in the history (journal.js offers Undo for it).
   if (data !== undefined) state.lastChange = Number(res.headers.get('X-Pokelandia-Change')) || null;
   return json;
@@ -1295,3 +1299,6 @@ export function setSymbol(set, size = 20) {
     '</span>'
   );
 }
+
+/** The native app shares links pointing to its configured web server. */
+export const publicUrl = (path) => (globalThis.RarityfolioNative?.base || location.origin) + path;

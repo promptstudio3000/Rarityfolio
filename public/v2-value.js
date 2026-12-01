@@ -152,10 +152,7 @@ export async function valueView(q) {
         anchor('centering', {}, t('AI grading', 'AI grading'), 'btn btn-sm btn-ghost') +
         '</div><p class="fineprint" style="margin:-4px 0 10px">' +
         e(
-          t(
-            'Karty ze sbírky s nejvyšším odhadovaným čistým ziskem po odečtení poplatku (' + (ev.service ? ev.service.company + ' ' + ev.service.tier + ' ≈ ' + m(ev.service.cost, ev.currency) : '') + '). U změřených karet používá AI šanci na PSA 10.',
-            'Owned cards with the highest estimated net profit after grading fees (' + (ev.service ? ev.service.company + ' ' + ev.service.tier + ' ≈ ' + m(ev.service.cost, ev.currency) : '') + '). Uses AI PSA 10 odds where measured.',
-          ),
+          t('Karty ze sbírky s nejvyšším odhadovaným čistým ziskem po odečtení poplatku ({0}). U změřených karet používá AI šanci na PSA 10.', 'Owned cards with the highest estimated net profit after grading fees ({0}). Uses AI PSA 10 odds where measured.', [ev.service ? ev.service.company + ' ' + ev.service.tier + ' ≈ ' + m(ev.service.cost, ev.currency) : '']),
         ) +
         '</p><div class="list">' +
         ev.items
@@ -263,7 +260,7 @@ export async function valueView(q) {
 /* ---------- Sealed ---------- */
 let productCache = null;
 async function products() {
-  productCache ||= await api('products');
+  productCache ||= await api('product-choices');
   return productCache;
 }
 export async function sealedView(q) {

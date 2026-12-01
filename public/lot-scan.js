@@ -3,7 +3,7 @@
 // QuadDet ONNX (with /api/scan-frame fallback), identifies all crops in batches via /api/scan-match,
 // enriches with liquidity/30d trends, lets the user adjust conditions & asking price, generates
 // a public shareable URL (/lot/<slug>) and exports annotated table & price-sheet PNG images.
-import {
+import { publicUrl,
   state,
   t,
   e,
@@ -42,6 +42,15 @@ const BATCH_SIZE = 6;
 const PHOTO_MAX_SIDE = 3200;
 const T_MATCH = { timeout: 25000 };
 const QUICK_PCTS = { sell: [80, 85, 90, 100], buyback: [65, 70, 75, 80, 85] };
+
+async function copyLot(text, confirmation) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(confirmation);
+  } catch {
+    window.prompt(t('Zkopírovat', 'Copy'), text);
+  }
+}
 
 /* ---------- Workbench state ---------- */
 let L = null;
@@ -374,11 +383,12 @@ async function analyzeImageSource(s, srcCanvas) {
             set_name: top.set_name || '',
             image: top.image || '',
             thumb: '',
-            variant: top.printings?.[0]?.variant || '',
+            printing_id: top.printings?.length === 1 ? top.printings[0].id : null,
+          variant: top.printings?.length === 1 ? top.printings[0].variant : '',
             printings: top.printings || [],
             condition: 'NM',
             qty: 1,
-            marketCzk: czkOf(top.price),
+            marketCzk: top.printings?.length === 1 ? czkOf(top.price) : null,
             unitCzk: null,
             active: true,
             status: single.status,
@@ -403,7 +413,7 @@ async function analyzeImageSource(s, srcCanvas) {
         .sort((a, b) => Math.round(a.y * 5) - Math.round(b.y * 5) || a.x - b.x)
         .slice(0, 36);
 
-      renderWorkbench(s, t(`Nalezeno ${f(boxes.length)} karet — rozpoznávám…`, `Found ${f(boxes.length)} cards — identifying…`));
+      renderWorkbench(s, t('Nalezeno {0} karet — rozpoznávám…', 'Found {0} cards — identifying…', [f(boxes.length)]));
 
       const prepared = boxes.map((b) => {
         const pq = portraitQuad(b.corners, srcCanvas.width, srcCanvas.height);
@@ -424,10 +434,7 @@ async function analyzeImageSource(s, srcCanvas) {
         const slice = valid.slice(i, i + BATCH_SIZE);
         renderWorkbench(
           s,
-          t(
-            `Rozpoznávám karty ${i + 1}–${Math.min(valid.length, i + slice.length)} z ${valid.length}…`,
-            `Identifying cards ${i + 1}–${Math.min(valid.length, i + slice.length)} of ${valid.length}…`,
-          ),
+          t('Rozpoznávám karty {0}–{1} z {2}…', 'Identifying cards {0}–{1} of {2}…', [i + 1, Math.min(valid.length, i + slice.length), valid.length]),
         );
         try {
           const res = await api('scan-match', { crops: slice.map((x) => x.fastB64) }, T_MATCH);
@@ -445,7 +452,7 @@ async function analyzeImageSource(s, srcCanvas) {
         (r) => r.match && r.match.status !== 'certain' && r.match.need_number !== false && r.match.sims?.length && r.src.hiB64,
       );
       if (needNum.length && !modelUnavailable) {
-        renderWorkbench(s, t(`Ověřuji čísla u ${f(needNum.length)} dotisků…`, `Checking numbers on ${f(needNum.length)} reprints…`));
+        renderWorkbench(s, t('Ověřuji čísla u {0} dotisků…', 'Checking numbers on {0} reprints…', [f(needNum.length)]));
         for (const r of needNum.slice(0, 24)) {
           if (!alive()) return;
           try {
@@ -473,11 +480,12 @@ async function analyzeImageSource(s, srcCanvas) {
           set_name: top.set_name || '',
           image: top.image || '',
           thumb: r.src.thumb,
-          variant: top.printings?.[0]?.variant || '',
+          printing_id: top.printings?.length === 1 ? top.printings[0].id : null,
+          variant: top.printings?.length === 1 ? top.printings[0].variant : '',
           printings: top.printings || [],
           condition: 'NM',
           qty: 1,
-          marketCzk: czkOf(top.price),
+          marketCzk: top.printings?.length === 1 ? czkOf(top.price) : null,
           unitCzk: null,
           active: true,
           status: r.match.status,
@@ -501,7 +509,7 @@ async function analyzeImageSource(s, srcCanvas) {
 
     s.items = items;
     s.stage = 'ready';
-    s.title = items.length ? t(`Nabídka ${items.length} Pokémon karet`, `Lot of ${items.length} Pokémon cards`) : '';
+    s.title = items.length ? t('Nabídka {0} Pokémon karet', 'Lot of {0} Pokémon cards', [items.length]) : '';
     renderWorkbench(s);
     if (!items.length) {
       toast(
@@ -584,7 +592,7 @@ function renderWorkbench(s, busyText = '') {
       ? '<div class="notice lot-verdict is-ok">' +
         icon('check', 18) +
         '<span><b>' +
-        e(t(`Přidáno ${f(s.savedCount)} karet do portfolia!`, `Added ${f(s.savedCount)} cards to your portfolio!`)) +
+        e(t('Přidáno {0} karet do portfolia!', 'Added {0} cards to your portfolio!', [f(s.savedCount)])) +
         '</b></span>' +
         '<div class="chip-row"><button type="button" class="btn btn-sm btn-primary" data-lot-act="retake">' +
         e(t('Vyfotit další hromadu', 'Scan another pile')) +
@@ -735,6 +743,8 @@ function renderWorkbench(s, busyText = '') {
         '<div class="lot-item-meta">' +
         liquidityChip(it.liquidity) +
         altSelect +
+        (it.printings?.length > 1 ? '<select class="select sm" data-lot-print="' + e(it.uid) + '" aria-label="' + e(t('Tisk', 'Printing')) + '"><option value="">—</option>' +
+          it.printings.map((p) => '<option value="' + e(p.id) + '"' + (it.printing_id === p.id ? ' selected' : '') + '>' + e([p.variant, p.edition, p.lang].filter(Boolean).join(' · ')) + '</option>').join('') + '</select>' : '') +
         '</div>' +
         '</div>' +
         '<div class="lot-item-ctrl">' +
@@ -804,7 +814,7 @@ function renderWorkbench(s, busyText = '') {
       ? '<button type="button" class="btn btn-primary" data-lot-act="add-all">' +
         icon('plus', 16) +
         '<span>' +
-        e(t(`Přidat všech ${f(tot.count)} karet do portfolia`, `Add all ${f(tot.count)} cards to portfolio`)) +
+        e(t('Přidat všech {0} karet do portfolia', 'Add all {0} cards to portfolio', [f(tot.count)])) +
         '</span></button>' +
         '<button type="button" class="btn btn-secondary" data-lot-act="retake">' +
         icon('camera', 16) +
@@ -880,7 +890,7 @@ function renderSavedLots(s) {
           ' ' +
           t('karet', 'cards') +
           ' · ' +
-          e(fmtCzk(x.asking)) +
+          e(x.asking == null ? '—' : money(x.asking, x.currency || 'CZK')) +
           ' · ' +
           f(x.views) +
           ' ' +
@@ -907,17 +917,17 @@ function renderSavedLots(s) {
 function listingText(s) {
   const tot = calcTotals(s);
   const lines = [
-    s.title || t(`Prodám ${tot.count} Pokémon karet`, `For sale: ${tot.count} Pokémon cards`),
+    s.title || t('Prodám {0} Pokémon karet', 'For sale: {0} Pokémon cards', [tot.count]),
     '',
     ...s.items
       .filter((x) => x.active)
       .map((x, i) => {
-        const unit = x.unitCzk != null ? x.unitCzk : Math.round((x.marketCzk || 0) * (COND_MULT[x.condition] || 1));
+        const unit = x.unitCzk ?? (x.marketCzk == null ? null : Math.round(x.marketCzk * (COND_MULT[x.condition] || 1)));
         return `${i + 1}. ${x.name} (${[x.code, x.number && '#' + x.number].filter(Boolean).join(' ')}) [${x.condition}] — ${unit > 0 ? fmtCzk(unit) : '—'}`;
       }),
     '',
-    t(`Tržní hodnota: ≈ ${fmtCzk(tot.market)}`, `Market value: ≈ ${fmtCzk(tot.market)}`),
-    t(`Cena za vše: ${fmtCzk(tot.asking)}`, `Asking price: ${fmtCzk(tot.asking)}`),
+    t('Tržní hodnota: ≈ {0}', 'Market value: ≈ {0}', [fmtCzk(tot.market)]),
+    t('Cena za vše: {0}', 'Asking price: {0}', [fmtCzk(tot.asking)]),
   ];
   if (s.note) lines.push('', s.note);
   if (s.shareUrl) lines.push('', t('Ověřený seznam s fotkou a aktuálními cenami: ', 'Verified list with photo & live prices: ') + s.shareUrl);
@@ -1057,6 +1067,23 @@ export async function startLot(root, opts = {}) {
     'change',
     (ev) => {
       const el = ev.target;
+      if (el.dataset.lotPrint) {
+        const it = s.items.find((x) => x.uid === el.dataset.lotPrint);
+        const printing = it?.printings.find((p) => p.id === el.value);
+        if (!it) return;
+        it.printing_id = printing?.id || null;
+        it.variant = printing?.variant || '';
+        it.unitCzk = null;
+        it.marketCzk = null;
+        const chosen = it.printing_id;
+        renderWorkbench(s);
+        if (chosen) api('card?id=' + encodeURIComponent(it.card_id)).then((card) => {
+          if (it.printing_id !== chosen || !root.isConnected) return;
+          it.marketCzk = czkOf(card.quotes?.find((p) => p.id === chosen)?.references?.[0]);
+          renderWorkbench(s);
+        }).catch(() => {});
+        return;
+      }
       if (el.dataset.lotAlbum !== undefined) {
         s.albumId = el.value;
       } else if (el.dataset.lotCond) {
@@ -1076,7 +1103,10 @@ export async function startLot(root, opts = {}) {
           it.code = alt.code || '';
           it.set_name = alt.set_name || '';
           it.image = alt.image || '';
-          it.marketCzk = czkOf(alt.price);
+          it.printings = alt.printings || [];
+          it.printing_id = it.printings.length === 1 ? it.printings[0].id : null;
+          it.variant = it.printings.length === 1 ? it.printings[0].variant : '';
+          it.marketCzk = it.printing_id ? czkOf(alt.price) : null;
           it.unitCzk = null;
           it.status = 'certain';
           renderWorkbench(s);
@@ -1126,11 +1156,12 @@ export async function startLot(root, opts = {}) {
           set_name: card.set_name || '',
           image: card.image || '',
           thumb: '',
-          variant: card.printings?.[0]?.variant || '',
+          printing_id: card.printings?.length === 1 ? card.printings[0].id : null,
+          variant: card.printings?.length === 1 ? card.printings[0].variant : '',
           printings: card.printings || [],
           condition: 'NM',
           qty: 1,
-          marketCzk,
+          marketCzk: card.printings?.length === 1 ? marketCzk : null,
           unitCzk: null,
           active: true,
           status: 'certain',
@@ -1145,9 +1176,8 @@ export async function startLot(root, opts = {}) {
         return;
       }
       if (btn.dataset.lotCopySaved) {
-        const url = location.origin + '/lot/' + btn.dataset.lotCopySaved;
-        await navigator.clipboard?.writeText(url).catch(() => {});
-        toast(t('URL zkopírována', 'URL copied'));
+        const url = publicUrl('/lot/' + btn.dataset.lotCopySaved);
+        await copyLot(url, t('URL zkopírována', 'URL copied'));
         return;
       }
       if (btn.dataset.lotDel) {
@@ -1193,7 +1223,7 @@ export async function startLot(root, opts = {}) {
           }
           const tot = calcTotals(s);
           const created = await api('lot', {
-            title: s.title || t(`Nabídka ${tot.count} Pokémon karet`, `Lot of ${tot.count} Pokémon cards`),
+            title: s.title || t('Nabídka {0} Pokémon karet', 'Lot of {0} Pokémon cards', [tot.count]),
             mode: s.mode === 'buyback' ? 'buyback' : 'sell',
             currency: 'CZK',
             pct: s.pct,
@@ -1202,32 +1232,30 @@ export async function startLot(root, opts = {}) {
             photo: photoB64,
             items: active.map((x) => ({
               card_id: x.card_id,
+              printing_id: x.printing_id,
               variant: x.variant,
               condition: x.condition,
               qty: x.qty || 1,
               market_czk: x.marketCzk,
-              unit_czk: x.unitCzk != null ? x.unitCzk : Math.round((x.marketCzk || 0) * (COND_MULT[x.condition] || 1)),
+              unit_czk: x.unitCzk ?? (x.marketCzk == null ? null : Math.round(x.marketCzk * (COND_MULT[x.condition] || 1))),
               x: x.x,
               y: x.y,
             })),
           });
           s.shareSlug = created.slug;
-          s.shareUrl = location.origin + created.url;
+          s.shareUrl = publicUrl(created.url);
           s.savedLots = await api('lots').catch(() => s.savedLots);
           renderWorkbench(s);
-          await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
-          toast(t('URL vytvořena a zkopírována!', 'URL created and copied!'));
+          await copyLot(s.shareUrl, t('URL vytvořena a zkopírována!', 'URL created and copied!'));
         } catch {
           toast(t('Nepodařilo se uložit nabídku.', 'Could not save listing.'), { tone: 'error' });
         } finally {
           btn.disabled = false;
         }
       } else if (act === 'copy-url' && s.shareUrl) {
-        await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
-        toast(t('URL zkopírována', 'URL copied'));
+        await copyLot(s.shareUrl, t('URL zkopírována', 'URL copied'));
       } else if (act === 'copy-text') {
-        await navigator.clipboard?.writeText(listingText(s)).catch(() => {});
-        toast(t('Text inzerátu zkopírován', 'Listing text copied'));
+        await copyLot(listingText(s), t('Text inzerátu zkopírován', 'Listing text copied'));
       } else if (act === 'export-photo' && s.photoCanvas) {
         const tot = calcTotals(s);
         const out = document.createElement('canvas');
@@ -1266,15 +1294,14 @@ export async function startLot(root, opts = {}) {
               printings = full.printings || [];
               it.printings = printings;
             }
-            const exact = it.variant && printings.find((x) => x.variant === it.variant);
-            const p = exact || printings.find((x) => /normal/i.test(x.variant)) || printings[0];
-            if (!p) continue;
+            const exact = printings.find((x) => x.id === it.printing_id);
+            const p = exact || (printings.length === 1 ? printings[0] : null);
+            if (!p) { guessed++; continue; }
             it.addKeys ??= {};
             it.addKeys[targetAlbum] ??= crypto.randomUUID();
             await api('holding', { key: it.addKeys[targetAlbum], printing: p.id, album: targetAlbum, delta: it.qty || 1 });
             it.addedTo = targetAlbum;
             it.addedPrinting = p.id;
-            if (!exact && printings.length > 1) guessed++;
             added += it.qty || 1;
           } catch {
             failed++;
@@ -1285,241 +1312,10 @@ export async function startLot(root, opts = {}) {
         btn.disabled = false;
         renderWorkbench(s);
         toast(
-          t(`Přidáno do portfolia: ${f(added)} karet`, `Added to portfolio: ${f(added)} cards`) +
-            (guessed ? ' · ' + t('Odhadnutý (běžný) tisk, zkontroluj:', 'Guessed (regular) printing, please check:') + ' ' + f(guessed) : '') +
+          t('Přidáno do portfolia: {0} karet', 'Added to portfolio: {0} cards', [f(added)]) +
+            (guessed ? ' · ' + t('Vyber tisk', 'Choose printing') + ' ' + f(guessed) : '') +
             (failed ? ' · ' + t('Nepodařilo se, stiskni znovu pro zbývající:', 'Failed, press again for the rest:') + ' ' + f(failed) : ''),
           failed || guessed ? { tone: 'warn' } : undefined,
-        );
-      }
-    },
-    { signal: ac.signal },
-  );
-
-  root.addEventListener(
-    'change',
-    (ev) => {
-      const el = ev.target;
-      if (el.dataset.lotAlbum !== undefined) {
-        s.albumId = el.value;
-      } else if (el.dataset.lotCond) {
-        const it = s.items.find((x) => x.uid === el.dataset.lotCond);
-        if (it) {
-          it.condition = el.value;
-          it.unitCzk = null;
-          renderWorkbench(s);
-        }
-      } else if (el.dataset.lotAlt) {
-        const it = s.items.find((x) => x.uid === el.dataset.lotAlt);
-        const alt = it?.alts?.find((a) => a.id === el.value);
-        if (it && alt) {
-          it.card_id = alt.id;
-          it.name = alt.name;
-          it.number = alt.number || '';
-          it.code = alt.code || '';
-          it.set_name = alt.set_name || '';
-          it.image = alt.image || '';
-          it.marketCzk = czkOf(alt.price);
-          it.unitCzk = null;
-          it.status = 'certain';
-          renderWorkbench(s);
-        }
-      }
-    },
-    { signal: ac.signal },
-  );
-
-  root.addEventListener(
-    'click',
-    async (ev) => {
-      const btn = ev.target.closest('button, a');
-      if (!btn) return;
-      if (btn.dataset.lotMode) {
-        s.mode = btn.dataset.lotMode;
-        s.pct = s.mode === 'buyback' ? 75 : 90;
-        s.customAsking = '';
-        renderWorkbench(s);
-        return;
-      }
-      if (btn.dataset.lotPct) {
-        s.pct = Number(btn.dataset.lotPct);
-        s.customAsking = '';
-        renderWorkbench(s);
-        return;
-      }
-      if (btn.dataset.lotToggle) {
-        const it = s.items.find((x) => x.uid === btn.dataset.lotToggle);
-        if (it) {
-          it.active = !it.active;
-          renderWorkbench(s);
-        }
-        return;
-      }
-      if (btn.dataset.lotAddCard) {
-        const card = await api('card?id=' + encodeURIComponent(btn.dataset.lotAddCard)).catch(() => null);
-        if (!card) return;
-        const p = (card.quotes || []).flatMap((x) => [...(x.references || []), ...(x.offers || [])]).find((q) => q.amount > 0);
-        const marketCzk = czkOf(p);
-        s.items.push({
-          uid: crypto.randomUUID(),
-          card_id: card.id,
-          name: card.name,
-          number: card.number || '',
-          code: card.code || '',
-          set_name: card.set_name || '',
-          image: card.image || '',
-          thumb: '',
-          variant: card.printings?.[0]?.variant || '',
-          printings: card.printings || [],
-          condition: 'NM',
-          qty: 1,
-          marketCzk,
-          unitCzk: null,
-          active: true,
-          status: 'certain',
-          alts: [],
-          x: null,
-          y: null,
-          corners: null,
-          liquidity: card.liquidity || null,
-        });
-        renderWorkbench(s);
-        toast(t('Karta přidána', 'Card added'));
-        return;
-      }
-      if (btn.dataset.lotCopySaved) {
-        const url = location.origin + '/lot/' + btn.dataset.lotCopySaved;
-        await navigator.clipboard?.writeText(url).catch(() => {});
-        toast(t('URL zkopírována', 'URL copied'));
-        return;
-      }
-      if (btn.dataset.lotDel) {
-        await api('lot-delete', { slug: btn.dataset.lotDel });
-        s.savedLots = s.savedLots.filter((x) => x.slug !== btn.dataset.lotDel);
-        renderWorkbench(s);
-        toast(t('Nabídka smazána', 'Listing deleted'));
-        return;
-      }
-      const act = btn.dataset.lotAct;
-      if (!act) return;
-      if (act === 'snap') {
-        const video = stage.querySelector('video');
-        if (!video?.videoWidth) return;
-        const maxSide = PHOTO_MAX_SIDE;
-        const k = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
-        const cvs = document.createElement('canvas');
-        cvs.width = Math.round(video.videoWidth * k);
-        cvs.height = Math.round(video.videoHeight * k);
-        cvs.getContext('2d').drawImage(video, 0, 0, cvs.width, cvs.height);
-        await analyzeImageSource(s, cvs);
-      } else if (act === 'retake') {
-        s.job++;
-        s.stage = 'capture';
-        s.photoCanvas = null;
-        s.shareUrl = '';
-        s.savedCount = 0;
-        renderWorkbench(s);
-        startCam();
-      } else if (act === 'publish') {
-        const active = s.items.filter((x) => x.active);
-        if (!active.length) return toast(t('Vyber aspoň jednu kartu.', 'Select at least one card.'), { tone: 'warn' });
-        btn.disabled = true;
-        try {
-          let photoB64 = null;
-          if (s.photoCanvas) {
-            const p = document.createElement('canvas');
-            const k = Math.min(1, 1280 / Math.max(s.photoCanvas.width, s.photoCanvas.height));
-            p.width = Math.round(s.photoCanvas.width * k);
-            p.height = Math.round(s.photoCanvas.height * k);
-            p.getContext('2d').drawImage(s.photoCanvas, 0, 0, p.width, p.height);
-            photoB64 = p.toDataURL('image/jpeg', 0.8);
-          }
-          const tot = calcTotals(s);
-          const created = await api('lot', {
-            title: s.title || t(`Nabídka ${tot.count} Pokémon karet`, `Lot of ${tot.count} Pokémon cards`),
-            mode: s.mode === 'buyback' ? 'buyback' : 'sell',
-            currency: 'CZK',
-            pct: s.pct,
-            asking: s.customAsking !== '' ? Number(s.customAsking) : tot.asking,
-            note: s.note,
-            photo: photoB64,
-            items: active.map((x) => ({
-              card_id: x.card_id,
-              variant: x.variant,
-              condition: x.condition,
-              qty: x.qty || 1,
-              market_czk: x.marketCzk,
-              unit_czk: x.unitCzk != null ? x.unitCzk : Math.round((x.marketCzk || 0) * (COND_MULT[x.condition] || 1)),
-              x: x.x,
-              y: x.y,
-            })),
-          });
-          s.shareSlug = created.slug;
-          s.shareUrl = location.origin + created.url;
-          s.savedLots = await api('lots').catch(() => s.savedLots);
-          renderWorkbench(s);
-          await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
-          toast(t('URL vytvořena a zkopírována!', 'URL created and copied!'));
-        } catch {
-          toast(t('Nepodařilo se uložit nabídku.', 'Could not save listing.'), { tone: 'error' });
-        } finally {
-          btn.disabled = false;
-        }
-      } else if (act === 'copy-url' && s.shareUrl) {
-        await navigator.clipboard?.writeText(s.shareUrl).catch(() => {});
-        toast(t('URL zkopírována', 'URL copied'));
-      } else if (act === 'copy-text') {
-        await navigator.clipboard?.writeText(listingText(s)).catch(() => {});
-        toast(t('Text inzerátu zkopírován', 'Listing text copied'));
-      } else if (act === 'export-photo' && s.photoCanvas) {
-        const tot = calcTotals(s);
-        const out = document.createElement('canvas');
-        renderAnnotatedCanvas(out, s.photoCanvas, s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl }, { footer: true });
-        downloadDataUrl('rarityfolio-stul-' + (s.shareSlug || 'nabidka') + '.png', out.toDataURL('image/png'));
-        toast(t('Fotka s cenami stažena', 'Annotated photo downloaded'));
-      } else if (act === 'export-sheet') {
-        btn.disabled = true;
-        try {
-          const tot = calcTotals(s);
-          const url = await buildPriceSheetPng(s.items, { ...tot, title: s.title, mode: s.mode, shareUrl: s.shareUrl });
-          downloadDataUrl('rarityfolio-prehled-' + (s.shareSlug || 'nabidka') + '.png', url);
-          toast(t('Přehled karet stažen', 'Price sheet downloaded'));
-        } finally {
-          btn.disabled = false;
-        }
-      } else if (act === 'add-all') {
-        const active = s.items.filter((x) => x.active);
-        if (!active.length) return;
-        btn.disabled = true;
-        let added = 0,
-          failed = 0;
-        const targetAlbum = Number(s.albumId) || state.albumId?.();
-        for (const it of active) {
-          try {
-            let printings = it.printings;
-            if (!printings?.length) {
-              const full = await api('card?id=' + encodeURIComponent(it.card_id));
-              printings = full.printings || [];
-              it.printings = printings;
-            }
-            const p =
-              (it.variant && printings.find((x) => x.variant === it.variant)) ||
-              printings.find((x) => /normal/i.test(x.variant)) ||
-              printings[0];
-            if (!p) continue;
-            await api('holding', { key: crypto.randomUUID(), printing: p.id, album: targetAlbum, delta: it.qty || 1 });
-            added += it.qty || 1;
-          } catch {
-            failed++;
-          }
-        }
-        state.opts = await api('options').catch(() => state.opts);
-        s.savedCount = added;
-        btn.disabled = false;
-        renderWorkbench(s);
-        toast(
-          t(`Přidáno do portfolia: ${f(added)} karet`, `Added to portfolio: ${f(added)} cards`) +
-            (failed ? t(` · nepodařilo se u ${f(failed)}, zkus je přidat znovu`, ` · ${f(failed)} failed, try adding them again`) : ''),
-          failed ? { tone: 'warn' } : undefined,
         );
       }
     },
