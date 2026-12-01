@@ -10,7 +10,7 @@ Build or refresh (only new pictures are embedded, removed ones dropped):
 The galleries live in $SCAN_MODELS/galleries/<game>.npz; the service loads them at start (server.py,
 POST /gallery/match with X-Game). Measured on our own galleries (design/SKENER-OCR-MERENI.md).
 """
-import argparse, glob, os, sys, time
+import argparse, glob, hashlib, io, os, sys, tempfile, time
 
 import numpy as np
 from PIL import Image
@@ -32,10 +32,12 @@ def quantize(v):
 
 class Gallery:
     def __init__(self, path):
-        z = np.load(path, allow_pickle=False)
-        self.keys = [str(k) for k in z["keys"]]
-        self.vectors = z["vectors"]
-        self.scales = z["scales"]
+        with np.load(path, allow_pickle=False) as z:
+            self.keys = [str(k) for k in z["keys"]]
+            self.vectors = z["vectors"]
+            self.scales = z["scales"]
+            self.hashes = z["hashes"].tolist() if "hashes" in z else []
+            self.model = str(z["model"]) if "model" in z else None
 
     def __len__(self):
         return len(self.keys)
@@ -44,34 +46,47 @@ class Gallery:
         return mtg_print.search(self.vectors, self.scales, self.keys, v, k)
 
 
-def build(recognizer, images, out):
+def build(recognizer, images, out, model):
     files = {os.path.basename(f).rsplit(".", 1)[0]: f for f in glob.glob(os.path.join(images, "*.jpg"))}
-    old = {}
+    old, g = {}, None
     if os.path.isfile(out):
         g = Gallery(out)
-        old = {k: (g.vectors[i], g.scales[i]) for i, k in enumerate(g.keys) if k in files}
-    keys, vectors, scales = [], [], []
+        if g.model == model:
+            old = {k: (digest, g.vectors[i], g.scales[i]) for i, (k, digest) in enumerate(zip(g.keys, g.hashes))}
+    keys, vectors, scales, hashes = [], [], [], []
     started, made = time.time(), 0
     for key in sorted(files):
-        if key in old:
-            v, s = old[key]
-        else:
-            try:
-                v, s = quantize(mtg_print.embed(recognizer, Image.open(files[key]).convert("RGB")))
-            except Exception as err:  # noqa: BLE001 — a broken picture is skipped, not fatal
-                print(f"skipped {key}: {err}", file=sys.stderr)
-                continue
-            made += 1
-            if made % 500 == 0:
-                print(f"{made} embedded, {time.time() - started:.0f} s", flush=True)
+        try:
+            with open(files[key], "rb") as source:
+                data = source.read()
+            digest = hashlib.sha256(data).hexdigest()
+            if key in old and old[key][0] == digest:
+                _, v, s = old[key]
+            else:
+                with Image.open(io.BytesIO(data)) as picture:
+                    v, s = quantize(mtg_print.embed(recognizer, picture.convert("RGB")))
+                made += 1
+        except (OSError, ValueError) as err:
+            print(f"skipped {key}: {err}", file=sys.stderr)
+            continue
+        hashes.append(digest)
         keys.append(key)
         vectors.append(v)
         scales.append(s)
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    tmp = out + ".part.npz"
-    np.savez(tmp, keys=np.array(keys), vectors=np.stack(vectors) if vectors else np.zeros((0, 384), np.int8), scales=np.array(scales, np.float32))
-    os.replace(tmp, out)
-    return len(keys), made
+    if g is not None and g.model == model and g.keys == keys and g.hashes == hashes:
+        return len(keys), made, False
+    fd, tmp = tempfile.mkstemp(suffix=".npz", dir=os.path.dirname(out))
+    os.close(fd)
+    try:
+        np.savez(tmp, keys=np.array(keys), hashes=np.array(hashes), model=model,
+                 vectors=np.stack(vectors) if vectors else np.zeros((0, 384), np.int8),
+                 scales=np.array(scales, np.float32))
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return len(keys), made, True
 
 
 if __name__ == "__main__":
@@ -81,6 +96,11 @@ if __name__ == "__main__":
     ap.add_argument("--models", default=os.environ.get("SCAN_MODELS", "/opt/ps3000/apps/rarityfolio-scan/models"))
     ap.add_argument("--threads", type=int, default=int(os.environ.get("SCAN_THREADS", "3")))
     a = ap.parse_args()
-    rec = mtg_print.session(os.path.join(a.models, "mtg", "card-recognizer.onnx"), a.threads)
-    n, made = build(rec, a.images, path_of(a.models, a.game))
-    print(f"{a.game}: {n} pictures, {made} new")
+    model_path = os.path.join(a.models, "mtg", "card-recognizer.onnx")
+    with open(model_path, "rb") as stream:
+        fingerprint = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            fingerprint.update(block)
+    rec = mtg_print.session(model_path, a.threads)
+    n, made, changed = build(rec, a.images, path_of(a.models, a.game), "embedding-v1:" + fingerprint.hexdigest())
+    print(f"{a.game}: {n} pictures, {made} embedded, changed={int(changed)}")
