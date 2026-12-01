@@ -7,6 +7,7 @@ const ERRORS = {
   conversation_closed: ['Konverzace je uzavřená.', 'This conversation is closed.'],
   blocked: ['Této osobě teď nemůžeš psát.', 'You cannot write to this person.'],
   too_many_messages: ['Poslal jsi hodně zpráv. Zkus to za chvíli.', 'You sent many messages. Try again a bit later.'],
+  owner_busy: ['Majitel sbírky dnes dostal hodně zpráv od návštěvníků bez účtu. Přihlas se, nebo to zkus zítra.', 'The collection owner got many messages from visitors without an account today. Sign in or try again tomorrow.'],
   message_empty: ['Napiš zprávu.', 'Write a message.'],
 };
 const errorText = (err) => (ERRORS[err?.message] ? t(...ERRORS[err.message]) : message(err));

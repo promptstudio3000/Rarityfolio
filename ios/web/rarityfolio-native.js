@@ -42,6 +42,39 @@
     return nativeFetch(input, init);
   };
 
+  // Exports and authenticated videos use native disk-backed downloads and the app session.
+  function openPrivate(path, video, control) {
+    if (control.dataset.rfBusy) return;
+    control.dataset.rfBusy = '1';
+    control.setAttribute('aria-busy', 'true');
+    var plugin = window.Capacitor?.Plugins?.CollectorFiles;
+    var request = plugin ? plugin.open({ path: path, video: video }) : Promise.reject(Error('native_download'));
+    request.catch(function () {
+      window.dispatchEvent(new CustomEvent('rf-download-failed'));
+    }).finally(function () {
+      delete control.dataset.rfBusy;
+      control.removeAttribute('aria-busy');
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var link = ev.target.closest?.('a[download],button[data-rf-video]');
+    if (!link) return;
+    var path = link.dataset.rfVideo || link.getAttribute('href');
+    if (!path || path.indexOf('/api/') !== 0) return;
+    ev.preventDefault();
+    openPrivate(path, !!link.dataset.rfVideo, link);
+  });
+  function fixVideo(node) {
+    var path = node.getAttribute('src');
+    if (!path || path.indexOf('/api/') !== 0) return;
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary';
+    button.dataset.rfVideo = path;
+    button.textContent = '▶ Video';
+    node.replaceWith(button);
+  }
+
   /* ---------- images ---------- */
   var blobs = new WeakMap();
   function loadViaFetch(img, url) {
@@ -89,11 +122,14 @@
       var m = list[i];
       if (m.type === 'attributes') {
         if (m.target instanceof HTMLImageElement) fix(m.target);
+        if (m.target.tagName === 'VIDEO') fixVideo(m.target);
         continue;
       }
       for (var j = 0; j < m.addedNodes.length; j++) {
         var n = m.addedNodes[j];
         if (n.nodeType !== 1) continue;
+        if (n.tagName === 'VIDEO') fixVideo(n);
+        else if (n.querySelectorAll) n.querySelectorAll('video[src^="/api/"]').forEach(fixVideo);
         if (n instanceof HTMLImageElement) fix(n);
         else if (n.querySelectorAll) {
           var imgs = n.querySelectorAll('img[src^="/"]');

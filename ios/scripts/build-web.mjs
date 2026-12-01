@@ -78,6 +78,7 @@ export function buildWeb({ src = join(root, 'public'), dst = join(root, 'ios', '
     },
   });
   for (const file of BRIDGE) cpSync(join(root, 'ios', 'web', file), join(dst, file));
+  writeFileSync(join(dst, 'native-server.json'), JSON.stringify({ origin: base }));
   const index = join(dst, 'index.html');
   writeFileSync(index, injectBridge(readFileSync(index, 'utf8'), base));
   return { dst, apiBase: base, bytes: sizeOf(dst) };

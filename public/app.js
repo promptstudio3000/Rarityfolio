@@ -704,6 +704,7 @@ async function render(soft = false) {
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
+    console.error('view ' + name, err);
     painted = true;
     nav.kind = 'none';
     nav.scroll = null;
@@ -713,7 +714,9 @@ async function render(soft = false) {
       empty(
         t('Tohle se nepovedlo načíst', 'This view could not load'),
         message(err),
-        action('reload', label('refresh', t('Zkusit znovu', 'Try again')), 'btn btn-primary'),
+        action('reload', label('refresh', t('Zkusit znovu', 'Try again')), 'btn btn-primary') +
+          // Profile is where people sign out: keep that way open even when the view fails.
+          (name === 'profile' && state.user?.member ? ' ' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger') : ''),
         'offline',
       ) +
       '</div>';
@@ -791,8 +794,10 @@ async function boot() {
   // Boot asks the server as few times in a row as it can: the extension module, the dictionary and
   // the session go together, then everything that only needs the session goes together.
   const extLoad = import('./v2.js').catch(() => null);
+  document.documentElement.lang = state.lang;
+  const langLoad = loadLang();
   try {
-    const [, user] = await Promise.all([loadLang(), api('start', { lang: state.lang })]);
+    const [, user] = await Promise.all([langLoad, api('start', { lang: state.lang })]);
     ext = (await extLoad)?.default || {};
     ext.init?.(appContext);
     state.user = user;
@@ -824,6 +829,8 @@ async function boot() {
     await render();
   } catch (error) {
     if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
+    // The dictionary may still be on its way when the session request fails first.
+    await langLoad.catch(() => {});
     document.body.classList.add('auth-page');
     $('#shell').innerHTML = '<main id="main" class="page"></main>';
     if (navigator.onLine !== false && !(error instanceof TypeError)) {
