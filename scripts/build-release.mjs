@@ -1,5 +1,7 @@
 // Builds a release archive for deploy/activate.sh:
-//   node scripts/build-release.mjs [--skip-tests] [--with-fronts] [--root DIR] [--out DIR]
+//   node scripts/build-release.mjs [--skip-tests] [--with-fronts] [--final] [--root DIR] [--out DIR]
+// --final marks the final version: it refuses draft legal texts (check-legal.mjs), and so does
+// activate.sh for the release it builds (RELEASE.json "final": true).
 // The archive holds server, the app (public), data, scripts, deploy and a
 // RELEASE.json manifest. Card art (public/assets/card-fronts, 1–2 GB) is left out; activate.sh
 // reuses it from the running release, or --with-fronts builds a separate artwork archive that
@@ -21,7 +23,7 @@ const outDir = resolve(
   args.includes('--out') ? args[args.indexOf('--out') + 1] : fileURLToPath(new URL('../runtime/releases', import.meta.url)),
 );
 
-const problems = checkRelease(root);
+const problems = checkRelease(root, { final: flag('--final') || process.env.RARITYFOLIO_FINAL === '1', warn: (w) => console.warn('! ' + w) });
 if (problems.length) {
   for (const p of problems) console.error('✗ ' + p);
   process.exit(1);
@@ -51,7 +53,7 @@ const id = `${stamp}-${digest.digest('hex').slice(0, 8)}`;
 const staging = mkdtempSync(join(tmpdir(), 'rarityfolio-release-'));
 writeFileSync(
   join(staging, 'RELEASE.json'),
-  JSON.stringify({ id, built: now.toISOString(), files: files.length, editions: ['one'] }, null, 2) + '\n',
+  JSON.stringify({ id, built: now.toISOString(), files: files.length, editions: ['one'], ...(flag('--final') ? { final: true } : {}) }, null, 2) + '\n',
 );
 // One -C for the whole list; the manifest from the staging folder is renamed into the root.
 const manifest = join(staging, 'RELEASE.json');
