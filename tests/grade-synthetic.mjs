@@ -13,18 +13,18 @@ export function rng(seed) {
  * Renders a photo: `corners` = where the card corners land in the image (TL, TR, BR, BL),
  * `frame` = printed frame distance from the cut in mm, `paint(u, v)` = colour inside the frame.
  */
-export function photo({ width, height, corners, frame, border, paint, table = [24, 26, 30], seed = 1 }) {
+export function photo({ width, height, corners, frame, border, paint, table = [24, 26, 30], seed = 1, cardMm = CARD_MM }) {
   const toCard = homography(corners, [
     [0, 0],
-    [CARD_MM.w, 0],
-    [CARD_MM.w, CARD_MM.h],
-    [0, CARD_MM.h],
+    [cardMm.w, 0],
+    [cardMm.w, cardMm.h],
+    [0, cardMm.h],
   ]);
   const R = 3; // corner radius, mm
   const inCard = (u, v) => {
-    if (u < 0 || v < 0 || u > CARD_MM.w || v > CARD_MM.h) return false;
-    const cu = Math.min(Math.max(u, R), CARD_MM.w - R),
-      cv = Math.min(Math.max(v, R), CARD_MM.h - R);
+    if (u < 0 || v < 0 || u > cardMm.w || v > cardMm.h) return false;
+    const cu = Math.min(Math.max(u, R), cardMm.w - R),
+      cv = Math.min(Math.max(v, R), cardMm.h - R);
     return Math.hypot(u - cu, v - cv) <= R;
   };
   const colour = (x, y) => {
@@ -32,7 +32,7 @@ export function photo({ width, height, corners, frame, border, paint, table = [2
     // `table` is a colour or a function of the image position (a busy background).
     if (!inCard(u, v)) return typeof table === 'function' ? table(x, y) : table;
     // `border` is a colour or a function of the card position in mm (wear, whitening).
-    if (u < frame.left || u > CARD_MM.w - frame.right || v < frame.top || v > CARD_MM.h - frame.bottom) return typeof border === 'function' ? border(u, v) : border;
+    if (u < frame.left || u > cardMm.w - frame.right || v < frame.top || v > cardMm.h - frame.bottom) return typeof border === 'function' ? border(u, v) : border;
     return paint(u, v);
   };
   const raw = new Float32Array(width * height * 3);

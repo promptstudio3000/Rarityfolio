@@ -195,12 +195,13 @@ function listingsOf(owner, viewer) {
 /**
  * The profile as `viewer` (0 = signed out) sees it. No handle = the viewer's own profile.
  */
+const hiddenProfile = (viewer, member) => member.id !== viewer && hiddenFor(viewer).has(member.id);
 export function collectorProfile(viewer, handle) {
   const m = handle ? member(String(handle)) : one('SELECT id,handle,visible,lang,created FROM users WHERE id=? AND password IS NOT NULL', viewer);
   if (!m) fail('collector_not_found', 404);
   const self = m.id === viewer;
   // Blocked either way or suspended: the page is gone, except for the blocker, who can unblock.
-  if (!self && hiddenFor(viewer).has(m.id)) {
+  if (hiddenProfile(viewer,m)) {
     if (!viewer || !blockedBy(viewer, m.id)) fail('collector_not_found', 404);
     return { id: m.id, handle: m.handle, url: profilePath(m.handle), self: false, blocked: true, public: false, offers: [], wants: [], showcase: [], reviews: [] };
   }
@@ -295,13 +296,13 @@ function origin(req) {
   return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
 }
 /** Title, description and image of a member's profile for link previews (public facts only). */
-export function previewOf(handle) {
+export function previewOf(handle, viewer = 0) {
   const m = member(handle);
-  if (!m) return null;
+  if (!m || (hiddenProfile(viewer,m) && (!viewer || !blockedBy(viewer,m.id)))) return null;
   const cs = m.lang === 'cs';
   const n = (x) => new Intl.NumberFormat(cs ? 'cs' : 'en').format(x);
   const title = '@' + m.handle + ' · Rarityfolio';
-  if (!m.visible) return { title, description: cs ? 'Sběratel Pokémon TCG na Rarityfoliu.' : 'Pokémon TCG collector on Rarityfolio.', image: null };
+  if (!m.visible || hiddenProfile(viewer,m)) return { title, description: cs ? 'Sběratel Pokémon TCG na Rarityfoliu.' : 'Pokémon TCG collector on Rarityfolio.', image: null };
   const s = settingsOf(m.id);
   const parts = [];
   if (s.stats) {
@@ -316,7 +317,7 @@ export function previewOf(handle) {
   const top = s.top ? highlights(m.id).cards[0] : null;
   return { title, description: [lead, ...parts].join(' · '), image: top?.image || null };
 }
-export function collectorPage(pathname, req) {
+export function collectorPage(pathname, req, viewer = 0) {
   let html = readFileSync(root + 'public/index.html', 'utf8');
   let handle = '';
   try {
@@ -324,7 +325,7 @@ export function collectorPage(pathname, req) {
   } catch {
     /* malformed escape: no such member */
   }
-  const p = previewOf(handle);
+  const p = previewOf(handle,viewer);
   if (!p) return { status: 404, html };
   const base = origin(req);
   const abs = (path) => (/^https:\/\//.test(path) ? path : base && path.startsWith('/') ? base + path : '');

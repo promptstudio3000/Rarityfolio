@@ -279,6 +279,7 @@ export async function portfolioHistory(user, currency, days = 3650) {
   const { current, actual } = await historySeries(user, Math.min(3650, Math.max(7, days)));
   const shown = display(now.usd, currency);
   const created = one('SELECT created FROM users WHERE id=?', user)?.created?.slice(0, 10) || null;
+  const eurToUsd = convertFx(1, 'EUR', 'USD', currentFx())?.rate ?? null;
   const top = all(
     `WITH held AS (SELECT printing_id,sum(qty) qty FROM holdings WHERE user_id=? AND lang_hidden(printing_id)=0 GROUP BY printing_id),
      ranked AS (SELECT p.printing_id,p.amount,p.currency,p.observed,
@@ -287,8 +288,9 @@ export async function portfolioHistory(user, currency, days = 3650) {
      SELECT c.id,c.name,c.image,s.code,pr.variant,h.qty,r.amount,r.currency,r.observed
      FROM held h JOIN ranked r ON r.printing_id=h.printing_id AND r.r=1 JOIN printings pr ON pr.id=h.printing_id
      JOIN illustrated_cards c ON c.id=pr.card_id JOIN sets s ON s.id=c.set_id
-     ORDER BY (r.currency='USD') DESC,r.amount*h.qty DESC LIMIT 12`,
-    user,
+     WHERE r.currency='USD' OR ? IS NOT NULL
+     ORDER BY r.amount*h.qty*(CASE WHEN r.currency='USD' THEN 1 ELSE ? END) DESC,h.printing_id LIMIT 12`,
+    user, eurToUsd, eurToUsd,
   );
   return {
     ...now,

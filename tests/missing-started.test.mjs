@@ -9,7 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), 'rf-missing-started-'));
 process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { db, run, withLanguages, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
-const { cardList } = await import('../server/catalog.mjs');
+const { cardList, options } = await import('../server/catalog.mjs');
 const src = 'https://example.test/fixture';
 const inGame = (game, fn) => withLanguages(false, fn, game);
 const ids = (list) => list.rows.map((c) => c.id).sort();
@@ -76,4 +76,20 @@ test('a set started in one game does not narrow another game', () => {
   const magic = inGame('mtg', () => cardList(me.id, { mode: 'missing', started: '1' }));
   assert.deepEqual(ids(magic), ['mtg-tst-1', 'mtg-tst-2']);
   assert.equal(magic.started, undefined);
+});
+
+test('U06 legacy rarity values share one option, count and list in each scope', () => {
+  run("UPDATE cards SET rarity='Double Rare' WHERE id='aa01-002'");
+  run("UPDATE cards SET rarity='Double rare' WHERE id='bb01-001'");
+  inGame('pokemon', () => {
+    assert.deepEqual(options(me.id).rarities.filter((r) => r.toLowerCase() === 'double rare'), ['Double Rare']);
+    for (const rarity of ['Double Rare', 'Double rare', ' double RARE ']) {
+      const all = cardList(me.id, { mode: 'missing', rarity });
+      assert.equal(all.total, 2);
+      assert.deepEqual(ids(all), ['aa01-002', 'bb01-001']);
+      const started = cardList(me.id, { mode: 'missing', rarity, started: '1' });
+      assert.equal(started.total, 1);
+      assert.deepEqual(ids(started), ['aa01-002']);
+    }
+  });
 });

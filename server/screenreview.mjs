@@ -125,14 +125,20 @@ export function listRuns() {
     .map((id) => manifest(id))
     .filter(Boolean)
     .map(({ shots = [], ...m }) => ({ ...m, count: shots.length, devices: [...new Set(shots.map((s) => s.device))] }))
-    .sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    .sort((a, b) => String(b.created).localeCompare(String(a.created)) || b.id.localeCompare(a.id));
 }
 
 /** Shots of one run, or with run "latest" the newest picture of every key from all runs. */
 export function shots(run = 'latest') {
   if (run !== 'latest') return manifest(run)?.shots || fail('not_found', 404);
   const best = new Map();
-  for (const r of listRuns().reverse()) for (const s of manifest(r.id)?.shots || []) if (!s.failed || !best.has(s.key)) best.set(s.key, s);
+  for (const r of listRuns().reverse()) {
+    for (const s of manifest(r.id)?.shots || []) {
+      const earlier = best.get(s.key);
+      const lastSuccess = s.failed ? earlier?.lastSuccess || null : {run:r.id,file:s.file,created:r.created};
+      best.set(s.key,{...s,lastSuccess});
+    }
+  }
   return [...best.values()];
 }
 

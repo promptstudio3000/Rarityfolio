@@ -24,8 +24,8 @@ writeFileSync(
       ],
       cards: [
         [SID(1), 'lea', '161', 'Lightning Bolt', 'common', 101, 'Christopher Rush', 1, 1, 0, 1],
-        [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 102, 'Christopher Moeller', 3, 1 | 8, 0, 3],
-        [SID(3), 'blb', '224', 'Mabel, Heir to Cragflame', 'rare', 103, 'Ryan Pancoast', 3, 1 | 8, 0, 3],
+        [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 102, 'Christopher Moeller', 3, 1 | 8, 0, 3, 0, 0, "", 0, { en: 3, de: 3 }, 'en'],
+        [SID(3), 'blb', '224', 'Mabel, Heir to Cragflame', 'rare', 103, 'Ryan Pancoast', 3, 1 | 8, 0, 3, 0, 0, "", 0, { en: 3, de: 3 }, 'en'],
         [SID(4), 'lea', '232', 'Black Lotus', 'rare', 104, 'Christopher Rush', 1, 1, 0, 1],
         [SID(5), 'blb', '225', 'Season of Gathering', 'mythic', 105, 'Someone', 1, 1, 0, 1],
         [SID(6), 'm20', '117', 'Scorch Spitter', 'common', 106, 'Other', 1, 1, 0, 1],

@@ -10,8 +10,7 @@
 //                                            the English texts German lacks, as { "text": "" }
 //   node scripts/i18n-extract.mjs --prune    drops dictionary entries no longer used in the app
 //
-// A text built with + inside t() cannot be looked up and shows in English; write such texts as
-// separate t() parts around the value.
+// Variable values use numbered placeholders in literal keys and the optional third t() argument.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +38,7 @@ export function englishTexts() {
     simple(ast, {
       CallExpression(n) {
         const name = n.callee.type === 'Identifier' ? n.callee.name : null;
-        if (name === 't' && n.arguments.length === 2) add(str(n.arguments[1]));
+        if (name === 't' && n.arguments.length >= 2) add(str(n.arguments[1]));
         if (name === 'tr' && n.arguments.length === 1) add(str(n.arguments[0]));
         if (name === 'plural' && n.arguments[2]?.type === 'ArrayExpression') n.arguments[2].elements.forEach((x) => add(str(x)));
       },

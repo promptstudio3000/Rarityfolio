@@ -15,8 +15,12 @@ gz('species.json.gz', {
     { dex: 197, name: 'Umbreon', gen: 2 },
   ],
 });
+const extraTraits = {};
+for (let n = 1; n <= 301; n++) extraTraits['artist-' + n] = { illustrator: 'Test Artist ' + String(n).padStart(3, '0') };
+for (let n = 1; n <= 601; n++) extraTraits['large-' + n] = { illustrator: 'Large Portfolio' };
 gz('card-traits.json.gz', {
   cards: {
+    ...extraTraits,
     'd-1': { dex: [1], illustrator: 'Mitsuhiro Arita' },
     'd-2': { dex: [25], illustrator: 'Mitsuhiro Arita' },
     'd-3': { dex: [25], illustrator: 'Atsuko Nishida' },
@@ -28,6 +32,7 @@ const { db, run, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { dexBinder, speciesPage, artists, artistPage, binderPlan } = await import('../server/v2/dex.mjs');
 const { cardCopies } = await import('../server/v2/copies.mjs');
+const { routes } = await import('../server/v2/routes.mjs');
 
 const src = 'https://example.test/fixture';
 let u, album;
@@ -78,6 +83,22 @@ test('species and illustrator pages list cards with ownership', () => {
   assert.throws(() => artistPage(u, 'Nobody', 'USD'), /artist_not_found/);
   const traits = cardCopies(u, 'd-3').traits;
   assert.deepEqual(traits, { species: [{ dex: 25, name: 'Pikachu' }], illustrator: 'Atsuko Nishida' });
+});
+
+test('U07 artist lists past 300 and portfolios past 600 stay reachable', () => {
+  const search = (page) => routes.get('GET artists').fn({ u, q: { q: 'Test Artist', page } });
+  assert.equal(search(1).total, 301);
+  assert.deepEqual(search(6).items.map((r) => r.name), ['Test Artist 301']);
+  const rows = Array.from({ length: 601 }, (_, i) => ({
+    kind: 'card', id: 'large-' + (i + 1), set_id: 'dxlarge', number: String(i + 1), name: 'Large ' + (i + 1), source: src,
+  }));
+  upsertSet({ id: 'dxlarge', code: 'LGE', name: 'Large Portfolio', series: 'Test', source: src });
+  importRows('large-portfolio', rows);
+  const result = (page) => routes.get('GET artist').fn({ u, q: { name: 'Large Portfolio', page, currency: 'USD' } });
+  assert.equal(result(1).total, 601);
+  const pages = Array.from({ length: 11 }, (_, i) => result(i + 1).cards.map((c) => c.id));
+  assert.equal(new Set(pages.flat()).size, 601);
+  assert.deepEqual(pages[10], ['large-601']);
 });
 
 test('binder plan lays out pages by pocket size and filters', () => {

@@ -6,7 +6,7 @@
 // found by name, and a name with a single printing is certain by itself.
 import { all, one, str } from './db.mjs';
 import { norm, numberKey, nameScore } from './scan.mjs';
-import { ensureTables, ensurePrinting } from './mtg-catalogue.mjs';
+import { ensureTables, ensurePrinting, mtgCard } from './mtg-catalogue.mjs';
 import { registerScanReader } from './scan-games.mjs';
 
 /** Language codes printed on the card → Scryfall languages. */
@@ -203,10 +203,10 @@ function printingsOf(cards, lang, certainId) {
     out.get(p.card_id).push({ id: p.id, variant: p.variant, edition: p.edition, lang: p.lang });
   }
   if (lang && lang !== 'en' && certainId) {
-    const local = (out.get(certainId) || [])
-      .map((p) => ({ ...p, id: ensurePrinting(certainId, p.variant, lang), lang }))
-      .filter((p) => p.id);
-    if (local.length) out.set(certainId, local);
+    const variants = mtgCard(certainId)?.finishesByLanguage?.[lang] || [];
+    const local = variants.map((variant) => ({ id: ensurePrinting(certainId, variant, lang), variant, edition: '', lang }));
+    out.set(certainId, local.filter((p) => p.id));
+
   }
   return out;
 }

@@ -8,7 +8,7 @@
 //   data/mtg-catalog.json.gz  { version, created, source, langs, sets, cards }
 //     sets:  [code, name, set_type, released, parent_code|null, card_count]
 //     cards: [scryfall_id, set, number, name, rarity, cardmarket_id|null, artist, finishes, langs, flags, anyFinishes,
-//             colors, manaValue, type, legal]
+//             colors, manaValue, type, legal, pairsByLanguage, defaultLanguage]
 //       finishes = bitmask 1 nonfoil, 2 foil, 4 etched
 //       langs    = bitmask over `langs` (index 0 = en); which languages Scryfall knows the print in
 //       flags    = bitmask 1 two-faced image (back at /back/), 2 token/emblem, 4 oversized
@@ -43,7 +43,7 @@ const FIN = { nonfoil: 1, foil: 2, etched: 4 };
 export const COLORS = ['W', 'U', 'B', 'R', 'G'];
 // Order matters: index = bit in the card's legal mask.
 export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'];
-/** What the lists filter Magic by, from one Scryfall card object: [colors, manaValue, type, legal]. */
+/** What the lists filter Magic by, from one Scryfall card object: [colors, manaValue, type, legal, pairsByLanguage, defaultLanguage]. */
 export function traits(x) {
   const faces = x.card_faces || [];
   const colors = (x.colors || faces.flatMap((f) => f.colors || [])).reduce((a, c) => a | (1 << COLORS.indexOf(c)), 0);
@@ -106,12 +106,16 @@ async function main() {
 
   // 1. Languages per print (set + collector number) from all_cards.
   const langs = new Map(),
-    anyFin = new Map();
+    anyFin = new Map(),
+    pairs = new Map();
   for await (const x of lines(join(dir, 'all-cards.jsonl.gz'))) {
     if (x.digital) continue;
     const k = x.set + '|' + x.collector_number;
     const i = LANGS.indexOf(x.lang);
     langs.set(k, (langs.get(k) || 0) | (1 << (i < 0 ? LANGS.length - 1 : i)));
+    const finishes = (x.finishes || []).reduce((a, f) => a | (FIN[f] || 0), 0);
+    if (!pairs.has(k)) pairs.set(k, {});
+    pairs.get(k)[x.lang] = (pairs.get(k)[x.lang] || 0) | finishes;
     anyFin.set(k, (x.finishes || []).reduce((a, f) => a | (FIN[f] || 0), anyFin.get(k) || 0));
   }
 
@@ -137,7 +141,7 @@ async function main() {
     }
     const l = langs.get(x.set + '|' + x.collector_number) || 1 << Math.max(0, LANGS.indexOf(x.lang));
     const any = finishes | (anyFin.get(x.set + '|' + x.collector_number) || 0);
-    cards.push([x.id, x.set, x.collector_number, x.name, x.rarity || '', cmId, artist, finishes, l, flags, any, ...traits(x)]);
+    cards.push([x.id, x.set, x.collector_number, x.name, x.rarity || '', cmId, artist, finishes, l, flags, any, ...traits(x), { ...pairs.get(x.set + '|' + x.collector_number), [x.lang]: (pairs.get(x.set + '|' + x.collector_number)?.[x.lang] || 0) | finishes }, x.lang]);
     usedSets.add(x.set);
     stats.cards++;
   }

@@ -29,7 +29,7 @@ export const GUIDE_URL = 'https://downloads.s3.cardmarket.com/productCatalog/pri
 export const productUrl = (id) => 'https://www.cardmarket.com/en/Magic/Products?idProduct=' + id;
 export const CARD_SIZE_MM = [63, 88];
 /** Loader version: bump when loadMtgCatalogue writes the same data differently. */
-export const MTG_LOADER = 'mtg-loader-2';
+export const MTG_LOADER = 'mtg-loader-3';
 /** Bits of mtg_cards.colors and mtg_cards.legal, in the order of scripts/mtg-catalog.mjs. */
 export const COLORS = ['w', 'u', 'b', 'r', 'g'];
 export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'];
@@ -72,9 +72,20 @@ export function ensureTables() {
   // What lists filter by came later (mtg-loader-2): added to a table that already exists.
   const have = new Set(all('PRAGMA table_info(mtg_cards)').map((c) => c.name));
   for (const col of ['colors', 'mv', 'legal']) if (!have.has(col)) db.exec(`ALTER TABLE mtg_cards ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+  if (!have.has('finish_pairs')) db.exec("ALTER TABLE mtg_cards ADD COLUMN finish_pairs TEXT NOT NULL DEFAULT '{}'");
   ready = true;
 }
 const langList = () => all('SELECT lang FROM mtg_langs ORDER BY position').map((r) => r.lang);
+
+// Older snapshots only recorded unions. Keep the combinations logically proved by those data.
+function legacyPairs(langs, mask, fin, union) {
+  const available = langs.filter((_, i) => mask & (1 << i));
+  const primary = available.includes('en') ? 'en' : available.length === 1 ? available[0] : null;
+  const pairs = primary ? { [primary]: fin } : {};
+  if ([1, 2, 4].includes(union)) for (const lang of available) pairs[lang] = union;
+  if (primary && available.length === 2) pairs[available.find((l) => l !== primary)] |= union & ~fin;
+  return pairs;
+}
 
 /** seed() handler for mtg-catalog.json.gz: upserts the Magic sets, cards and default printings. */
 export function loadMtgCatalogue(raw) {
@@ -103,7 +114,7 @@ export function loadMtgCatalogue(raw) {
       run("INSERT INTO set_games(set_id,game) VALUES(?,'mtg') ON CONFLICT(set_id) DO UPDATE SET game='mtg'", setId(code));
       known.add(code);
     }
-    for (const [sid, set, number, name, rarity, cm, artist, finishes, mask, flags, any, colors, mv, type, legal] of raw.cards || []) {
+    for (const [sid, set, number, name, rarity, cm, artist, finishes, mask, flags, any, colors, mv, type, legal, exactPairs, primary] of raw.cards || []) {
       if (!known.has(set) || !number || !imageUrl(sid)) continue;
       const id = cardId(set, number);
       const source = scryfallUrl(set, number);
@@ -120,11 +131,12 @@ export function loadMtgCatalogue(raw) {
         source,
       );
       const fin = finishes || 1;
+      const pairs = exactPairs ?? legacyPairs(langs, mask || 1, fin, (any || 0) | fin);
       run(
-        `INSERT INTO mtg_cards(card_id,scryfall_id,cardmarket_id,artist,finishes,any_finishes,langs,flags,colors,mv,legal)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(card_id) DO UPDATE SET scryfall_id=excluded.scryfall_id,
+        `INSERT INTO mtg_cards(card_id,scryfall_id,cardmarket_id,artist,finishes,any_finishes,langs,flags,colors,mv,legal,finish_pairs)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(card_id) DO UPDATE SET scryfall_id=excluded.scryfall_id,
          cardmarket_id=excluded.cardmarket_id,artist=excluded.artist,finishes=excluded.finishes,any_finishes=excluded.any_finishes,
-         langs=excluded.langs,flags=excluded.flags,colors=excluded.colors,mv=excluded.mv,legal=excluded.legal`,
+         langs=excluded.langs,flags=excluded.flags,colors=excluded.colors,mv=excluded.mv,legal=excluded.legal,finish_pairs=excluded.finish_pairs`,
         id,
         sid,
         Number.isInteger(cm) ? cm : null,
@@ -136,17 +148,18 @@ export function loadMtgCatalogue(raw) {
         colors || 0,
         mv || 0,
         legal || 0,
+        JSON.stringify(pairs),
       );
       // Default language: English when Scryfall has the English print, else the first it has.
-      const li = mask & 1 ? 0 : Math.max(0, langs.findIndex((_, i) => mask & (1 << i)));
+      const defaultLang = primary || (pairs.en ? 'en' : Object.keys(pairs).find((l) => pairs[l]) || null);
       for (const bit of [1, 2, 4])
-        if (fin & bit)
+        if (defaultLang && pairs[defaultLang] & bit)
           run(
             "INSERT OR IGNORE INTO printings(id,card_id,variant,edition,lang,source,rule_id) VALUES(?,?,?,'',?,?,NULL)",
-            printingId(id, FINISH[bit], langs[li]),
+            printingId(id, FINISH[bit], defaultLang),
             id,
             FINISH[bit],
-            langs[li],
+            defaultLang,
             source,
           );
     }
@@ -275,8 +288,7 @@ export async function refreshMtgPrices({ fetchImpl = fetch } = {}) {
 export function ensurePrinting(card, variant, lang = 'en') {
   ensureTables();
   const c = one('SELECT * FROM mtg_cards WHERE card_id=?', card);
-  const li = langList().indexOf(lang);
-  if (!c || !BIT[variant] || !(c.any_finishes & BIT[variant]) || li < 0 || !(c.langs & (1 << li))) return null;
+  if (!c || !BIT[variant] || !(JSON.parse(c.finish_pairs)[lang] & BIT[variant])) return null;
   const id = printingId(card, variant, lang);
   if (one('SELECT 1 FROM printings WHERE id=?', id)) return id;
   const set = one('SELECT set_id,number FROM cards WHERE id=?', card);
@@ -312,6 +324,8 @@ export function mtgCard(card) {
     cardmarket: c.cardmarket_id ? productUrl(c.cardmarket_id) : null,
     finishes: Object.entries(FINISH).filter(([b]) => c.any_finishes & b).map(([, v]) => v),
     langs,
+    finishesByLanguage: Object.fromEntries(Object.entries(JSON.parse(c.finish_pairs)).map(([lang, bits]) =>
+      [lang, Object.entries(FINISH).filter(([b]) => bits & b).map(([, v]) => v)])),
     size_mm: CARD_SIZE_MM,
     colors: COLORS.filter((_, i) => c.colors & (1 << i)),
     mana_value: c.mv,

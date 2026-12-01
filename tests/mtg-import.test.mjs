@@ -20,8 +20,8 @@ gz('mtg-catalog.json.gz', {
     ['2x2', 'Double Masters 2022', 'masters', '2022-07-08', null, 577],
   ],
   cards: [
-    [SID(1), 'thb', '275', 'Swimmer in Nightmares', 'common', 201, 'A', 1, 1 | 8, 0, 3],
-    [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 202, 'B', 3, 1 | 8, 0, 7],
+    [SID(1), 'thb', '275', 'Swimmer in Nightmares', 'common', 201, 'A', 1, 1 | 8, 0, 3, 0, 0, "", 0, { en: 1, de: 2 }, 'en'],
+    [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 202, 'B', 3, 1 | 8, 0, 7, 0, 0, "", 0, { en: 3, de: 7 }, 'en'],
     [SID(3), '2x2', '42', 'Pikachu', 'common', 203, 'C', 1, 1, 0, 1],
   ],
 });
@@ -103,4 +103,12 @@ test('Chinese and Phyrexian keep their Scryfall codes', async () => {
   assert.equal(langOf({ lang: 'xx', langRaw: 'ph' }), 'ph');
   assert.equal(langOf({ lang: 'de', langRaw: 'German' }), 'de');
   assert.equal(langOf({ lang: null }), 'en');
+});
+
+test('M08 accepts only witnessed language and finish combinations', async () => {
+  const { ensurePrinting } = await import('../server/mtg-catalogue.mjs');
+  assert.ok(ensurePrinting('mtg-thb-275', 'Nonfoil', 'en'));
+  assert.ok(ensurePrinting('mtg-thb-275', 'Foil', 'de'));
+  assert.equal(ensurePrinting('mtg-thb-275', 'Foil', 'en'), null);
+  assert.equal(ensurePrinting('mtg-thb-275', 'Nonfoil', 'de'), null);
 });

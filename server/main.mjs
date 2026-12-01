@@ -1,3 +1,4 @@
+import { resumePreviews } from './collections-captures.mjs';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
@@ -30,9 +31,9 @@ import {
 } from './auth.mjs';
 import { dashboard, cardDetail, cardList, setList, options, exportInventory } from './catalog.mjs';
 import { today } from './today.mjs';
-import { listings, listing, propose, settle, products, watch, radar, advisor } from './market.mjs';
+import { listings, listing, propose, settle, products, productDetail, productPage, productChoices, watch, radar, advisor } from './market.mjs';
 import { importRows, resolveReview } from './importer.mjs';
-import { wishlist, decide, checkWishes } from './wishlist.mjs';
+import { wishlist, wishCount, decide, checkWishes } from './wishlist.mjs';
 import { packView, packAction } from './packs.mjs';
 import { unidentified, assignSource, sourceItem } from './identification.mjs';
 import { scanCard } from './scan.mjs';
@@ -230,6 +231,9 @@ async function api(req, res, path, q) {
   }
   if (!post && path === 'options') return { ...options(u), fx: fxRates() };
   if (!post && path === 'albums') return albumList(u);
+  if (!post && path === 'product') return productDetail(str(q.id,200));
+  if (!post && path === 'product-page') return productPage(q);
+  if (!post && path === 'product-choices') return productChoices(q.compare==='1',q.first||'',q.second||'');
   if (!post && path === 'products') return products(str(q.id || '', 200, false));
   if (!post && path === 'advisor') return advisor(u, q.id || '');
   if (!post && path === 'liquidity') {
@@ -306,11 +310,7 @@ async function api(req, res, path, q) {
     const d = decide(u, b);
     return d;
   }
-  if (!post && path === 'wish-count')
-    return one(
-      'SELECT count(*) unread FROM wish_alerts WHERE user_id=? AND active=1 AND seen=0',
-      u,
-    );
+  if (!post && path === 'wish-count') return wishCount(u);
   if (!post && path === 'pack') return packView(u, q.id);
   if (post && path === 'pack') return packAction(u, b);
   if (!post && path === 'unidentified') return unidentified(u, q);
@@ -544,8 +544,8 @@ const server = createServer(async (req, res) => {
     }
     // Shareable collector profile & public lot pages: app shell with OpenGraph preview tags.
     if (/^\/u\/[^/]+\/?$/.test(uri.pathname)) {
-      const page = collectorPage(uri.pathname, req);
-      res.writeHead(page.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      const page = collectorPage(uri.pathname, req, current(req)?.id || 0);
+      res.writeHead(page.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', Vary: 'Cookie' });
       res.end(req.method === 'HEAD' ? undefined : page.html);
       return;
     }
@@ -637,6 +637,7 @@ if (process.env.NODE_ENV === 'production') {
   setInterval(() => daily().catch(console.error), 6 * 3600000).unref();
 }
 server.listen(port, process.env.HOST || '127.0.0.1', () => {
+  resumePreviews();
   console.log('Rarityfolio http://' + server.address().address + ':' + server.address().port);
   // A large price archive is imported after start-up in batches.
   // Then the members' value series are prepared in the background (also batched).

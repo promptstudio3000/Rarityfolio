@@ -5,7 +5,7 @@
 // a mark. An item is one record with a quantity. Common fields are columns; fields of the
 // collection's template live in items.fields (JSON). Nothing here touches the Pokémon tables.
 // Every change is recorded in the change history (journal.mjs TABLES), so Undo works as for cards.
-import { one, all, run, str, int, fail, transaction } from './db.mjs';
+import { db, one, all, run, str, int, fail, transaction } from './db.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
@@ -182,13 +182,20 @@ export function saveSpace(u, b) {
 /** Hide keeps everything (archived); delete removes the collection with its items for good. */
 export function removeSpace(u, b) {
   const s = ownSpace(u, b.id);
-  if (b.mode === 'hide') {
-    run('UPDATE spaces SET archived=CURRENT_TIMESTAMP WHERE id=?', s.id);
-    return { ok: true, archived: true };
-  }
-  if (b.mode === 'restore') {
-    run('UPDATE spaces SET archived=NULL WHERE id=?', s.id);
-    return { ok: true };
+  if (b.mode === 'hide' || b.mode === 'restore') {
+    return transaction(() => {
+      const hide = b.mode === 'hide';
+      run("UPDATE spaces SET archived=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id=?", Number(hide), s.id);
+      const saved = one('SELECT interests FROM users WHERE id=?', u)?.interests;
+      if (saved) {
+        const choices = JSON.parse(saved);
+        if (choices.archivedSpaces?.includes(s.id)) {
+          choices.archivedSpaces = choices.archivedSpaces.filter((id) => id !== s.id);
+          run('UPDATE users SET interests=? WHERE id=?', JSON.stringify(choices), u);
+        }
+      }
+      return hide ? { ok: true, archived: true } : { ok: true };
+    });
   }
   if (b.confirm !== s.name) fail('confirm_name');
   transaction(() => {
@@ -565,7 +572,7 @@ const SORTS = {
   new: 'i.created DESC,i.id DESC',
   title: 'i.title COLLATE NOCASE,i.id',
   year: 'i.year_from IS NULL,i.year_from,i.title COLLATE NOCASE',
-  value: 'i.est_amount IS NULL,i.est_amount*i.qty DESC,i.id DESC',
+  value: 'sort_amount IS NULL,sort_amount DESC,i.id',
 };
 
 /** GET v2/items?sp=&q=&state=&album=&tag=&country=&ident=&decade=&face=&sort=&page= */
@@ -610,12 +617,14 @@ export function listItems(u, q) {
   }
   const page = Math.max(1, Math.min(10000, Number(q.page) || 1));
   const total = one(`SELECT count(*) n FROM items i WHERE ${where.join(' AND ')}`, ...args).n;
+  const rates = q.sort === 'value' ? [convert(1,'EUR','CZK'), convert(1,'USD','CZK')] : [];
+  const score = rates.length ? "i.est_amount*i.qty*(CASE i.est_currency WHEN 'CZK' THEN 1 WHEN 'EUR' THEN ? WHEN 'USD' THEN ? END)" : 'NULL';
   const rows = all(
-    `SELECT i.id,i.title,i.qty,i.state,i.year_from,i.year_to,i.country,i.condition,i.est_amount,i.est_currency,
+    `SELECT ${score} AS sort_amount,i.id,i.title,i.qty,i.state,i.year_from,i.year_to,i.country,i.condition,i.est_amount,i.est_currency,
        i.face_value,i.face_unit,i.ident,i.album_id,i.location,
-       (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.role<>'front',p.position,p.id LIMIT 1) photo
+       (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo
      FROM items i WHERE ${where.join(' AND ')} ORDER BY ${SORTS[q.sort] || SORTS.new} LIMIT ? OFFSET ?`,
-    ...args,
+    ...rates, ...args,
     PAGE,
     (page - 1) * PAGE,
   );
@@ -700,7 +709,7 @@ function valueIn(u, s, cur) {
     amount += one_ * r.qty;
     top.push({ id: r.id, title: r.title, qty: r.qty, amount: round2(one_ * r.qty) });
   }
-  top.sort((a, b) => b.amount - a.amount);
+  top.sort((a, b) => b.amount - a.amount || a.id - b.id);
   return { amount: round2(amount), paid: round2(paid), priced, items: rows.length, unconverted, top };
 }
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -769,7 +778,7 @@ export function spaceOverview(u, sp) {
     unidentified: one(`SELECT count(*) n ${base} AND state='owned' AND ident='unknown'`, s.id, u).n,
     newest: all(
       `SELECT i.id,i.title,i.qty,i.year_from,i.country,i.est_amount,i.est_currency,
-         (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.role<>'front',p.position,p.id LIMIT 1) photo
+         (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo
        FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' ORDER BY i.created DESC,i.id DESC LIMIT 8`,
       s.id,
       u,
@@ -800,7 +809,14 @@ export const OWNER_ONLY = ['cena pořízení', 'měna pořízení', 'pořízeno'
  */
 export function exportCsv(u, sp, { withPrivate = true } = {}) {
   const s = ownSpace(u, sp);
-  const fields = fieldsOf(s.id, true).filter((x) => withPrivate || !x.private);
+  return { name: s.name, csv: [...collectionCsvLines(db, u, s.id, withPrivate)].join('') };
+}
+
+/** A read snapshot can supply its own connection while a large export is in flight. */
+export function* collectionCsvLines(connection, u, spaceId, withPrivate = true) {
+  const fields = connection.prepare(
+    'SELECT key,label,type,unit,private FROM space_fields WHERE space_id=? ORDER BY position,key'
+  ).all(spaceId).filter(f => withPrivate || !f.private);
   const fixed = [
     'id', 'stav', 'název', 'počet', 'rok od', 'rok do', 'země', 'kondice', 'nominál', 'jednotka', 'odhad', 'měna odhadu',
     'zdroj odhadu', 'datum odhadu', 'cena pořízení', 'měna pořízení', 'pořízeno', 'odkud', 'album', 'umístění', 'štítky',
@@ -808,18 +824,15 @@ export function exportCsv(u, sp, { withPrivate = true } = {}) {
   ];
   const keep = fixed.map((c) => withPrivate || !OWNER_ONLY.includes(c));
   const head = [...fixed.filter((_, i) => keep[i]), ...fields.map((f) => f.label + (f.unit ? ' (' + f.unit + ')' : ''))];
-  const rows = all(
+  const rows = connection.prepare(
     `SELECT i.*,a.name album_name,(SELECT group_concat(tag,', ') FROM item_tags t WHERE t.item_id=i.id) tag_list
      FROM items i LEFT JOIN space_albums a ON a.id=i.album_id
-     WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL ORDER BY i.id`,
-    s.id,
-    u,
-  );
-  const lines = [head.map(csvCell).join(',')];
+     WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL ORDER BY i.id`
+  ).iterate(spaceId, u);
+  yield '\uFEFF' + head.map(csvCell).join(',') + '\r\n';
   for (const r of rows) {
     const f = JSON.parse(r.fields);
-    lines.push(
-      [
+    yield [
         r.id, r.state === 'wanted' ? 'hledám' : 'vlastním', r.title, r.qty, r.year_from, r.year_to, r.country, r.condition,
         r.face_value, r.face_unit, r.est_amount, r.est_currency, r.est_source, r.est_date, r.paid_amount, r.paid_currency,
         r.acquired, r.origin, r.album_name, r.location, r.tag_list, r.ident, r.note,
@@ -827,10 +840,8 @@ export function exportCsv(u, sp, { withPrivate = true } = {}) {
         .filter((_, i) => keep[i])
         .concat(fields.map((x) => (x.type === 'dimensions' ? dimensionsText(f[x.key]) : f[x.key])))
         .map(csvCell)
-        .join(','),
-    );
+        .join(',') + '\r\n';
   }
-  return { name: s.name, csv: '﻿' + lines.join('\r\n') + '\r\n' };
 }
 
 /* ---------------- Routes ---------------- */

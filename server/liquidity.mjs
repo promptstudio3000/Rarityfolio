@@ -1,6 +1,6 @@
 // Liquidity & 7d/30d price momentum derived strictly from verified database observations
 // (price_history change-points, active TCGplayer/Cardmarket quotes and CZ seller_offers).
-import { all, one } from './db.mjs';
+import { all, one, activeGame, jpShown } from './db.mjs';
 
 const DAY_MS = 86400000;
 
@@ -181,14 +181,14 @@ export function cardLiquidity(cardId) {
 }
 
 /* ---------- Market & Collection Movers (30d breakouts + most liquid) ---------- */
-let globalCache = { at: 0, day: '', data: null };
+const globalCache = new Map();
 
 function computeGlobalMovers(days = 30, limit = 10) {
   const today = anchorDay();
   const now = Date.now();
-  if (globalCache.data && globalCache.day === today && now - globalCache.at < 15 * 60 * 1000) {
-    return globalCache.data;
-  }
+  const key = [activeGame(),jpShown(),days,limit].join(':');
+  const hit = globalCache.get(key);
+  if (hit && hit.day === today && now - hit.at < 15 * 60 * 1000) return hit.data;
   const since = isoShift(today, -days);
   const rows = all(
     `WITH recent AS (
@@ -197,7 +197,7 @@ function computeGlobalMovers(days = 30, limit = 10) {
               min(day) first_day,
               max(day) last_day
        FROM price_history
-       WHERE day >= ?
+       WHERE day >= ? AND lang_hidden(printing_id)=0
        GROUP BY printing_id
        HAVING count(*) >= 4
      )
@@ -261,7 +261,8 @@ function computeGlobalMovers(days = 30, limit = 10) {
   );
 
   const data = { day: today, days, gainers, liquid };
-  globalCache = { at: now, day: today, data };
+  if (globalCache.size >= 128) globalCache.delete(globalCache.keys().next().value);
+  globalCache.set(key,{at:now,day:today,data});
   return data;
 }
 
@@ -270,7 +271,7 @@ export function marketMovers(user, { days = 30, limit = 10 } = {}) {
   if (!user) return { ...global, mine: [] };
   const since = isoShift(global.day, -days);
   const mineRows = all(
-    `WITH held AS (SELECT DISTINCT printing_id FROM holdings WHERE user_id=?),
+    `WITH held AS (SELECT DISTINCT printing_id FROM holdings WHERE user_id=? AND lang_hidden(printing_id)=0),
           recent AS (
             SELECT ph.printing_id, count(*) moves, min(ph.day) first_day, max(ph.day) last_day
             FROM price_history ph JOIN held h ON h.printing_id = ph.printing_id

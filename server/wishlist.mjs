@@ -1,4 +1,4 @@
-import { all, one, run, transaction, db, int, str, fail, gameVisible } from './db.mjs';
+import { all, one, run, transaction, db, int, str, fail, gameOf, gameVisible } from './db.mjs';
 import { pricesForCards } from './market-data.mjs';
 import { convertFx } from './cnb-fx.mjs';
 import { currentFx, refreshCurrentFx } from './fx-store.mjs';
@@ -73,16 +73,17 @@ export function wishlist(user, q = {}) {
           : null;
     }
   }
-  const counts = one(
-    'SELECT (SELECT count(*) FROM wish_items WHERE user_id=?) watching,(SELECT count(*) FROM wish_alerts WHERE user_id=? AND active=1 AND seen=0) unread',
-    user,
-    user,
-  );
+  const counts = {watching:one('SELECT count(*) n FROM wish_items WHERE user_id=? AND lang_hidden(printing_id)=0',user).n, ...wishCount(user)};
   const alerts = all(
-    `SELECT a.*,c.name,c.id card_id,p.variant,p.edition,s.code,c.number FROM wish_alerts a JOIN printings p ON a.printing_id=p.id JOIN cards c ON p.card_id=c.id JOIN sets s ON s.id=c.set_id WHERE a.user_id=? AND a.active=1 AND NOT EXISTS(SELECT 1 FROM holdings hh WHERE hh.user_id=a.user_id AND hh.printing_id=a.printing_id) AND EXISTS(SELECT 1 FROM seller_offers o WHERE o.source=a.source AND o.available=1 AND julianday(o.observed)>=julianday('now','-48 hours')) ORDER BY a.seen,a.updated DESC LIMIT 100`,
+    `SELECT a.*,c.name,c.id card_id,p.variant,p.edition,s.code,c.number FROM wish_alerts a JOIN printings p ON a.printing_id=p.id JOIN cards c ON p.card_id=c.id JOIN sets s ON s.id=c.set_id WHERE lang_hidden(a.printing_id)=0 AND a.user_id=? AND a.active=1 AND NOT EXISTS(SELECT 1 FROM holdings hh WHERE hh.user_id=a.user_id AND hh.printing_id=a.printing_id) AND EXISTS(SELECT 1 FROM seller_offers o WHERE o.source=a.source AND o.available=1 AND julianday(o.observed)>=julianday('now','-48 hours')) ORDER BY a.seen,a.updated DESC LIMIT 100`,
     user,
   ).map((r) => ({ ...r, details: JSON.parse(r.details) }));
   return { total, pages, page, rows, ...counts, alerts };
+}
+export function wishCount(user) {
+  return one(`SELECT count(*) unread FROM wish_alerts a WHERE a.user_id=? AND a.active=1 AND a.seen=0
+    AND lang_hidden(a.printing_id)=0 AND NOT EXISTS(SELECT 1 FROM holdings h WHERE h.user_id=a.user_id AND h.printing_id=a.printing_id)
+    AND EXISTS(SELECT 1 FROM seller_offers o WHERE o.source=a.source AND o.available=1 AND julianday(o.observed)>=julianday('now','-48 hours'))`, user);
 }
 export function decide(user, x) {
   return transaction(() => {
@@ -127,7 +128,7 @@ export function evaluateWishes(pid, user, now = new Date()) {
     const owned = one('SELECT 1 FROM holdings WHERE user_id=? AND printing_id=?', w.user_id, pid);
     if (!owned)
       for (const offer of prices.offers) {
-        if (!['Near Mint', 'Mint'].includes(offer.condition)) continue;
+        if (!['Near Mint', 'Mint', 'NM', 'MT'].includes(offer.condition)) continue;
         const refs = prices.references
           .filter(
             (r) =>
@@ -189,29 +190,27 @@ export async function checkWishes() {
   try {
     if (Date.now() - fxChecked > 86400000) {
       fxChecked = Date.now();
-      await refreshCurrentFx();
+      await refreshCurrentFx().catch(() => { fxChecked = Date.now() - 23 * 3600000; });
     }
     const cards = all(
-      "SELECT DISTINCT p.card_id,coalesce(k.checked,'') last FROM wish_items w JOIN printings p ON p.id=w.printing_id LEFT JOIN wish_checks k ON k.card_id=p.card_id WHERE k.card_id IS NULL OR k.checked<datetime('now','-6 hours') ORDER BY last,p.card_id LIMIT 6",
+      "SELECT DISTINCT p.card_id,coalesce(k.checked,'') last FROM wish_items w JOIN printings p ON p.id=w.printing_id LEFT JOIN wish_checks k ON k.card_id=p.card_id WHERE k.card_id IS NULL OR k.checked<datetime('now','-6 hours') ORDER BY last,p.card_id LIMIT 48",
     );
-    for (const c of cards) {
+    async function checkCard(c) {
+      let retry = false;
       try {
-        await refreshRetail(c.card_id, true);
-        const stale = one(
-          "SELECT 1 FROM quote_checks WHERE card_id=? AND checked>=datetime('now','-12 hours')",
-          c.card_id,
-        );
-        if (!stale) {
-          const obs = await fetchMarket(c.card_id);
-          transaction(() => {
-            saveMarketObservations(obs);
-            run(
-              'INSERT INTO quote_checks(card_id) VALUES(?) ON CONFLICT(card_id) DO UPDATE SET checked=CURRENT_TIMESTAMP',
-              c.card_id,
-            );
-          });
+        if (gameOf(c.card_id) === 'pokemon' && !c.card_id.startsWith('ja-')) {
+          await refreshRetail(c.card_id, true);
+          if (!one("SELECT 1 FROM quote_checks WHERE card_id=? AND checked>=datetime('now','-12 hours')", c.card_id)) {
+            const observations = await fetchMarket(c.card_id);
+            transaction(() => {
+              saveMarketObservations(observations);
+              run('INSERT INTO quote_checks(card_id) VALUES(?) ON CONFLICT(card_id) DO UPDATE SET checked=CURRENT_TIMESTAMP', c.card_id);
+            });
+          }
         }
-      } catch {}
+      } catch {
+        retry = true;
+      }
       transaction(() => {
         for (const p of all(
           'SELECT DISTINCT w.printing_id FROM wish_items w JOIN printings p ON w.printing_id=p.id WHERE p.card_id=?',
@@ -219,11 +218,16 @@ export async function checkWishes() {
         ))
           evaluateWishes(p.printing_id, 0);
         run(
-          'INSERT INTO wish_checks VALUES(?,CURRENT_TIMESTAMP) ON CONFLICT(card_id) DO UPDATE SET checked=CURRENT_TIMESTAMP',
-          c.card_id,
+          "INSERT INTO wish_checks VALUES(?,datetime('now',?)) ON CONFLICT(card_id) DO UPDATE SET checked=excluded.checked",
+          c.card_id, retry ? '-345 minutes' : '0 minutes',
         );
       });
     }
+    let next = 0;
+    async function worker() {
+      while (next < cards.length) await checkCard(cards[next++]);
+    }
+    await Promise.all([worker(), worker()]);
   } finally {
     busy = false;
   }

@@ -177,8 +177,12 @@ const out = {
   series: rows,
 };
 const target = join(dataDir, 'price-history.json.gz');
-writeFileSync(target + '.part', gzipSync(JSON.stringify(out)));
+const packed = gzipSync(JSON.stringify(out));
+writeFileSync(target + '.part', packed);
+const manifest = { version: out.version, sha256: createHash('sha256').update(packed).digest('hex') };
+writeFileSync(target + '.manifest.part', JSON.stringify(manifest) + '\n');
 renameSync(target + '.part', target);
+renameSync(target + '.manifest.part', target + '.manifest.json');
 console.log(
   'Saved ' + target + ': ' + out.series.length + ' printings, ' +
     out.series.reduce((n, s) => n + s[2].length, 0) + ' price changes, ' + missing + ' days unavailable',

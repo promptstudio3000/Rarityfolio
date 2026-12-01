@@ -142,41 +142,42 @@ export function settle(user, b) {
     return { ok: true };
   });
 }
-// The list carries the latest price of every product; the requested product also gets its
-// details and price history. Thousands of sealed products would otherwise ship all histories.
-export function products(id = '') {
-  const latest = new Map(
-    all(
-      `SELECT * FROM (SELECT v.*,row_number() OVER(PARTITION BY product_id ORDER BY observed DESC,id DESC) r FROM prices v WHERE product_id IS NOT NULL) WHERE r=1`,
-    ).map(({ r, ...p }) => [p.product_id, p]),
-  );
-  return all(
-    `SELECT p.*, (SELECT count(*) FROM prices WHERE product_id=p.id) price_count FROM products p ORDER BY p.released DESC,p.name`,
-  ).map((p) => {
-    const details = JSON.parse(p.details);
-    if (p.id === id)
-      return {
-        ...p,
-        details,
-        prices: all('SELECT * FROM prices WHERE product_id=? ORDER BY observed DESC LIMIT 60', p.id),
-      };
-    // List rows carry only what the grid and the comparison select show.
-    const quote = latest.get(p.id);
-    return {
-      id: p.id,
-      name: p.name,
-      kind: p.kind,
-      set_id: p.set_id,
-      image: p.image,
-      released: p.released,
-      price_count: p.price_count,
-      details: { contents_status: details.contents_status, comparable: !!details.packs?.length },
-      prices: quote
-        ? [{ amount: quote.amount, currency: quote.currency, observed: quote.observed }]
-        : [],
-    };
-  });
+function productSummary(row) {
+  const {quote_amount,quote_currency,quote_observed, ...p} = row;
+  const details = JSON.parse(p.details);
+  return {...p, details:{contents_status:details.contents_status,comparable:!!details.packs?.length},
+    prices:quote_amount == null ? [] : [{amount:quote_amount,currency:quote_currency,observed:quote_observed}]};
 }
+const productRows = `SELECT p.id,p.name,p.kind,p.set_id,p.image,p.released,p.details,
+  (SELECT count(*) FROM prices WHERE product_id=p.id) price_count,
+  v.amount quote_amount,v.currency quote_currency,v.observed quote_observed
+  FROM products p LEFT JOIN prices v ON v.id=(SELECT id FROM prices WHERE product_id=p.id ORDER BY observed DESC,id DESC LIMIT 1)`;
+const productOrder = ' ORDER BY p.released DESC,p.name,p.id';
+export function productDetail(id) {
+  const p = one('SELECT * FROM products WHERE id=?',id);
+  if (!p) fail('product_not_found',404);
+  return {...p,details:JSON.parse(p.details),price_count:one('SELECT count(*) n FROM prices WHERE product_id=?',id).n,
+    prices:all('SELECT * FROM prices WHERE product_id=? ORDER BY observed DESC,id DESC LIMIT 60',id)};
+}
+// Array response for earlier installed clients. The current web uses the paged list and the detail.
+export function products(id = '') {
+  return id ? [productDetail(id)] : all(productRows + productOrder).map(productSummary);
+}
+export function productPage(q) {
+  const where = q.kind ? ' WHERE p.kind=?' : '';
+  const args = q.kind ? [q.kind] : [];
+  const total = one('SELECT count(*) n FROM products p'+where,...args).n;
+  const pages = Math.max(1,Math.ceil(total/48));
+  const page = Math.min(pages,Math.max(1,Math.trunc(Number(q.page))||1));
+  const counts = one("SELECT count(*) catalogueTotal,count(*) FILTER (WHERE coalesce(json_extract(details,'$.contents_status'),'')<>'unknown') documented FROM products");
+  return {...counts,total,pages,page,kinds:all('SELECT DISTINCT kind FROM products ORDER BY kind').map(x=>x.kind),
+    items:all(productRows+where+productOrder+' LIMIT 48 OFFSET ?',...args,(page-1)*48).map(productSummary)};
+}
+export function productChoices(compare = false, first = '', second = '') {
+  const where = compare ? " WHERE json_array_length(details,'$.packs')>0 OR id IN (?,?)" : '';
+  return all('SELECT id,name FROM products'+where+' ORDER BY name,id',...(compare ? [first,second] : []));
+}
+
 export function watch(user, b) {
   const kind = str(b.kind),
     target = str(b.target, 500);
@@ -218,7 +219,7 @@ export function radar(user) {
   }
   const chase =
     all(`WITH ranked AS (SELECT v.*,row_number() OVER(PARTITION BY printing_id,currency ORDER BY observed DESC,id DESC) r FROM prices v WHERE printing_id IS NOT NULL)
- , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 AND ${gameVisible('c.id')} ORDER BY v.currency,v.amount DESC`);
+ , leaders AS (SELECT v.*,row_number() OVER(PARTITION BY currency ORDER BY amount DESC,printing_id) position FROM ranked v WHERE r=1 AND lang_hidden(printing_id)=0) SELECT c.id,c.name,c.image,s.code,p.variant,v.amount,v.currency,v.observed,v.source FROM leaders v JOIN printings p ON p.id=v.printing_id JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id WHERE position<=24 AND ${gameVisible('c.id')} ORDER BY v.currency,v.amount DESC`);
   return {
     watched,
     chase,

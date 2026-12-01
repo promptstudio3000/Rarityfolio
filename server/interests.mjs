@@ -71,6 +71,9 @@ export function saveInterests(u, b) {
   if (!picked.length && !custom) fail('pick_one');
   return transaction(() => {
     const created = [];
+    const previous = parse(one('SELECT interests FROM users WHERE id=?',u)?.interests, {});
+    const hiddenByChoice = new Set(previous.archivedSpaces || []);
+
     // Games: picked ones leave `hidden`, the others join it; the switcher order stays.
     const order = parse(one('SELECT space_order FROM users WHERE id=?', u)?.space_order, {});
     const hidden = new Set(order.hidden || []);
@@ -82,8 +85,14 @@ export function saveInterests(u, b) {
     for (const k of picked.filter(isPreset)) {
       const mine = spaces.filter((s) => s.preset === k);
       if (mine.length) {
-        for (const s of mine) if (s.archived) run('UPDATE spaces SET archived=NULL WHERE id=?', s.id);
-        firstSpace ??= String(mine[0].id);
+        for (const s of mine) {
+          if (s.archived && hiddenByChoice.delete(s.id)) {
+            run('UPDATE spaces SET archived=NULL WHERE id=?',s.id);
+            s.archived = null;
+          }
+        }
+        const visible = mine.find(s => !s.archived);
+        if (visible) firstSpace ??= String(visible.id);
       } else {
         const p = PRESETS[k];
         const s = saveSpace(u, { preset: k, name: inLang(p.name, lang), palette: p.palette, mark: p.mark, lang });
@@ -91,13 +100,20 @@ export function saveInterests(u, b) {
         firstSpace ??= String(s.id);
       }
     }
-    for (const s of spaces) if (s.preset && isPreset(s.preset) && !picked.includes(s.preset) && !s.archived) run('UPDATE spaces SET archived=CURRENT_TIMESTAMP WHERE id=?', s.id);
-    if (custom) {
+    for (const s of spaces) if (s.preset && isPreset(s.preset) && !picked.includes(s.preset) && !s.archived) {
+      run('UPDATE spaces SET archived=CURRENT_TIMESTAMP WHERE id=?',s.id);
+      hiddenByChoice.add(s.id);
+    }
+    let lastCustom = previous.lastCustom;
+    if (custom && lastCustom?.name === custom && one('SELECT 1 FROM spaces WHERE id=? AND user_id=?',lastCustom.id,u)) {
+      firstSpace ??= String(lastCustom.id);
+    } else if (custom) {
       const s = saveSpace(u, { preset: 'blank', name: custom, lang });
       created.push(s.id);
+      lastCustom = {name:custom,id:s.id};
       firstSpace ??= String(s.id);
     }
-    run('UPDATE users SET interests=? WHERE id=?', JSON.stringify({ picked, at: new Date().toISOString() }), u);
+    run('UPDATE users SET interests=? WHERE id=?', JSON.stringify({ picked, archivedSpaces:[...hiddenByChoice], lastCustom, at:new Date().toISOString() }), u);
     const first = picked[0] ? (GAMES.includes(picked[0]) ? picked[0] : firstSpace) : firstSpace;
     return { ...interestsOf(u), created, first };
   });
