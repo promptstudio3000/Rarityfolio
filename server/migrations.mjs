@@ -1127,6 +1127,25 @@ export const migrations = [
       `);
     },
   },
+  {
+    v: 35,
+    name: 'collector-profile-since-year',
+    up(db) {
+      db.exec(`CREATE TABLE user_profiles_new(
+          user_id INTEGER PRIMARY KEY REFERENCES users,
+          bio TEXT CHECK(bio IS NULL OR length(bio)<=200),
+          since_year INTEGER CHECK(since_year IS NULL OR since_year BETWEEN 1900 AND 2100),
+          show_stats INTEGER NOT NULL DEFAULT 1 CHECK(show_stats IN (0,1)),
+          show_top INTEGER NOT NULL DEFAULT 1 CHECK(show_top IN (0,1)),
+          show_value INTEGER NOT NULL DEFAULT 0 CHECK(show_value IN (0,1)),
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO user_profiles_new(user_id,bio,since_year,show_stats,show_top,show_value,updated)
+          SELECT user_id,bio,since_year,show_stats,show_top,show_value,updated FROM user_profiles;
+        DROP TABLE user_profiles;
+        ALTER TABLE user_profiles_new RENAME TO user_profiles;`);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

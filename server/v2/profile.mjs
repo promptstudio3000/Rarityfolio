@@ -259,7 +259,7 @@ export function saveSettings(user, b) {
   const next = settingsOf(user);
   for (const k of SECTIONS) if (k in b) next[k] = !!b[k];
   if ('bio' in b) next.bio = cleanText(str(b.bio ?? '', 200, false).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' '));
-  if ('since' in b) next.since = b.since === '' || b.since == null ? null : int(Number(b.since), 1996, new Date().getFullYear());
+  if ('since' in b) next.since = b.since === '' || b.since == null ? null : int(Number(b.since), 1900, new Date().getFullYear());
   if ('highlights' in b) {
     if (b.highlights === null) run('DELETE FROM profile_highlights WHERE user_id=?', user);
     else {
