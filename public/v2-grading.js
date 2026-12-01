@@ -73,7 +73,7 @@ function certResult(r) {
       e(t('Certifikát můžeš uložit ručně v detailu karty přes ⋯ → Přidat certifikát.', 'You can still save the certificate by hand on the card page via ⋯ → Add certificate.')) +
       '</p>'
     );
-  if (!r.found) return '<p class="v2-alert">' + e(t('PSA certifikát ' + r.cert + ' nenašla.', 'PSA has no certificate ' + r.cert + '.')) + ' ' + verify + '</p>';
+  if (!r.found) return '<p class="v2-alert">' + e(t('PSA certifikát {0} nenašla.', 'PSA has no certificate {0}.', [r.cert])) + ' ' + verify + '</p>';
   const i = r.info;
   const label = [i.year, i.brand, i.number ? '#' + i.number : '', i.variety].filter(Boolean).join(' · ');
   const head =
@@ -174,7 +174,7 @@ function psaPanel(psa, look, q) {
     '<p class="fineprint">' +
     e(
       psa.available
-        ? t('Dnes ti zbývá ' + psa.quota.left + ' z ' + psa.limits.user + ' ověření. Už ověřené certifikáty se limitu nepočítají.', psa.quota.left + ' of ' + psa.limits.user + ' lookups left today. Certificates looked up before don’t count.')
+        ? t('Dnes ti zbývá {0} z {1} ověření. Už ověřené certifikáty se limitu nepočítají.', '{0} of {1} lookups left today. Certificates looked up before don’t count.', [psa.quota.left, psa.limits.user])
         : t('Ověření přímo v aplikaci teď není zapnuté. Číslo ověř na psacard.com a certifikát ulož ručně v detailu karty (⋯ → Přidat certifikát).', 'Lookup inside the app is not switched on. Verify the number on psacard.com and save the certificate by hand on the card page (⋯ → Add certificate).'),
     ) +
     '</p>' +
@@ -267,10 +267,7 @@ function ebayCompsStrip(card, ebay) {
     (chips
       ? '<p class="fineprint">' +
         e(
-          t(
-            'Reálný medián aktivních nabídek přes oficiální eBay Browse API (očištěný o extrémy' + (ebay.observed ? ', ' + date(ebay.observed.slice(0, 10)) : '') + ').',
-            'Real median of active listings via the official eBay Browse API (outlier-trimmed' + (ebay.observed ? ', ' + date(ebay.observed.slice(0, 10)) : '') + ').',
-          ),
+          t('Reálný medián aktivních nabídek přes oficiální eBay Browse API (očištěný o extrémy{0}).', 'Real median of active listings via the official eBay Browse API (outlier-trimmed{0}).', [ebay.observed ? ', ' + date(ebay.observed.slice(0, 10)) : '']),
         ) +
         '</p>'
       : '') +
@@ -382,9 +379,9 @@ function result(form) {
         '<li>' +
         e(
           {
-            over_max: t('Hodnota karty přesahuje limit úrovně ' + s.tier + ' (' + m(s.max) + '). Zvol vyšší úroveň.', 'The card is worth more than the ' + s.tier + ' limit (' + m(s.max) + '). Choose a higher tier.'),
-            min_cards: t('Tato služba chce aspoň ' + s.min_cards + ' karet v zásilce.', 'This service needs at least ' + s.min_cards + ' cards per order.'),
-            shipping_unknown: t('Cenu dopravy a pojištění doplň sám, ' + s.company + ' ji pro EU nezveřejňuje.', 'Add shipping and insurance yourself; ' + s.company + ' does not publish it for the EU.'),
+            over_max: t('Hodnota karty přesahuje limit úrovně {0} ({1}). Zvol vyšší úroveň.', 'The card is worth more than the {0} limit ({1}). Choose a higher tier.', [s.tier, m(s.max)]),
+            min_cards: t('Tato služba chce aspoň {0} karet v zásilce.', 'This service needs at least {0} cards per order.', [s.min_cards]),
+            shipping_unknown: t('Cenu dopravy a pojištění doplň sám, {0} ji pro EU nezveřejňuje.', 'Add shipping and insurance yourself; {0} does not publish it for the EU.', [s.company]),
           }[w],
         ) +
         '</li>',

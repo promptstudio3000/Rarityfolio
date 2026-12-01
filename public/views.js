@@ -2,7 +2,7 @@
 const historyLinks = () => import('./history.js').then((m) => m.historyLinks());
 import { cardOriginsView } from './card-origins.js';
 import { chartBlock } from './chart.js';
-import { catalogueControls, pickGroups } from './catalogue-controls.js';
+import { catalogueControls, catalogueParams, pickGroups } from './catalogue-controls.js';
 import { pickSheet } from './picker.js';
 import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
@@ -582,10 +582,8 @@ function setHero(s) {
   );
 }
 export async function catalogue(name, q) {
-  const mode = q.mode || (name === 'collection' ? 'owned' : name === 'missing' ? 'missing' : '');
-  const params = { ...q, mode };
-  // Missing opens on the sets already started; "scope=all" widens it to the whole catalogue.
-  if (name === 'missing' && ['missing', 'missingPrints'].includes(mode) && !q.set && !q.series && q.scope !== 'all') params.started = '1';
+  const params = catalogueParams(name,q);
+  const {mode} = params;
   const scoped = name === 'collection' && mode === 'owned' && q.album;
   const [list, allSets] = await Promise.all([
     api('cards?' + new URLSearchParams(params)),
@@ -1231,7 +1229,7 @@ export async function portfolioView() {
     section(t('Nejcennější kusy', 'Most valuable copies')) +
     (p.top.length
       ? '<div class="list">' +
-        byShownValue(p.top)
+        p.top
           .map((x, i) =>
             anchor(
               'card',

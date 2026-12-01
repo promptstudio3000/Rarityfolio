@@ -82,23 +82,7 @@ function strip(source, from, to, scale) {
   return c;
 }
 
-let workerPromise = null;
-function ocrWorker(status, current) {
-  workerPromise ||= import('/assets/ocr/tesseract.esm.min.js').then((mod) =>
-    mod.default.createWorker('eng', 1, {
-      workerPath: '/assets/ocr/worker.min.js',
-      corePath: '/assets/ocr/tesseract-core-lstm.wasm.js',
-      langPath: '/assets/ocr',
-      workerBlobURL: false,
-      logger: (m) => {
-        if (current() && m.status === 'recognizing text') status.dataset.progress = Math.round(m.progress * 100);
-      },
-    }),
-  );
-  // A failed load (offline, a dropped connection) must not be remembered: the next scan tries again.
-  workerPromise.catch(() => (workerPromise = null));
-  return workerPromise;
-}
+import { withOcr } from './ocr-worker.js';
 async function read(worker, canvas, game = scanGame()) {
   // Number strip: bottom 13 % of the card, both corners (older cards print the number right). The
   // dash stays in: One Piece and Yu-Gi-Oh! codes are "OP01-001", "LOB-EN001".
@@ -290,8 +274,11 @@ async function scanSteps(file) {
   say(status, t('Čtu číslo a název karty…', 'Reading the number and name…'), true);
   let text = '';
   try {
-    const [worker, card] = await Promise.all([ocrWorker(status, current), straighten(work)]);
-    const r = await read(worker, card || work);
+    const card = await straighten(work);
+    const game = scanGame();
+    const r = await withOcr(worker => read(worker, card || work, game), event => {
+      if (current() && event.status === 'recognizing text') status.dataset.progress = Math.round(event.progress * 100);
+    });
     text = r.top + '\n' + r.bottom;
   } catch (err) {
     console.error('ocr', err);
@@ -540,8 +527,8 @@ export async function identifyPhoto(file, onStatus = () => {}) {
     onStatus(t('Čtu číslo a název karty…', 'Reading the number and name…'));
     let text = '';
     try {
-      const worker = await ocrWorker({ dataset: {} }, () => false);
-      const r = await read(worker, work);
+      const game = scanGame();
+      const r = await withOcr(worker => read(worker,work,game));
       text = r.top + '\n' + r.bottom;
     } catch (err) {
       console.error('ocr', err);

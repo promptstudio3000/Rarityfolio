@@ -1,6 +1,6 @@
 // Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
-const cache = 'pokelandia-shell-118';
+const cache = 'pokelandia-shell-119';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
 // file in /assets/scan/ changes, otherwise returning visitors keep the old one for ever.
 const scanCache = 'pokelandia-scan-v1';
@@ -44,6 +44,7 @@ const shell = [
   '/scan-detect.js',
   '/scan-worker.js',
   '/scan-flow.js',
+  '/ocr-worker.js',
   '/live-scan.js',
   '/lot-scan.js',
   '/lot-view.js',
@@ -101,12 +102,17 @@ const shell = [
   '/assets/mark.svg',
   '/manifest.webmanifest',
 ];
+// Install the scanner when its route first requests it. A scanner update or a failed
+// optional download must not hold up the offline login shell.
+const scanOnDemand = new Set([
+  '/barcode-scan.js', '/camera.js', '/label-scan.js', '/live-scan.js', '/lot-scan.js',
+  '/ocr-worker.js', '/pack.js', '/scan-detect.js', '/scan-flow.js', '/scan-worker.js',
+]);
 self.addEventListener('install', (e) =>
   e.waitUntil(
     caches
       .open(cache)
-      .then((c) => c.addAll(shell))
-      .then(() => self.skipWaiting()),
+      .then((c) => c.addAll(shell.filter((path) => !scanOnDemand.has(path)))),
   ),
 );
 self.addEventListener('activate', (e) =>
@@ -164,6 +170,7 @@ self.addEventListener('fetch', (e) => {
               const copy = res.clone();
               e.waitUntil(caches.open(cache).then((c) => c.put(e.request, copy)));
             }
+            if (res.status >= 500) return caches.open(cache).then(async c => (await c.match(e.request)) || res);
             return res;
           })
           .catch(() => caches.open(cache).then((c) => c.match(e.request)).then((r) => r || Response.error())),

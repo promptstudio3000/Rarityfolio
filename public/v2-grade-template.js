@@ -5,19 +5,19 @@
 // over the inside of the card, borders excluded) gives that shift from the whole artwork, not
 // from a single colour step at the frame. The template's own frame lines, moved by the found
 // shift, are a second, independent measurement (method B) of the frame in the photo.
-import { CARD_MM, MARGIN_MM, findBorders } from './v2-grade-cv.js';
+import { CARD_MM, MARGIN_MM, cardDimensions, findBorders } from './v2-grade-cv.js';
 
 export const TEMPLATE = { coarse: 3, fine: 8, range: 3.2, scales: [0.985, 0.99, 0.995, 1, 1.005, 1.01, 1.015], minScore: 0.35, agree: 0.15, inset: 7 };
 const EDGES = ['left', 'right', 'top', 'bottom'];
 
 /** The template (its bounds = the card cut) as a straightened card with margin, like rectify(). */
-export function templateRect(img, ppm) {
-  const size = { w: CARD_MM.w + 2 * MARGIN_MM, h: CARD_MM.h + 2 * MARGIN_MM };
+export function templateRect(img, ppm, cardMm = CARD_MM) {
+  const size = { w: cardMm.w + 2 * MARGIN_MM, h: cardMm.h + 2 * MARGIN_MM };
   const W = Math.round(size.w * ppm),
     H = Math.round(size.h * ppm);
   const out = new Uint8ClampedArray(W * H * 4);
-  const sx = img.width / CARD_MM.w,
-    sy = img.height / CARD_MM.h;
+  const sx = img.width / cardMm.w,
+    sy = img.height / cardMm.h;
   const d = img.data;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -25,7 +25,7 @@ export function templateRect(img, ppm) {
       out[o + 3] = 255;
       const u = (x + 0.5) / ppm - MARGIN_MM,
         v = (y + 0.5) / ppm - MARGIN_MM;
-      if (u < 0 || v < 0 || u >= CARD_MM.w || v >= CARD_MM.h) continue;
+      if (u < 0 || v < 0 || u >= cardMm.w || v >= cardMm.h) continue;
       const fx = u * sx - 0.5,
         fy = v * sy - 0.5;
       const x0 = Math.max(0, Math.min(img.width - 2, Math.floor(fx))),
@@ -82,13 +82,13 @@ function gradient({ W, H, v }) {
  * Normalised correlation of the photo's gradient with the template's moved by d (mm) and scaled
  * by s around the card centre, over the inside of the card (TEMPLATE.inset mm from the cut).
  */
-function correlate(P, T, ppm, dx, dy, s, bilinear) {
-  const cx = MARGIN_MM + CARD_MM.w / 2,
-    cy = MARGIN_MM + CARD_MM.h / 2;
+function correlate(P, T, ppm, dx, dy, s, bilinear, cardMm) {
+  const cx = MARGIN_MM + cardMm.w / 2,
+    cy = MARGIN_MM + cardMm.h / 2;
   const x0 = Math.ceil((MARGIN_MM + TEMPLATE.inset) * ppm),
-    x1 = Math.floor((MARGIN_MM + CARD_MM.w - TEMPLATE.inset) * ppm),
+    x1 = Math.floor((MARGIN_MM + cardMm.w - TEMPLATE.inset) * ppm),
     y0 = Math.ceil((MARGIN_MM + TEMPLATE.inset) * ppm),
-    y1 = Math.floor((MARGIN_MM + CARD_MM.h - TEMPLATE.inset) * ppm);
+    y1 = Math.floor((MARGIN_MM + cardMm.h - TEMPLATE.inset) * ppm);
   let sa = 0,
     sb = 0,
     saa = 0,
@@ -140,6 +140,7 @@ const parabola = (a, b, c) => {
  * template design), the scale and the correlation; null when the design does not match.
  */
 export function register(photoRect, tmplRect) {
+  const cardMm = cardDimensions(photoRect.size);
   const Pc = gradient(luma(photoRect, TEMPLATE.coarse)),
     Tc = gradient(luma(tmplRect, TEMPLATE.coarse));
   let best = { score: -2 };
@@ -147,7 +148,7 @@ export function register(photoRect, tmplRect) {
   for (const s of TEMPLATE.scales)
     for (let dy = -TEMPLATE.range; dy <= TEMPLATE.range + 1e-9; dy += step)
       for (let dx = -TEMPLATE.range; dx <= TEMPLATE.range + 1e-9; dx += step) {
-        const v = correlate(Pc, Tc, TEMPLATE.coarse, dx, dy, s, false);
+        const v = correlate(Pc, Tc, TEMPLATE.coarse, dx, dy, s, false, cardMm);
         if (v > best.score) best = { score: v, dx, dy, s };
       }
   if (best.score < TEMPLATE.minScore * 0.8) return null;
@@ -159,19 +160,19 @@ export function register(photoRect, tmplRect) {
   for (const s of [best.s - 0.0025, best.s, best.s + 0.0025])
     for (let dy = best.dy - 0.375; dy <= best.dy + 0.375 + 1e-9; dy += fs / 1)
       for (let dx = best.dx - 0.375; dx <= best.dx + 0.375 + 1e-9; dx += fs / 1) {
-        const v = correlate(P, T, TEMPLATE.fine, dx, dy, s, true);
+        const v = correlate(P, T, TEMPLATE.fine, dx, dy, s, true, cardMm);
         if (v > fine.score) fine = { score: v, dx, dy, s };
       }
-  const at = (dx, dy) => correlate(P, T, TEMPLATE.fine, dx, dy, fine.s, true);
+  const at = (dx, dy) => correlate(P, T, TEMPLATE.fine, dx, dy, fine.s, true, cardMm);
   const subx = parabola(at(fine.dx - fs, fine.dy), fine.score, at(fine.dx + fs, fine.dy));
   const suby = parabola(at(fine.dx, fine.dy - fs), fine.score, at(fine.dx, fine.dy + fs));
   return { dx: fine.dx + subx * fs, dy: fine.dy + suby * fs, s: fine.s, score: fine.score };
 }
 
 /** Template frame lines (template mm) moved into the photo by the registration. */
-export function mapLines(inner, reg) {
-  const cx = MARGIN_MM + CARD_MM.w / 2,
-    cy = MARGIN_MM + CARD_MM.h / 2;
+export function mapLines(inner, reg, cardMm = CARD_MM) {
+  const cx = MARGIN_MM + cardMm.w / 2,
+    cy = MARGIN_MM + cardMm.h / 2;
   const out = {};
   for (const edge of EDGES) {
     const l = inner[edge];
@@ -191,23 +192,24 @@ export function mapLines(inner, reg) {
  * Returns { ok, reg, frame (photo mm), compare: { edge: { a, b, diff } } } or { ok: false, reason }.
  */
 export function templateCheck(photoRect, lines, templateImg) {
-  const ppm = Math.max(6, Math.min(16, templateImg.height / CARD_MM.h));
-  const tmpl = templateRect(templateImg, ppm);
+  const cardMm = cardDimensions(photoRect.size);
+  const ppm = Math.max(6, Math.min(16, templateImg.height / cardMm.h));
+  const tmpl = templateRect(templateImg, ppm, cardMm);
   const reg = register(photoRect, tmpl);
   if (!reg || reg.score < TEMPLATE.minScore) return { ok: false, reason: 'no_match', score: reg?.score ?? null };
   const tLines = findBorders(tmpl);
-  const frame = mapLines(tLines.inner, reg);
+  const frame = mapLines(tLines.inner, reg, cardMm);
   const compare = {};
   for (const edge of EDGES) {
     const vertical = edge === 'left' || edge === 'right';
-    const mid = MARGIN_MM + (vertical ? CARD_MM.h : CARD_MM.w) / 2;
+    const mid = MARGIN_MM + (vertical ? cardMm.h : cardMm.w) / 2;
     const A = lines.inner[edge],
       B = frame[edge];
     const a = A.a + A.b * mid,
       b = B.a + B.b * mid;
     compare[edge] = { a, b, diff: b - a, found: tLines.inner[edge].found !== false };
   }
-  return { ok: true, reg, frame, compare };
+  return { ok: true, cardMm, reg, frame, compare };
 }
 
 /**
@@ -216,6 +218,7 @@ export function templateCheck(photoRect, lines, templateImg) {
  * as the alternative to offer; where they agree, A is confirmed. Returns { lines, alt, agree }.
  */
 export function mergeTemplate(lines, check) {
+  const cardMm = check?.cardMm || CARD_MM;
   if (!check?.ok) return { lines, alt: null, agree: null };
   const inner = { ...lines.inner };
   const alt = {};
@@ -225,7 +228,7 @@ export function mergeTemplate(lines, check) {
     if (!c.found) continue;
     // Compare with the lines as they are now (the user may have moved them since the check).
     const vertical = edge === 'left' || edge === 'right';
-    const mid = MARGIN_MM + (vertical ? CARD_MM.h : CARD_MM.w) / 2;
+    const mid = MARGIN_MM + (vertical ? cardMm.h : cardMm.w) / 2;
     const diff = check.frame[edge].a + check.frame[edge].b * mid - (inner[edge].a + inner[edge].b * mid);
     if (inner[edge].found === false) {
       inner[edge] = { ...check.frame[edge] };

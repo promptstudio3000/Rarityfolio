@@ -8,9 +8,10 @@
 // Since 23. 11. 2026 the default #centering screen is the full-screen wizard (v2-grade-wizard.js);
 // this tool with the eight lines is its "Detail měření" (#centering?detail=1). Both share the
 // screen state S and the functions exported below.
+import { activeSpace } from './collections.js';
 import { state, t, e, icon, api, action, anchor, href, pageHead, toast, photo, date, money, decSep } from './ui.js';
 import { gradingCalc } from './v2-grading-math.js';
-import { analyse, CARD_MM, MARGIN_MM, PPM } from './v2-grade-cv.js';
+import { analyse, CARD_MM, cardDimensions, stations, MARGIN_MM, PPM } from './v2-grade-cv.js';
 import { assess } from './v2-grade-quality.js';
 import { ensureLocalDetector, detectOnDevice, portraitQuad, detWorker, askWorker } from './scan-detect.js';
 import { whitening } from './v2-grade-wear.js';
@@ -84,7 +85,7 @@ function issueText(i) {
   const where = i.edge ? edgeName(i.edge).toLowerCase() : '';
   switch (i.code) {
     case 'low_ppm':
-      return t('Málo detailu: ' + Math.round(i.value) + ' px/mm (cíl 20 a víc). Přibliž telefon nebo použij zoom 2×.', 'Low detail: ' + Math.round(i.value) + ' px/mm (aim for 20+). Move closer or use 2× zoom.');
+      return t('Málo detailu: {0} px/mm (cíl 20 a víc). Přibliž telefon nebo použij zoom 2×.', 'Low detail: {0} px/mm (aim for 20+). Move closer or use 2× zoom.', [Math.round(i.value)]);
     case 'touches':
       return t('Karta se dotýká okraje fotky. Nech kolem ní kousek podložky.', 'The card touches the photo edge. Leave some mat around it.');
     case 'dark':
@@ -92,17 +93,17 @@ function issueText(i) {
     case 'bright':
       return t('Fotka je přesvětlená.', 'The photo is overexposed.');
     case 'glare':
-      return t('Odlesk ' + regionName(i.region) + ' (' + i.value + ' %). Změň úhel světla nebo telefonu.', 'Glare ' + regionName(i.region) + ' (' + i.value + ' %). Change the angle of the light or the phone.');
+      return t('Odlesk {0} ({1} %). Změň úhel světla nebo telefonu.', 'Glare {0} ({1} %). Change the angle of the light or the phone.', [regionName(i.region), i.value]);
     case 'askew':
       return t('Fotka je šikmo. Narovnání to opraví, ale drž telefon rovnoběžně s kartou.', 'The photo is askew. Straightening fixes it, but hold the phone parallel to the card.');
     case 'bent':
       return t('Hrany nejsou úplně rovné (zkreslení objektivu nebo prohnutá karta). Oddal telefon a použij zoom.', 'The edges are not quite straight (lens distortion or a bent card). Move back and zoom in.');
     case 'blur':
-      return t('Fotka je neostrá (hrana karty ' + num(i.value) + ' mm). Zaostři a drž telefon v klidu.', 'The photo is soft (card edge ' + num(i.value) + ' mm). Focus and hold the phone still.');
+      return t('Fotka je neostrá (hrana karty {0} mm). Zaostři a drž telefon v klidu.', 'The photo is soft (card edge {0} mm). Focus and hold the phone still.', [num(i.value)]);
     case 'cut_uncertain':
-      return t('Hranu karty ' + where + ' jsem nenašel jistě. Zkontroluj tyrkysovou čáru.', 'The card edge ' + where + ' is uncertain. Check the cyan line.');
+      return t('Hranu karty {0} jsem nenašel jistě. Zkontroluj tyrkysovou čáru.', 'The card edge {0} is uncertain. Check the cyan line.', [where]);
     case 'frame_uncertain':
-      return t('Rámeček ' + where + ' jsem nenašel jistě. Přetáhni fialovou čáru na hranu rámečku.', 'The frame ' + where + ' is uncertain. Drag the magenta line onto the frame edge.');
+      return t('Rámeček {0} jsem nenašel jistě. Přetáhni fialovou čáru na hranu rámečku.', 'The frame {0} is uncertain. Drag the magenta line onto the frame edge.', [where]);
     case 'tilt_more':
       return t('Karta není dost nakloněná. Nakloň telefon víc, asi o 30–45°.', 'The card is not tilted enough. Tilt the phone more, about 30–45°.');
     case 'tilt_axis':
@@ -148,7 +149,9 @@ const side = () => S?.sides[S.active] || null;
 export const gradeState = () => S;
 
 function blank(key, q) {
+  const [w, h] = activeSpace()?.cardSize || [CARD_MM.w, CARD_MM.h];
   return {
+    cardMm: { w, h },
     key,
     card: null,
     printing: q.printing || null,
@@ -179,13 +182,14 @@ async function loadReport(id) {
   for (const s of SIDES) {
     if (!r[s]) continue;
     const st = r[s];
+    S.cardMm = st.cardMm || cardDimensions(st.size);
     S.sides[s] = {
       img: null,
       corners: null,
       lines: st.lines,
       at: st.at,
       size: st.size,
-      handles: handlesFor(),
+      handles: stations(st.size).handles,
       quality: { ...st.quality, sourcePpm: st.sourcePpm, ppm: st.ppm },
       method: st.method,
       manual: st.manual,
@@ -201,11 +205,6 @@ async function loadReport(id) {
   for (const k of TILTS)
     if (r.photos[k]) S.tilts[k] = { img: null, canvas: null, preview: r.photos[k], quality: r.photoQuality?.[k] || {}, issues: r.photoQuality?.[k]?.issues || [], photoChanged: false };
 }
-const handlesFor = () => {
-  const m = MARGIN_MM;
-  return { y: [m + 0.15 * CARD_MM.h, m + 0.85 * CARD_MM.h], x: [m + 0.15 * CARD_MM.w, m + 0.85 * CARD_MM.w] };
-};
-
 /* ---------- View ---------- */
 /** The state for the address (card, printing, copy or saved report); kept while the key is the same. */
 export async function gradeSession(q) {
@@ -792,15 +791,12 @@ function warnings(sd, m) {
   for (const i of photoIssues) out.push({ text: issueText(i), level: i.level });
   if (m.err > 2)
     out.push({
-      text: t(
-        'Měření je nejisté (± ' + m.err.toFixed(1).replace('.', ',') + ' bodu). Dolaď čáry s lupou, nebo vyfoť kartu ostřeji a zblízka na tmavé podložce.',
-        'The measurement is uncertain (± ' + m.err.toFixed(1) + ' points). Fine-tune the lines with the loupe, or take a sharper close photo on a dark mat.',
-      ),
+      text: t('Měření je nejisté (± {0} bodu). Dolaď čáry s lupou, nebo vyfoť kartu ostřeji a zblízka na tmavé podložce.', 'The measurement is uncertain (± {0} points). Fine-tune the lines with the loupe, or take a sharper close photo on a dark mat.', [t(m.err.toFixed(1).replace('.', ','), m.err.toFixed(1))]),
       level: 'warn',
     });
   for (const edge of EDGES) if (sd.lines.outer[edge].found === false) out.push({ text: issueText({ code: 'cut_uncertain', edge }), level: 'warn' });
   for (const edge of EDGES) if (sd.lines.inner[edge].found === false) out.push({ text: issueText({ code: 'frame_uncertain', edge }), level: 'warn' });
-  if (m.skewDeg > 0.2) out.push({ text: t('Rámeček je vůči hraně pootočený o ' + m.skewDeg.toFixed(2).replace('.', ',') + '°: možný šikmý ořez (diamond cut).', 'The frame is turned ' + m.skewDeg.toFixed(2) + '° against the cut: possible diamond cut.'), level: 'warn' });
+  if (m.skewDeg > 0.2) out.push({ text: t('Rámeček je vůči hraně pootočený o {0}°: možný šikmý ořez (diamond cut).', 'The frame is turned {0}° against the cut: possible diamond cut.', [t(m.skewDeg.toFixed(2).replace('.', ','), m.skewDeg.toFixed(2))]), level: 'warn' });
   return out;
 }
 /** Issues as a list; a photo that should be retaken gets the buttons to do it. */
@@ -1063,7 +1059,7 @@ async function measure(s, corners = null, hint = null) {
     const small = corners ? null : frameOf(sd.img, 640);
     // Run on-device neural QuadDet first (handles silver borders on light desks cleanly).
     const aiCorners = corners ? null : await neuralCorners(sd.img, big.k);
-    let res = analyse(big.data, {
+    let res = analyse(big.data, { cardMm: S.cardMm,
       small: small ? { image: small.data, sx: big.data.width / small.data.width, sy: big.data.height / small.data.height } : null,
       corners: corners ? corners.map(([x, y]) => [x * big.k, y * big.k]) : null,
       aiCorners,
@@ -1072,7 +1068,7 @@ async function measure(s, corners = null, hint = null) {
     // (never silently accept a skewed/chopped outline with high residual or odd borders).
     let viaHint = false;
     if (!corners && trustHint(res.error ? null : res.corners.map(([x, y]) => [x / big.k, y / big.k]), hint)) {
-      const again = analyse(big.data, { corners: hint.map(([x, y]) => [x * big.k, y * big.k]) });
+      const again = analyse(big.data, { cardMm: S.cardMm, corners: hint.map(([x, y]) => [x * big.k, y * big.k]) });
       const q = again.quality || {};
       if (!again.error && !(q.residual > 4.5) && !(q.keystone > 0.14)) {
         res = again;
@@ -1179,11 +1175,11 @@ function templateHtml(sd) {
     '<p class="gc-template">' +
     icon('check', 14) +
     e(
-      t('Šablona z katalogu přiložena (shoda ' + Math.round(tp.reg.score * 100) + ' %). ', 'Catalogue image aligned (match ' + Math.round(tp.reg.score * 100) + ' %). ') +
+      t('Šablona z katalogu přiložena (shoda {0} %). ', 'Catalogue image aligned (match {0} %). ', [Math.round(tp.reg.score * 100)]) +
         (differs.length
-          ? t('Rámeček nesedí: ' + differs.join(', ') + '. Bílá čárkovaná čára ukazuje polohu podle ilustrace.', 'The frame differs: ' + differs.join(', ') + '. The dashed white line shows the position from the artwork.')
+          ? t('Rámeček nesedí: {0}. Bílá čárkovaná čára ukazuje polohu podle ilustrace.', 'The frame differs: {0}. The dashed white line shows the position from the artwork.', [differs.join(', ')])
           : t('Rámeček sedí s ilustrací.', 'The frame agrees with the artwork.')) +
-        (replaced.length ? t(' Doplněno podle šablony: ' + replaced.join(', ') + '.', ' Filled in from the template: ' + replaced.join(', ') + '.') : ''),
+        (replaced.length ? t(' Doplněno podle šablony: {0}.', ' Filled in from the template: {0}.', [replaced.join(', ')]) : ''),
     ) +
     '</p>' +
     (tp.alt ? '<div class="gc-tools">' + action('gc-template-apply', icon('check', 16) + '<span>' + t('Použít polohu podle šablony', 'Use the template position') + '</span>', 'btn btn-secondary btn-sm') + '</div>' : '')
@@ -1200,13 +1196,13 @@ async function measureTilt(key, hint = null) {
     const big = frameOf(tl.img, MAX_SOURCE);
     const small = frameOf(tl.img, 640);
     const aiCorners = await neuralCorners(tl.img, big.k);
-    let res = analyse(big.data, {
+    let res = analyse(big.data, { cardMm: S.cardMm,
       small: { image: small.data, sx: big.data.width / small.data.width, sy: big.data.height / small.data.height },
       aiCorners,
       tilt: true,
     });
     if (trustHint(res.error ? null : res.corners?.map(([x, y]) => [x / big.k, y / big.k]), hint)) {
-      const again = analyse(big.data, { corners: hint.map(([x, y]) => [x * big.k, y * big.k]), tilt: true });
+      const again = analyse(big.data, { cardMm: S.cardMm, corners: hint.map(([x, y]) => [x * big.k, y * big.k]), tilt: true });
       if (!again.error) res = again;
     }
     if (res.error) {
@@ -1314,10 +1310,11 @@ function startWizard(stepKey) {
   location.hash = wizardHref(first);
 }
 function defaultCorners(w, h) {
+  const cardMm = S?.cardMm || CARD_MM;
   const ch = 0.8 * h,
-    cw = Math.min(0.8 * w, (ch * CARD_MM.w) / CARD_MM.h);
+    cw = Math.min(0.8 * w, (ch * cardMm.w) / cardMm.h);
   const x0 = (w - cw) / 2,
-    y0 = (h - (cw * CARD_MM.h) / CARD_MM.w) / 2,
+    y0 = (h - (cw * cardMm.h) / cardMm.w) / 2,
     y1 = h - y0;
   return [
     [x0, y0],
@@ -1350,6 +1347,7 @@ const sideBody = (sd) =>
     ? {
         lines: sd.lines,
         size: sd.size,
+        cardMm: cardDimensions(sd.size),
         at: sd.at,
         ppm: sd.ppm || 0,
         sourcePpm: sd.quality?.sourcePpm || 0,
@@ -1666,7 +1664,7 @@ function renderAi() {
   const q = S.aiQuota;
   const running = ['preparing', 'queued', 'ai_running'].includes(st);
   const measured = SIDES.some((s) => S.sides[s]?.lines);
-  const quotaText = q ? (q.enabled ? t('Zbývá ' + q.left + ' AI hodnocení (limit ' + q.limits.hour + ' za hodinu, ' + q.limits.day + ' denně).', q.left + ' AI gradings left (limit ' + q.limits.hour + ' an hour, ' + q.limits.day + ' a day).') : t(...aiErrors.ai_unavailable)) : '';
+  const quotaText = q ? (q.enabled ? t('Zbývá {0} AI hodnocení (limit {1} za hodinu, {2} denně).', '{0} AI gradings left (limit {1} an hour, {2} a day).', [q.left, q.limits.hour, q.limits.day]) : t(...aiErrors.ai_unavailable)) : '';
   const startBtn =
     measured && q?.enabled !== false
       ? action('gc-ai', icon('sparkles', 18) + '<span>' + (score ? t('Znovu ohodnotit', 'Grade again') : t('Ohodnotit rohy, hrany a povrch', 'Grade corners, edges and surface')) + '</span>', 'btn ' + (aiIsNext() ? 'btn-primary' : 'btn-secondary'), running || (q && q.left <= 0 && !score) ? 'disabled' : '')
@@ -1680,7 +1678,7 @@ function renderAi() {
         st === 'preparing'
           ? t('Připravuji výřezy rohů a hran v plném rozlišení…', 'Preparing full-resolution crops of the corners and edges…')
           : ahead
-            ? t('Ve frontě, před tebou ' + ahead + '…', 'Queued, ' + ahead + ' ahead…')
+            ? t('Ve frontě, před tebou {0}…', 'Queued, {0} ahead…', [ahead])
             : t('AI prohlíží rohy, hrany a povrch (obvykle do minuty)…', 'The AI is looking at the corners, edges and surface (usually within a minute)…'),
       ) +
       '</div>';
@@ -1848,7 +1846,7 @@ function potentialHtml(r) {
     '"><b>' +
     e(potentialName(k)) +
     '</b><small>' +
-    e(t('PSA: šance na 10 je ' + pct(psa.p10) + ', na 9 ' + pct(psa.p9) + '.', 'PSA: ' + pct(psa.p10) + ' chance of a 10, ' + pct(psa.p9) + ' of a 9.')) +
+    e(t('PSA: šance na 10 je {0}, na 9 {1}.', 'PSA: {0} chance of a 10, {1} of a 9.', [pct(psa.p10), pct(psa.p9)])) +
     '</small>' +
     (calc ? '<a class="btn btn-secondary btn-sm" href="' + e(calc) + '">' + icon('up', 16) + '<span>' + t('Spočítat, jestli se vyplatí', 'Work out if it pays') + '</span></a>' : '') +
     '</div>'
@@ -1978,8 +1976,8 @@ function planCompute(box) {
   }
   const shipping = svc.shippingValue || 0;
   const warn = [];
-  if (over) warn.push(t(over + ' karet přesahuje limit deklarované hodnoty služby (' + money(svc.max, data.currency) + '). Zvol vyšší úroveň služby.', over + ' cards exceed the service’s declared value limit (' + money(svc.max, data.currency) + '). Pick a higher tier.'));
-  if (svc.min_cards && n < svc.min_cards) warn.push(t('Služba chce aspoň ' + svc.min_cards + ' karet.', 'The service needs at least ' + svc.min_cards + ' cards.'));
+  if (over) warn.push(t('{0} karet přesahuje limit deklarované hodnoty služby ({1}). Zvol vyšší úroveň služby.', '{0} cards exceed the service’s declared value limit ({1}). Pick a higher tier.', [over, money(svc.max, data.currency)]));
+  if (svc.min_cards && n < svc.min_cards) warn.push(t('Služba chce aspoň {0} karet.', 'The service needs at least {0} cards.', [svc.min_cards]));
   if (!svc.shippingValue) warn.push(t('Doprava služby není v ceníku, připočti ji.', 'Shipping is not in the price list; add it.'));
   box.querySelector('.gc-plan-sum').innerHTML =
     '<div class="gc-numbers"><div><small>' +
@@ -2044,14 +2042,8 @@ async function calibrationHtml() {
     '</b><small>' +
     e(
       c.published && psa
-        ? t(
-            'Z ' + psa.n + ' karet se skutečnou známkou PSA: nejpravděpodobnější známka sedla v ' + p(psa.exact) + ', do jednoho stupně v ' + p(psa.within1) + '. Brierovo skóre šance na 10: ' + psa.brier.toFixed(3).replace('.', ',') + '.',
-            'Of ' + psa.n + ' cards with a real PSA grade: the most likely grade matched in ' + p(psa.exact) + ', within one grade in ' + p(psa.within1) + '. Brier score of the chance of a 10: ' + psa.brier.toFixed(3) + '.',
-          )
-        : t(
-            'Zatím ' + c.pairs + ' karet má odhad i skutečnou známku. Přesnost zveřejníme od ' + c.publish + '. Pomůžeš, když kus ohodnotíš před odesláním a po návratu k němu uložíš certifikát.',
-            'So far ' + c.pairs + ' cards have both an estimate and a real grade. We publish the accuracy from ' + c.publish + ' on. You help by grading a copy before sending it and saving its certificate when it comes back.',
-          ),
+        ? t('Z {0} karet se skutečnou známkou PSA: nejpravděpodobnější známka sedla v {1}, do jednoho stupně v {2}. Brierovo skóre šance na 10: {3}.', 'Of {0} cards with a real PSA grade: the most likely grade matched in {1}, within one grade in {2}. Brier score of the chance of a 10: {3}.', [psa.n, p(psa.exact), p(psa.within1), t(psa.brier.toFixed(3).replace('.', ','), psa.brier.toFixed(3))])
+        : t('Zatím {0} karet má odhad i skutečnou známku. Přesnost zveřejníme od {1}. Pomůžeš, když kus ohodnotíš před odesláním a po návratu k němu uložíš certifikát.', 'So far {0} cards have both an estimate and a real grade. We publish the accuracy from {1} on. You help by grading a copy before sending it and saving its certificate when it comes back.', [c.pairs, c.publish]),
     ) +
     '</small></div>'
   );

@@ -2,7 +2,7 @@
 // #showcase?t=<token> (app.js); &item=<id> shows one item. Anyone with the link can look; the
 // owner's name is not shown. The owner sets it up in the collection's settings
 // (showcaseSettings below, rendered by collections-views.js settingsView).
-import { state, t, e, f, api, href, anchor, action, icon, pageHead, empty, money, pager, toggle, toast } from './ui.js';
+import { publicUrl, state, t, e, f, api, href, anchor, action, icon, pageHead, empty, money, pager, toggle, toast } from './ui.js';
 import { localizeFields, tplValue, countryName } from './collections-views.js';
 
 const tok = (q) => encodeURIComponent(q.t || '');
@@ -36,7 +36,8 @@ export async function showcaseView(q) {
   let d;
   try {
     d = await api('v2/showcase?' + new URLSearchParams({ t: q.t || '', ...(q.q ? { q: q.q } : {}), ...(q.page ? { page: q.page } : {}) }));
-  } catch {
+  } catch (error) {
+    if (error.status !== 404) throw error;
     return gone();
   }
   const c = d.collection;
@@ -74,7 +75,8 @@ async function itemView(q) {
   let it;
   try {
     it = await api('v2/showcase/item?t=' + tok(q) + '&id=' + encodeURIComponent(q.item));
-  } catch {
+  } catch (error) {
+    if (error.status !== 404) throw error;
     return gone();
   }
   const d = it.showcase;
@@ -111,7 +113,7 @@ export const showcaseForms = {
 /* ---------------- Owner's settings (in the collection settings, collections-views.js) ---------------- */
 /** The "Výloha" panel of an own collection's settings. */
 export function showcaseSettings(s, sc) {
-  const link = sc.path ? location.origin + sc.path : '';
+  const link = sc.path ? publicUrl(sc.path) : '';
   const fields = localizeFields(sc.offered);
   return (
     '<section class="panel" id="c-showcase"><div class="panel-head"><h2>' + t('Výloha', 'Showcase') + '</h2>' +

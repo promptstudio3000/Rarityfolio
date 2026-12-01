@@ -29,10 +29,30 @@ export async function open3d(box, url, kind) {
   controls.enableDamping = true;
   box.replaceChildren(renderer.domElement);
 
-  let object;
+  let object, watch, spark, disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed=true;
+    renderer.setAnimationLoop(null);
+    watch?.disconnect();
+    controls.dispose();
+    object?.traverse?.(m => {
+      m.geometry?.dispose();
+      for (const material of [].concat(m.material || [])) {
+        for (const field of Object.values(material)) if (field?.isTexture) field.dispose();
+        material.dispose();
+      }
+    });
+    object?.dispose?.();
+    spark?.dispose?.();
+    renderer.dispose();
+    renderer.forceContextLoss?.();
+  }
+  try {
   if (kind === 'splat') {
     const { SparkRenderer, SplatMesh } = await import(LIB + 'spark.module.js');
-    scene.add(new SparkRenderer({ renderer }));
+    spark = new SparkRenderer({ renderer });
+    scene.add(spark);
     object = new SplatMesh({ fileBytes: bytes, fileName: splatName(bytes) });
     scene.add(object);
     await object.initialized;
@@ -64,19 +84,13 @@ export async function open3d(box, url, kind) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
-  const watch = new ResizeObserver(fit);
+  watch = new ResizeObserver(fit);
   watch.observe(box);
   fit();
   renderer.setAnimationLoop(() => {
     controls.update();
     renderer.render(scene, camera);
   });
-  return () => {
-    renderer.setAnimationLoop(null);
-    watch.disconnect();
-    controls.dispose();
-    object.dispose?.();
-    renderer.dispose();
-    renderer.forceContextLoss?.();
-  };
+  return dispose;
+  } catch (error) { dispose(); throw error; }
 }

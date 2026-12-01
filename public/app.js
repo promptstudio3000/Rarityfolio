@@ -1,3 +1,4 @@
+import { FILTER_KEYS } from './game-filters.js';
 import { openCatalogueFilters, filterAction, openSetPicker, filterSetPicker, openListSearch, pickSort, pickFilter, countFiltered } from './catalogue-controls.js';
 import { installSelectPicker, pickSheet } from './picker.js';
 let liveMod = null;
@@ -200,7 +201,7 @@ const sectionOf = (key) => navSections().flat().find((s) => screensOf(s).some(([
 // Owned and Missing are two views of the same collection: the chosen set or series, the search
 // text and the variant/rarity filters stay when switching between them (page, sort and binder
 // belong to one view only).
-const SHARED_FILTERS = ['set', 'series', 'q', 'rarity', 'variant'];
+const SHARED_FILTERS = ['set', 'series', 'q', ...FILTER_KEYS];
 const PAIRED_TABS = new Set(['collection', 'missing']);
 function tabQuery(from, to) {
   if (!PAIRED_TABS.has(from.name) || !PAIRED_TABS.has(to)) return {};
@@ -561,13 +562,14 @@ function swap(update, final = true) {
 let renderVersion = 0;
 // A new build took over while the scanner was open (see the service worker code at the end): the
 // page reloads with the next navigation, before old modules in memory meet new lazily loaded ones.
-let swPending = false;
+
+let optionsGame = '';
 const skeletonKind = (name) =>
   ['cards', 'collection', 'missing', 'sets', 'products'].includes(name) ? 'grid' : 'blocks';
 /** soft = refresh in place (no enter animation, keeps scroll). */
 async function render(soft = false) {
-  if (swPending && !soft) return void location.reload();
   // The paused stream survives a re-render of the scanner (no new camera prompt).
+  histMod?.unmountHistory();
   camMod?.closeCamera(true);
   stopLive();
   stopLot();
@@ -589,9 +591,27 @@ async function render(soft = false) {
     return render();
   }
   // Sets, rarities and variants offered by the filters belong to one game: read them again when the game changes.
-  const game = spaceLink.headers['X-Collector-Game'] || '';
   syncSpace(q);
-  if ((spaceLink.headers['X-Collector-Game'] || '') !== game) state.opts = await api('options');
+  const game = spaceLink.headers['X-Collector-Game'] || '';
+  if (game !== optionsGame) {
+    // Clear the previous collection's controls while the requested catalogue is being loaded.
+    ensureShell();
+    syncShell(name, q);
+    const target = $('#main');
+    target.innerHTML = skeleton(skeletonKind(name));
+    try {
+      const [options,wishes] = await Promise.all([api('options'),api('wish-count').catch(() => ({unread:0}))]);
+      if (version !== renderVersion) return;
+      state.opts = options;
+      state.wishCount = wishes.unread;
+      optionsGame = game;
+    } catch (error) {
+      if (version !== renderVersion) return;
+      target.innerHTML = empty(t('Sbírku se nepodařilo načíst','The collection could not load'),message(error),
+        action('reload',label('refresh',t('Zkusit znovu','Try again')),'btn btn-primary'),'info');
+      return;
+    }
+  }
   // A screen the collection does not have (an old link, Pokédex in Magic…) opens its overview.
   if ((ROUTE_NEEDS[name] && !can(ROUTE_NEEDS[name])) || misplaced(name)) {
     history.replaceState(history.state, '', href('dashboard'));
@@ -777,25 +797,40 @@ async function boot() {
     ext.init?.(appContext);
     state.user = user;
     const toLogin = !state.user.member && !localStore('poke-guest') && !location.hash;
+    if (toLogin || (!user.member && ['login','register'].includes(route().name))) {
+      if (toLogin) history.replaceState(null,'','#login');
+      // The form can open immediately even when optional catalogue services are unavailable.
+      state.featured ||= { cards: [] };
+      fetch('/assets/featured.json').then((r) => r.ok ? r.json() : null).then((featured) => {
+        if (featured) { state.featured = featured; state.art = featured.images || {}; }
+      }).catch(() => {});
+      return render();
+    }
     let wish;
     [state.opts, state.featured, wish] = await Promise.all([
       api('options'),
       fetch('/assets/featured.json', { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : { cards: [] }))
         .catch(() => ({ cards: [] })),
-      api('wish-count'),
+      api('wish-count').catch(() => ({unread:0})),
       setLang(state.user.lang || state.lang),
       toLogin ? null : loadSpaces(),
     ]);
+    optionsGame = spaceLink.headers['X-Collector-Game'] || '';
     state.art = state.featured.images || {};
     state.wishCount = wish.unread;
     if (toLogin) history.replaceState(null, '', '#login');
     else restoreSpace();
     await render();
-  } catch {
+  } catch (error) {
     if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
     document.body.classList.add('auth-page');
     $('#shell').innerHTML = '<main id="main" class="page"></main>';
+    if (navigator.onLine !== false && !(error instanceof TypeError)) {
+      $('#main').innerHTML = empty(t('Služba neodpovídá','Service unavailable'),message(error),
+        action('reconnect',label('refresh',t('Zkusit znovu','Try again')),'btn btn-primary'),'info');
+      return;
+    }
     try {
       await offlineCatalogue();
     } catch {
@@ -1186,8 +1221,7 @@ async function clicked(btn) {
       return switchLanguage(btn.dataset.value);
     case 'guest':
       localStore('poke-guest', '1');
-      location.hash = 'dashboard';
-      return;
+      return restartAt('#dashboard');
     case 'toggle-password': {
       const inp = btn.parentElement.querySelector('input');
       const show = inp.type === 'password';
@@ -1294,7 +1328,7 @@ async function clicked(btn) {
       return changeQuantity(btn);
     case 'remove-printing': {
       const n = Number(btn.dataset.qty);
-      if (!(await ask(t('Odebrat všech ' + n + ' kusů tohoto tisku z alba?', 'Remove all ' + n + ' copies of this printing from the binder?'), t('Odebrat', 'Remove'), true)))
+      if (!(await ask(t('Odebrat všech {0} kusů tohoto tisku z alba?', 'Remove all {0} copies of this printing from the binder?', [n]), t('Odebrat', 'Remove'), true)))
         return;
       await api('remove-printing', { album: Number(btn.dataset.album), printing: id, expected: n });
       if (isQuickOpen()) quickDirty = true;
@@ -1430,7 +1464,7 @@ async function clicked(btn) {
           '</p>' +
           field(t('Jméno sběratele', 'Collector handle'), input('handle', 'text', 'required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none"')) +
           field(t('Kód obnovy', 'Recovery code'), input('code', 'text', 'required maxlength="64" placeholder="PK-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters"')) +
-          field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň ' + MIN_PASSWORD + ' znaků', 'At least ' + MIN_PASSWORD + ' characters') + '"')),
+          field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) + '"')),
         t('Nastavit nové heslo', 'Set new password'),
       );
     case 'recovery-rotate': {
@@ -1986,20 +2020,6 @@ addEventListener('hashchange', () => {
 });
 matchMedia('(min-width: 768px)').addEventListener('change', () => setNav(false));
 if ('serviceWorker' in navigator) {
-  let swReloaded = false;
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || swReloaded) return;
-    // Do not interrupt an active camera/grading session; otherwise reload cleanly onto the new build.
-    const cur = route().name;
-    if (cur === 'scanner' || cur === 'centering') {
-      swPending = true;
-      toast(t('Je dostupná nová verze — načte se při dalším přechodu.', 'New version ready — it loads with your next step.'));
-      return;
-    }
-    swReloaded = true;
-    location.reload();
-  });
   navigator.serviceWorker
     .register('/sw.js', { scope: '/' })
     .then((reg) => {
@@ -2030,3 +2050,5 @@ async function updateWishBadge() {
 }
 setInterval(updateWishBadge, 60000);
 document.addEventListener('visibilitychange', updateWishBadge);
+
+window.addEventListener('rf-download-failed', () => toast(t('Stažení selhalo', 'Download failed'), { tone: 'warn' }));

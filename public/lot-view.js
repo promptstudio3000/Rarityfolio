@@ -1,5 +1,5 @@
 // Public shareable Lot view (#lot?slug=...) opened via /lot/<slug> without requiring sign-in.
-import {
+import { publicUrl,
   t,
   e,
   f,
@@ -16,7 +16,7 @@ import {
 // Report / block (App Store 1.2); v2.js loads v2-safety.js on this screen so its actions are wired.
 import { safetyMenu } from './v2-safety.js';
 
-const fmtCzk = (v) => money(Math.round(v || 0), 'CZK', 10000);
+const fmtCzk = (v) => v == null ? '—' : money(v, 'CZK', 10000);
 
 export async function lotView(q) {
   if (!q?.slug) {
@@ -25,7 +25,8 @@ export async function lotView(q) {
   let lot;
   try {
     lot = await api('lot?slug=' + encodeURIComponent(q.slug));
-  } catch {
+  } catch (err) {
+    if (err.status !== 404) throw err;
     return empty(
       t('Tato nabídka už neexistuje', 'This listing no longer exists'),
       t('Možná už byla prodána nebo ji autor smazal.', 'It may have been sold or removed by its owner.'),
@@ -34,7 +35,7 @@ export async function lotView(q) {
     );
   }
 
-  const diff = lot.marketTotal > 0 ? Math.round(((lot.asking - lot.marketTotal) / lot.marketTotal) * 100) : null;
+  const diff = lot.marketTotal > 0 && lot.askingCzk != null ? Math.round(((lot.askingCzk - lot.marketTotal) / lot.marketTotal) * 100) : null;
   const count = lot.items.reduce((s, x) => s + (x.qty || 1), 0);
   const modeLabel = lot.mode === 'buyback' ? t('Výkupní nabídka', 'Buyback offer') : t('Nabídka k prodeji', 'Cards for sale');
 
@@ -76,7 +77,7 @@ export async function lotView(q) {
             e(it.name) +
             (it.qty > 1 ? ' <small class="muted">×' + f(it.qty) + '</small>' : '') +
             '</span><span class="row-sub">' +
-            e([it.code, it.number && '#' + it.number, it.set_name, it.condition].filter(Boolean).join(' · ')) +
+            e([it.code, it.number && '#' + it.number, it.set_name, it.printing_id ? it.variant : t('Ověřit tisk', 'Verify printing'), it.condition].filter(Boolean).join(' · ')) +
             '</span><span class="chip-row" style="margin-top:4px">' +
             liquidityChip(it.liquidity) +
             '</span></span><span class="row-end"><b class="num">' +
@@ -112,7 +113,7 @@ export async function lotView(q) {
     t('zobrazení', 'views') +
     '</p></div>' +
     '<div class="lot-public-price"><b>' +
-    e(fmtCzk(lot.asking)) +
+    e(lot.asking == null ? '—' : money(lot.asking, lot.currency)) +
     '</b><small>' +
     t('Tržní hodnota ≈ ', 'Live market ≈ ') +
     e(fmtCzk(lot.marketTotal)) +
@@ -156,8 +157,8 @@ export function mountLotView(main) {
   root.addEventListener('click', async (ev) => {
     const btn = ev.target.closest('[data-lot-pub="copy"]');
     if (!btn) return;
-    const url = location.origin + '/lot/' + root.dataset.lotSlug;
-    await navigator.clipboard?.writeText(url).catch(() => {});
-    toast(t('Odkaz zkopírován', 'Link copied'));
+    const url = publicUrl('/lot/' + root.dataset.lotSlug);
+    try { await navigator.clipboard.writeText(url); toast(t('Odkaz zkopírován', 'Link copied')); }
+    catch { toast(url); }
   });
 }

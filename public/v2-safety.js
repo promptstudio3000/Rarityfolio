@@ -94,7 +94,7 @@ function reportSheet(d) {
     e(d.guest
       ? t('Nahlášení vidí jen moderátor. Kontrolujeme do 24 hodin.', 'Only moderators see reports. We review within 24 hours.')
       : d.handle
-      ? t('Nahlášení vidí jen moderátor, @' + d.handle + ' se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; @' + d.handle + ' will not learn who sent it. We review within 24 hours.')
+      ? t('Nahlášení vidí jen moderátor, @{0} se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; @{0} will not learn who sent it. We review within 24 hours.', [d.handle])
       : t('Nahlášení vidí jen moderátor, majitel se nedozví, kdo ho poslal. Kontrolujeme do 24 hodin.', 'Only moderators see reports; the owner will not learn who sent it. We review within 24 hours.')) +
     '</p><p class="form-error" role="alert"></p><div class="sheet-foot"><button class="btn btn-primary btn-lg">' +
     e(t('Odeslat nahlášení', 'Send report')) +
@@ -103,11 +103,11 @@ function reportSheet(d) {
 }
 
 async function block(d, app) {
-  if (!(await app.ask(t('Zablokovat @' + d.handle + '? Neuvidíte své nabídky ani profily a otevřené návrhy mezi vámi se zruší.', 'Block @' + d.handle + '? You will not see each other’s offers or profiles, and open proposals between you are cancelled.'), t('Zablokovat', 'Block'), true)))
+  if (!(await app.ask(t('Zablokovat @{0}? Neuvidíte své nabídky ani profily a otevřené návrhy mezi vámi se zruší.', 'Block @{0}? You will not see each other’s offers or profiles, and open proposals between you are cancelled.', [d.handle]), t('Zablokovat', 'Block'), true)))
     return;
   await api('v2/block', d.user ? { user: Number(d.user) } : { handle: d.handle });
   close();
-  toast(t('@' + d.handle + ' je zablokovaný', '@' + d.handle + ' is blocked'));
+  toast(t('@{0} je zablokovaný', '@{0} is blocked', [d.handle]));
   await app.render(true);
 }
 
@@ -121,15 +121,15 @@ export const safetyActions = {
     block({ ...btn.dataset }, app).catch((err) => toast(safetyError(err), { tone: 'error' })),
   'safety-unblock': async (btn, app) => {
     await api('v2/unblock', { user: Number(btn.dataset.user) });
-    toast(t('@' + btn.dataset.handle + ' je odblokovaný', '@' + btn.dataset.handle + ' is unblocked'));
+    toast(t('@{0} je odblokovaný', '@{0} is unblocked', [btn.dataset.handle]));
     await app.render(true);
   },
   'moderate': async (btn, app) => {
     const act = btn.dataset.act;
     const ask = {
       remove: t('Odstranit nahlášený obsah? Všechna otevřená nahlášení k němu se uzavřou.', 'Remove the reported content? All open reports about it are closed.'),
-      suspend: t('Pozastavit uživatele @' + btn.dataset.handle + '? Zmizí z Marketu a jeho čekající návrhy se zruší.', 'Suspend @' + btn.dataset.handle + '? They disappear from the Market and their pending proposals are cancelled.'),
-      unsuspend: t('Zrušit pozastavení @' + btn.dataset.handle + '?', 'Lift the suspension of @' + btn.dataset.handle + '?'),
+      suspend: t('Pozastavit uživatele @{0}? Zmizí z Marketu a jeho čekající návrhy se zruší.', 'Suspend @{0}? They disappear from the Market and their pending proposals are cancelled.', [btn.dataset.handle]),
+      unsuspend: t('Zrušit pozastavení @{0}?', 'Lift the suspension of @{0}?', [btn.dataset.handle]),
     }[act];
     if (ask && !(await app.ask(ask, t('Potvrdit', 'Confirm'), act !== 'unsuspend'))) return;
     const r = await api('v2/moderation', { id: Number(btn.dataset.id) || undefined, user: Number(btn.dataset.user) || undefined, action: act, remove: act === 'suspend' || undefined });
@@ -170,7 +170,7 @@ export const safetyForms = {
 export const blockedNotice = (p) =>
   '<section class="panel">' +
   empty(
-    t('@' + p.handle + ' je zablokovaný', '@' + p.handle + ' is blocked'),
+    t('@{0} je zablokovaný', '@{0} is blocked', [p.handle]),
     t('Nevidíte své nabídky, profily ani návrhy výměn.', 'You do not see each other’s offers, profiles or trade proposals.'),
     action('safety-unblock', t('Odblokovat', 'Unblock'), 'btn btn-secondary', data({ user: p.id, handle: p.handle })),
     'eyeoff',

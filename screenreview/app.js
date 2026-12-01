@@ -257,7 +257,7 @@ function renderDetail() {
   const at = state.list.indexOf(s);
   d.innerHTML =
     '<div class="dwrap"><div class="dimg">' +
-    (s.failed ? '<p class="empty">Snímek selhal: ' + esc(s.failed) + '</p>' : '<img src="' + img(s) + '" alt="">') +
+    (s.failed ? '<p class="empty">Snímek selhal: ' + esc(s.failed) + (s.lastSuccess ? ' · Poslední úspěch ' + esc(s.lastSuccess.created) : '') + '</p>' : '<img src="' + img(s) + '" alt="">') +
     '</div><aside class="dside"><div class="dhead"><h2>' + esc(s.title) + '</h2>' +
     '<div class="meta">' + esc(s.collectionName) + ' · ' + esc(DEVICE_NAME[s.device]) + (s.width ? ' ' + s.width + '×' + s.height : '') + ' · ' + (s.theme === 'dark' ? 'tmavý' : 'světlý') +
     '<br>Route <code>' + esc(s.route) + '</code><br>Sada ' + esc(s.run) + ', ' + esc(fmtTime(s.capturedAt)) + '</div>' +

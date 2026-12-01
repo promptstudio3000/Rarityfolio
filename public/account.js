@@ -8,11 +8,11 @@ const HANDLE = /^[\p{L}\p{N}_.-]{3,40}$/u;
 
 /** The rule under the new-password field, with how many characters are typed so far. */
 export function passwordRule(length) {
-  const need = t('Alespoň ' + MIN_PASSWORD + ' znaků', 'At least ' + MIN_PASSWORD + ' characters');
+  const need = t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]);
   if (!length) return need;
   return length >= MIN_PASSWORD
     ? need + ' · ' + t('splněno', 'done')
-    : need + ' · ' + t('zatím ' + length, length + ' so far');
+    : need + ' · ' + t('zatím {0}', '{0} so far', [length]);
 }
 
 function passwordField(register) {
@@ -28,7 +28,7 @@ function passwordField(register) {
     '"' +
     (register ? ' aria-describedby="password-rule"' : '') +
     ' placeholder="' +
-    (register ? t('Alespoň ' + MIN_PASSWORD + ' znaků', 'At least ' + MIN_PASSWORD + ' characters') : '••••••••') +
+    (register ? t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) : '••••••••') +
     '">' +
     action('toggle-password', icon('eye', 18), 'icon-btn sm reveal', 'aria-label="' + t('Zobrazit heslo', 'Show password') + '" aria-pressed="false"') +
     '</span>' +

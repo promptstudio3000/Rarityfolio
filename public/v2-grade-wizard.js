@@ -311,8 +311,8 @@ function introHtml() {
     '</h2><p class="gw-lead">' +
     e(
       c
-        ? c.name + ' · ' + t(n + ' fotky, zabere to asi minutu.', n + ' photos, about a minute.')
-        : t(n + ' fotky, zabere to asi minutu.', n + ' photos, about a minute.'),
+        ? c.name + ' · ' + t('{0} fotky, zabere to asi minutu.', '{0} photos, about a minute.', [n])
+        : t('{0} fotky, zabere to asi minutu.', '{0} photos, about a minute.', [n]),
     ) +
     '</p><ul class="gw-tips">' +
     tips.map(([ic, text]) => '<li><span class="gw-tip-icon">' + icon(ic, 20) + '</span>' + e(text) + '</li>').join('') +
@@ -570,8 +570,9 @@ function drawLive(live, vw, vh, k, progress) {
     visH = ch / sc;
   const top = (vh - visH) / 2 + 78 / sc,
     bottom = (vh + visH) / 2 - Math.min(248, ch * 0.32) / sc;
-  const gh = Math.max(visH * 0.34, Math.min((bottom - top) * 0.92, ((visW * 0.82) / CARD_MM.w) * CARD_MM.h)),
-    gw = (gh / CARD_MM.h) * CARD_MM.w,
+  const cardMm = S?.cardMm || CARD_MM;
+  const gh = Math.max(visH * 0.34, Math.min((bottom - top) * 0.92, ((visW * 0.82) / cardMm.w) * cardMm.h)),
+    gw = (gh / cardMm.h) * cardMm.w,
     x = (vw - gw) / 2,
     y = Math.max(top, (top + bottom - gh) / 2),
     r = gw * 0.05;
@@ -777,7 +778,7 @@ export function friendly(i) {
     case 'low_ppm':
       return t('Karta je moc daleko. Přibliž telefon, ať karta vyplní rámeček.', 'The card is too far away. Move closer so it fills the frame.');
     case 'glare':
-      return t('Na kartě je odlesk' + (where(i.region) ? ' ' + where(i.region) : '') + '. Posuň trochu telefon nebo lampu.', 'There is glare on the card' + (where(i.region) ? ' ' + where(i.region) : '') + '. Move the phone or the lamp a little.');
+      return t('Na kartě je odlesk{0}. Posuň trochu telefon nebo lampu.', 'There is glare on the card{0}. Move the phone or the lamp a little.', [where(i.region) ? ' ' + where(i.region) : '']);
     case 'tilt_more':
       return t('Karta není dost nakloněná. Nakloň telefon víc, zhruba o 30–45°.', 'The card is not tilted enough. Tilt the phone more, about 30–45°.');
     case 'tilt_axis':
@@ -914,7 +915,7 @@ function workingHtml() {
     '</h2><p class="gw-lead" aria-live="polite"><span class="spinner" aria-hidden="true"></span>' +
     e((PHASES[W.phase] || PHASES.save)()) +
     '</p><p class="gw-fine">' +
-    e(ahead ? t('Ve frontě, před tebou ' + ahead + '.', 'Queued, ' + ahead + ' ahead.') : t('Obvykle do minuty. Můžeš to tu nechat otevřené.', 'Usually within a minute. Keep this open.')) +
+    e(ahead ? t('Ve frontě, před tebou {0}.', 'Queued, {0} ahead.', [ahead]) : t('Obvykle do minuty. Můžeš to tu nechat otevřené.', 'Usually within a minute. Keep this open.')) +
     '</p></div>'
   );
 }
@@ -1241,11 +1242,11 @@ function valueHtml(r) {
         e(
           (S.ai?.score ? '' : t('Zatím jen podle centrování. ', 'From the centering only so far. ')) +
           (hasReal
-            ? t('Reálná data z eBay API (' + ebaySamples + ' nabídek). ', 'Real eBay API comps (' + ebaySamples + ' listings). ')
+            ? t('Reálná data z eBay API ({0} nabídek). ', 'Real eBay API comps ({0} listings). ', [ebaySamples])
             : era.era !== 'modern'
               ? t(era.labelCs, era.labelEn) + ' · '
               : '') +
-          t('Průměrně by slab vynesl ≈ ' + m(outlook.expected) + '. Grading ' + svc.company + ' ' + svc.tier + ' stojí ≈ ' + m(calc.cost) + ' na kartu, takže ', 'On average the slab would bring ≈ ' + m(outlook.expected) + '. ' + svc.company + ' ' + svc.tier + ' costs ≈ ' + m(calc.cost) + ' per card, so ') +
+          t('Průměrně by slab vynesl ≈ {0}. Grading {1} {2} stojí ≈ {3} na kartu, takže ', 'On average the slab would bring ≈ {0}. {1} {2} costs ≈ {3} per card, so ', [m(outlook.expected), svc.company, svc.tier, m(calc.cost)]) +
             (calc.profit >= 0 ? t('vyděláš ≈ ', 'you gain ≈ ') + m(calc.profit) : t('proděláš ≈ ', 'you lose ≈ ') + m(-calc.profit)) +
             t(' proti prodeji bez gradingu.', ' against selling it raw.'),
         ) +
