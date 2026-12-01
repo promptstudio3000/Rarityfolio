@@ -31,15 +31,24 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
 
 ## 3. Komu údaje předáváme
 
-- **Ollama (Ollama Inc., USA)**: jen pokud k tomu dáš souhlas, posíláme fotku karty nebo text importu k
-  rozpoznání a k hodnocení stavu. Přezdívku ani jiné údaje účtu neposíláme. [Doplnit dobu uchování podle
+- **Ollama (Ollama Inc., USA)**: jen pokud k tomu dáš souhlas, posíláme fotku karty, mince nebo předmětu
+  z vlastní sbírky, fotku rostliny, zvířete či houby nebo text importu k rozpoznání a k hodnocení stavu.
+  Přezdívku ani jiné údaje účtu neposíláme. [Doplnit dobu uchování podle
   podmínek Ollama a mechanismus předání mimo EU.]
+- **Brickognize (USA)**: jen se souhlasem s AI rozpoznáním a jen když v LEGO sbírce zvolíš „Rozpoznat
+  kostku / minifigurku“, posíláme tu jednu fotku. [Doplnit provozovatele, podmínky a dobu uchování.]
+- **Pl@ntNet (Cirad, INRAE, Inria, IRD, Francie)**: pokud je na serveru zapnutý, posíláme se souhlasem s AI
+  rozpoznáním fotku rostliny k určení druhu. [Doplnit podmínky a dobu uchování.]
 - **Hosting**: [poskytovatel serveru, země] jako zpracovatel.
 - **Apple**: doručení push upozornění (APNs).
 - **Vyhledání podle čárového kódu nebo ISBN** (jen když stiskneš „Doplnit podle…“): kód knihy posíláme do
   Open Library (Internet Archive, USA), kód hudebního nosiče do MusicBrainz (MetaBrainz Foundation, USA). Když
   server MusicBrainz neodpoví, zeptá se ho přímo tvoje zařízení, takže MusicBrainz uvidí tvou IP adresu. Obal
-  desky se načítá z Cover Art Archive stejným způsobem. Posíláme jen samotný kód, nic z tvého účtu.
+  desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server Google
+  Books (Google, USA); když MusicBrainz nezná desku, Discogs (USA). Kód ostatních výrobků posíláme do Open
+  Food Facts a Open Products Facts (Francie), číslo LEGO setu do Rebrickable (Austrálie), název hry do IGDB
+  (Twitch, USA) nebo Wikidat (Wikimedia, USA) a název druhu do iNaturalistu a GBIF. Posíláme jen samotný kód
+  nebo hledaný text, nic z tvého účtu.
 - **Spacesnaiper** (aplikace téhož provozovatele): když spustíš záznam 3D nebo videa, předá se název
   předmětu a hotový náhled se z jeho serveru stáhne k tvé položce.
 - **Ostatní uživatelé**: vidí tvůj veřejný profil, nabídky a hodnocení, pokud je zveřejníš, a při výměně

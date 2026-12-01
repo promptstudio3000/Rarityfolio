@@ -5,6 +5,7 @@
 //   3. Wikidata Search + Entity API fallback (100% free, no API key!)
 import { one, run, fail, str } from './db.mjs';
 import { register } from './v2/routes.mjs';
+import { lookupLimit } from './lookup-quota.mjs';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
@@ -123,5 +124,11 @@ export async function lookupGame(raw, { fetchImpl = fetch, now = new Date() } = 
 }
 
 register({
-  'GET lookup/game': { auth: 'user', fn: ({ q }) => lookupGame(q.q) },
+  'GET lookup/game': {
+    auth: 'user',
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return lookupGame(q.q);
+    },
+  },
 });

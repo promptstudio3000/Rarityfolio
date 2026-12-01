@@ -6,6 +6,8 @@
 //      (Ollama Cloud / Gemini Flash / OpenRouter via server/vision-ai.mjs) reads the photo together
 //      with any on-device OCR text and maps visible details onto the collection's actual fields.
 // Guarded by member auth + requireAiConsent(u) + per-member rate limits. Nothing is saved here.
+// Only for the member's own custom collections: coins have their own scanner (coins-scan.mjs) and
+// nature collections theirs (nature.mjs), so a request for one of those is refused.
 import { all, fail, str } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownSpace } from './collections.mjs';
@@ -17,6 +19,9 @@ import { lookupRecord } from './music.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupLegoSet } from './lego.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
+import { legoSetNumber } from '../public/label-parse.js';
+import { lookupLimit } from './lookup-quota.mjs';
+import { LANG_NAMES, NATURE_KINDS } from './nature.mjs';
 
 const recent = new Map();
 function limit(u) {
@@ -48,7 +53,7 @@ function buildPrompt(space, fields, lang, ocrText, barcode) {
         ...(Array.isArray(opts) && opts.length ? { options: opts } : {}),
       };
     });
-  const langName = lang === 'cs' ? 'Czech (keep original brand/model/title names as printed)' : 'English';
+  const langName = (LANG_NAMES[lang] || 'English') + ' (keep brand, model and title names as printed)';
   return `Collection: ${space.name} (preset: ${space.preset || 'custom'}).
 Language for descriptions/country: ${langName}.
 ${barcode ? `Barcode read on device: ${barcode}\n` : ''}${ocrText ? `Text read on device (OCR, may contain typos): ${JSON.stringify(ocrText.slice(0, 800))}\n` : ''}
@@ -163,9 +168,10 @@ async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
     }
   }
   if (space.preset === 'lego' && ocrText) {
-    const m = String(ocrText).match(/\b(\d{4,6})\b/);
-    if (m) {
-      const r = await lookupLegoSet(m[1], { fetchImpl }).catch(() => null);
+    // The number printed most often on the box, never a year or a barcode (public/label-parse.js).
+    const setNumber = legoSetNumber(ocrText);
+    if (setNumber) {
+      const r = await lookupLegoSet(setNumber, { fetchImpl }).catch(() => null);
       if (r?.set) {
         return {
           via: 'rebrickable',
@@ -187,7 +193,8 @@ async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
 
 export async function scanItem(u, b, { fetchImpl = fetch } = {}) {
   const space = ownSpace(u, b.space);
-  const lang = /^[a-z]{2}$/.test(b.lang) ? b.lang : 'en';
+  if (space.kind === 'coins' || NATURE_KINDS.includes(space.preset)) fail('wrong_collection', 409);
+  const lang = LANG_NAMES[b.lang] ? b.lang : 'en';
   const ocrText = str(b.ocrText || '', 2000, false);
   const barcode = str(b.barcode || '', 32, false);
   const started = Date.now();
@@ -238,6 +245,9 @@ register({
   },
   'POST items/scan': {
     auth: 'member',
-    fn: ({ u, b }) => scanItem(u, { ...b, lang: str(String(b.lang || 'en'), 2) }),
+    fn: ({ u, b }) => {
+      lookupLimit(u);
+      return scanItem(u, { ...b, lang: str(String(b.lang || 'en'), 2) });
+    },
   },
 });

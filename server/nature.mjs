@@ -2,22 +2,25 @@
 //   Level 0: SQLite cache (catalog_refs, 30 days)
 //   Level 1: Free text/taxonomy search via iNaturalist Taxa API (localized CS/EN, 100% free, no key)
 //            and GBIF Species API fallback (100% free, no key)
-//   Level 2: Local zero-cost vision model on VPS (deploy/scan-service /nature/match e.g. BioCLIP 2),
-//            if available and healthy
-//   Level 3: Quota-limited free specialized API — Pl@ntNet API (plants only, capped at
-//            RARITYFOLIO_PLANTNET_DAILY default 450 < 500/day free cap, and 15/day per member)
-//   Level 4: Multi-provider Vision AI fallback (server/vision-ai.mjs: Ollama / Gemini / OpenRouter),
-//            cross-verified against free iNaturalist/GBIF taxonomy so fake species names are caught!
-// Every remote photo call requires member auth + AI consent. Plants & mushrooms always carry a
-// foraging safety disclaimer.
-import { db, one, run, fail, str } from './db.mjs';
+//   Level 2: Local vision model on our own server (scan-service /nature/match, e.g. BioCLIP 2),
+//            only with RARITYFOLIO_NATURE_MODEL=on once that endpoint exists (it does not yet)
+//   Level 3: Pl@ntNet API (plants only) with PLANTNET_API_KEY and RARITYFOLIO_PLANTNET=on: its free
+//            plan allows 500 identifications a day for the whole account; we stop at
+//            RARITYFOLIO_PLANTNET_DAILY (default 450). Check its terms for commercial use first.
+//   Level 4: Vision AI (server/vision-ai.mjs, Ollama unless configured otherwise), cross-checked
+//            against iNaturalist/GBIF so an invented species name is caught.
+// Only in a nature collection (plants, animals, mushrooms) of the member: the kind is the
+// collection's own preset, never taken from the request. Every photo that leaves the server needs
+// member auth + AI consent, and at most 20 identifications a member a day. Plants and mushrooms
+// always carry a foraging caution, which the app shows in the collector's language.
+import { one, run, fail, str } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { ownSpace } from './collections.mjs';
 import { requireAiConsent, hasAiConsent } from './account.mjs';
 import { photoOf } from './scan-ai.mjs';
 import { visionEnabled, visionJson } from './vision-ai.mjs';
-import { spendDaily } from './products-lookup.mjs';
+import { spendDaily, spendUserDay, lookupLimit } from './lookup-quota.mjs';
 
 const INAT_API = 'https://api.inaturalist.org/v1/taxa';
 const GBIF_API = 'https://api.gbif.org/v1/species/search';
@@ -28,6 +31,7 @@ const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.promptstud
 const scanService = () => (env('SCAN_SERVICE') || 'http://127.0.0.1:4389').replace(/\/+$/, '');
 const plantnetKey = () => process.env.PLANTNET_API_KEY || '';
 const plantnetDailyCap = () => Number(env('PLANTNET_DAILY') || 450);
+const plantnetOn = () => !!plantnetKey() && env('PLANTNET') === 'on';
 
 const ICONIC = {
   plants: 'Plantae',
@@ -40,22 +44,6 @@ const GBIF_KINGDOM = {
   mushrooms: 5,
   animals: 1,
 };
-
-let ready = false;
-function ensureTable() {
-  if (ready) return;
-  db.exec('CREATE TABLE IF NOT EXISTS nature_user_day(user_id INTEGER NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, day))');
-  ready = true;
-}
-
-function spendUserDay(u, cap = 20, now = new Date()) {
-  ensureTable();
-  const day = now.toISOString().slice(0, 10);
-  const used = one('SELECT calls FROM nature_user_day WHERE user_id=? AND day=?', u, day)?.calls ?? 0;
-  if (used >= cap) fail('try_later', 429);
-  run('INSERT INTO nature_user_day(user_id,day,calls) VALUES(?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET calls=calls+1', u, day);
-  run('DELETE FROM nature_user_day WHERE day < ?', new Date(now - 7 * 864e5).toISOString().slice(0, 10));
-}
 
 function cached(key) {
   const r = one("SELECT data,fetched FROM catalog_refs WHERE source='nature-taxa' AND external_id=?", key);
@@ -149,7 +137,7 @@ export async function searchNatureTaxa(raw, { kind = '', lang = 'cs', fetchImpl 
 
 /** Level 2: Try zero-cost local scan-service BioCLIP / nature gallery if deployed on VPS. */
 async function tryLocalNatureModel(kind, b64, fetchImpl) {
-  if (env('SCAN_MODEL') === 'off') return null;
+  if (env('NATURE_MODEL') !== 'on' || env('SCAN_MODEL') === 'off') return null;
   try {
     const buf = Buffer.from(b64, 'base64');
     const res = await fetchImpl(scanService() + '/nature/match', {
@@ -169,9 +157,9 @@ async function tryLocalNatureModel(kind, b64, fetchImpl) {
 }
 
 /** Level 3: Quota-guarded Pl@ntNet API (plants only, free up to 500/day; we cap at 450/day). */
-async function tryPlantNet(images, organ, fetchImpl, now) {
+async function tryPlantNet(images, organ, lang, fetchImpl, now) {
   const key = plantnetKey();
-  if (!key || env('PLANTNET') === 'off') return null;
+  if (!key || env('PLANTNET') !== 'on') return null;
   if (!spendDaily('plantnet', plantnetDailyCap(), now)) return null;
   try {
     const form = new FormData();
@@ -180,7 +168,7 @@ async function tryPlantNet(images, organ, fetchImpl, now) {
       form.append('images', new Blob([Buffer.from(images[i], 'base64')], { type: 'image/jpeg' }), `photo${i + 1}.jpg`);
       form.append('organs', validOrgan);
     }
-    const url = `${PLANTNET_API}?api-key=${encodeURIComponent(key)}&nb-results=5&lang=cs`;
+    const url = `${PLANTNET_API}?api-key=${encodeURIComponent(key)}&nb-results=5&lang=${encodeURIComponent(lang)}`;
     const res = await fetchImpl(url, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) });
     if (!res?.ok) return null;
     const data = await res.json();
@@ -200,33 +188,24 @@ async function tryPlantNet(images, organ, fetchImpl, now) {
 const NATURE_SYSTEM =
   'You are a careful field naturalist (botanist, zoologist, mycologist). Identify the organism strictly from visible features in the photo. Never guess when unclear; use null and explain in notes. Reply with one JSON object only.';
 
+// The languages of the app (public/i18n); the model answers common names in the collector's one.
+export const LANG_NAMES = { cs: 'Czech', en: 'English', de: 'German', es: 'Spanish', fr: 'French', it: 'Italian', pl: 'Polish', ja: 'Japanese' };
+
 function naturePrompt(kind, lang, ocrHint) {
   const label = { plants: 'plant', animals: 'animal or bird or insect', mushrooms: 'mushroom / fungus' }[kind] || 'organism';
   return `Identify this ${label} from the photo(s).${ocrHint ? ` Text read from a nearby plaque/label: ${JSON.stringify(ocrHint.slice(0, 300))}.` : ''}
 Return this JSON object:
 {
   "is_match": true,              // false if the photo does not show a ${label}
-  "common_name": "",             // common name in ${lang === 'cs' ? 'Czech (or English if none)' : 'English'}
+  "common_name": "",             // common name in ${LANG_NAMES[lang] || 'English'} (or English if none)
   "latin_name": "",              // scientific binomial name (e.g. "Boletus edulis", "Quercus robur", "Erithacus rubecula")
   "family": "",                  // biological family if known
   "group": "",                   // for animals: bird, mammal, insect, reptile, amphibian, fish, other
-  "edibility": "",               // for mushrooms only: edible, inedible, toxic, protected, unknown (never guess edible unless >= 0.9 sure)
   "habitat": "",                 // short habitat description
   "confidence": 0.0,             // 0..1
   "notes": ""                    // visible features or uncertainty
 }`;
 }
-
-const SAFETY_WARNING = {
-  plants: {
-    cs: 'Automatické určení rostliny slouží jen jako pomůcka. Nikdy nekonzumuj neznámé rostliny bez ověření odborníkem.',
-    en: 'Automated plant identification is a guide only. Never eat wild plants without expert verification.',
-  },
-  mushrooms: {
-    cs: 'POZOR: Automatické určení hub může být chybné! Nikdy nekonzumuj houby na základě AI nebo aplikace bez ověření mykologem.',
-    en: 'WARNING: Automated mushroom identification can be wrong! Never eat wild mushrooms based on an app without expert verification.',
-  },
-};
 
 /**
  * Cascading visual nature identification:
@@ -235,12 +214,16 @@ const SAFETY_WARNING = {
  *   3. Pl@ntNet API (plants only, quota-capped free tier)
  *   4. Vision AI fallback (Ollama / Gemini / OpenRouter) + iNaturalist/GBIF taxonomy verification
  */
+export const NATURE_KINDS = ['plants', 'animals', 'mushrooms'];
+
 export async function identifyNature(u, b, { fetchImpl = fetch, now = new Date() } = {}) {
   const s = ownSpace(u, b.space);
-  const kind = ['plants', 'animals', 'mushrooms'].includes(b.kind) ? b.kind : ['plants', 'animals', 'mushrooms'].includes(s.preset) ? s.preset : 'plants';
-  const lang = /^[a-z]{2}$/.test(b.lang) ? b.lang : 'en';
+  if (!NATURE_KINDS.includes(s.preset)) fail('wrong_collection', 409);
+  const kind = s.preset;
+  const lang = LANG_NAMES[b.lang] ? b.lang : 'en';
   const hint = str(b.hint || b.ocrText || '', 200, false);
-  const warning = SAFETY_WARNING[kind]?.[lang === 'cs' ? 'cs' : 'en'] || null;
+  // The app words the caution itself, in the collector's language (public/collections-views.js).
+  const warning = kind === 'animals' ? null : kind;
 
   // Step 1: If user/OCR already gave a readable plaque/species name, try free taxonomy search first!
   if (hint && !b.forceVisual) {
@@ -251,8 +234,10 @@ export async function identifyNature(u, b, { fetchImpl = fetch, now = new Date()
   }
 
   requireAiConsent(u);
+  const localOn = env('NATURE_MODEL') === 'on' && env('SCAN_MODEL') !== 'off';
+  if (!localOn && !(kind === 'plants' && plantnetOn()) && !visionEnabled()) fail('ai_unavailable', 503);
   const images = [photoOf(b.image), ...(b.image2 ? [photoOf(b.image2)] : [])];
-  spendUserDay(u, 20, now);
+  spendUserDay(u, 'nature', 20, now);
   const started = Date.now();
 
   // Step 2: Local zero-cost model on VPS (BioCLIP 2 when installed).
@@ -263,8 +248,8 @@ export async function identifyNature(u, b, { fetchImpl = fetch, now = new Date()
   }
 
   // Step 3: Pl@ntNet specialized free API (plants only, strictly quota-guarded < 500/day).
-  if (kind === 'plants' && plantnetKey()) {
-    const pn = await tryPlantNet(images, b.organ, fetchImpl, now);
+  if (kind === 'plants' && plantnetOn()) {
+    const pn = await tryPlantNet(images, b.organ, lang, fetchImpl, now);
     if (pn?.length && pn[0].score >= 0.15) {
       const enriched = await enrichCandidates(pn, kind, lang, fetchImpl, now);
       return { status: 'choose', via: 'plantnet', candidates: enriched, form: formFromTaxon(enriched[0], kind), warning, ms: Date.now() - started };
@@ -334,13 +319,16 @@ function formFromTaxon(t, kind) {
 register({
   'GET lookup/nature': {
     auth: 'user',
-    fn: ({ q }) => searchNatureTaxa(q.q, { kind: String(q.kind || ''), lang: String(q.lang || 'en') }),
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return searchNatureTaxa(q.q, { kind: NATURE_KINDS.includes(q.kind) ? q.kind : '', lang: String(q.lang || 'en') });
+    },
   },
   'GET nature/identify': {
     auth: 'user',
     fn: ({ u, user }) => ({
-      enabled: (!!plantnetKey() || visionEnabled()) && !!user?.password && hasAiConsent(u),
-      plantnet: !!plantnetKey(),
+      enabled: (plantnetOn() || visionEnabled()) && !!user?.password && hasAiConsent(u),
+      plantnet: plantnetOn(),
       ai: visionEnabled(),
       consent: hasAiConsent(u),
       member: !!user?.password,
@@ -348,6 +336,9 @@ register({
   },
   'POST nature/identify': {
     auth: 'member',
-    fn: ({ u, b }) => identifyNature(u, { ...b, lang: str(String(b.lang || 'en'), 2) }),
+    fn: ({ u, b }) => {
+      lookupLimit(u);
+      return identifyNature(u, { ...b, lang: str(String(b.lang || 'en'), 2) });
+    },
   },
 });

@@ -45,6 +45,17 @@ const PRESET_GROUPS = [
   ['other', ['Cokoliv dalšího', 'Anything else']],
 ];
 const NATURE_PRESETS = new Set(['plants', 'animals', 'mushrooms']);
+// The caution server/nature.mjs asks for with every identification of a plant or a mushroom.
+const NATURE_CAUTION = {
+  plants: [
+    'Automatické určení rostliny slouží jen jako pomůcka. Nikdy nejez neznámé rostliny bez ověření odborníkem.',
+    'Automated plant identification is a guide only. Never eat wild plants without expert verification.',
+  ],
+  mushrooms: [
+    'Pozor: automatické určení hub může být chybné. Nikdy nejez houby jen podle aplikace nebo AI, vždy je ověř u mykologa.',
+    'Warning: automated mushroom identification can be wrong. Never eat a mushroom based on an app or AI alone; always have it checked by an expert.',
+  ],
+};
 const TITLE_PLACEHOLDER = {
   books: ['Např. 1984 · George Orwell', 'e.g. 1984 · George Orwell'],
   music: ['Např. Pink Floyd – Dark Side of the Moon', 'e.g. Pink Floyd – Dark Side of the Moon'],
@@ -1496,7 +1507,7 @@ async function runLegoVisual(box, file) {
   const out = box.querySelector('.c-smart-out');
   out.innerHTML = '<p class="muted">' + e(t('Rozpoznávám LEGO dílek / minifigurku…', 'Identifying LEGO brick / minifigure…')) + '</p>';
   const image = await shrink(file);
-  const r = await api('v2/lookup/lego/visual', { image });
+  const r = await api('v2/lookup/lego/visual', { space: sp(), image });
   legoHits = r.items || [];
   if (!legoHits.length) {
     out.innerHTML = '<p class="muted">' + e(t('Brickognize nenašel jasnou shodu. Zkus ostřejší fotku na jednobarevném pozadí.', 'Brickognize found no clear match. Try a sharper photo on a plain background.')) + '</p>';
@@ -1591,7 +1602,8 @@ async function runNatureIdentify(box, file) {
   const r = await api('v2/nature/identify', { space: sp(), kind, organ, hint, image, forceVisual: true, lang: state.lang });
   natureHits = r.candidates || [];
   natureForm = r.form || null;
-  const warn = r.warning ? '<p class="notice c-nature-warn">' + icon('info', 16) + '<span>' + e(r.warning) + '</span></p>' : '';
+  const caution = NATURE_CAUTION[r.warning];
+  const warn = caution ? '<p class="notice c-nature-warn">' + icon('info', 16) + '<span>' + e(t(...caution)) + '</span></p>' : '';
   if (r.status === 'not_match') {
     out.innerHTML = warn + '<p class="form-error">' + e(t('Na fotce jsem odpovídající přírodní nález nerozpoznal.', 'Could not recognise a matching organism in the photo.')) + '</p>';
     return;

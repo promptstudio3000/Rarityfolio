@@ -7,6 +7,7 @@ import { one, run, fail } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
+import { lookupLimit } from './lookup-quota.mjs';
 
 const API = 'https://openlibrary.org';
 const GOOGLE_API = 'https://www.googleapis.com/books/v1/volumes';
@@ -135,5 +136,11 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
 }
 
 register({
-  'GET lookup/isbn': { auth: 'user', fn: ({ q }) => lookupIsbn(q.code) },
+  'GET lookup/isbn': {
+    auth: 'user',
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return lookupIsbn(q.code);
+    },
+  },
 });
