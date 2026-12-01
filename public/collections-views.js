@@ -704,8 +704,21 @@ export async function captureReturnView(q) {
  * Card games keep their own scanner; nothing here talks to the card readers.
  */
 let handoff = null;
+/**
+ * Whether photo recognition can run for this member here: the server has an AI service (or, for
+ * plants, Pl@ntNet) and the visitor is a member. Consent is not part of it: without consent the
+ * button stays and explains where to turn it on. Asked once a session; a failure hides nothing.
+ */
+let recognisers = null;
+async function photoRecognition() {
+  recognisers ||= Promise.all([api('v2/items/scan').catch(() => null), api('v2/nature/identify').catch(() => null)]).then(([item, nature]) => ({
+    item: !item || (!!item.provider && item.member !== false),
+    nature: !nature || ((nature.ai || nature.plantnet) && nature.member !== false),
+  }));
+  return recognisers;
+}
 export async function addView() {
-  const d = await collectionData();
+  const [d, can] = await Promise.all([collectionData(), photoRecognition()]);
   const coins = activeSpace().kind === 'coins';
   const code = d.fields.some((x) => x.type === 'barcode' && !x.retired);
   const body = (ic, title, sub) =>
@@ -737,13 +750,13 @@ export async function addView() {
     : isNature
       ? [
           link({ via: 'nature-find' }, 'search', t('Najít druh v katalogu (zdarma)', 'Find species in catalogue (free)'), t('Vyhledání v iNaturalist a GBIF podle českého nebo latinského názvu.', 'Search iNaturalist and GBIF by common or scientific name.')),
-          file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Kaskáda: lokální model → Pl@ntNet / AI s ověřením v katalogu.', 'Cascade: local model → Pl@ntNet / AI verified against taxonomy.')),
+          can.nature ? file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Druh se určí z fotky a ověří v katalogu.', 'The species is identified from the photo and checked against the catalogue.')) : '',
           file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
         ]
       : [
           code ? file('barcode', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub) : '',
-          file('label', 'scan', t('Přečíst štítek nebo obal (OCR)', 'Read a label or box (OCR)'), labelSub),
-          file('ai-item', 'sparkles', t('Vyfotit a rozpoznat (OCR + AI ✦)', 'Photograph and identify (OCR + AI ✦)'), t('Nejdřív lokální OCR/katalog zdarma, teprve pak AI.', 'Local OCR/catalogue for free first, AI only if needed.')),
+          file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
+          can.item ? file('ai-item', 'sparkles', t('Vyfotit a rozpoznat ✦', 'Photograph and identify ✦'), t('Nejdřív přečte kód a text v zařízení, AI jen když to nestačí.', 'Reads the code and text on the device first, AI only when that is not enough.')) : '',
           file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
         ];
   return (
@@ -802,7 +815,7 @@ function applyHandoff(via) {
 /* ---------------- Item form ---------------- */
 export async function editView(q) {
   if (q.via && !q.id) applyHandoff(q.via);
-  const d = await collectionData();
+  const [d, can] = await Promise.all([collectionData(), photoRecognition()]);
   const src = q.id || q.copy ? await api('v2/item?id=' + encodeURIComponent(q.id || q.copy)) : null;
   const it = src || { state: q.state === 'wanted' ? 'wanted' : 'owned', qty: 1, fields: {}, tags: [] };
   const val = (k) => (it[k] == null ? '' : e(String(it[k])));
@@ -853,10 +866,10 @@ export async function editView(q) {
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
     (coins ? coinFinder(it, !editing) : '') +
-    (isNature ? natureFinder(preset) : '') +
+    (isNature ? natureFinder(preset, can.nature) : '') +
     (preset === 'lego' ? legoTools() : '') +
     (preset === 'games' ? gameFinder() : '') +
-    (coins ? '' : labelReader(d.fields, preset)) +
+    (coins ? '' : labelReader(d.fields, preset, can.item)) +
     '<div class="c-form-quick">' +
     field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
@@ -899,22 +912,22 @@ export async function editView(q) {
  * values for the form. A field that already holds something is offered unticked, so nothing the
  * collector typed is overwritten without asking.
  */
-function labelReader(fields, preset = '') {
+function labelReader(fields, preset = '', aiOn = true) {
   const spec = fields.filter((x) => !x.retired).map((x) => ({ key: x.key, label: x.label, type: x.type }));
   const isNature = NATURE_PRESETS.has(preset);
   const ocrTip =
     preset === 'lego'
-      ? t('Vyfoť krabici nebo štítek. OCR v zařízení přečte číslo setu a dílky; AI jen když chceš.', 'Photograph a box or label. On-device OCR reads the set number and pieces; AI only if needed.')
+      ? t('Vyfoť krabici nebo štítek. Číslo setu a počet dílků se přečtou v zařízení.', 'Photograph the box or label. The set number and piece count are read on the device.')
       : preset === 'books'
-        ? t('Vyfoť obálku nebo tiráž. OCR v zařízení najde ISBN, název a rok; AI jen když chceš.', 'Photograph the cover or copyright page. On-device OCR reads ISBN, title and year; AI only if needed.')
-        : t('Vyfoť štítek, etiketu nebo předmět. OCR běží zdarma v zařízení, AI doplní zbytek na vyžádání.', 'Photograph a label or item. OCR runs free on-device; AI fills in the rest on request.');
+        ? t('Vyfoť obálku nebo tiráž. ISBN, název a rok se přečtou v zařízení.', 'Photograph the cover or copyright page. The ISBN, title and year are read on the device.')
+        : t('Vyfoť štítek, etiketu nebo předmět. Text se přečte v zařízení a AI doplní zbytek, jen když o to požádáš.', 'Photograph a label or the item. The text is read on the device, and AI fills in the rest only when you ask.');
   return (
     '<div class="c-label" data-c-label data-fields="' + e(JSON.stringify(spec)) + '">' +
     '<div class="c-label-btns">' +
-    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek (OCR)', 'Read a label (OCR)') + '</span>' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek', 'Read a label') + '</span>' +
     '<input type="file" accept="image/*" capture="environment" data-c-label-file hidden></label>' +
-    (!isNature
-      ? '<label class="btn btn-ghost c-photo-btn">' + icon('sparkles', 18) + '<span>' + t('Rozpoznat předmět (OCR + AI ✦)', 'Identify item (OCR + AI ✦)') + '</span>' +
+    (!isNature && aiOn
+      ? '<label class="btn btn-ghost c-photo-btn">' + icon('sparkles', 18) + '<span>' + t('Rozpoznat předmět ✦', 'Identify the item ✦') + '</span>' +
         '<input type="file" accept="image/*" capture="environment" data-c-ai-item-file hidden></label>'
       : '') +
     '</div>' +
@@ -1458,9 +1471,9 @@ function applyFormMap(form, data) {
 }
 
 function aiGateMessage(err) {
-  if (err?.message === 'member_required') return t('AI rozpoznávání je pro přihlášené členy. Založ si účet zdarma nebo použij lokální OCR.', 'AI identification is for registered members. Create a free account or use on-device OCR.');
+  if (err?.message === 'member_required') return t('Rozpoznávání pomocí AI je pro členy. Založ si účet zdarma, nebo zatím přečti štítek.', 'AI recognition is for members. Create a free account, or read the label for now.');
   if (err?.message === 'ai_consent_required') return t('Zapni souhlas s AI rozpoznáváním v Profilu → Nastavení.', 'Turn on AI recognition consent in Profile → Settings.');
-  if (err?.message === 'ai_unavailable') return t('Vzdálená AI není na serveru zapnutá. Použij lokální OCR nebo katalog.', 'Remote AI is not enabled on this server. Use on-device OCR or the catalogue.');
+  if (err?.message === 'ai_unavailable') return t('Rozpoznávání pomocí AI teď není k dispozici. Přečti štítek nebo hledej v katalogu.', 'AI recognition is not available right now. Read the label or search the catalogue.');
   return message(err);
 }
 
@@ -1483,7 +1496,7 @@ async function runLegoSetLookup(box) {
   const out = box.querySelector('.c-smart-out');
   const setNum = form.elements.f_set_number?.value?.trim() || form.elements.title?.value?.match(/\b(\d{4,6})\b/)?.[1] || '';
   if (!setNum) {
-    out.innerHTML = '<p class="muted">' + e(t('Nejdřív zadej číslo setu (např. 75192) nebo vyfoť krabici přes OCR.', 'Enter a set number first (e.g. 75192) or read the box with OCR.')) + '</p>';
+    out.innerHTML = '<p class="muted">' + e(t('Nejdřív zadej číslo setu (např. 75192) nebo přečti štítek na krabici.', 'Enter the set number first (e.g. 75192) or read the label on the box.')) + '</p>';
     return;
   }
   out.innerHTML = '<p class="muted">' + e(t('Hledám LEGO set…', 'Looking up LEGO set…')) + '</p>';
@@ -1491,7 +1504,7 @@ async function runLegoSetLookup(box) {
   if (!r.set) {
     out.innerHTML =
       '<p class="muted">' +
-      e(r.configured === false ? t('Rebrickable klíč není nastavený. Odkazy pro set ', 'Rebrickable key is not configured. Links for set ') : t('Set nebyl nalezen. Odkazy pro set ', 'Set not found. Links for set ')) +
+      e(r.configured === false ? t('Podrobnosti setu teď načíst nejde. Odkazy pro set ', 'Set details cannot be loaded right now. Links for set ') : t('Set nebyl nalezen. Odkazy pro set ', 'Set not found. Links for set ')) +
       e(r.set_number) +
       ': <a href="' + e(r.links.brickset) + '" target="_blank" rel="noopener">Brickset</a> · <a href="' + e(r.links.bricklink) + '" target="_blank" rel="noopener">BrickLink</a></p>';
     return;
@@ -1548,7 +1561,7 @@ async function runGameLookup(box) {
 }
 
 /* ---- Nature (Plants, Animals, Mushrooms): Free iNaturalist/GBIF first → local → Pl@ntNet → AI ---- */
-function natureFinder(preset) {
+function natureFinder(preset, photoOn = true) {
   const placeholder =
     preset === 'plants'
       ? t('Např. Dub letní, Quercus robur, kopřiva', 'e.g. English oak, Quercus robur, nettle')
@@ -1561,17 +1574,17 @@ function natureFinder(preset) {
       : '';
   return (
     '<section class="c-smart-box" data-c-nature data-kind="' + e(preset) + '">' +
-    field(t('1. Najít druh v katalogu zdarma (iNaturalist / GBIF)', '1. Find species in free catalogue (iNaturalist / GBIF)'),
+    field(t('Najít druh podle názvu', 'Find a species by name'),
       '<div class="c-barcode-row"><input class="input" type="search" data-c-nature-q autocomplete="off" placeholder="' + e(placeholder) + '">' +
       '<button type="button" class="btn btn-ghost" data-c-nature-search>' + icon('search', 16) + '<span>' + t('Najít', 'Find') + '</span></button></div>') +
     '<div class="c-smart-row">' +
     organSel +
-    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('2. Určit z fotky (kaskáda ✦)', '2. Identify from photo (cascade ✦)') + '</span>' +
-    '<input type="file" accept="image/*" capture="environment" data-c-nature-file hidden></label>' +
+    (photoOn
+      ? '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Určit z fotky ✦', 'Identify from a photo ✦') + '</span>' +
+        '<input type="file" accept="image/*" capture="environment" data-c-nature-file hidden></label>'
+      : '') +
     '</div>' +
-    '<small class="muted">' + e(preset === 'plants'
-      ? t('Nejprve lokální vyhledávání/model, poté Pl@ntNet (limit zdarma), až nakonec AI.', 'Local search/model first, then Pl@ntNet (free quota), AI only as fallback.')
-      : t('Nejprve lokální vyhledávání/model, teprve pak AI s ověřením druhu v iNaturalist/GBIF.', 'Local search/model first, then AI verified against iNaturalist/GBIF taxonomy.')) + '</small>' +
+    (photoOn ? '<small class="muted">' + e(t('Vyhledání podle názvu je zdarma. Určení z fotky pošle fotku k rozpoznání a druh ověří v katalogu.', 'Searching by name is free. Identifying from a photo sends it for recognition and checks the species against the catalogue.')) + '</small>' : '') +
     '<div class="c-smart-out" aria-live="polite"></div>' +
     '</section>'
   );
@@ -1597,7 +1610,7 @@ async function runNatureIdentify(box, file) {
   const kind = box.dataset.kind || 'plants';
   const organ = box.querySelector('[name=nature_organ]')?.value || 'auto';
   const hint = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
-  out.innerHTML = '<p class="muted">' + e(t('Určuji druh z fotky (lokální → Pl@ntNet → AI)…', 'Identifying species from photo (local → Pl@ntNet → AI)…')) + '</p>';
+  out.innerHTML = '<p class="muted">' + e(t('Určuji druh z fotky…', 'Identifying the species…')) + '</p>';
   const image = await shrink(file);
   const r = await api('v2/nature/identify', { space: sp(), kind, organ, hint, image, forceVisual: true, lang: state.lang });
   natureHits = r.candidates || [];
@@ -1630,7 +1643,7 @@ async function runNatureIdentify(box, file) {
 let aiItemForm = null;
 async function runAiItemScan(box, file) {
   const out = box.querySelector('.c-label-out');
-  out.innerHTML = '<p class="muted">' + e(t('1/2 Čtu čárový kód a text v zařízení (zdarma)…', '1/2 Reading barcode and text on device (free)…')) + '</p>';
+  out.innerHTML = '<p class="muted">' + e(t('Čtu čárový kód a text v zařízení…', 'Reading the barcode and text on the device…')) + '</p>';
   let barcode = '';
   let ocrText = '';
   try {
@@ -1639,7 +1652,7 @@ async function runAiItemScan(box, file) {
     if (bc) barcode = bc.code;
     ocrText = await readLabel(file, 0).catch(() => '');
   } catch {}
-  out.innerHTML = '<p class="muted">' + e(t('2/2 Ověřuji v otevřených katalozích a případně AI…', '2/2 Checking open catalogues and AI if needed…')) + '</p>';
+  out.innerHTML = '<p class="muted">' + e(t('Hledám v katalozích, případně se ptám AI…', 'Checking the catalogues, then AI if needed…')) + '</p>';
   const image = await shrink(file);
   const r = await api('v2/items/scan', { space: sp(), image, ocrText, barcode, lang: state.lang });
   aiItemForm = r.form || {};
@@ -1647,7 +1660,7 @@ async function runAiItemScan(box, file) {
     out.innerHTML = '<p class="form-error">' + e(t('Předmět se nepodařilo rozpoznat. Zkus lepší světlo nebo zadej údaje ručně.', 'Could not identify the item. Try better lighting or enter details by hand.')) + '</p>';
     return;
   }
-  const via = r.via === 'ai' ? 'AI (' + (r.provider || 'vision') + ')' : r.via;
+  const via = r.via === 'ai' ? 'AI' : r.via;
   out.innerHTML =
     '<p class="c-coin-read">✦ ' + e((r.summary || t('Údaje přečteny', 'Details read')) + ' · ' + via) + '</p>' +
     '<div class="form-actions c-label-actions">' +
