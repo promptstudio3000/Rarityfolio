@@ -5,6 +5,8 @@ import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { requireAiConsent, hasAiConsent } from './account.mjs';
 import { photoOf } from './scan-ai.mjs';
+import { ownSpace } from './collections.mjs';
+import { lookupLimit, spendUserDay } from './lookup-quota.mjs';
 
 const REBRICKABLE = 'https://rebrickable.com/api/v3/lego';
 const BRICKOGNIZE = 'https://api.brickognize.com/predict/';
@@ -98,25 +100,17 @@ export async function lookupLegoSet(raw, { fetchImpl = fetch, now = new Date() }
   return { set_number: s.base, set, cached: false, configured: true, links };
 }
 
-// Per-user hourly rate limit for Brickognize visual recognition (30/hour).
-const recent = new Map();
-function limit(u) {
-  const now = Date.now();
-  const list = (recent.get(u) || []).filter((t) => t > now - 36e5);
-  if (list.length >= 30) fail('try_later', 429);
-  list.push(now);
-  recent.set(u, list);
-}
-
 /**
  * Visual recognition of a LEGO brick, minifigure or set via Brickognize API (free).
  * Guarded by member auth + AI consent because the photo leaves the device.
  */
-export async function recognizeLegoVisual(u, b, { fetchImpl = fetch } = {}) {
+export async function recognizeLegoVisual(u, b, { fetchImpl = fetch, now = new Date() } = {}) {
+  // Only from the member's own LEGO collection: the scanner never runs for another kind of item.
+  if (ownSpace(u, b.space).preset !== 'lego') fail('wrong_collection', 409);
   requireAiConsent(u);
   if (env('BRICKOGNIZE') === 'off') fail('lego_visual_unavailable', 503);
   const b64 = photoOf(b.image);
-  limit(u);
+  spendUserDay(u, 'brickognize', 30, now);
   const buf = Buffer.from(b64, 'base64');
   const form = new FormData();
   form.append('query_image', new Blob([buf], { type: 'image/jpeg' }), 'query.jpg');
@@ -142,10 +136,22 @@ export async function recognizeLegoVisual(u, b, { fetchImpl = fetch } = {}) {
 }
 
 register({
-  'GET lookup/lego': { auth: 'user', fn: ({ q }) => lookupLegoSet(q.set) },
+  'GET lookup/lego': {
+    auth: 'user',
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return lookupLegoSet(q.set);
+    },
+  },
   'GET lookup/lego/visual': {
     auth: 'user',
     fn: ({ u, user }) => ({ enabled: env('BRICKOGNIZE') !== 'off' && !!user?.password && hasAiConsent(u), consent: hasAiConsent(u), member: !!user?.password }),
   },
-  'POST lookup/lego/visual': { auth: 'member', fn: ({ u, b }) => recognizeLegoVisual(u, { image: b.image, kind: str(String(b.kind || ''), 10, false) }) },
+  'POST lookup/lego/visual': {
+    auth: 'member',
+    fn: ({ u, b }) => {
+      lookupLimit(u);
+      return recognizeLegoVisual(u, { space: b.space, image: b.image, kind: str(String(b.kind || ''), 10, false) });
+    },
+  },
 });

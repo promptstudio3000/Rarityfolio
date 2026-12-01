@@ -3,33 +3,19 @@
 //   1. SQLite cache (catalog_refs, 30 days hit / 1 day miss)
 //   2. Open Food Facts API (100% free, no key, ODbL — great for wines, beers, spirits, drinks)
 //   3. Open Products Facts API (100% free, no key, ODbL — general packaged goods & toys)
-//   4. UPCitemdb free trial API (strict daily app cap RARITYFOLIO_UPCITEMDB_DAY, default 80 < 100/day)
-import { db, one, run, fail } from './db.mjs';
+//   4. UPCitemdb trial API, only with RARITYFOLIO_UPCITEMDB=on: the trial endpoint is meant for
+//      evaluation (100 lookups a day); a production server should use a paid plan or leave it off.
+//      Capped for the whole server at RARITYFOLIO_UPCITEMDB_DAY (default 80).
+import { one, run, fail } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
+import { spendDaily, lookupLimit } from './lookup-quota.mjs';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
 const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.promptstudio3000.com)', Accept: 'application/json' };
 const upcDayCap = () => Number(env('UPCITEMDB_DAY') || 80);
-
-let ready = false;
-function ensureTable() {
-  if (ready) return;
-  db.exec('CREATE TABLE IF NOT EXISTS api_daily_quota(api TEXT NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(api, day))');
-  ready = true;
-}
-
-export function spendDaily(api, cap, now = new Date()) {
-  ensureTable();
-  const day = now.toISOString().slice(0, 10);
-  const used = one('SELECT calls FROM api_daily_quota WHERE api=? AND day=?', api, day)?.calls ?? 0;
-  if (used >= cap) return false;
-  run('INSERT INTO api_daily_quota(api,day,calls) VALUES(?,?,1) ON CONFLICT(api,day) DO UPDATE SET calls=calls+1', api, day);
-  run('DELETE FROM api_daily_quota WHERE day < ?', new Date(now - 14 * 864e5).toISOString().slice(0, 10));
-  return true;
-}
 
 const clean = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
@@ -131,7 +117,7 @@ export async function lookupBarcode(raw, { preset = '', fetchImpl = fetch, now =
     }
   }
   // Quota-limited free fallback: UPCitemdb (only when open databases missed).
-  if (env('UPCITEMDB') !== 'off' && spendDaily('upcitemdb', upcDayCap(), now)) {
+  if (env('UPCITEMDB') === 'on' && spendDaily('upcitemdb', upcDayCap(), now)) {
     const body = await fetchJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(n.code)}`, fetchImpl);
     const product = tidyUpcItem(body?.items?.[0]);
     if (product) {
@@ -144,5 +130,11 @@ export async function lookupBarcode(raw, { preset = '', fetchImpl = fetch, now =
 }
 
 register({
-  'GET lookup/barcode': { auth: 'user', fn: ({ q }) => lookupBarcode(q.code, { preset: String(q.preset || '') }) },
+  'GET lookup/barcode': {
+    auth: 'user',
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return lookupBarcode(q.code, { preset: String(q.preset || '') });
+    },
+  },
 });

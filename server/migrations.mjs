@@ -1166,6 +1166,31 @@ export const migrations = [
         CREATE INDEX space_showcase_items_item ON space_showcase_items(item_id);`);
     },
   },
+  {
+    // Daily allowances of the outside services behind the own-collection scanners
+    // (server/lookup-quota.mjs): one counter per service for the whole server (Pl@ntNet,
+    // UPCitemdb) and one per member for photo recognisers. The first release of these scanners
+    // created both tables on first use; a database that has them keeps their rows.
+    v: 37,
+    name: 'scanner-quotas',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS api_daily_quota(
+          api TEXT NOT NULL,
+          day TEXT NOT NULL,
+          calls INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(api, day)
+        ) WITHOUT ROWID;
+        CREATE TABLE api_user_day(
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          api TEXT NOT NULL,
+          day TEXT NOT NULL,
+          calls INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(user_id, api, day)
+        ) WITHOUT ROWID;
+        DROP TABLE IF EXISTS nature_user_day;`);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

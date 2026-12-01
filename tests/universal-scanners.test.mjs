@@ -15,6 +15,7 @@ process.env.OLLAMA_API_KEY = 'test-ollama';
 process.env.REBRICKABLE_API_KEY = 'test-rebrick';
 process.env.PLANTNET_API_KEY = 'test-plantnet';
 process.env.DISCOGS_TOKEN = 'test-discogs';
+process.env.RARITYFOLIO_PLANTNET = 'on';
 
 const { db, run } = await import('../server/db.mjs');
 const { routes } = await import('../server/v2/index.mjs').then(() => import('../server/v2/routes.mjs'));
@@ -170,8 +171,10 @@ test('LEGO Rebrickable lookup & Brickognize visual recognition (with AI consent 
   assert.equal(r.set?.pieces, 7541);
   assert.equal(r.set?.theme, 'Star Wars');
 
-  await assert.rejects(recognizeLegoVisual(noConsent, { image: jpeg }), /ai_consent_required/);
-  const vis = await recognizeLegoVisual(ann, { image: jpeg }, {
+  await assert.rejects(recognizeLegoVisual(ann, { space: drinksSpace, image: jpeg }), /wrong_collection/);
+  const ncLego = call('POST collections', noConsent, { name: 'LEGO', preset: 'lego' }).id;
+  await assert.rejects(recognizeLegoVisual(noConsent, { space: ncLego, image: jpeg }), /ai_consent_required/);
+  const vis = await recognizeLegoVisual(ann, { space: legoSpace, image: jpeg }, {
     fetchImpl: async () => new Response(JSON.stringify({ items: [{ id: 'sw0001', name: 'Battle Droid', type: 'fig', score: 0.94 }] }), { status: 200 }),
   });
   assert.equal(vis.items[0].name, 'Battle Droid');
@@ -223,7 +226,7 @@ test('Nature identification cascades: free taxonomy → local model → Pl@ntNet
   assert.equal(pn.via, 'plantnet');
   assert.equal(usedOllama, false);
   assert.equal(pn.candidates[0].latin, 'Quercus robur');
-  assert.ok(pn.warning && pn.warning.includes('rostlin'));
+  assert.equal(pn.warning, 'plants');
 
   // Level 4: Mushrooms skip Pl@ntNet → use Vision AI + verify against iNaturalist + carry POZOR warning
   const mush = await identifyNature(ann, { space: mushroomsSpace, kind: 'mushrooms', image: jpeg, forceVisual: true, lang: 'cs' }, {
@@ -238,7 +241,21 @@ test('Nature identification cascades: free taxonomy → local model → Pl@ntNet
   });
   assert.equal(mush.via, 'ai');
   assert.equal(mush.form.f_latin, 'Boletus edulis');
-  assert.ok(mush.warning && mush.warning.includes('POZOR'));
+  assert.equal(mush.warning, 'mushrooms');
+  assert.equal(mush.read.edibility, undefined, 'the model is never asked whether a mushroom is edible');
+});
+
+test('Nature and item scanners stay in their own kind of collection', async () => {
+  const offline = async () => {
+    throw new Error('no outside call expected');
+  };
+  // The kind comes from the collection, not from the request.
+  await assert.rejects(identifyNature(ann, { space: drinksSpace, kind: 'plants', image: jpeg, forceVisual: true }, { fetchImpl: offline }), /wrong_collection/);
+  const coins = call('POST collections', ann, { name: 'Mince', kind: 'coins' }).id;
+  await assert.rejects(scanItem(ann, { space: coins, image: jpeg }, { fetchImpl: offline }), /wrong_collection/);
+  await assert.rejects(scanItem(ann, { space: plantsSpace, image: jpeg }, { fetchImpl: offline }), /wrong_collection/);
+  // Somebody else's collection is not found at all.
+  await assert.rejects(scanItem(noConsent, { space: drinksSpace, image: jpeg }, { fetchImpl: offline }), /collection_not_found/);
 });
 
 test('Universal item scanner short-circuits to free catalog before spending AI, and maps AI fields', async () => {

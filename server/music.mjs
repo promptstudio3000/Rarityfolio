@@ -6,6 +6,7 @@
 import { one, run, fail, str } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
+import { lookupLimit } from './lookup-quota.mjs';
 import { tidyRelease, barcodeVariants, searchUrl, matching } from '../public/music-release.js';
 export { tidyRelease, formatOf } from '../public/music-release.js';
 
@@ -167,6 +168,9 @@ export async function lookupMusicCatno(raw, { fetchImpl = fetch, now = new Date(
 register({
   'GET lookup/music': {
     auth: 'user',
-    fn: ({ q }) => (q.catno ? lookupMusicCatno(q.catno) : lookupRecord(q.code)),
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return q.catno ? lookupMusicCatno(q.catno) : lookupRecord(q.code);
+    },
   },
 });

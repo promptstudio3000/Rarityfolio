@@ -4,40 +4,40 @@
 //   1. Ollama Cloud (OLLAMA_API_KEY, default model kimi-k3 / OLLAMA_VISION_MODEL)
 //   2. Google Gemini API (GEMINI_API_KEY, default gemini-2.5-flash / GEMINI_VISION_MODEL; free tier available)
 //   3. OpenRouter (OPENROUTER_API_KEY, default OPENROUTER_VISION_MODEL)
-// Provider order: RARITYFOLIO_VISION_PROVIDER=ollama|gemini|openrouter|auto (default: auto).
+// Only Ollama is used unless RARITYFOLIO_VISION_PROVIDER names another one: the AI consent and the
+// privacy policy name Ollama as the one recipient of photos, so switching to Gemini or OpenRouter
+// needs both texts changed first (data/legal, public/features.js). OpenRouter also needs
+// OPENROUTER_VISION_MODEL: its ":free" models may keep prompts for training, never a default here.
 import { env } from './env.mjs';
 import { extractJson, ollamaJson } from './ollama.mjs';
 
 const ollamaModel = () => process.env.OLLAMA_ITEM_MODEL || process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 const geminiModel = () => process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash';
-const openrouterModel = () => process.env.OPENROUTER_VISION_MODEL || 'qwen/qwen2.5-vl-72b-instruct:free';
+const openrouterModel = () => process.env.OPENROUTER_VISION_MODEL || '';
 
 export function activeVisionProvider() {
   if (env('SCAN_AI') === 'off') return null;
-  const pref = String(env('VISION_PROVIDER') || 'auto').toLowerCase();
+  const pref = String(env('VISION_PROVIDER') || 'ollama').toLowerCase();
   const has = {
     ollama: !!process.env.OLLAMA_API_KEY,
     gemini: !!process.env.GEMINI_API_KEY,
-    openrouter: !!process.env.OPENROUTER_API_KEY,
+    openrouter: !!process.env.OPENROUTER_API_KEY && !!openrouterModel(),
   };
-  if (pref !== 'auto') return has[pref] ? pref : null;
-  if (has.ollama) return 'ollama';
-  if (has.gemini) return 'gemini';
-  if (has.openrouter) return 'openrouter';
-  return null;
+  return has[pref] ? pref : null;
 }
 
 export const visionEnabled = () => !!activeVisionProvider();
 
 async function askGemini(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = geminiModel() } = {}) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+  // The key goes in a header, never in the address, which proxies and error logs keep.
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const parts = [
     { text: prompt },
     ...images.map((b64) => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } })),
   ];
   const res = await fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts }],

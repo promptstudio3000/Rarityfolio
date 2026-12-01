@@ -418,6 +418,7 @@ const errors = {
   too_large: ['Soubor je příliš velký.', 'The file is too large.'],
   invalid_image: ['Použij fotografii JPG nebo PNG.', 'Use a JPG or PNG photo.'],
   try_later: ['Zkus to za chvíli.', 'Please try again shortly.'],
+  wrong_collection: ['Tohle rozpoznávání do této sbírky nepatří.', 'This recognition does not belong to this collection.'],
   login_required: [
     'Relace vypršela. Načti aplikaci znovu.',
     'Session expired. Reload the app.',

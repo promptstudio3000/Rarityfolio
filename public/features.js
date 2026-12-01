@@ -426,8 +426,8 @@ export function profileView(opts = {}) {
           t('AI rozpoznání fotek', 'AI photo recognition'),
           u.aiConsent,
           t(
-            'Se souhlasem se fotky karet a snímky obrazovky při importu posílají k rozpoznání a hodnocení stavu externí službě Ollama. Bez souhlasu skener čte text v telefonu a fotku porovná s katalogem jen na serveru Rarityfolio, který ji neukládá.',
-            'With consent, card photos and import screenshots are sent to the external Ollama service for recognition and condition grading. Without it the scanner reads text on your device and compares the photo with the catalogue only on the Rarityfolio server, which does not keep it.',
+            'Se souhlasem se fotky karet, mincí a předmětů a snímky obrazovky při importu posílají k rozpoznání a hodnocení stavu externí službě Ollama, fotky LEGO dílků službě Brickognize a fotky rostlin případně službě Pl@ntNet. Bez souhlasu skener čte text v telefonu a fotku porovná s katalogem jen na serveru Rarityfolio, který ji neukládá.',
+            'With consent, photos of cards, coins and items and import screenshots are sent to the external Ollama service for recognition and condition grading, photos of LEGO parts to Brickognize and plant photos possibly to Pl@ntNet. Without it the scanner reads text on your device and compares the photo with the catalogue only on the Rarityfolio server, which does not keep it.',
           ),
         ).replace('class="switch-row"', 'class="switch-row" style="flex:1"') +
         '</div>') +
