@@ -704,6 +704,7 @@ async function render(soft = false) {
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
+    console.error('view ' + name, err);
     painted = true;
     nav.kind = 'none';
     nav.scroll = null;
@@ -713,7 +714,9 @@ async function render(soft = false) {
       empty(
         t('Tohle se nepovedlo načíst', 'This view could not load'),
         message(err),
-        action('reload', label('refresh', t('Zkusit znovu', 'Try again')), 'btn btn-primary'),
+        action('reload', label('refresh', t('Zkusit znovu', 'Try again')), 'btn btn-primary') +
+          // Profile is where people sign out: keep that way open even when the view fails.
+          (name === 'profile' && state.user?.member ? ' ' + action('logout', label('logout', t('Odhlásit se', 'Sign out')), 'btn btn-danger') : ''),
         'offline',
       ) +
       '</div>';

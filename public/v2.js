@@ -77,10 +77,17 @@ export default {
       collector: () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       'v2-trader': () => load('./v2-profile.js').then((m) => m.collectorView(q)),
       profile: async () => {
+        // The public profile panel and the Messages row are extras: if either fails, the profile
+        // with its settings and Sign out still opens (Lubos 2026-12-01: "This view could not load").
+        const extra = (what, p) =>
+          p.catch((err) => {
+            console.error('profile ' + what, err);
+            return '';
+          });
         const [{ profileView }, panel, inbox] = await Promise.all([
           import('./features.js'),
-          load('./v2-profile.js').then((m) => m.publicProfilePanel()),
-          load('./messages.js').then((m) => m.messagesRow()),
+          extra('panel', load('./v2-profile.js').then((m) => m.publicProfilePanel())),
+          extra('messages', load('./messages.js').then((m) => m.messagesRow())),
         ]);
         return profileView({ publicPanel: inbox + panel });
       },
