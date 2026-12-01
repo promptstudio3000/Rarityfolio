@@ -61,6 +61,28 @@ test('era-calibrated graded values boost vintage and chase premiums and build eB
   assert.ok(links.ebay.includes('PSA'));
 });
 
+test('M09 snapshots and updates the chosen printing, keeps original EUR asking and leaves ambiguous legacy lots unpriced', () => {
+  const u = guest(fakeReq(), fakeRes());
+  const foil = 'sv-test-1:Foil';
+  run("INSERT OR IGNORE INTO variants VALUES('Foil')");
+  run("INSERT INTO printings(id,card_id,variant,edition,lang,source) VALUES(?,'sv-test-1','Foil','','en','test')", foil);
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES(?,9,'EUR','2026-01-03','foil-guide')", foil);
+  const created = createLot(fakeReq(), u, { currency:'EUR',asking:8,items:[{card_id:'sv-test-1',printing_id:foil}] });
+  const a = getLot(created.slug);
+  assert.equal(a.currency,'EUR');
+  assert.equal(a.asking,8);
+  assert.equal(a.items[0].price.amount,9);
+  assert.equal(a.items[0].price.source,'foil-guide');
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES(?,12,'EUR','2026-01-05','foil-guide')",foil);
+  const item = getLot(created.slug).items[0];
+  assert.equal(item.live_price.amount,12);
+  assert.equal(item.price.amount,9);
+  run("UPDATE lot_shares SET items=? WHERE slug=?",JSON.stringify([{card_id:'sv-test-1',market_czk:99,qty:1}]),created.slug);
+  assert.equal(getLot(created.slug).items[0].live_czk,null);
+  assert.equal(getLot(created.slug).marketTotal,99);
+  deleteLot(u.id,created.slug);
+});
+
 test('lots can be created, viewed publicly with OG tags, listed, and deleted', () => {
   const g = guest(fakeReq(), fakeRes());
   const user = one('SELECT * FROM users WHERE id=?', g.id);

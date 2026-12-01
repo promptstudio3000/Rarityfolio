@@ -65,7 +65,23 @@ export function capturesOf(itemId) {
 }
 captureHook.list = capturesOf;
 /** Where answered records go for their previews; tests swap it for a stub. */
-export const previewQueue = { run: (id) => setImmediate(() => importPreviews(id).catch(() => {})) };
+const pendingPreviews = new Set();
+let drain;
+export const previewQueue = { run(id) {
+  pendingPreviews.add(id);
+  if (!drain) drain = setImmediate(async () => {
+    try {
+      while (pendingPreviews.size) {
+        const [next] = pendingPreviews;
+        pendingPreviews.delete(next);
+        await importPreviews(next).catch(() => {});
+      }
+    } finally { drain=null; }
+  });
+} };
+export function resumePreviews() {
+  for (const {id} of all("SELECT id FROM item_captures WHERE preview='queued' ORDER BY id")) previewQueue.run(id);
+}
 
 /** The assets of a Spacesnaiper result that belong to the light export, or a reason why none fit. */
 export function pickExport(space) {
@@ -90,27 +106,35 @@ export function pickExport(space) {
 export async function importPreviews(captureId, { fetchImpl = fetch } = {}) {
   const c = one('SELECT * FROM item_captures WHERE id=?', captureId);
   if (!c || c.preview !== 'queued' || !c.remote_request) return null;
-  // The code works once (Spacesnaiper keeps it 10 minutes): take it off the row before using it.
+  // Retain the exchange code across a server restart until the remote outcome is known.
   const code = c.remote_code;
-  run('UPDATE item_captures SET remote_code=NULL WHERE id=?', c.id);
+
   const done = (preview, error = null) => {
-    run('UPDATE item_captures SET preview=?,preview_error=?,updated=CURRENT_TIMESTAMP WHERE id=?', preview, error, c.id);
+    run('UPDATE item_captures SET preview=?,preview_error=?,remote_code=NULL,updated=CURRENT_TIMESTAMP WHERE id=?', preview, error, c.id);
     return preview;
   };
+  if (!code) return done('failed','grant_expired');
   try {
-    const res = await fetchImpl(service() + '/v1/requests/exchange', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ requestId: c.remote_request, clientId: clientId(), code, verifier: c.verifier, state: c.state }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!res.ok) return done('failed', 'exchange_' + res.status);
-    const result = await res.json();
-    const token = result?.accessToken;
-    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return done('failed', 'no_grant');
-    if (c.remote_space && result.space?.id && result.space.id !== c.remote_space) return done('failed', 'other_space');
-    const files = pickExport(result.space);
+    let token, files;
+    if (code.startsWith('{')) {
+      ({ token, files } = JSON.parse(code));
+    } else {
+      const res = await fetchImpl(service() + '/v1/requests/exchange', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ requestId: c.remote_request, clientId: clientId(), code, verifier: c.verifier, state: c.state }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) return done('failed', 'exchange_' + res.status);
+      const result = await res.json();
+      token = result?.accessToken;
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return done('failed', 'no_grant');
+      if (c.remote_space && result.space?.id && result.space.id !== c.remote_space) return done('failed', 'other_space');
+      files = pickExport(result.space);
+      // The exchange code is single-use. A restart during an asset download resumes with its grant.
+      run("UPDATE item_captures SET remote_code=? WHERE id=? AND preview='queued'", JSON.stringify({ token, files }), c.id);
+    }
     if (!files.length) return done('none');
     if (usedBytes(c.user_id) + files.reduce((n, f) => n + f.size, 0) > quotaOf(c.user_id)) return done('failed', 'storage_full');
     // Four downloads at a time; any refusal or changed file stops the whole import.

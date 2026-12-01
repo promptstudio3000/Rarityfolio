@@ -312,6 +312,7 @@ const manifest = { id: runId, source: 'web', label: arg('label', ''), commit, ba
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
 const bad = shots.filter((s) => s.failed || s.facts?.pageOverflowX || s.facts?.errors?.length);
 console.log('\nSnímků:', shots.length, '· s nálezy:', bad.length, '·', join(out, 'manifest.json'));
+if (process.argv.includes('--strict') && (bad.length || !shots.length)) process.exitCode = 1;
 if (upload) {
   const r = await uploadRun(out, { to: upload, token: arg('upload-token', process.env.RARITYFOLIO_SCREENREVIEW_TOKEN || '') });
   console.log('Nahráno:', r.count, 'snímků →', upload.replace(/\/+$/, '') + '/screenreview');

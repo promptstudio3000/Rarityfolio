@@ -59,6 +59,26 @@ function toCzk(amount, currency, rates) {
   return r ? Math.round(amount * r * 100) / 100 : null;
 }
 
+function identifiedPrinting(card, item) {
+  if (item.printing_id) {
+    return one('SELECT id,variant FROM printings WHERE card_id=? AND id=?', card, item.printing_id);
+  }
+  const variant = str(item.variant || '', 80, false);
+  const matches = all("SELECT id,variant FROM printings WHERE card_id=? AND (?='' OR variant=?) ORDER BY id LIMIT 2", card, variant, variant);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function referencePrice(printing) {
+  if (!printing) return null;
+  return one("SELECT amount,currency,source,observed FROM prices WHERE printing_id=? AND amount>0 AND currency IN ('CZK','EUR','USD') ORDER BY julianday(observed) DESC,id DESC LIMIT 1", printing) || null;
+}
+
+function askingAmount(row, total, rates) {
+  if (row.asking != null) return row.asking;
+  const rate = toCzk(1, row.currency, rates);
+  return rate ? Math.round(total * row.pct / rate) / 100 : null;
+}
+
 export function createLot(req, user, b) {
   if (!user?.id) fail('login_required', 401);
   rateLimit('lot:' + clientAddress(req), 25);
@@ -80,6 +100,7 @@ export function createLot(req, user, b) {
     ).map((c) => [c.id, c]),
   );
 
+  const rates = fxRates()?.rates;
   const items = [];
   for (const x of rawItems) {
     const cid = str(x?.card_id || '', 120, false);
@@ -87,8 +108,12 @@ export function createLot(req, user, b) {
     if (!cat) continue;
     const cond = CONDITIONS.has(x.condition) ? x.condition : 'NM';
     const qty = Math.max(1, Math.min(99, Math.floor(Number(x.qty) || 1)));
-    const marketCzk = Number.isFinite(Number(x.market_czk)) && Number(x.market_czk) >= 0 ? Math.round(Number(x.market_czk) * 100) / 100 : null;
-    const unitCzk = Number.isFinite(Number(x.unit_czk)) && Number(x.unit_czk) >= 0 ? Math.round(Number(x.unit_czk) * 100) / 100 : marketCzk;
+    const printing = identifiedPrinting(cid, x);
+    if (x.printing_id && !printing) fail('invalid_printing');
+    const price = referencePrice(printing?.id);
+    const marketCzk = price ? toCzk(price.amount, price.currency, rates)
+      : x.market_czk != null && Number.isFinite(x.market_czk) && x.market_czk >= 0 ? Math.round(x.market_czk * 100) / 100 : null;
+    const unitCzk = x.unit_czk != null && Number.isFinite(x.unit_czk) && x.unit_czk >= 0 ? Math.round(x.unit_czk * 100) / 100 : marketCzk;
     const xPos = Number.isFinite(Number(x.x)) ? Math.max(0, Math.min(1, Math.round(Number(x.x) * 1000) / 1000)) : null;
     const yPos = Number.isFinite(Number(x.y)) ? Math.max(0, Math.min(1, Math.round(Number(x.y) * 1000) / 1000)) : null;
     items.push({
@@ -97,7 +122,9 @@ export function createLot(req, user, b) {
       number: cat.number,
       code: cat.code,
       set_name: cat.set_name,
-      variant: str(x.variant || '', 80, false),
+      printing_id: printing?.id || null,
+      price,
+      variant: printing?.variant || str(x.variant || '', 80, false),
       condition: cond,
       qty,
       market_czk: marketCzk,
@@ -168,37 +195,29 @@ export function getLot(slugRaw, viewerId = 0) {
   const rates = fxRates()?.rates || { USD: 23.5, EUR: 25.2 };
   const liq = liquidityForCards(cardIds);
 
-  // Live reference price per card for transparent verification.
-  const priceMap = new Map();
-  if (cardIds.length) {
-    const pRows = all(
-      `SELECT p.card_id, pr.amount, pr.currency
-       FROM printings p JOIN prices pr ON pr.printing_id=p.id
-       WHERE p.card_id IN (SELECT value FROM json_each(?)) AND pr.currency IN ('USD','EUR') AND pr.amount > 0
-       ORDER BY pr.currency='USD' DESC, pr.observed DESC, pr.id DESC`,
-      JSON.stringify(cardIds),
-    );
-    for (const r of pRows) if (!priceMap.has(r.card_id)) priceMap.set(r.card_id, toCzk(r.amount, r.currency, rates));
-  }
-
   let marketTotal = 0;
   let adjustedTotal = 0;
   const items = rawItems.map((it) => {
     const meta = imgMap.get(it.card_id);
-    const liveCzk = priceMap.get(it.card_id) ?? it.market_czk;
+    const printing = it.printing_id ? identifiedPrinting(it.card_id, it) : null;
+    const current = referencePrice(printing?.id);
+    const liveCzk = current ? toCzk(current.amount, current.currency, rates) : null;
     const unitCzk = it.unit_czk ?? liveCzk;
-    if (liveCzk != null) marketTotal += liveCzk * (it.qty || 1);
+    const reference = liveCzk ?? it.market_czk;
+    if (reference != null) marketTotal += reference * (it.qty || 1);
     if (unitCzk != null) adjustedTotal += unitCzk * (it.qty || 1);
     return {
       ...it,
       image: meta?.image || '',
       rarity: meta?.rarity || '',
+      printing_id: printing?.id || null,
+      live_price: current,
       live_czk: liveCzk,
       liquidity: liq.get(it.card_id) || null,
     };
   });
 
-  const computedAsking = row.asking != null ? row.asking : Math.round((adjustedTotal * row.pct) / 100);
+  const computedAsking = askingAmount(row, adjustedTotal, rates);
   return {
     slug: row.slug,
     mine: viewerId === row.user_id,
@@ -208,6 +227,7 @@ export function getLot(slugRaw, viewerId = 0) {
     currency: row.currency,
     pct: row.pct,
     asking: computedAsking,
+    askingCzk: computedAsking === 0 ? 0 : toCzk(computedAsking, row.currency, rates),
     customAsking: row.asking,
     marketTotal: Math.round(marketTotal),
     adjustedTotal: Math.round(adjustedTotal),
@@ -235,7 +255,7 @@ export function userLots(userId) {
       mode: r.mode,
       currency: r.currency,
       pct: r.pct,
-      asking: r.asking != null ? r.asking : Math.round((total * r.pct) / 100),
+      asking: askingAmount(r, total, fxRates()?.rates),
       count: items.reduce((s, x) => s + (x.qty || 1), 0),
       views: r.views,
       hasPhoto: !!r.photo_path,
@@ -295,7 +315,7 @@ export function lotPage(pathname, req) {
   const slug = pathname.replace(/^\/lot\//, '').replace(/\/$/, '');
   if (!/^[a-zA-Z0-9_-]{4,24}$/.test(slug)) return { status: 404, html };
   const row = one(
-    'SELECT slug, title, mode, asking, pct, items, photo_path FROM lot_shares l WHERE slug=? AND NOT EXISTS(SELECT 1 FROM user_suspensions z WHERE z.user_id=l.user_id)',
+    'SELECT slug, title, mode, asking, currency, pct, items, photo_path FROM lot_shares l WHERE slug=? AND NOT EXISTS(SELECT 1 FROM user_suspensions z WHERE z.user_id=l.user_id)',
     slug,
   );
   if (!row) return { status: 404, html };
@@ -303,9 +323,9 @@ export function lotPage(pathname, req) {
   const items = JSON.parse(row.items || '[]');
   const count = items.reduce((s, x) => s + (x.qty || 1), 0);
   const total = Math.round(items.reduce((s, x) => s + (x.unit_czk || x.market_czk || 0) * (x.qty || 1), 0));
-  const ask = row.asking != null ? Math.round(row.asking) : Math.round((total * row.pct) / 100);
+  const ask = askingAmount(row, total, fxRates()?.rates);
   const nf = new Intl.NumberFormat('cs');
-  const title = `${row.title} · ${ask > 0 ? nf.format(ask) + ' Kč · ' : ''}Rarityfolio`;
+  const title = `${row.title} · ${ask > 0 ? new Intl.NumberFormat('cs', { style: 'currency', currency: row.currency }).format(ask) + ' · ' : ''}Rarityfolio`;
   const names = items.slice(0, 4).map((x) => x.name).join(', ');
   const desc = `${count} ověřených Pokémon karet (tržní hodnota ≈ ${nf.format(total)} Kč)${names ? ' · ' + names : ''}.`;
   const base = origin(req);

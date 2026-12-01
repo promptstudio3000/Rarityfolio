@@ -1,25 +1,52 @@
 // SQLite helpers. Pass a node:sqlite DatabaseSync; application state is untouched until explicitly applied.
 import { listingUrl } from './cardpeak.mjs';
 
-export function applyOffers(db, rows) {
+/**
+ * All feed writers share identity and observation-time rules. An older observation never replaces a
+ * newer one. For a listing URL (applyOffers) a changed identity retires the quote; a shop's own
+ * product page or the ingest API (`reassign`) may move to another printing, currency or condition.
+ */
+export function offerWriter(db, { reassign = false } = {}) {
   const save =
     db.prepare(`INSERT INTO seller_offers(source,seller,sku,printing_id,amount,currency,condition,observed,available)
     VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET amount=excluded.amount,currency=excluded.currency,
     condition=excluded.condition,observed=excluded.observed,available=excluded.available
-    WHERE excluded.observed>=seller_offers.observed AND excluded.printing_id=seller_offers.printing_id AND excluded.sku=seller_offers.sku
+    WHERE julianday(excluded.observed)>=julianday(seller_offers.observed) AND excluded.printing_id=seller_offers.printing_id AND excluded.sku=seller_offers.sku
     AND excluded.condition=seller_offers.condition AND excluded.currency=seller_offers.currency AND excluded.seller=seller_offers.seller`);
   const retired = db.prepare(
-    'UPDATE seller_offers SET available=0,observed=? WHERE source=? AND observed<=?',
+    'UPDATE seller_offers SET available=0,observed=? WHERE source=? AND julianday(observed)<=julianday(?)',
   );
+  const moved = db.prepare(
+    `UPDATE seller_offers SET seller=?,sku=?,printing_id=?,amount=?,currency=?,condition=?,observed=?,available=?
+     WHERE source=? AND julianday(?)>=julianday(observed)`,
+  );
+  return (r) => {
+    const time = Date.parse(r.observed);
+    if (!Number.isFinite(time) || !safeLink(r.source)) return 0;
+    const observed = new Date(time).toISOString();
+    if (r.gone) return retired.run(observed, r.source, observed).changes;
+    if (!r.printing_id || !r.seller || !r.sku || !r.condition || !/^[A-Z]{3}$/.test(r.currency) ||
+        !Number.isFinite(r.amount) || r.amount <= 0) return 0;
+    let changed = save.run(r.source, r.seller, r.sku, r.printing_id, r.amount, r.currency,
+      r.condition, observed, Number(!!r.available)).changes;
+    if (!changed && reassign)
+      changed = moved.run(r.seller, r.sku, r.printing_id, r.amount, r.currency, r.condition, observed,
+        Number(!!r.available), r.source, observed).changes;
+    if (!changed) retired.run(observed, r.source, observed);
+    return changed;
+  };
+}
+
+export function applyOffers(db, rows) {
+  const write = offerWriter(db);
   let saves = 0;
   db.exec('SAVEPOINT seller_batch');
   try {
     for (const r of rows) {
       if (!listingUrl(r.source) || !Number.isFinite(Date.parse(r.observed)))
         throw Error('Invalid listing provenance');
-      const date = new Date(r.observed).toISOString();
       if (r.gone) {
-        saves += retired.run(date, r.source, date).changes;
+        saves += write(r);
         continue;
       }
       if (
@@ -33,19 +60,7 @@ export function applyOffers(db, rows) {
         r.amount <= 0
       )
         throw Error('Invalid individual quote');
-      const change = save.run(
-        r.source,
-        r.seller,
-        r.sku,
-        r.printing_id,
-        r.amount,
-        r.currency,
-        r.condition,
-        date,
-        Number(r.available),
-      ).changes;
-      if (!change) retired.run(date, r.source, date); // A newer conflicting identity invalidates the previously advertised quote.
-      saves += change;
+      saves += write(r);
     }
     db.exec('RELEASE seller_batch');
     return saves;

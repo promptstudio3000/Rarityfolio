@@ -91,12 +91,12 @@ export function reply(u, b) {
 
 /** GET messages → the user's conversations, newest first. Blocked or suspended others drop out. */
 export function inbox(u, q = {}) {
-  const page = Math.max(1, Math.min(1000, Number(q.page) || 1));
-  const rows = all('SELECT * FROM dm_threads WHERE owner=? OR visitor=? ORDER BY last_at DESC, id DESC LIMIT ? OFFSET ?', u, u, PAGE + 1, (page - 1) * PAGE)
-    .filter((t) => {
-      const other = t.owner === u ? t.visitor : t.owner;
-      return !suspended(other) && !blockedEither(u, other);
-    });
+  const page = Math.max(1, Math.min(1000, Math.trunc(Number(q.page)) || 1));
+  const rows = all(`SELECT * FROM dm_threads WHERE (owner=? OR visitor=?)
+    AND (CASE WHEN owner=? THEN visitor ELSE owner END) NOT IN (
+      SELECT user_id FROM user_suspensions UNION SELECT blocked FROM user_blocks WHERE blocker=?
+      UNION SELECT blocker FROM user_blocks WHERE blocked=?)
+    ORDER BY last_at DESC,id DESC LIMIT ? OFFSET ?`, u,u,u,u,u,PAGE+1,(page-1)*PAGE);
   return { threads: rows.slice(0, PAGE).map((t) => view(u, t)), page, more: rows.length > PAGE };
 }
 

@@ -201,6 +201,14 @@ test('link previews: escaped public facts, nothing from a private profile', () =
   call('POST collector-settings', misty, { bio: '' });
 });
 
+test('K04 profile JSON and public link previews apply the same suspension', async () => {
+  const { collectorPage, collectorProfile } = await import('../server/v2/profile.mjs');
+  const u = Number(run("INSERT INTO users(handle,password,visible) VALUES('previewuser','x',1)").lastInsertRowid);
+  run("INSERT INTO user_suspensions(user_id,by_user) VALUES(?,?)",u,misty);
+  assert.throws(() => collectorProfile(0,'previewuser'), /collector_not_found/);
+  assert.equal(collectorPage('/u/previewuser',{headers:{}}).status,404);
+});
+
 test('HTTP: /u/<handle> serves the app for members, 404 for others; the API needs no session', async () => {
   const data = mkdtempSync(join(tmpdir(), 'poke-profile-http-'));
   const child = spawn(process.execPath, ['server/main.mjs'], {

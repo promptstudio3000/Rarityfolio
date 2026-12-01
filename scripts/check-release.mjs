@@ -1,7 +1,7 @@
 // Consistency checks of the one Rarityfolio app before a release:
 //   node scripts/check-release.mjs [ROOT]
-// - every module and stylesheet in public/ is precached by public/sw.js;
-// - every precached shell file exists and index.html loads only precached files;
+// - every module and stylesheet in public/ is declared in the worker cache manifest;
+// - every listed file exists and index.html loads only listed files;
 // - named imports between the modules exist in the module they come from;
 // - the former /v2/ worker (public/v2-retired-sw.js) exists and intercepts no requests;
 // - nothing is left of the separate public-v2/ edition.
@@ -20,10 +20,10 @@ export function checkRelease(root) {
   if (!m) return [...problems, 'public/sw.js has no shell list'];
   const shell = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   const code = readdirSync(pub).filter((f) => /\.(js|css)$/.test(f) && !WORKERS.has(f));
-  for (const f of code) if (!shell.includes('/' + f)) problems.push(`worker does not precache /${f}`);
-  for (const p of shell) if (p !== '/' && !existsSync(join(pub, p.slice(1)))) problems.push(`precached file missing: ${p}`);
+  for (const f of code) if (!shell.includes('/' + f)) problems.push(`worker cache manifest omits /${f}`);
+  for (const p of shell) if (p !== '/' && !existsSync(join(pub, p.slice(1)))) problems.push(`worker cache file missing: ${p}`);
   for (const r of readFileSync(join(pub, 'index.html'), 'utf8').matchAll(/(?:href|src)="([^"]+\.(?:css|js))"/g))
-    if (!shell.includes(r[1])) problems.push(`index.html loads ${r[1]}, which the worker does not precache`);
+    if (!shell.includes(r[1])) problems.push(`index.html loads ${r[1]}, which the worker cache manifest omits`);
   for (const ev of ['push', 'notificationclick', 'pushsubscriptionchange'])
     if (!src.includes(`addEventListener('${ev}'`)) problems.push(`worker has no ${ev} handler`);
   const retired = join(pub, 'v2-retired-sw.js');

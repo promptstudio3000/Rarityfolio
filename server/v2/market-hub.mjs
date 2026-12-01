@@ -1,8 +1,9 @@
 // Live Market Hub: unified filterable & sortable offers feed (e-shops + P2P collectors),
 // marketplace coverage counts & affiliate-ready links (Cardmarket, TCGplayer, eBay, bazaars),
 // public lots, continental shops, and an external VPS scraper/API ingest endpoint.
+import { offerWriter } from '../market-data.mjs';
 import { timingSafeEqual } from 'node:crypto';
-import { one, all, run, str, fail, transaction, gameVisible, activeGame } from '../db.mjs';
+import { db, one, all, run, str, fail, transaction, gameVisible, activeGame } from '../db.mjs';
 import { profile } from '../auth.mjs';
 import { register } from './routes.mjs';
 import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
@@ -82,8 +83,7 @@ function marketHub(q, viewer = 0) {
            LEFT JOIN retail_shops rs ON rs.name=o.seller
            WHERE o.available=1 AND julianday(o.observed)>=julianday('now','-72 hours') AND lang_hidden(o.printing_id)=0
              ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(o.seller) LIKE ? ESCAPE '\\')" : ''}
-           ORDER BY o.observed DESC, o.amount ASC
-           LIMIT 200`,
+           ORDER BY o.observed DESC,o.source`,
           ...(hasTerm ? [like, term, term, like] : []),
         );
 
@@ -106,7 +106,7 @@ function marketHub(q, viewer = 0) {
            JOIN sets s ON s.id=c.set_id
            WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL AND lang_hidden(l.printing_id)=0
              ${hasTerm ? "AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(s.code)=lower(?) OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(u.handle) LIKE ? ESCAPE '\\')" : ''}
-           LIMIT 120`,
+           ORDER BY l.user_id,l.printing_id`,
           ...(hasTerm ? [like, term, term, like] : []),
         )
   ).filter((o) => !hidden.has(o.user_id));
@@ -203,8 +203,14 @@ function marketHub(q, viewer = 0) {
     return da - db || (a.czk ?? 1e12) - (b.czk ?? 1e12);
   };
 
-  const shopOffers = normalizedShops.filter(filterFn).sort(sortFn).slice(0, 48);
-  const offers = [...normalizedShops, ...normalizedP2p].filter(filterFn).sort(sortFn).slice(0, 60);
+  const offerId = o => o.channel === 'shop' ? 'shop:'+o.source : 'p2p:'+o.userId+':'+o.printing_id;
+  const matching = [...normalizedShops,...normalizedP2p].filter(filterFn)
+    .sort((a,b) => sortFn(a,b) || offerId(a).localeCompare(offerId(b),'en'));
+  const pageSize = 60;
+  const pages = Math.max(1,Math.ceil(matching.length/pageSize));
+  const page = Math.min(pages,Math.max(1,Math.trunc(Number(q.page)) || 1));
+  const offers = matching.slice((page-1)*pageSize,page*pageSize);
+  const shopOffers = offers.filter(o => o.channel === 'shop');
 
   // 3. Real marketplace coverage counts (Cardmarket EUR, TCGplayer USD, active shop stock).
   const cmCount = hasTerm
@@ -215,7 +221,7 @@ function marketHub(q, viewer = 0) {
         like,
         term,
       ).n
-    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='EUR' AND amount>0").n;
+    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='EUR' AND amount>0 AND lang_hidden(printing_id)=0").n;
 
   const tcgCount = hasTerm
     ? one(
@@ -225,16 +231,10 @@ function marketHub(q, viewer = 0) {
         like,
         term,
       ).n
-    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='USD' AND amount>0").n;
+    : one("SELECT count(DISTINCT printing_id) n FROM prices WHERE currency='USD' AND amount>0 AND lang_hidden(printing_id)=0").n;
 
-  const shopTotal = one(
-    "SELECT count(*) n FROM seller_offers WHERE available=1 AND julianday(observed)>=julianday('now','-72 hours')",
-  ).n;
-
-  const p2pListings = one(
-    `SELECT count(*) n FROM listings l JOIN users u ON u.id=l.user_id
-     WHERE l.kind='offer' AND u.visible=1 AND u.password IS NOT NULL`,
-  ).n;
+  const shopTotal = matching.filter(o => o.channel === 'shop').length;
+  const p2pListings = matching.length - shopTotal;
 
   const matchedCards = hasTerm
     ? all(
@@ -345,10 +345,8 @@ function marketHub(q, viewer = 0) {
   const rawLots = all(
     `SELECT l.slug, l.user_id, l.title, l.mode, l.currency, l.pct, l.asking, l.items, l.views, l.created, u.handle
      FROM lot_shares l JOIN users u ON u.id=l.user_id
-     ORDER BY l.created DESC LIMIT 40`,
-  )
-    .filter((l) => !hidden.has(l.user_id))
-    .slice(0, 8);
+     WHERE l.user_id NOT IN (SELECT value FROM json_each(?)) ORDER BY l.created DESC,l.slug LIMIT 8`, JSON.stringify([...hidden]),
+  );
   const parsedLots = rawLots.map((l) => {
     let items = [];
     try {
@@ -400,6 +398,7 @@ function marketHub(q, viewer = 0) {
   return {
     q: term,
     filters: { continent: cont || 'ALL', channel, condition: condFilter || 'ALL', sort, minCzk, maxCzk },
+    page, pages, total:matching.length,
     summary: { p2pListings, shopTotal, cmCount, tcgCount, lots: lots.length, shown: offers.length },
     platforms,
     market,
@@ -451,6 +450,11 @@ export function ingestOffers(req, user, b) {
   const defCountry = str(b.country || 'CZ', 4, false).toUpperCase() || 'CZ';
   const defShopId = b.shopId ? str(b.shopId, 60, false) : null;
 
+  const write = offerWriter(db, { reassign: true });
+  // A producer that sends no observation time (older scrapers) gets the time of receipt, as before;
+  // a row or batch that names its time is checked against the newer quote already saved.
+  const receivedAt = new Date().toISOString();
+
   let accepted = 0,
     skipped = 0;
   transaction(() => {
@@ -460,8 +464,8 @@ export function ingestOffers(req, user, b) {
       const amount = Number(item?.amount);
       const currency = ['CZK', 'EUR', 'USD', 'GBP', 'JPY'].includes(String(item?.currency || '').toUpperCase())
         ? String(item.currency).toUpperCase()
-        : 'CZK';
-      if (!url || !seller || !(amount > 0)) {
+        : null;
+      if (!currency || !url || !seller || !(amount > 0)) {
         skipped++;
         continue;
       }
@@ -493,22 +497,9 @@ export function ingestOffers(req, user, b) {
       const country = str(item.country || defCountry, 4, false).toUpperCase() || defCountry;
       const shopId = item.shopId ? str(item.shopId, 60, false) : defShopId;
 
-      run(
-        `INSERT INTO seller_offers(source, seller, sku, printing_id, amount, currency, condition, available, observed)
-         VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
-         ON CONFLICT(source) DO UPDATE SET
-           seller=excluded.seller, sku=excluded.sku, printing_id=excluded.printing_id,
-           amount=excluded.amount, currency=excluded.currency, condition=excluded.condition,
-           available=excluded.available, observed=CURRENT_TIMESTAMP`,
-        url,
-        seller,
-        sku,
-        printingId,
-        Math.round(amount * 100) / 100,
-        currency,
-        cond,
-        avail,
-      );
+      const changed = write({ source: url, seller, sku, printing_id: printingId, amount: Math.round(amount * 100) / 100,
+        currency, condition: cond, available: avail, observed: item.observed ?? b.observed ?? receivedAt });
+      if (!changed) { skipped++; continue; }
       run(
         `INSERT INTO seller_offer_meta(source, shop_id, continent, country)
          VALUES(?,?,?,?)

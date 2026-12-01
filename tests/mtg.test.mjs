@@ -22,8 +22,8 @@ gz('mtg-catalog.json.gz', {
     ['2x2', 'Double Masters 2022', 'masters', '2022-07-08', null, 577],
   ],
   cards: [
-    [SID(1), 'lea', '161', 'Lightning Bolt', 'common', 101, 'Christopher Rush', 1, 1 | 8, 0, 1],
-    [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 102, 'Christopher Moeller', 3, 1 | 2 | 4 | 8, 0, 3],
+    [SID(1), 'lea', '161', 'Lightning Bolt', 'common', 101, 'Christopher Rush', 1, 1 | 8, 0, 1, 0, 0, "", 0, { en: 1, de: 1 }, 'en'],
+    [SID(2), '2x2', '117', 'Lightning Bolt', 'uncommon', 102, 'Christopher Moeller', 3, 1 | 2 | 4 | 8, 0, 3, 0, 0, "", 0, { en: 3, de: 3, ja: 3, fr: 3 }, 'en'],
     [SID(3), '2x2', '400', "Warrior's Oath", 'rare', 103, 'Some Artist', 4, 1, 0, 4],
     [SID(4), '2x2', '500', 'Twin A', 'rare', 104, 'A', 1, 1, 0, 1],
     [SID(5), '2x2', '501', 'Twin B', 'rare', 104, 'B', 1, 1, 0, 1],

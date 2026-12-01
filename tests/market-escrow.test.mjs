@@ -9,7 +9,7 @@ process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 // This suite covers the escrow sandbox, which is off by default (docs/appstore/plan-kodu.md).
 process.env.RARITYFOLIO_ESCROW = '1';
 
-const { db, run, changeQuantity, quantity } = await import('../server/db.mjs');
+const { db, run, one, changeQuantity, quantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { routes } = await import('../server/v2/routes.mjs');
 await import('../server/v2/index.mjs');
@@ -248,6 +248,7 @@ test('external VPS ingest API (POST ingest-offers) + sortable/filterable Market 
     { headers: { authorization: 'Bearer ' + token } },
     null,
     {
+      observed: new Date().toISOString(),
       seller: 'VPS Scraper EU',
       continent: 'EU',
       country: 'DE',
@@ -320,4 +321,32 @@ test('a collector offer without price, condition or place stays unknown in the m
   // An explicit NM filter does not count unknown condition as NM.
   const nm = call('GET market-hub', ash, {}, { condition: 'NM' });
   assert.equal(nm.offers.filter((o) => o.channel === 'p2p').length, 0);
+});
+
+test('M07 and M10 page after filtering and reject delayed, undated and unknown-currency feed rows', async () => {
+  const { rotateIngestToken } = await import('../server/affiliate.mjs');
+  const { ingestOffers } = await import('../server/v2/market-hub.mjs');
+  const req = { headers: { authorization: 'Bearer ' + rotateIngestToken() } };
+  const time = new Date(Date.now() - 60000).toISOString();
+  const offer = (i) => ({ url: 'https://batch.example/' + i, card_id: 'c4', amount: 20,
+    currency: 'EUR', seller: 'Batch', condition: i === 200 ? 'PL' : 'NM', observed: time });
+  assert.equal(ingestOffers(req, null, { offers: Array.from({length:201}, (_, i) => offer(i)) }).accepted, 201);
+  const filtered = call('GET market-hub', ash, {}, { channel: 'shops', condition: 'PL' });
+  assert.ok(filtered.offers.some((o) => o.source === offer(200).url));
+  const page = (p) => call('GET market-hub', ash, {}, { channel: 'shops', page:p, sort:'price_asc' }).offers.map((o) => o.source);
+  const first = page(1), next = page(2);
+  assert.equal(first.length, 60);
+  assert.equal(new Set([...first,...next]).size, first.length + next.length);
+  assert.deepEqual(next, page(2));
+  for (const extra of [{ observed:'2000-01-01T00:00:00Z' }, { currency:'???' }])
+    assert.equal(ingestOffers(req,null,{offers:[{...offer(200),amount:1,...extra}]}).skipped,1);
+  assert.equal(one('SELECT amount FROM seller_offers WHERE source=?',offer(200).url).amount,20);
+  // A producer without times still works: the row counts as observed on receipt.
+  const { observed: _drop, ...undated } = offer(201);
+  assert.equal(ingestOffers(req,null,{offers:[undated]}).accepted,1);
+  // The shop's page moved to another condition: the newer row replaces it instead of retiring it for good.
+  assert.equal(ingestOffers(req,null,{offers:[{...offer(201),condition:'LP',observed:new Date().toISOString()}]}).accepted,1);
+  assert.deepEqual({ ...one('SELECT condition,available FROM seller_offers WHERE source=?',offer(201).url) }, { condition:'LP', available:1 });
+  assert.equal(ingestOffers(req,null,{offers:[{...offer(200),observed:new Date().toISOString(),available:false}]}).accepted,1);
+  assert.equal(one('SELECT available FROM seller_offers WHERE source=?',offer(200).url).available,0);
 });

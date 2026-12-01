@@ -146,6 +146,7 @@ export function setName(s, lang = 'en') {
   return [cs, en];
 }
 
+const foldedCurrencies = new Map();
 let cat = null;
 export function catalogue() {
   if (cat) return cat;
@@ -153,9 +154,11 @@ export function catalogue() {
   const raw = JSON.parse(gunzipSync(readFileSync(FILE)));
   const byRef = new Map();
   const coins = [];
+  const typesByNumista = new Map();
   for (const [ref, numista, country, title, value, currency, diameter, weight] of raw.types) {
     const c = { ref, numista, country, title, value, currency, diameter, weight, year: null, kind: 'type' };
     byRef.set(ref, c);
+    if (numista && !typesByNumista.has(numista)) typesByNumista.set(numista, c);
     coins.push(c);
   }
   const sets = raw.sets.map((s) => {
@@ -169,7 +172,7 @@ export function catalogue() {
       c.set = s.key;
       if (c.numista) {
         // A paired Wikidata type lends its measurements.
-        const t = coins.find((x) => x.kind === 'type' && x.numista === c.numista);
+        const t = typesByNumista.get(c.numista);
         if (t) Object.assign(c, { diameter: t.diameter, weight: t.weight, type: t.ref });
       }
       byRef.set(c.ref, c);
@@ -190,6 +193,7 @@ export function catalogue() {
       sets.push({ key: s.key, name: s.name, country: s.country, currency: s.currency, source: s.source, by: PUBLISHER[s.key.split('-')[0]] || null, data: /wikipedia\.org/.test(s.source) ? 'Wikipedia' : null, refs });
     }
   }
+  for (const c of coins) if (c.currency && !foldedCurrencies.has(c.currency)) foldedCurrencies.set(c.currency, fold(c.currency));
   return (cat = { version: raw.version, created: raw.created, countries: raw.countries || {}, types: coins, sets, byRef });
 }
 
@@ -251,6 +255,7 @@ const valueText = (c, lang = 'en') => {
 export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
   const { types } = catalogue();
   const words = fold(q).split(/[\s,]+/).filter(Boolean).slice(0, 8);
+  const terms = words.map((w) => ({ w, n: Number(w.replace(',', '.')) }));
   const cc = String(country || '').toUpperCase();
   const byWord = {};
   const out = [];
@@ -259,8 +264,7 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
     const hay = c.hay ??= fold(c.title + ' ' + (c.ref.startsWith('cnb:') ? Object.values(titleMap()[c.title] || {}).join(' ') + ' ' : '') + (c.setName ? c.setName + ' ' : '') + countryName(c.country, 'cs') + ' ' + countryName(c.country, 'en') + ' ' + c.country + ' ' + (UNIT[c.currency] || '') + ' ' + (c.currency || '') + (c.currency === 'EUR' ? ' euro' : ''));
     let ok = true;
     let score = 0;
-    for (const w of words) {
-      const n = Number(w.replace(',', '.'));
+    for (const { w, n } of terms) {
       if (Number.isFinite(n) && w !== '') {
         if (c.year === n) score += 3;
         else if (c.value === n) score += 2;
@@ -268,7 +272,7 @@ export function searchCoins({ q = '', country = '', limit = 25 } = {}) {
         // Most types carry no year (Wikidata rarely has one): a year asks only of coins that have one.
         else if (n >= 1000 && n <= 2100 && Number.isInteger(n) && c.year == null) score += 0;
         else ok = false;
-      } else if (c.currency && fold(c.currency).startsWith(w.slice(0, 4)) && w.length > 2) score += 4;
+      } else if (w.length > 2 && c.currency && (foldedCurrencies.get(c.currency) || '').startsWith(w.slice(0, 4))) score += 4;
       else if (hay.includes(w)) score += hay.split(/[^a-z0-9]+/).includes(w) ? 2 : 1;
       // The country in another language: "Deutschland 2 mark", "Japon 100 yen".
       else if ((byWord[w] ??= countriesMatching(w)).has(c.country)) score += 1;

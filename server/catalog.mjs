@@ -172,7 +172,7 @@ export function cardList(user, q, only = null) {
   if (only === 'ja') clauses.push("c.id LIKE 'ja-%'");
   else if (!q.set) clauses.push(catalogVisible('c.id'));
   exact(q.series, 's.series=?');
-  exact(q.rarity, 'c.rarity=?');
+  exact(q.rarity?.trim(), 'trim(c.rarity)=? COLLATE NOCASE');
   for (const own of gameClauses(q)) {
     clauses.push(own.sql);
     args.push(...own.args);
@@ -464,7 +464,7 @@ function catalogueOptionsFor() {
       "SELECT variant,count(*) printings,count(DISTINCT card_id) cards FROM printings WHERE variant IN ('Trick or Trade','Holiday Calendar','Prize Pack','Battle Academy') GROUP BY variant ORDER BY variant",
     ),
     sets: all('SELECT id,name,code,series,released FROM sets WHERE lang_hidden(id)=0 ORDER BY released DESC,name').map(withSymbol),
-    rarities: all(`SELECT DISTINCT rarity FROM cards WHERE rarity<>'' AND ${catalogVisible('id')} ORDER BY rarity`).map(
+    rarities: all(`SELECT min(trim(rarity)) rarity FROM cards WHERE trim(rarity)<>'' AND ${catalogVisible('id')} GROUP BY trim(rarity) COLLATE NOCASE ORDER BY rarity COLLATE NOCASE`).map(
       (x) => x.rarity,
     ),
     // Only what the active game prints: the vocabulary table holds the finishes and rarities of every game.

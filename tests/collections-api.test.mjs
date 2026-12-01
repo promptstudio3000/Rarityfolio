@@ -335,3 +335,13 @@ test('Undo of a deleted collection brings back its 3D records and daily values (
   assert.equal(one('SELECT count(*) n FROM item_capture_files WHERE capture_id=?', cap).n, 1);
   assert.equal(one('SELECT amount FROM space_snapshots WHERE space_id=?', sp).amount, 100);
 });
+
+test('M03 converts before cutting the value page and breaks equal values by item id', () => {
+  const sp = call('POST collections', ann, { name: 'FX', preset: 'blank' }).id;
+  for (let n = 0; n < 65; n++) call('POST items', ann, { space: sp, title: 'Crown ' + n, est_amount: 100, est_currency: 'CZK' });
+  const euro = call('POST items', ann, { space: sp, title: 'Euro', est_amount: 20, est_currency: 'EUR' }).id;
+  const first = call('GET items', ann, {}, { sp, sort: 'value' });
+  assert.equal(first.items[0].id, euro);
+  const ties = first.items.slice(1).map((v) => v.id);
+  assert.deepEqual(ties, ties.toSorted((a, b) => a - b));
+});

@@ -7,11 +7,18 @@
 // Photos are served only to their owner. Files are content-addressed and never deleted on a
 // change, so Undo can bring a removed photo back.
 import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtemp, open, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { zip64 } from './zip-stream.mjs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { one, all, run, str, int, fail, databaseFile } from './db.mjs';
 import { register } from './v2/routes.mjs';
-import { ownItem, exportCsv, ownSpace } from './collections.mjs';
+import { ownItem, collectionCsvLines, ownSpace } from './collections.mjs';
 import { mediaDirs } from './db-file.mjs';
 import { quotaOf, planOf, photoSettings } from './plans.mjs';
 
@@ -137,7 +144,6 @@ export function usedBytes(u) {
 export function addPhoto(u, b) {
   const it = ownItem(u, b.item);
   const role = b.role == null || b.role === '' ? 'front' : ROLES.includes(b.role) ? b.role : fail('invalid_choice');
-  if (one('SELECT count(*) n FROM item_photos WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_photos', 409);
   const main = decode(b.photo, MAX_PHOTO);
   const small = b.thumb ? decode(b.thumb, MAX_THUMB) : null;
   if (small && small.mime !== main.mime) fail('invalid_image');
@@ -145,6 +151,7 @@ export function addPhoto(u, b) {
   // A retried upload (lost answer, page reloaded) sends the same bytes: keep the photo already there.
   const same = one('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? AND hash=?', it.id, hash);
   if (same) return { ...same, item: it.id, used: usedBytes(u), quota: quotaOf(u) };
+  if (one('SELECT count(*) n FROM item_photos WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_photos', 409);
   const known = one('SELECT 1 FROM item_photos p JOIN items i ON i.id=p.item_id WHERE p.hash=? AND i.user_id=?', hash, u);
   if (!known && usedBytes(u) + main.buf.length > quotaOf(u)) fail('storage_full', 413);
   const file = pathOf(hash, main.mime);
@@ -202,84 +209,55 @@ export function photoFile(u, id, thumb = false) {
 }
 
 /* ---------------- ZIP export: CSV + photos (stored, no compression; photos are compressed) ---------------- */
-const CRC = new Int32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c;
-});
-export function crc32(buf) {
-  let c = -1;
-  for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8);
-  return (c ^ -1) >>> 0;
-}
-/** A ZIP archive of [name, Buffer] entries (UTF-8 names, method 0). */
-export function zip(entries) {
-  const locals = [],
-    centrals = [];
-  let offset = 0;
-  const now = new Date();
-  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
-  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
-  for (const [name, data] of entries) {
-    const n = Buffer.from(name, 'utf8');
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6); // UTF-8 names
-    local.writeUInt16LE(0, 8);
-    local.writeUInt16LE(dosTime, 10);
-    local.writeUInt16LE(dosDate, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(n.length, 26);
-    locals.push(local, n, data);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(0x0800, 8);
-    central.writeUInt16LE(dosTime, 12);
-    central.writeUInt16LE(dosDate, 14);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(data.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(n.length, 28);
-    central.writeUInt32LE(offset, 42);
-    centrals.push(central, n);
-    offset += 30 + n.length + data.length;
+// Capture rows on an independent read connection. A slow download never holds a transaction
+// on the application's writable connection. Missing files are explicit manifest records.
+async function* archiveEntries(u, space, withPrivate) {
+  const temp = await mkdtemp(join(tmpdir(), 'rarityfolio-export-'));
+  let connection, manifest;
+  const manifestPath = join(temp, 'manifest.ndjson');
+  try {
+    connection = new DatabaseSync(databaseFile, { readOnly: true });
+    connection.exec('BEGIN');
+    if (!connection.prepare('SELECT 1 FROM spaces WHERE id=? AND user_id=?').get(space, u))
+      fail('collection_not_found', 404);
+    manifest = await open(manifestPath, 'wx');
+    yield { name: 'items.csv', chunks: collectionCsvLines(connection, u, space, withPrivate) };
+    const photos = connection.prepare(
+      `SELECT p.id,p.item_id,p.role,p.hash,p.mime,p.bytes FROM item_photos p JOIN items i ON i.id=p.item_id
+       WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND (? OR p.role<>\x27document\x27) ORDER BY p.item_id,p.position,p.id`
+    ).iterate(space, u, Number(withPrivate));
+    let lastItem, ordinal = 0, lines = '';
+    for (const row of photos) {
+      if (row.item_id !== lastItem) ordinal = 0;
+      lastItem = row.item_id;
+      const name = `photos/${row.item_id}-${++ordinal}-${row.role}.${ext(row.mime)}`;
+      let handle;
+      try {
+        try {
+          handle = await open(pathOf(row.hash, row.mime), 'r');
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+        if (handle) yield { name, chunks: handle.createReadStream() };
+        lines += JSON.stringify({item:row.item_id, photo:row.id, path:name, sha256:row.hash,
+          bytes:row.bytes, status:handle ? 'included' : 'missing'}) + '\n';
+        if (lines.length >= 65536) {
+          await manifest.writeFile(lines);
+          lines = '';
+        }
+      } finally {
+        await handle?.close();
+      }
+    }
+    await manifest.writeFile(lines);
+    await manifest.close();
+    manifest = null;
+    yield { name: 'manifest.ndjson', chunks: createReadStream(manifestPath) };
+  } finally {
+    connection?.close();
+    await manifest?.close();
+    await rm(temp, {recursive:true, force:true});
   }
-  const dir = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(dir.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, dir, end]);
-}
-
-/** The collection as items.csv plus photos/<item id>-<n>-<role>.<ext>. */
-export function exportZip(u, sp) {
-  const s = ownSpace(u, sp);
-  const { name, csv } = exportCsv(u, s.id);
-  const entries = [['items.csv', Buffer.from(csv, 'utf8')]];
-  const photos = all(
-    `SELECT p.item_id,p.role,p.hash,p.mime,p.position FROM item_photos p JOIN items i ON i.id=p.item_id
-     WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL ORDER BY p.item_id,p.position,p.id`,
-    s.id,
-    u,
-  );
-  const seen = new Map();
-  for (const p of photos) {
-    const file = pathOf(p.hash, p.mime);
-    if (!existsSync(file)) continue;
-    const n = (seen.get(p.item_id) || 0) + 1;
-    seen.set(p.item_id, n);
-    entries.push([`photos/${p.item_id}-${n}-${p.role}.${ext(p.mime)}`, readFileSync(file)]);
-  }
-  return { name, data: zip(entries) };
 }
 
 /* ---------------- Routes ---------------- */
@@ -308,15 +286,14 @@ register({
   'GET collection/export-zip': {
     auth: 'user',
     fn: ({ u, q, res }) => {
-      const { name, data } = exportZip(u, q.sp);
+      const { name, id } = ownSpace(u, q.sp);
       const file = (name.normalize('NFD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'sbirka') + '.zip';
       res.writeHead(200, {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="${file}"`,
-        'Content-Length': data.length,
         'Cache-Control': 'no-store',
       });
-      res.end(data);
+      return pipeline(Readable.from(zip64(archiveEntries(u, id, q.private !== '0')), {objectMode:false}), res);
     },
   },
   'GET collection/storage': { auth: 'user', fn: ({ u }) => ({ used: usedBytes(u), quota: quotaOf(u), plan: planOf(u), photo: photoSettings(u) }) },

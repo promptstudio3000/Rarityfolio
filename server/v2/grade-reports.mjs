@@ -56,10 +56,13 @@ export function cleanSide(s) {
   const lines = { outer: {}, inner: {} };
   for (const k of ['outer', 'inner']) for (const edge of EDGES) lines[k][edge] = line(s.lines[k]?.[edge]);
   const size = { w: num(s.size?.w, 40, 120), h: num(s.size?.h, 60, 140) };
+  const cardMm = s.cardMm ? { w: num(s.cardMm.w, 40, 100), h: num(s.cardMm.h, 60, 120) } : null;
+  if (cardMm && (Math.abs(size.w - cardMm.w - 8) > 0.15 || Math.abs(size.h - cardMm.h - 8) > 0.15)) fail('invalid_measure');
   const at = { y: [num(s.at?.y?.[0], 0, 140), num(s.at?.y?.[1], 0, 140)], x: [num(s.at?.x?.[0], 0, 120), num(s.at?.x?.[1], 0, 120)] };
   const out = {
     lines,
     size,
+    ...(cardMm ? { cardMm } : {}),
     at,
     ppm: num(s.ppm ?? 0, 0, 200),
     sourcePpm: num(s.sourcePpm ?? 0, 0, 400),

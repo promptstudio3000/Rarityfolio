@@ -149,7 +149,10 @@ test('previews: exchange with the verifier, download with the grant, check the h
   const r = await routes.get('POST items/capture-return').fn({ u: ann, b: { url }, q: {} });
   assert.deepEqual(queued, [r.capture], 'the answer queues the previews');
   assert.equal(r.captures[0].preview, 'queued');
-  const { importPreviews } = await import('../server/collections-captures.mjs');
+  const { importPreviews, resumePreviews } = await import('../server/collections-captures.mjs');
+  queued.length = 0;
+  resumePreviews();
+  assert.ok(queued.includes(r.capture), 'a fresh process finds the queued capture');
   assert.equal(await importPreviews(r.capture, { fetchImpl: s.fetchImpl }), 'ready');
   const ex = JSON.parse(s.asked[0].init.body);
   const row = one('SELECT * FROM item_captures WHERE id=?', r.capture);

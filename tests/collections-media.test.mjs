@@ -3,9 +3,10 @@
 // quota, and exported with the CSV in a ZIP.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createWriteStream } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const dir = mkdtempSync(join(tmpdir(), 'rf-media-'));
 process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
@@ -13,7 +14,7 @@ process.env.RARITYFOLIO_MEDIA_QUOTA = String(200 * 1024);
 const { db, run, one } = await import('../server/db.mjs');
 const { routes } = await import('../server/v2/routes.mjs');
 await import('../server/v2/index.mjs');
-const { stripMetadata, sniff, dimensions, mediaRoot, zip, crc32 } = await import('../server/collections-media.mjs');
+const { stripMetadata, sniff, dimensions, mediaRoot, pathOf } = await import('../server/collections-media.mjs');
 
 const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
 const seg = (marker, payload) => {
@@ -116,6 +117,17 @@ test('an upload retried with the same bytes keeps one photo', () => {
   assert.equal(one('SELECT count(*) n FROM item_photos WHERE item_id=?', it).n, 1);
 });
 
+test('D12 retries at the 12-photo limit and honours the chosen cover', () => {
+  const it = call('POST items', ann, { space: sp, title: 'Twelve' }).id;
+  const upload = (n) => call('POST items/photo', ann, { item: it, photo: jpeg(n).toString('base64') });
+  const photos = Array.from({ length: 12 }, (_, i) => upload(150 + i));
+  assert.equal(upload(155).id, photos[5].id);
+  assert.throws(() => upload(190), /too_many_photos/);
+  call('POST items/photo-edit', ann, { id: photos[5].id, first: true });
+  assert.equal(call('GET item', ann, {}, { id: it }).photos[0].id, photos[5].id);
+  assert.equal(call('GET items', ann, {}, { sp }).items.find((x) => x.id === it).photo, photos[5].id);
+});
+
 test('the plan sets the quota and the photo size: free by default, Premium from user_plans', async () => {
   const { setPlan, PLANS } = await import('../server/plans.mjs');
   const free = call('GET collection/storage', ben);
@@ -155,13 +167,16 @@ test('cover, role and removal; the quota counts each file once and stops new upl
   assert.ok(!call('GET item', ann, {}, { id: item }).photos.some((x) => x.id === a.id));
 });
 
-test('ZIP export holds the CSV and the photos and opens with unzip', () => {
-  assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926);
-  const res = { writeHead(s, h) { this.status = s; this.head = h; }, end(b) { this.body = b; } };
-  routes.get('GET collection/export-zip').fn({ u: ann, q: { sp }, res });
-  assert.equal(res.head['Content-Type'], 'application/zip');
+test('ZIP export holds the CSV and the photos and opens with unzip', async () => {
+  const absent = one("SELECT p.id,p.hash,p.mime FROM item_photos p WHERE p.item_id<>? ORDER BY p.id DESC LIMIT 1", item);
+  call('POST items/photo-edit', ann, { id: absent.id, role: 'document' });
+  unlinkSync(pathOf(absent.hash, absent.mime));
   const file = join(dir, 'out.zip');
-  writeFileSync(file, res.body);
+  const res = createWriteStream(file);
+  res.writeHead = (status, headers) => { res.status = status; res.head = headers; };
+  await routes.get('GET collection/export-zip').fn({ u: ann, q: { sp }, res });
+  assert.equal(res.head['Content-Type'], 'application/zip');
+  assert.equal(res.head['Content-Length'], undefined);
   let list;
   try {
     list = execFileSync('unzip', ['-l', file], { encoding: 'utf8' });
@@ -171,7 +186,30 @@ test('ZIP export holds the CSV and the photos and opens with unzip', () => {
   assert.match(list, /items\.csv/);
   assert.match(list, new RegExp('photos/' + item + '-1-'));
   assert.throws(() => routes.get('GET collection/export-zip').fn({ u: ben, q: { sp }, res }), /collection_not_found/);
-  assert.ok(zip([['a.txt', Buffer.from('a')]]).length > 0);
+  const verified = execFileSync('python3', ['-c', [
+    'import sys,zipfile,json',
+    'z=zipfile.ZipFile(sys.argv[1])',
+    'assert z.testzip() is None',
+    'rows=[json.loads(line) for line in z.read("manifest.ndjson").splitlines()]',
+    'assert any(r["status"]=="included" and r["path"] in z.namelist() for r in rows)',
+    'assert any(r["photo"]==int(sys.argv[2]) and r["status"]=="missing" and r["path"] not in z.namelist() for r in rows)',
+    'assert z.read("items.csv").startswith(bytes.fromhex("efbbbf"))',
+    'print("ok")'
+  ].join('\n'), file, String(absent.id)], { encoding:'utf8' });
+  assert.equal(verified.trim(), 'ok');
+  const shared = join(dir, 'shared.zip'), output = createWriteStream(shared);
+  output.writeHead = () => {};
+  await routes.get('GET collection/export-zip').fn({ u: ann, q: { sp, private: '0' }, res: output });
+  execFileSync('python3', ['-c', [
+    'import csv, io, json, sys, zipfile',
+    'with zipfile.ZipFile(sys.argv[1]) as z:',
+    '  assert z.testzip() is None',
+    '  rows = [json.loads(line) for line in z.read("manifest.ndjson").splitlines()]',
+    '  assert rows and all(r["photo"] != int(sys.argv[2]) for r in rows)',
+    '  assert not any("-document." in path for path in z.namelist())',
+    '  columns = next(csv.reader(io.StringIO(z.read("items.csv").decode("utf-8-sig"))))',
+    '  assert "název" in columns and not {"cena pořízení", "poznámka", "umístění"}.intersection(columns)',
+  ].join('\n'), shared, String(absent.id)]);
 });
 
 test('Premium ends at its moment whatever way the end was written (L02)', async () => {

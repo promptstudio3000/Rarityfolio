@@ -67,7 +67,7 @@ export function tiles(u, ids, currency) {
       const price = cheapest(r.id, currency);
       return { ...r, copies: o?.copies || 0, owned_prints: o?.prints || 0, ask: price, ask_czk: currency === 'CZK' ? price : undefined };
     })
-    .sort((a, b) => natural(b.released || '', a.released || '') || natural(a.number, b.number));
+    .sort((a, b) => natural(b.released || '', a.released || '') || natural(a.number, b.number) || natural(a.id,b.id));
 }
 
 /* ---------- Pokédex binder ---------- */
@@ -134,11 +134,28 @@ export function artists(u, q = '') {
     .map(([name, ids]) => ({ name, cards: ids.length, owned: ids.filter((id) => mine.has(id)).length }))
     .sort((a, b) => b.owned - a.owned || b.cards - a.cards || a.name.localeCompare(b.name));
 }
-export function artistPage(u, name, currency) {
+function artistSlice(items, requested) {
+  const size = 60;
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(pages, Math.max(1, Math.trunc(Number(requested)) || 1));
+  return { total: items.length, page, pages, items: items.slice((page - 1) * size, page * size) };
+}
+export function artistPage(u, name, currency, requested) {
   const n = str(name, 120);
   const ids = traitIndex().byArtist.get(n);
   if (!ids) fail('artist_not_found', 404);
-  return { name: n, cards: tiles(u, ids, currency) };
+  if (requested === undefined) return { name: n, cards: tiles(u, ids, currency) };
+  // Only rank identifiers here. Art, prices and printing counts are needed for the visible page.
+  const ranked = all('SELECT c.id,c.number,s.released FROM cards c JOIN sets s ON s.id=c.set_id WHERE c.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))
+    .sort((a, b) => natural(b.released || '', a.released || '') || natural(a.number, b.number) || natural(a.id, b.id));
+  const { items, ...meta } = artistSlice(ranked, requested);
+  const mine = owned(u);
+  return {
+    name: n,
+    cards: tiles(u, items.map((card) => card.id), currency),
+    owned: ranked.reduce((count, card) => count + Number(mine.has(card.id)), 0),
+    ...meta,
+  };
 }
 
 /* ---------- Binder planner ---------- */
@@ -316,7 +333,7 @@ const cur = (q) => (CURRENCIES.includes(q.currency) ? q.currency : 'CZK');
 register({
   'GET dex': { auth: 'user', fn: ({ u, q }) => dexBinder(u, cur(q)) },
   'GET species': { auth: 'user', fn: ({ u, q }) => speciesPage(u, q.dex, cur(q)) },
-  'GET artists': { auth: 'user', fn: ({ u, q }) => artists(u, q.q) },
-  'GET artist': { auth: 'user', fn: ({ u, q }) => artistPage(u, q.name, cur(q)) },
+  'GET artists': { auth: 'user', fn: ({ u, q }) => q.page === undefined ? artists(u,q.q) : artistSlice(artists(u,q.q),q.page) },
+  'GET artist': { auth: 'user', fn: ({ u, q }) => artistPage(u, q.name, cur(q),q.page) },
   'GET binder': { auth: 'user', fn: ({ u, q }) => binderPlan(u, q) },
 });

@@ -101,7 +101,7 @@ function publicItem(row, fields, i) {
   return out;
 }
 const COLS = `i.id,i.title,i.qty,i.year_from,i.year_to,i.country,i.condition,i.face_value,i.face_unit,i.est_amount,i.est_currency,i.fields,
-  (SELECT id FROM item_photos p WHERE p.item_id=i.id AND p.role IN ('front','back','detail') ORDER BY p.role<>'front',p.position,p.id LIMIT 1) photo`;
+  (SELECT id FROM item_photos p WHERE p.item_id=i.id AND p.role IN ('front','back','detail') ORDER BY p.position,p.id LIMIT 1) photo`;
 const OWNED = "i.space_id=? AND i.user_id=? AND i.state='owned' AND i.removed IS NULL";
 
 /** What every showcase answer carries: the collection, whose it is (to the owner only), what it shows. */
@@ -149,7 +149,7 @@ export function showcaseItem(q, viewer = 0) {
   const fields = shownFields(row);
   const out = { ...publicItem(row, fields, i), showcase: head(row, fields, viewer) };
   out.photos = row.show_photos
-    ? all(`SELECT id,role FROM item_photos WHERE item_id=? AND role IN ('front','back','detail') ORDER BY role<>'front',position,id`, i.id)
+    ? all(`SELECT id,role FROM item_photos WHERE item_id=? AND role IN ('front','back','detail') ORDER BY position,id`, i.id)
     : [];
   return out;
 }
@@ -227,11 +227,11 @@ register({
       const { file, mime, hash } = showcasePhoto(q, u);
       const tag = '"' + hash + '"';
       if (req?.headers?.['if-none-match'] === tag) {
-        res.writeHead(304, { ETag: tag });
+        res.writeHead(304, { ETag: tag, 'Cache-Control':'private, no-cache, must-revalidate' });
         return void res.end();
       }
       // Private caching only: revoking the link must stop the photos too.
-      res.writeHead(200, { 'Content-Type': mime, 'Content-Length': statSync(file).size, 'Cache-Control': 'private, max-age=3600', ETag: tag });
+      res.writeHead(200, { 'Content-Type': mime, 'Content-Length': statSync(file).size, 'Cache-Control': 'private, no-cache, must-revalidate', ETag: tag });
       res.end(readFileSync(file));
     },
   },

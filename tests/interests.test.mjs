@@ -75,3 +75,17 @@ test('before the first choice, an existing account gets its collections and card
   assert.equal(s.done, false);
   assert.deepEqual(s.picked, ['books']);
 });
+
+test('a repeated custom choice returns the same space and a manual archive stays hidden', () => {
+  const u = Number(run("INSERT INTO users(handle,password) VALUES('retry','x')").lastInsertRowid);
+  const b = { picked: ['lego'], custom: 'Kapsle' };
+  const onePick = call('POST collections/interests', u, b);
+  const twoPick = call('POST collections/interests', u, b);
+  assert.deepEqual(twoPick.created, []);
+  assert.equal(twoPick.first, onePick.first);
+  assert.equal(one("SELECT count(*) n FROM spaces WHERE user_id=? AND name='Kapsle'",u).n, 1);
+  const second = call('POST collections', u, { name: 'Manual', preset: 'lego' }).id;
+  run('UPDATE spaces SET archived=CURRENT_TIMESTAMP WHERE id=?', second);
+  call('POST collections/interests', u, { picked: ['lego','books'] });
+  assert.ok(one('SELECT archived FROM spaces WHERE id=?', second).archived);
+});

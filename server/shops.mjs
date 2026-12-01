@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { isIP } from 'node:net';
 import { db, one, all, run, str, fail, root, transaction } from './db.mjs';
 import { toCurrency, ebayEnabled } from './ebay.mjs';
+import { offerWriter } from './market-data.mjs';
 import { printedCounts } from './set-printed-counts.mjs';
 
 export const CONTINENTS = [
@@ -280,6 +281,7 @@ export function parseFeedItems(rawText, feedKind, shop) {
           amount: price.amount,
           currency: price.currency,
           available: v.available !== false,
+          observed: v.observed || p.observed || undefined,
           condition: /\b(NM|Near Mint)\b/i.test(v.title || '') ? 'NM' : /\b(LP|Lightly Played)\b/i.test(v.title || '') ? 'LP' : 'NM',
         });
       }
@@ -302,6 +304,7 @@ export function parseFeedItems(rawText, feedKind, shop) {
         url,
         amount: price.amount,
         currency: price.currency,
+        observed: tagVal(b, 'OBSERVED_AT') || undefined,
         available,
         condition: 'NM',
       });
@@ -323,6 +326,7 @@ export function parseFeedItems(rawText, feedKind, shop) {
         url,
         amount: price.amount,
         currency: price.currency,
+        observed: tagVal(b, 'g:observed_at') || undefined,
         available: !avail || /in[\s_]?stock/i.test(avail),
         condition: 'NM',
       });
@@ -422,14 +426,7 @@ function buildMatchIndex() {
 
 /** Saves matched regional shop offers into `seller_offers` + `seller_offer_meta`. */
 export function applyRegionalOffers(shop, matchedRows, observed = new Date().toISOString()) {
-  const upsert = db.prepare(
-    `INSERT INTO seller_offers(source, seller, sku, printing_id, amount, currency, condition, observed, available)
-     VALUES(?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(source) DO UPDATE SET
-       amount=excluded.amount, currency=excluded.currency, condition=excluded.condition,
-       observed=excluded.observed, available=excluded.available
-     WHERE excluded.observed >= seller_offers.observed`,
-  );
+  const write = offerWriter(db, { reassign: true });
   const upsertMeta = db.prepare(
     `INSERT INTO seller_offer_meta(source, shop_id, continent, country)
      VALUES(?,?,?,?)
@@ -440,17 +437,9 @@ export function applyRegionalOffers(shop, matchedRows, observed = new Date().toI
   transaction(() => {
     for (const r of matchedRows) {
       if (!isSafeFeedUrl(r.url) || !r.printing_id || !(r.amount > 0)) continue;
-      const changes = upsert.run(
-        r.url,
-        shop.name,
-        r.sku || r.url.slice(-24),
-        r.printing_id,
-        r.amount,
-        r.currency || shop.currency,
-        r.condition || 'NM',
-        observed,
-        r.available ? 1 : 0,
-      ).changes;
+      const changes = write({ source: r.url, seller: shop.name, sku: r.sku || r.url.slice(-24),
+        printing_id: r.printing_id, amount: r.amount, currency: r.currency || shop.currency,
+        condition: r.condition || 'NM', observed: r.observed || observed, available: r.available });
       if (changes) {
         upsertMeta.run(r.url, shop.id, shop.continent, shop.country);
         saved += changes;

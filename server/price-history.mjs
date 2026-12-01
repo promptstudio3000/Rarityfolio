@@ -3,7 +3,9 @@
 // row); meta 'price-history-last' is the newest day covered. The prices table keeps current
 // observations only; old superseded TCGCSV rows are pruned so it does not grow daily.
 import { env } from './env.mjs';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { root, all, one, run, transaction } from './db.mjs';
@@ -68,6 +70,17 @@ export function recordHistory(rows) {
 export async function importHistoryFile() {
   const path = join(dataDir(), 'price-history.json.gz');
   if (!existsSync(path)) return 0;
+  const current = one("SELECT value FROM meta WHERE key='price-history'")?.value;
+  if (current && existsSync(path + '.manifest.json')) {
+    try {
+      const manifest = JSON.parse(await readFile(path + '.manifest.json', 'utf8'));
+      if (manifest.version === current) {
+        const hash = createHash('sha256');
+        for await (const chunk of createReadStream(path)) hash.update(chunk);
+        if (hash.digest('hex') === manifest.sha256) return 0;
+      }
+    } catch { /* Missing or stale manifest: inspect the archive itself. */ }
+  }
   const data = readData(path);
   if (one("SELECT value FROM meta WHERE key='price-history'")?.value === data.version) return 0;
   let saved = 0,

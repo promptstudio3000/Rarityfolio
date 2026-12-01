@@ -74,7 +74,7 @@ export function listThreads(u, q) {
   const topic = topicOf(q.topic);
   seedTopic(topic);
   const region = regionOf(q.region);
-  const page = Math.max(0, Math.min(1000, Number(q.page) || 0));
+  const page = Math.max(0, Math.min(1000, Math.trunc(Number(q.page)) || 0));
   const hidden = [...hiddenFor(u)];
   const rows = all(
     `SELECT * FROM forum_threads WHERE topic=? AND hidden IS NULL ${region ? 'AND region=?' : ''}
@@ -206,17 +206,18 @@ export function search(u, q) {
   if (!match) return { hits: [] };
   const topic = q.topic ? topicOf(q.topic) : null;
   const region = regionOf(q.region);
-  const hidden = hiddenFor(u);
+  const hidden = JSON.stringify([...hiddenFor(u)]);
   const rows = all(
-    `SELECT f.thread_id,f.post_id,snippet(forum_fts,1,'«','»','…',14) snip,t.title,t.topic,t.region,t.seed,t.user_id tu,p.user_id pu
+    `SELECT f.thread_id,f.post_id,snippet(forum_fts,1,'«','»','…',14) snip,t.title,t.topic,t.region,t.seed
      FROM forum_fts f JOIN forum_threads t ON t.id=f.thread_id LEFT JOIN forum_posts p ON p.id=f.post_id AND f.post_id<>0
      WHERE forum_fts MATCH ? AND t.hidden IS NULL ${topic ? 'AND t.topic=?' : ''} ${region ? 'AND t.region=?' : ''}
-     ORDER BY rank LIMIT 60`,
-    ...[match, ...(topic ? [topic] : []), ...(region ? [region] : [])],
+     AND (t.user_id IS NULL OR t.user_id NOT IN (SELECT value FROM json_each(?)))
+     AND (p.user_id IS NULL OR p.user_id NOT IN (SELECT value FROM json_each(?)))
+     AND (f.post_id=0 OR (p.id IS NOT NULL AND p.hidden IS NULL))
+     ORDER BY rank,f.rowid LIMIT 30`,
+    match, ...(topic ? [topic] : []), ...(region ? [region] : []), hidden, hidden,
   );
   const hits = rows
-    .filter((r) => !hidden.has(r.tu) && !hidden.has(r.pu))
-    .slice(0, 30)
     .map((r) => ({ thread: r.thread_id, post: r.post_id || null, topic: r.topic, region: r.region, seed: !!r.seed, title: r.seed ? seedText(r.topic, q.lang).title : r.title, snippet: r.snip }));
   return { hits };
 }
