@@ -29,7 +29,7 @@ import {
   resetPassword,
   verifySecret,
 } from './auth.mjs';
-import { dashboard, cardDetail, cardList, setList, options, exportInventory } from './catalog.mjs';
+import { dashboard, cardDetail, cardList, setList, options, exportInventory, warmOptions } from './catalog.mjs';
 import { today } from './today.mjs';
 import { listings, listing, propose, settle, products, productDetail, productPage, productChoices, watch, radar, advisor } from './market.mjs';
 import { importRows, resolveReview } from './importer.mjs';
@@ -94,6 +94,7 @@ const mime = {
   '.onnx': 'application/octet-stream',
   '.gz': 'application/octet-stream',
   '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
 };
 function send(res, code, data) {
   res.writeHead(code, {
@@ -638,6 +639,10 @@ if (process.env.NODE_ENV === 'production') {
 }
 server.listen(port, process.env.HOST || '127.0.0.1', () => {
   resumePreviews();
+  // The first /api/options of a game scans its whole catalogue (~4 s for Magic): do it before a visitor does.
+  const warm = () => warmOptions(['pokemon', ...String(process.env.RARITYFOLIO_GAMES || '').split(',').map((g) => g.trim())]);
+  setTimeout(warm, 15000).unref();
+  setInterval(warm, 5.5 * 3600000).unref();
   console.log('Rarityfolio http://' + server.address().address + ':' + server.address().port);
   // A large price archive is imported after start-up in batches.
   // Then the members' value series are prepared in the background (also batched).

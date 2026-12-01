@@ -125,3 +125,18 @@ test('deleting two showcased collections keeps the conversations of the same pai
     2,
   );
 });
+
+test('one owner takes at most 20 new conversations a day from visitors without an account; members still get through', () => {
+  const owner = Number(run("INSERT INTO users(handle,password,visible) VALUES('busy-owner','x',1)").lastInsertRowid);
+  const sp = call('POST collections', owner, { name: 'Busy' }).id;
+  call('POST items', owner, { space: sp, title: 'x' });
+  const busy = call('POST collection/showcase', owner, { sp }).token;
+  for (let i = 0; i < 20; i++) {
+    const g = Number(run('INSERT INTO users(handle,password,visible) VALUES(?,NULL,1)', 'flood-' + i).lastInsertRowid);
+    call('POST messages/start', g, { showcase: busy, body: 'Ahoj ' + i });
+  }
+  const late = Number(run("INSERT INTO users(handle,password,visible) VALUES('flood-late',NULL,1)").lastInsertRowid);
+  assert.throws(() => call('POST messages/start', late, { showcase: busy, body: 'Ahoj' }), /owner_busy/);
+  const member = Number(run("INSERT INTO users(handle,password,visible) VALUES('busy-member','x',1)").lastInsertRowid);
+  assert.ok(call('POST messages/start', member, { showcase: busy, body: 'Ahoj' }).thread);
+});

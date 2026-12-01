@@ -14,6 +14,8 @@ const PAGE = 50;
 const MESSAGES_PER_HOUR = 30;
 /** New conversations a day: fewer for visitors without an account. */
 const NEW_PER_DAY = { member: 20, guest: 5 };
+/** New conversations from visitors without an account that one owner takes a day, so a leaked showcase link can't flood the inbox. */
+const GUEST_THREADS_PER_OWNER_DAY = 20;
 
 const isMember = (u) => !!one('SELECT 1 FROM users WHERE id=? AND password IS NOT NULL', u);
 const handleOf = (u) => one('SELECT handle FROM users WHERE id=?', u)?.handle || null;
@@ -67,8 +69,18 @@ export function startFromShowcase(u, b) {
     let t = one('SELECT * FROM dm_threads WHERE owner=? AND visitor=? AND space_id=?', s.owner, u, s.space_id);
     canWrite(u, t);
     if (!t) {
-      const limit = isMember(u) ? NEW_PER_DAY.member : NEW_PER_DAY.guest;
+      const member = isMember(u);
+      const limit = member ? NEW_PER_DAY.member : NEW_PER_DAY.guest;
       if (one("SELECT count(*) n FROM dm_threads WHERE visitor=? AND created>=datetime('now','-1 day')", u).n >= limit) fail('too_many_messages', 429);
+      if (
+        !member &&
+        one(
+          `SELECT count(*) n FROM dm_threads t JOIN users v ON v.id=t.visitor
+           WHERE t.owner=? AND v.password IS NULL AND t.created>=datetime('now','-1 day')`,
+          s.owner,
+        ).n >= GUEST_THREADS_PER_OWNER_DAY
+      )
+        fail('owner_busy', 429);
       const id = Number(run('INSERT INTO dm_threads(owner,visitor,space_id,title,label) VALUES(?,?,?,?,?)', s.owner, u, s.space_id, s.name, externalLabel()).lastInsertRowid);
       t = one('SELECT * FROM dm_threads WHERE id=?', id);
     }

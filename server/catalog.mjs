@@ -1,7 +1,7 @@
 import { cardOrigins } from './card-origins.mjs';
 import { pricesForCards } from './market-data.mjs';
 import { fxRates } from './portfolio.mjs';
-import { db, all, one, fail, jpShown, activeGame, catalogVisible } from './db.mjs';
+import { db, all, one, fail, jpShown, activeGame, catalogVisible, withLanguages, GAMES } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { mtgCard } from './mtg-catalogue.mjs';
 import { ygoCard } from './ygo-catalogue.mjs';
@@ -447,18 +447,19 @@ export function cardDetail(user, id) {
 }
 // The catalogue part of options (sets, rarities, finishes) is the same for everyone in one game and
 // language choice and changes only with a catalogue refresh, but costs full scans of cards and
-// printings (Magic alone has 111k cards). Every start and every game switch asks for it, so it is
-// kept for a few minutes per game; the binders below stay per collector and fresh.
-const OPTIONS_TTL = 10 * 60 * 1000;
+// printings (Magic alone has 111k cards, ~4 s cold on the VPS). Every start and every game switch
+// asks for it, so it is kept per game until the catalogue stamp below changes, and at most six hours
+// for edits that keep the counts (a renamed set); the binders below stay per collector and fresh.
+const OPTIONS_TTL = 6 * 60 * 60 * 1000;
 const catalogueOptions = new Map();
 export const clearOptionsCache = () => catalogueOptions.clear();
-function catalogueOptionsFor() {
+function catalogueOptionsFor(rebuild = false) {
   const key = activeGame() + (jpShown() ? ':ja' : '');
   // A new set, card or printing (catalogue refresh, import) changes this stamp at once; max(rowid) is O(1).
   const f = one('SELECT (SELECT count(*) FROM sets) s,(SELECT max(rowid) FROM cards) c,(SELECT max(rowid) FROM printings) p');
   const stamp = f.s + ':' + f.c + ':' + f.p;
   const hit = catalogueOptions.get(key);
-  if (hit && hit.stamp === stamp && Date.now() - hit.at < OPTIONS_TTL) return hit.value;
+  if (!rebuild && hit && hit.stamp === stamp && Date.now() - hit.at < OPTIONS_TTL) return hit.value;
   const value = {
     distributions: all(
       "SELECT variant,count(*) printings,count(DISTINCT card_id) cards FROM printings WHERE variant IN ('Trick or Trade','Holiday Calendar','Prize Pack','Battle Academy') GROUP BY variant ORDER BY variant",
@@ -474,6 +475,18 @@ function catalogueOptionsFor() {
   };
   catalogueOptions.set(key, { at: Date.now(), stamp, value });
   return value;
+}
+/** Builds the catalogue options of each game ahead of the first visitor (start-up, then every few hours). */
+export function warmOptions(games) {
+  [...new Set(games)].filter((g) => GAMES.includes(g)).forEach((game, i) =>
+    setTimeout(() => {
+      try {
+        withLanguages(false, () => catalogueOptionsFor(true), game);
+      } catch (e) {
+        console.error('options warm-up', game, e.message);
+      }
+    }, i * 3000).unref(),
+  );
 }
 export function options(user) {
   return {

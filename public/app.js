@@ -791,8 +791,10 @@ async function boot() {
   // Boot asks the server as few times in a row as it can: the extension module, the dictionary and
   // the session go together, then everything that only needs the session goes together.
   const extLoad = import('./v2.js').catch(() => null);
+  document.documentElement.lang = state.lang;
+  const langLoad = loadLang();
   try {
-    const [, user] = await Promise.all([loadLang(), api('start', { lang: state.lang })]);
+    const [, user] = await Promise.all([langLoad, api('start', { lang: state.lang })]);
     ext = (await extLoad)?.default || {};
     ext.init?.(appContext);
     state.user = user;
@@ -824,6 +826,8 @@ async function boot() {
     await render();
   } catch (error) {
     if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
+    // The dictionary may still be on its way when the session request fails first.
+    await langLoad.catch(() => {});
     document.body.classList.add('auth-page');
     $('#shell').innerHTML = '<main id="main" class="page"></main>';
     if (navigator.onLine !== false && !(error instanceof TypeError)) {

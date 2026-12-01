@@ -1,0 +1,5 @@
+# Rarityfolio: the app itself is not for search engines; showcases (/s/) are private links.
+User-agent: *
+Disallow: /api/
+Disallow: /s/
+Allow: /$
