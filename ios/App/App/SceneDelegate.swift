@@ -54,6 +54,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 final class CollectorViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(CollectorFiles())
+        bridge?.registerPluginInstance(NativeCapture())
     }
 }
 
@@ -63,7 +64,7 @@ final class CollectorViewController: CAPBridgeViewController {
 final class CollectorFiles: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate {
     let identifier = "CollectorFiles"
     let jsName = "CollectorFiles"
-    let pluginMethods = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)].compactMap { $0 }
     private let paths = Set(["/api/v2/collection/export", "/api/v2/collection/export-zip",
                              "/api/v2/items/capture-file", "/api/v2/grade-video", "/api/export"])
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("rarityfolio-shared")

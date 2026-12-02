@@ -47,7 +47,7 @@ export const EXPORT = [
 ];
 const MAX_FRAMES = 72;
 const MAX_TOTAL = 150 * MB;
-const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/webm': 'webm', 'model/gltf-binary': 'glb' };
+const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/webm': 'webm', 'model/gltf-binary': 'glb', 'model/vnd.usdz+zip': 'usdz' };
 export const captureExt = (role, mime) =>
   EXT[mime] || (role === 'mesh' ? 'glb' : role === 'splat' ? 'splat' : 'bin');
 const fileExt = captureExt;
@@ -262,17 +262,19 @@ export function removeCapture(u, b) {
 
 /* ---------------- Local 360° spin & 3D / Gaussian Splat uploads ---------------- */
 const MAX_LOCAL_FRAME = 1.5 * MB;
-const MAX_LOCAL_MODEL = 30 * MB;
+const MAX_LOCAL_MODEL = 50 * MB;
 const MAX_MODEL_PART = 2.2 * MB;
-const MAX_MODEL_PARTS = 16;
+const MAX_MODEL_PARTS = 32;
 const MODEL_UPLOAD_TTL = 5 * 60 * 1000;
 const modelUploads = new Map(); // `${u}:${item}:${upload}` -> { u, parts, total, at }
 
-/** Magic-byte & extension validation for local 3D meshes (.glb) and Gaussian splats (.spz, .ply, .splat). */
+/** Magic-byte & extension validation for local 3D meshes (.glb, .usdz) and Gaussian splats (.spz, .ply, .splat). */
 export function sniffModel(buf, filename = '') {
   if (!Buffer.isBuffer(buf) || buf.length < 12 || buf.length > MAX_LOCAL_MODEL) return null;
   const ext = String(filename || '').toLowerCase().split('.').pop();
   if (buf.subarray(0, 4).toString('latin1') === 'glTF') return { role: 'mesh', mime: 'model/gltf-binary' };
+  if (ext === 'usdz' && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04)
+    return { role: 'mesh', mime: 'model/vnd.usdz+zip' };
   if (buf.length >= 16 && buf[0] === 0x1f && buf[1] === 0x8b && (ext === 'spz' || ext === 'splat' || ext === ''))
     return { role: 'splat', mime: 'model/x-spz' };
   if (buf.length >= 16 && buf.subarray(0, 3).toString('latin1') === 'ply' && (buf[3] === 0x0a || buf[3] === 0x0d))
@@ -348,7 +350,18 @@ export function addLocalFrame(u, b) {
   return { ok: true, capture: c.id, position: pos, bytes: clean.length };
 }
 
-/** Chunked or single-part local 3D model / Gaussian splat upload (.glb, .spz, .ply, .splat, ≤30 MB). */
+function decodeOptionalPoster(raw) {
+  if (typeof raw !== 'string' || !raw || raw.length > Math.ceil((MAX_LOCAL_FRAME * 4) / 3) + 16) return null;
+  const decoded = Buffer.from(raw, 'base64');
+  if (!decoded.length || decoded.length > MAX_LOCAL_FRAME) return null;
+  const mime = sniffImage(decoded);
+  if (!mime) return null;
+  const clean = stripMetadata(decoded, mime);
+  const hash = storeCaptureBytes(clean, 'poster', mime);
+  return { hash, mime, bytes: clean.length };
+}
+
+/** Chunked or single-part local 3D model / Gaussian splat upload (.glb, .usdz, .spz, .ply, .splat, ≤50 MB). */
 export function uploadLocalModel(u, b) {
   const it = ownItem(u, b.item);
   if (one('SELECT count(*) n FROM item_captures WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_captures', 409);
@@ -397,7 +410,8 @@ export function uploadLocalModel(u, b) {
   }
 
   const kind = sniffModel(full, filename) || fail('invalid_3d_file');
-  if (usedBytes(u) + full.length > quotaOf(u)) fail('storage_full', 413);
+  const poster = decodeOptionalPoster(b.poster);
+  if (usedBytes(u) + full.length + (poster?.bytes || 0) > quotaOf(u)) fail('storage_full', 413);
   const hash = storeCaptureBytes(full, kind.role, kind.mime);
   const state = 'local_' + b64url(randomBytes(24));
   const verifier = b64url(randomBytes(24));
@@ -419,6 +433,15 @@ export function uploadLocalModel(u, b) {
       kind.mime,
       full.length,
     );
+    if (poster) {
+      run(
+        "INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,'poster',0,?,?,?)",
+        cid,
+        poster.hash,
+        poster.mime,
+        poster.bytes,
+      );
+    }
     return cid;
   });
   return { capture: id, role: kind.role, bytes: full.length, captures: capturesOf(it.id) };
@@ -472,7 +495,8 @@ export function uploadLocalVideo(u, b) {
   }
 
   const mime = sniffVideo(full) || fail('invalid_video');
-  if (usedBytes(u) + full.length > quotaOf(u)) fail('storage_full', 413);
+  const poster = decodeOptionalPoster(b.poster);
+  if (usedBytes(u) + full.length + (poster?.bytes || 0) > quotaOf(u)) fail('storage_full', 413);
   const hash = storeCaptureBytes(full, 'video', mime);
   const state = 'local_' + b64url(randomBytes(24));
   const verifier = b64url(randomBytes(24));
@@ -487,9 +511,31 @@ export function uploadLocalVideo(u, b) {
       ).lastInsertRowid,
     );
     run('INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,0,?,?,?)', cid, 'video', hash, mime, full.length);
+    if (poster) {
+      run("INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,'poster',0,?,?,?)", cid, poster.hash, poster.mime, poster.bytes);
+    }
     return cid;
   });
   return { capture: id, mime, bytes: full.length, captures: capturesOf(it.id) };
+}
+
+let workerProbe = { at: 0, online: false };
+async function captureCapabilities() {
+  const now = Date.now();
+  if (now - workerProbe.at > 30000) {
+    try {
+      const r = await fetch(service() + '/v1/workers/status', { signal: AbortSignal.timeout(2500) });
+      if (r.ok) {
+        const j = await r.json();
+        workerProbe = { at: now, online: !!(j.publicOnline || j.privateOnline) };
+      } else {
+        workerProbe = { at: now, online: false };
+      }
+    } catch {
+      workerProbe = { at: now, online: false };
+    }
+  }
+  return { splatWorkerOnline: workerProbe.online, maxModelBytes: MAX_LOCAL_MODEL };
 }
 
 register({
@@ -500,5 +546,6 @@ register({
   'POST items/capture-local-frame': { auth: 'user', fn: ({ u, b }) => addLocalFrame(u, b) },
   'POST items/capture-local-model': { auth: 'user', fn: ({ u, b }) => uploadLocalModel(u, b) },
   'POST items/capture-local-video': { auth: 'user', fn: ({ u, b }) => uploadLocalVideo(u, b) },
+  'GET items/capture-capabilities': { auth: 'user', fn: () => captureCapabilities() },
   'GET items/capture-file': { auth: 'user', fn: ({ u, q, req, res }) => sendFile(u, q.id, req, res) },
 });

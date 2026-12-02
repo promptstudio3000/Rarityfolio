@@ -23,6 +23,7 @@ const PAD_STYLE = 'rgb(124,116,104)';
 let ort = null;
 let session = null;
 let backend = 'none';
+let webgpuReason = '';
 let inputName = 'input.1';
 let outputName = '1959';
 
@@ -39,15 +40,13 @@ function ensurePrepCanvas() {
 }
 
 async function initModel() {
-  if (session) return { ok: true, backend };
+  if (session) return { ok: true, backend, webgpuReason };
   if (typeof WebAssembly === 'undefined') return { ok: false, backend: 'none', error: 'no_wasm' };
   try {
-    // Prefer real WebGPU via ORT JSEP build when hardware GPU adapter exists (15–45 ms / frame!),
-    // falling back seamlessly to standard SIMD WASM without loading JSEP bytes on non-WebGPU devices.
-    const gpuAdapter =
-      typeof navigator !== 'undefined' && navigator.gpu?.requestAdapter
-        ? await navigator.gpu.requestAdapter().catch(() => null)
-        : null;
+    const hasGpuApi = typeof navigator !== 'undefined' && typeof navigator.gpu?.requestAdapter === 'function';
+    const gpuAdapter = hasGpuApi ? await navigator.gpu.requestAdapter().catch(() => null) : null;
+    if (!hasGpuApi) webgpuReason = 'no_navigator_gpu_in_worker';
+    else if (!gpuAdapter) webgpuReason = 'no_gpu_adapter';
 
     if (gpuAdapter) {
       try {
@@ -61,7 +60,9 @@ async function initModel() {
         });
         ort = ortGpu;
         backend = 'webgpu';
-      } catch {
+        webgpuReason = '';
+      } catch (err) {
+        webgpuReason = String(err?.message || err || 'webgpu_create_failed').slice(0, 120);
         session = null;
       }
     }
@@ -78,7 +79,7 @@ async function initModel() {
     }
     inputName = session.inputNames[0] || inputName;
     outputName = session.outputNames[0] || outputName;
-    return { ok: true, backend };
+    return { ok: true, backend, webgpuReason };
   } catch (err) {
     return { ok: false, backend: 'none', error: String(err?.message || err) };
   }

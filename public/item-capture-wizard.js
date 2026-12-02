@@ -8,9 +8,36 @@ import { pickBestCloseUpLens, listBackCameras, shortLensName } from './camera.js
 
 const MAX_PHOTOS = 12;
 const MODEL_CHUNK_BYTES = 1800000; // ~2.4 MB base64 per JSON request (under 5 MB server body limit)
-const MAX_MODEL_BYTES = 30 * 1024 * 1024;
+const MAX_MODEL_BYTES = 50 * 1024 * 1024;
 const SPIN_SIZE = 960;
 const CANCEL_SENTINEL = '__cw_cancel__';
+
+function getNativeCapture() {
+  return globalThis.Capacitor?.Plugins?.NativeCapture || null;
+}
+
+let cachedNativeCaps = null;
+async function probeNativeCaps() {
+  if (cachedNativeCaps) return cachedNativeCaps;
+  const plug = getNativeCapture();
+  if (!plug?.capabilities) {
+    cachedNativeCaps = { objectCapture: false, lidar: false, labMask: false };
+    return cachedNativeCaps;
+  }
+  try {
+    cachedNativeCaps = (await plug.capabilities()) || { objectCapture: false, lidar: false, labMask: false };
+  } catch {
+    cachedNativeCaps = { objectCapture: false, lidar: false, labMask: false };
+  }
+  return cachedNativeCaps;
+}
+
+function base64ToBlob(b64, mime = 'application/octet-stream') {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return new Blob([out], { type: mime });
+}
 
 const webpOk = (() => {
   try {
@@ -171,6 +198,7 @@ export function openCaptureWizard(opts = {}) {
     lastShotAt: 0,
     prevLuma: null,
     metrics: { steady: 0, sharp: 0, light: 0, lightOk: false, steadyOk: false, sharpOk: false, ok: false, tip: '' },
+    labInit: null,
     labHandle: null,
   };
 
@@ -682,30 +710,172 @@ export function openCaptureWizard(opts = {}) {
     }
   }
 
-  async function launchSpacesnaiper(captureMode) {
-    if (state.busy) return;
-    state.busy = true;
-    setNote(captureMode === 'video' ? t('Spouštím video záznam…', 'Starting video capture…') : t('Spouštím 3D skener…', 'Starting 3D scanner…'));
+  async function uploadNativeChunked({ fileId, bytes, endpoint, filename, posterBase64 = '', label }) {
+    const plug = getNativeCapture();
+    if (!plug?.readChunk) throw new Error('native_unavailable');
+    const id = await ensureItemId();
+    const parts = Math.max(1, Math.ceil(bytes / MODEL_CHUNK_BYTES));
+    const uid = 'n_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
     try {
-      const id = await ensureItemId();
-      const r = await api('v2/items/capture', { item: id, mode: captureMode });
-      location.href = r.link;
-      setTimeout(() => {
-        if (!state.closed && document.visibilityState === 'visible') {
-          setNote(t('3D skener se na tomto zařízení neotevřel. Zkus 360° záznam nebo Import.', '3D scanner did not open on this device. Try 360° capture or Import.'));
+      for (let p = 0; p < parts; p++) {
+        const pct = Math.round(((p + 1) / parts) * 100);
+        setNote(label + ' (' + pct + ' %)…');
+        const offset = p * MODEL_CHUNK_BYTES;
+        const length = Math.min(MODEL_CHUNK_BYTES, bytes - offset);
+        const { data } = await plug.readChunk({ fileId, offset, length });
+        await api(
+          endpoint,
+          {
+            item: id,
+            upload: uid,
+            part: p,
+            parts,
+            ...(filename ? { filename } : {}),
+            data,
+            ...(p === parts - 1 && posterBase64 ? { poster: posterBase64 } : {}),
+          },
+          { timeout: 120000 },
+        );
+      }
+      return id;
+    } finally {
+      plug.releaseFile?.({ fileId }).catch(() => {});
+    }
+  }
+
+  /** In-app LiDAR 3D Object Capture on iOS 17+ Pro, or in-app 360° fallback on Web/non-LiDAR. Never jumps out to Spacesnaiper! */
+  async function startInApp3dScan() {
+    if (state.busy) return;
+    const caps = await probeNativeCaps();
+    const plug = getNativeCapture();
+    if (!caps.objectCapture || !plug?.scanObject3D) {
+      toast(t('3D LiDAR skener je dostupný na iPhonu/iPadu Pro — přepínám na 360° záznam (nebo použij Import).', '3D LiDAR scanner requires iPhone/iPad Pro — switching to 360° capture (or use Import).'));
+      state.mode = 'spin';
+      renderAll();
+      return;
+    }
+    state.busy = true;
+    stopCamera();
+    setNote(t('Spouštím 3D LiDAR skener…', 'Starting 3D LiDAR scanner…'));
+    try {
+      const res = await plug.scanObject3D({ title: state.title || t('3D sken předmětu', '3D object scan') });
+      if (!res || res.cancelled) {
+        setNote('');
+        return;
+      }
+      if (res.kind === 'glb' || res.kind === 'usdz') {
+        const itemId = await uploadNativeChunked({
+          fileId: res.fileId,
+          bytes: res.bytes,
+          endpoint: 'v2/items/capture-local-model',
+          filename: res.filename || (res.kind === 'glb' ? 'scan.glb' : 'scan.usdz'),
+          posterBase64: res.posterBase64 || '',
+          label: t('Nahrávám 3D model', 'Uploading 3D model'),
+        });
+        toast(t('3D model uložen.', '3D model saved.'));
+        close();
+        opts.onSaved?.({ itemId, mode: '3d' });
+        return;
+      }
+      if (res.kind === 'frames' && Array.isArray(res.frames) && res.frames.length >= 4) {
+        const itemId = await ensureItemId();
+        const started = await api('v2/items/capture-local-start', { item: itemId, mode: 'spin' });
+        const cid = started.capture;
+        for (let i = 0; i < res.frames.length; i++) {
+          setNote(t('Nahrávám snímek ', 'Uploading frame ') + (i + 1) + ' / ' + res.frames.length + '…');
+          await api('v2/items/capture-local-frame', { capture: cid, position: i, image: res.frames[i] }, { timeout: 60000 });
         }
-      }, 2400);
+        toast(t('360° záznam uložen.', '360° capture saved.'));
+        close();
+        opts.onSaved?.({ itemId, mode: 'spin' });
+      }
     } catch (err) {
-      showErrNote(err);
+      if (err?.code === 'CANCELLED' || /cancel/i.test(String(err?.message || ''))) {
+        setNote('');
+      } else {
+        showErrNote(err);
+      }
     } finally {
       state.busy = false;
     }
   }
 
+  /** Native 60 FPS Apple Neural Engine + LiDAR Depth LabMasking / Video right inside Rarityfolio (iOS 17+). */
+  async function startNativeLabOrVideo({ mode = 'photo', bgMode = 'grid', strength = 0.9 } = {}) {
+    if (state.busy) return false;
+    const caps = await probeNativeCaps();
+    const plug = getNativeCapture();
+    if (!caps.labMask || !plug?.openLabMasking) return false;
+    state.busy = true;
+    stopCamera();
+    setNote(mode === 'video' ? t('Spouštím video kameru…', 'Starting video camera…') : t('Spouštím LabMasking (Neural Engine + LiDAR)…', 'Starting LabMasking (Neural Engine + LiDAR)…'));
+    try {
+      const res = await plug.openLabMasking({
+        mode,
+        bgMode,
+        strength,
+        title: state.title || t('LabMasking', 'LabMasking'),
+      });
+      if (!res || res.cancelled) {
+        setNote('');
+        return true;
+      }
+      if (res.kind === 'photo' && res.data) {
+        const mime = res.mime || 'image/png';
+        const blob = base64ToBlob(res.data, mime);
+        const ext = mime === 'image/png' ? 'png' : 'jpg';
+        const file = new File([blob], res.filename || `labmask-${Date.now()}.${ext}`, { type: mime });
+        if (!state.itemId && opts.onPhotosReady) {
+          close();
+          opts.onPhotosReady({ files: [file], roles: ['front'], identify: false });
+          return true;
+        }
+        const itemId = await ensureItemId();
+        setNote(t('Nahrávám fotku…', 'Uploading photo…'));
+        await uploadPhoto(itemId, file, 'front');
+        toast(t('Fotka uložena.', 'Photo saved.'));
+        close();
+        opts.onSaved?.({ itemId, mode: 'photos' });
+        return true;
+      }
+      if (res.kind === 'video' && res.fileId) {
+        const itemId = await uploadNativeChunked({
+          fileId: res.fileId,
+          bytes: res.bytes,
+          endpoint: 'v2/items/capture-local-video',
+          posterBase64: res.posterBase64 || '',
+          label: t('Nahrávám video', 'Uploading video'),
+        });
+        toast(t('Video uloženo.', 'Video saved.'));
+        close();
+        opts.onSaved?.({ itemId, mode: 'video' });
+        return true;
+      }
+      return true;
+    } catch (err) {
+      if (err?.code === 'CANCELLED' || /cancel/i.test(String(err?.message || ''))) {
+        setNote('');
+      } else {
+        showErrNote(err);
+      }
+      return true;
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function startInAppVideo() {
+    const handled = await startNativeLabOrVideo({ mode: 'video', bgMode: 'none', strength: 0 });
+    if (handled) return;
+    state.labInit = { initialKind: 'video', initialBg: 'dim', initialStrength: 0 };
+    state.mode = 'lab';
+    renderAll();
+  }
+
   async function uploadLocal3dFile(file) {
     if (!file || state.busy) return;
     if (file.size > MAX_MODEL_BYTES) {
-      setNote(t('Soubor je větší než 30 MB.', 'File exceeds 30 MB.'), true);
+      setNote(t('Soubor je větší než 50 MB.', 'File exceeds 50 MB.'), true);
       return;
     }
     state.busy = true;
@@ -1089,7 +1259,7 @@ export function openCaptureWizard(opts = {}) {
       '</button>' +
       '</div>' +
       '<div class="cw-import-row">' +
-      '<label class="cw-import-btn">' + icon('upload', 16) + '<span>' + t('Import', 'Import') + '</span><small>.glb · .spz · .splat · .ply</small><input type="file" accept=".glb,.spz,.splat,.ply,model/gltf-binary,application/octet-stream" data-cw-model-file hidden></label>' +
+      '<label class="cw-import-btn">' + icon('upload', 16) + '<span>' + t('Import', 'Import') + '</span><small>.glb · .usdz · .spz · .splat · .ply</small><input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-cw-model-file hidden></label>' +
       '</div>' +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
@@ -1102,7 +1272,10 @@ export function openCaptureWizard(opts = {}) {
     body.innerHTML = '<div class="cw-lab-loading">' + t('Spouštím LabMasking…', 'Starting LabMasking…') + '</div>';
     const { mountLabMasking } = await import('./lab-mask-view.js');
     if (state.closed || state.mode !== 'lab') return;
+    const initOpts = state.labInit || {};
+    state.labInit = null;
     state.labHandle = mountLabMasking(body, {
+      ...initOpts,
       getItemId: () => state.itemId,
       getTitle: () => state.title,
       ensureItemId,
@@ -1223,6 +1396,10 @@ export function openCaptureWizard(opts = {}) {
     const modeBtn = ev.target.closest?.('[data-cw-mode]');
     if (modeBtn) {
       const next = modeBtn.dataset.cwMode;
+      if (next === 'lab' && !state.busy) {
+        const handled = await startNativeLabOrVideo({ mode: 'photo', bgMode: 'grid', strength: 0.9 });
+        if (handled) return;
+      }
       if (next !== state.mode && !state.busy) {
         state.mode = next;
         renderAll();
@@ -1258,7 +1435,8 @@ export function openCaptureWizard(opts = {}) {
 
     const snBtn = ev.target.closest?.('[data-cw-sn]');
     if (snBtn) {
-      await launchSpacesnaiper(snBtn.dataset.cwSn);
+      if (snBtn.dataset.cwSn === 'video') await startInAppVideo();
+      else await startInApp3dScan();
       return;
     }
 

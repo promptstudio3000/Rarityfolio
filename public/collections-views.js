@@ -558,9 +558,11 @@ function capturePreview(c) {
           ? '<img src="' + captureFile(poster.id) + '" alt="" loading="lazy">'
           : '') +
     (model
-      ? '<div class="c-3d" data-c-3d="' + model.id + '" data-kind="' + (model.role === 'splat' ? 'splat' : 'mesh') + '" hidden></div>' +
-        '<div class="c-3d-actions"><button type="button" class="btn btn-ghost sm" data-c-3d-open="' + model.id + '">' + icon('box', 16) + '<span>' + t('Prohlédnout ve 3D', 'View in 3D') + '</span></button>' +
-        '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('download', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a></div>'
+      ? (model.mime === 'model/vnd.usdz+zip'
+          ? '<div class="c-3d-actions"><a class="btn btn-ghost sm" rel="ar" href="' + captureFile(model.id) + '">' + icon('box', 16) + '<span>' + t('Otevřít ve 3D / AR', 'Open in 3D / AR') + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a></div>'
+          : '<div class="c-3d" data-c-3d="' + model.id + '" data-kind="' + (model.role === 'splat' ? 'splat' : 'mesh') + '" hidden></div>' +
+            '<div class="c-3d-actions"><button type="button" class="btn btn-ghost sm" data-c-3d-open="' + model.id + '">' + icon('box', 16) + '<span>' + t('Prohlédnout ve 3D', 'View in 3D') + '</span></button>' +
+            '<a class="btn btn-ghost sm" href="' + captureFile(model.id) + '" download>' + icon('download', 16) + '<span>' + (model.role === 'splat' ? t('3D splat', '3D splat') : t('3D model (GLB)', '3D model (GLB)')) + ' · ' + e(f(Math.round(model.bytes / 1024 / 1024 * 10) / 10)) + ' MB</span></a></div>')
       : '') +
     '</div>'
   );

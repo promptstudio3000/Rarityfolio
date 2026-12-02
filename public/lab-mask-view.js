@@ -59,14 +59,15 @@ export function mountLabMasking(host, opts) {
   const usesSharedCamera = typeof opts.ensureCameraStream === 'function';
 
   const st = {
-    captureKind: 'photo', // 'photo' | 'video'
-    bgMode: 'grid',       // 'dim' | 'white' | 'black' | 'grid' | 'blur' | 'transparent'
-    strength: 0.9,
-    edgeGlow: true,
+    captureKind: opts.initialKind === 'video' ? 'video' : 'photo', // 'photo' | 'video'
+    bgMode: opts.initialBg || 'grid',       // 'dim' | 'white' | 'black' | 'grid' | 'blur' | 'transparent'
+    strength: typeof opts.initialStrength === 'number' ? opts.initialStrength : 0.9,
+    edgeGlow: typeof opts.initialStrength === 'number' ? opts.initialStrength > 0.05 : true,
     focus: null,          // { x, y } normalized [0..1] or null (Auto)
     popover: '',          // '' | 'bg' | 'menu' | 'shots'
     modelState: 'loading', // 'loading' | 'ready' | 'error'
     backend: '',
+    webgpuReason: '',
     lastMs: 0,
     coverage: 0,
     edgeLock: 0,
@@ -94,6 +95,7 @@ export function mountLabMasking(host, opts) {
     recChunks: [],
     videoBlob: null,
     videoUrl: '',
+    videoPosterB64: '',
     busy: false,
     disposed: false,
     workerBusy: false,
@@ -159,7 +161,9 @@ export function mountLabMasking(host, opts) {
       st.settledAt = 0;
     }
 
-    if (st.coverage > 0.02 && instMotion > 0.02 && instMotion < 0.85) {
+    // Only apply optical-shift glide when neural inference is fast (<= 140 ms, e.g. WebGPU).
+    // On slower CPU/WASM paths, accumulating multi-frame shift causes visible lag-snap jumps.
+    if (st.lastMs > 0 && st.lastMs <= 140 && st.coverage > 0.02 && instMotion > 0.02 && instMotion < 0.85) {
       const cx = Math.max(12, Math.min(TW - 12, Math.round(st.centerX * TW)));
       const cy = Math.max(10, Math.min(TH - 10, Math.round(st.centerY * TH)));
       let bestDx = 0,
@@ -183,8 +187,11 @@ export function mountLabMasking(host, opts) {
           }
         }
       }
-      st.shiftX = Math.max(-0.12, Math.min(0.12, st.shiftX + bestDx / TW));
-      st.shiftY = Math.max(-0.12, Math.min(0.12, st.shiftY + bestDy / TH));
+      st.shiftX = Math.max(-0.08, Math.min(0.08, st.shiftX + bestDx / TW));
+      st.shiftY = Math.max(-0.08, Math.min(0.08, st.shiftY + bestDy / TH));
+    } else {
+      st.shiftX = 0;
+      st.shiftY = 0;
     }
 
     prevTrackLuma.set(currTrackLuma);
@@ -212,13 +219,6 @@ export function mountLabMasking(host, opts) {
       '</div>' +
       '<div class="cw-lab-rec-pill" hidden><i></i><span>00:00</span></div>' +
       '<p class="cw-cam-err" data-lab-err hidden></p>' +
-      '<div class="cw-lab-vid-sheet" data-lab-vid-sheet hidden>' +
-      '<video controls playsinline></video>' +
-      '<div class="cw-lab-vid-acts">' +
-      '<button type="button" class="cw-sec-btn" data-lab-act="vid-discard">' + icon('trash', 16) + '<span>' + t('Zahodit', 'Discard') + '</span></button>' +
-      '<a class="cw-sec-btn" data-lab-vid-dl download="rarityfolio-masked.mp4">' + icon('download', 16) + '<span>' + t('Stáhnout', 'Download') + '</span></a>' +
-      '<button type="button" class="cw-done-btn" data-lab-act="vid-save">' + icon('check', 16) + '<span>' + t('Uložit video', 'Save video') + '</span></button>' +
-      '</div></div>' +
       '</div>' +
       '<div class="cw-dock cw-dock-glass cw-lab-dock">' +
       '<div class="cw-popover cw-popover-bottom" data-lab-pop="bg" hidden>' +
@@ -246,19 +246,26 @@ export function mountLabMasking(host, opts) {
       '<p class="cw-live-tip cw-lab-tip" data-lab-tip>' + e(t('Ťukni na předmět pro zamčení, nebo nech Auto.', 'Tap an object to lock on, or leave on Auto.')) + '</p>' +
       '<div class="cw-dock-bar">' +
       '<div class="cw-kind-pill" role="tablist">' +
-      '<button type="button" class="cw-kind-btn is-active" data-lab-kind="photo">' + icon('camera', 14) + '<span>' + t('Foto', 'Photo') + '</span></button>' +
-      '<button type="button" class="cw-kind-btn" data-lab-kind="video">' + icon('film', 14) + '<span>' + t('Video', 'Video') + '</span></button>' +
+      '<button type="button" class="cw-kind-btn' + (st.captureKind === 'photo' ? ' is-active' : '') + '" data-lab-kind="photo">' + icon('camera', 14) + '<span>' + t('Foto', 'Photo') + '</span></button>' +
+      '<button type="button" class="cw-kind-btn' + (st.captureKind === 'video' ? ' is-active' : '') + '" data-lab-kind="video">' + icon('film', 14) + '<span>' + t('Video', 'Video') + '</span></button>' +
       '</div>' +
       '<button type="button" class="cw-done-btn cw-lab-save-pill" data-lab-act="save-photos" hidden>' + icon('check', 16) + '<span data-lab-save-pill-lbl>' + t('Uložit', 'Save') + '</span></button>' +
       '</div>' +
       '<div class="cw-controls">' +
       '<label class="cw-sec-btn" data-lab-pick-btn title="' + e(t('Otestovat na fotce ze zařízení', 'Test on a photo from device')) + '">' + icon('image', 20) + '<span>' + t('Z fotky', 'Photo') + '</span><input type="file" accept="image/*" data-lab-pick hidden></label>' +
       '<button type="button" class="cw-stack-btn" data-lab-popover="shots" data-lab-stack-btn hidden aria-label="' + e(t('Zachycené fotky', 'Captured photos')) + '"><img src="" alt=""><span data-lab-stack-count>0</span></button>' +
-      '<button type="button" class="cw-shutter" data-lab-act="shutter" aria-label="' + e(t('Vyfotit / natočit s maskou', 'Capture masked photo or video')) + '"><span></span></button>' +
+      '<button type="button" class="cw-shutter' + (st.captureKind === 'video' ? ' is-video' : '') + '" data-lab-act="shutter" aria-label="' + e(t('Vyfotit / natočit s maskou', 'Capture masked photo or video')) + '"><span></span></button>' +
       '<button type="button" class="cw-sec-btn cw-bg-trigger" data-lab-popover="bg" aria-expanded="false"><i class="cw-sw cw-sw-' + st.bgMode + '" data-lab-bg-sw></i><span data-lab-bg-lbl>' + e(bgLabel(st.bgMode)) + '</span>' + icon('down', 15) + '</button>' +
       '</div>' +
       '<p class="cw-note" data-lab-note aria-live="polite"></p>' +
-      '</div>';
+      '</div>' +
+      '<div class="cw-lab-vid-sheet" data-lab-vid-sheet hidden>' +
+      '<video controls playsinline></video>' +
+      '<div class="cw-lab-vid-acts">' +
+      '<button type="button" class="cw-sec-btn" data-lab-act="vid-discard">' + icon('trash', 16) + '<span>' + t('Zahodit', 'Discard') + '</span></button>' +
+      '<a class="cw-sec-btn" data-lab-vid-dl download="rarityfolio-masked.mp4">' + icon('download', 16) + '<span>' + t('Stáhnout', 'Download') + '</span></a>' +
+      '<button type="button" class="cw-done-btn" data-lab-act="vid-save">' + icon('check', 16) + '<span>' + t('Uložit video', 'Save video') + '</span></button>' +
+      '</div></div>';
 
     videoEl = host.querySelector('video.cw-lab-src');
     canvasEl = host.querySelector('canvas.cw-lab-canvas');
@@ -413,6 +420,8 @@ export function mountLabMasking(host, opts) {
       if (m.type === 'init') {
         st.modelState = m.ok ? 'ready' : 'error';
         st.backend = m.backend || '';
+        st.webgpuReason = m.webgpuReason || '';
+        if (st.webgpuReason) console.info('[LabMasking] WebGPU fallback:', st.webgpuReason);
         updateStatusBadge();
         if (m.ok && st.staticImg) triggerStaticSegment();
       } else if (m.type === 'segment') {
@@ -687,6 +696,12 @@ export function mountLabMasking(host, opts) {
     }
     st.popover = '';
     updatePopoversUi();
+    // Grab a crisp JPEG poster frame right at recording start
+    st.videoPosterB64 = '';
+    try {
+      const dataUrl = canvasEl.toDataURL('image/jpeg', 0.8);
+      if (dataUrl.startsWith('data:image/jpeg;base64,')) st.videoPosterB64 = dataUrl.slice('data:image/jpeg;base64,'.length);
+    } catch {}
     const mime = pickVideoMime();
     try {
       const stream = canvasEl.captureStream(30);
@@ -765,7 +780,14 @@ export function mountLabMasking(host, opts) {
         const slice = buf.slice(p * MODEL_CHUNK_BYTES, Math.min((p + 1) * MODEL_CHUNK_BYTES, buf.byteLength));
         await api(
           'v2/items/capture-local-video',
-          { item: itemId, upload: uid, part: p, parts, data: arrayBufferToBase64(slice) },
+          {
+            item: itemId,
+            upload: uid,
+            part: p,
+            parts,
+            data: arrayBufferToBase64(slice),
+            ...(p === parts - 1 && st.videoPosterB64 ? { poster: st.videoPosterB64 } : {}),
+          },
           { timeout: 120000 },
         );
       }
@@ -811,6 +833,23 @@ export function mountLabMasking(host, opts) {
   }
 
   async function onClick(ev) {
+    const dlLink = ev.target.closest?.('[data-lab-vid-dl]');
+    if (dlLink && globalThis.Capacitor?.Plugins?.NativeCapture?.shareBase64 && st.videoBlob) {
+      ev.preventDefault();
+      try {
+        const buf = await st.videoBlob.arrayBuffer();
+        const isMp4 = (st.videoBlob.type || '').includes('mp4');
+        await globalThis.Capacitor.Plugins.NativeCapture.shareBase64({
+          data: arrayBufferToBase64(buf),
+          filename: 'rarityfolio-masked.' + (isMp4 ? 'mp4' : 'webm'),
+          mime: st.videoBlob.type || 'video/mp4',
+        });
+      } catch (err) {
+        toast(message(err));
+      }
+      return;
+    }
+
     const popBtn = ev.target.closest?.('[data-lab-popover]');
     if (popBtn && !st.recording) {
       const next = popBtn.dataset.labPopover;
