@@ -2393,9 +2393,40 @@ html.cw-open .tabbar {
   background: #fbbf24;
   display: inline-block;
 }
+.cw-lab-stat.is-ok {
+  background: rgba(6, 40, 32, 0.86);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
 .cw-lab-stat.is-ok .cw-dot {
   background: #34d399;
   box-shadow: 0 0 8px #34d399;
+}
+.cw-lab-stat.is-mid {
+  background: rgba(48, 28, 6, 0.86);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+.cw-lab-stat.is-mid .cw-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px #f59e0b;
+}
+.cw-lab-stat.is-low {
+  background: rgba(58, 12, 26, 0.86);
+  border-color: rgba(251, 113, 133, 0.65);
+  color: #ffe4e6;
+}
+.cw-lab-stat.is-low .cw-dot {
+  background: #fb7185;
+  box-shadow: 0 0 8px #f43f5e;
+}
+.cw-lab-tip.is-mid {
+  background: rgba(245, 158, 11, 0.9);
+  color: #291502;
+}
+.cw-lab-tip.is-low {
+  background: rgba(244, 63, 94, 0.9);
+  color: #fff;
 }
 .cw-lab-rec-pill {
   position: absolute;

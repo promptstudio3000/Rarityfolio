@@ -61,6 +61,15 @@ export function mountLabMasking(host, opts) {
     backend: '',
     lastMs: 0,
     coverage: 0,
+    edgeLock: 0,
+    quality: 0,
+    centerX: 0.5,
+    centerY: 0.5,
+    motion: 0,
+    shiftX: 0,
+    shiftY: 0,
+    steadySince: 0,
+    settledAt: 0,
     stream: null,
     camReady: false,
     camError: '',
@@ -88,8 +97,94 @@ export function mountLabMasking(host, opts) {
   let compositor = null;
   let rafId = 0;
   let lastSegAt = 0;
+  let lastTrackAt = 0;
   let videoEl = null;
   let canvasEl = null;
+
+  // Lightweight 64×48 motion & optical-shift tracker (runs at 30 FPS in <0.3 ms)
+  const TW = 64,
+    TH = 48;
+  const trackCanvas = document.createElement('canvas');
+  trackCanvas.width = TW;
+  trackCanvas.height = TH;
+  const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
+  let prevTrackLuma = null;
+  let currTrackLuma = new Uint8Array(TW * TH);
+
+  function sampleMotionAndShift(src) {
+    if (st.staticImg) {
+      // Gently decay any brief scan shimmer down to 0 (dead-straight locked line)
+      st.motion *= 0.88;
+      if (st.motion < 0.005) st.motion = 0;
+      st.shiftX = 0;
+      st.shiftY = 0;
+      return;
+    }
+    const now = performance.now();
+    if (now - lastTrackAt < 32) return;
+    lastTrackAt = now;
+
+    trackCtx.drawImage(src, 0, 0, TW, TH);
+    const data = trackCtx.getImageData(0, 0, TW, TH).data;
+    for (let i = 0, p = 0; i < currTrackLuma.length; i++, p += 4) {
+      currTrackLuma[i] = (data[p] * 77 + data[p + 1] * 150 + data[p + 2] * 29) >> 8;
+    }
+    if (!prevTrackLuma) {
+      prevTrackLuma = new Uint8Array(currTrackLuma);
+      return;
+    }
+
+    // 1. Live motion energy (mean abs diff)
+    let diffSum = 0;
+    for (let i = 0; i < currTrackLuma.length; i += 2) {
+      diffSum += Math.abs(currTrackLuma[i] - prevTrackLuma[i]);
+    }
+    const meanDiff = diffSum / (currTrackLuma.length / 2);
+    const instMotion = Math.max(0, Math.min(1, (meanDiff - 1.8) / 14));
+    // Fast attack when moving, smooth calm settle when stopping
+    const k = instMotion > st.motion ? 0.48 : 0.16;
+    st.motion = st.motion + (instMotion - st.motion) * k;
+    if (st.motion < 0.01) st.motion = 0;
+
+    if (st.motion < 0.05) {
+      if (!st.steadySince) st.steadySince = now;
+    } else {
+      st.steadySince = 0;
+      st.settledAt = 0;
+    }
+
+    // 2. Fast ±3px block-matching around subject centroid to glide the mask at 30-60 FPS
+    if (st.coverage > 0.02 && instMotion > 0.02 && instMotion < 0.85) {
+      const cx = Math.max(12, Math.min(TW - 12, Math.round(st.centerX * TW)));
+      const cy = Math.max(10, Math.min(TH - 10, Math.round(st.centerY * TH)));
+      let bestDx = 0,
+        bestDy = 0,
+        bestErr = Infinity;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          let err = 0;
+          for (let py = cy - 7; py <= cy + 7; py += 2) {
+            const r0 = py * TW;
+            const r1 = (py + dy) * TW;
+            for (let px = cx - 9; px <= cx + 9; px += 2) {
+              err += Math.abs(prevTrackLuma[r0 + px] - currTrackLuma[r1 + px + dx]);
+            }
+          }
+          // Slight center bias prevents noise drift when flat
+          err += (Math.abs(dx) + Math.abs(dy)) * 18;
+          if (err < bestErr) {
+            bestErr = err;
+            bestDx = dx;
+            bestDy = dy;
+          }
+        }
+      }
+      st.shiftX = Math.max(-0.12, Math.min(0.12, st.shiftX + bestDx / TW));
+      st.shiftY = Math.max(-0.12, Math.min(0.12, st.shiftY + bestDy / TH));
+    }
+
+    prevTrackLuma.set(currTrackLuma);
+  }
 
   function renderHtml() {
     host.innerHTML =
@@ -164,18 +259,22 @@ export function mountLabMasking(host, opts) {
     const badge = host.querySelector('[data-lab-stat]');
     if (!badge) return;
     const span = badge.querySelector('span');
+    badge.classList.remove('is-ok', 'is-mid', 'is-low');
     if (st.modelState === 'loading') {
-      badge.classList.remove('is-ok');
       span.textContent = t('Načítám AI masku (4,4 MB)…', 'Loading AI mask (4.4 MB)…');
     } else if (st.modelState === 'error') {
-      badge.classList.remove('is-ok');
+      badge.classList.add('is-low');
       span.textContent = t('Maska nedostupná', 'Mask unavailable');
     } else {
-      badge.classList.add('is-ok');
-      const bk = st.backend === 'webgpu' ? 'WebGPU' : 'WASM';
+      const pct = Math.round(st.edgeLock * 100);
+      const q = st.quality;
+      if (q >= 0.72 && st.motion < 0.14) badge.classList.add('is-ok');
+      else if (q >= 0.38) badge.classList.add('is-mid');
+      else badge.classList.add('is-low');
+      const bk = st.backend === 'webgpu' ? 'GPU' : 'WASM';
       const ms = st.lastMs ? ` · ${st.lastMs} ms` : '';
-      const cov = st.coverage ? ` · ${Math.round(st.coverage * 100)}%` : '';
-      span.textContent = `LAB · ${bk}${ms}${cov}`;
+      const edgeLbl = st.coverage > 0.02 ? t(`Hrany ${pct}%`, `Edges ${pct}%`) : t('Hledám…', 'Scanning…');
+      span.textContent = `${edgeLbl} · ${bk}${ms}`;
     }
   }
 
@@ -254,20 +353,35 @@ export function mountLabMasking(host, opts) {
         if (!stale && !m.error) {
           st.lastMs = m.ms || 0;
           st.coverage = m.bbox?.coverage || 0;
+          st.edgeLock = m.bbox?.edgeLock || 0;
+          st.quality = m.bbox?.quality || 0;
+          if (m.bbox && st.coverage > 0.02) {
+            st.centerX = m.bbox.cx ?? 0.5;
+            st.centerY = m.bbox.cy ?? 0.5;
+          }
+          // Fresh neural mask resets accumulated optical shift cleanly
+          st.shiftX = 0;
+          st.shiftY = 0;
+          if (st.steadySince && performance.now() - st.steadySince > 250) st.settledAt = performance.now();
           st.backend = m.backend || st.backend;
           if (st.modelState !== 'ready') st.modelState = 'ready';
           compositor?.updateMask(new Uint8Array(m.alpha), m.width, m.height);
           updateStatusBadge();
           const tip = host.querySelector('[data-lab-tip]');
           if (tip) {
-            if (st.coverage > 0.02) {
+            tip.classList.remove('is-ok', 'is-mid', 'is-low');
+            const pct = Math.round(st.edgeLock * 100);
+            if (st.coverage > 0.02 && st.quality >= 0.72) {
               tip.textContent = st.focus
-                ? t('Předmět zamčen ✓ · Přepínej pozadí níže', 'Subject locked ✓ · Switch backdrops below')
-                : t('Předmět izolován ✓ · Ťukni pro zamčení konkrétního kusu', 'Subject isolated ✓ · Tap to lock a specific piece');
+                ? t(`Hrany zamčeny (${pct} %) ✓ · Připraveno`, `Edges locked (${pct}%) ✓ · Ready`)
+                : t(`Hrany zamčeny (${pct} %) ✓ · Ťukni pro uzamčení kusu`, `Edges locked (${pct}%) ✓ · Tap to lock a piece`);
               tip.classList.add('is-ok');
+            } else if (st.coverage > 0.02 && st.quality >= 0.38) {
+              tip.textContent = t(`Částečný obrys (${pct} % hran) · Zkus klidnější ruku nebo víc světla`, `Partial outline (${pct}% edges) · Hold steady or add light`);
+              tip.classList.add('is-mid');
             } else {
-              tip.textContent = t('Namiř na předmět proti kontrastnějšímu pozadí', 'Point at an item with clearer separation');
-              tip.classList.remove('is-ok');
+              tip.textContent = t('Hledám hrany předmětu · Namiř proti kontrastnějšímu pozadí', 'Searching for object edges · Aim against clearer contrast');
+              tip.classList.add('is-low');
             }
           }
         }
@@ -344,6 +458,8 @@ export function mountLabMasking(host, opts) {
       const rw = Math.max(2, Math.round((sw * k) / 2) * 2);
       const rh = Math.max(2, Math.round((sh * k) / 2) * 2);
 
+      sampleMotionAndShift(src);
+
       compositor.render(src, {
         width: rw,
         height: rh,
@@ -351,13 +467,20 @@ export function mountLabMasking(host, opts) {
         strength: st.strength,
         edgeGlow: st.edgeGlow && !st.recording,
         exportMode: st.recording,
+        shiftX: st.shiftX,
+        shiftY: st.shiftY,
+        motion: st.motion,
+        quality: st.quality,
+        centerX: st.centerX,
+        centerY: st.centerY,
       });
 
-      // Live video segmentation cadence: fire as soon as worker finishes (with ≥80ms breath on WASM)
+      // Adaptive neural cadence: target ~10–30 FPS when fast, pause redundant re-runs once rock-steady!
       if (!st.staticImg && st.modelState === 'ready' && !st.workerBusy) {
-        const minGap = st.backend === 'webgpu' ? 32 : 90;
         const now = performance.now();
-        if (now - lastSegAt >= minGap) {
+        const isLockedSteady = st.settledAt && st.steadySince && now - st.steadySince > 650 && st.motion < 0.04;
+        const minGap = st.backend === 'webgpu' ? 33 : 80;
+        if (!isLockedSteady && now - lastSegAt >= minGap) {
           lastSegAt = now;
           requestSegment(src);
         }
@@ -688,6 +811,9 @@ export function mountLabMasking(host, opts) {
         st.staticImg?.close?.();
         st.staticImg = bmp;
         st.focus = null;
+        st.motion = 0.35;
+        st.shiftX = 0;
+        st.shiftY = 0;
         compositor?.clearMask();
         updateFocusUi();
         updateCamUi();

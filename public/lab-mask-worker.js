@@ -292,24 +292,81 @@ async function segmentFrame(m) {
       alpha = isolateTappedComponent(alpha, rw, rh, focus.x, focus.y);
     }
 
-    // Compute foreground bounding box & coverage
+    // Compute foreground bounding box, centroid, mask crispness & Sobel edge-lock alignment
     let minX = rw,
       minY = rh,
       maxX = -1,
       maxY = -1,
-      fgCount = 0;
+      fgCount = 0,
+      decisiveFg = 0,
+      fuzzyBand = 0,
+      sumX = 0,
+      sumY = 0;
+
+    const luma = new Float32Array(rw * rh);
     for (let y = 0; y < rh; y++) {
-      const row = y * rw;
+      const srcRow = (oy + y) * MODEL_SIDE + ox;
+      const dstRow = y * rw;
       for (let x = 0; x < rw; x++) {
-        if (alpha[row + x] >= 128) {
+        const p = (srcRow + x) * 4;
+        luma[dstRow + x] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+        const a = alpha[dstRow + x];
+        if (a >= 128) {
           fgCount++;
+          sumX += x;
+          sumY += y;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
           if (y > maxY) maxY = y;
         }
+        if (a >= 215) decisiveFg++;
+        else if (a >= 45) fuzzyBand++;
       }
     }
+
+    // Measure how many mask boundary pixels align with real Sobel edges in the image
+    let borderTotal = 0;
+    let borderLocked = 0;
+    const sobelAt = (x, y) => {
+      const xm = x - 1, xp = x + 1, ym = (y - 1) * rw, y0 = y * rw, yp = (y + 1) * rw;
+      const gx =
+        -luma[ym + xm] + luma[ym + xp]
+        - 2 * luma[y0 + xm] + 2 * luma[y0 + xp]
+        - luma[yp + xm] + luma[yp + xp];
+      const gy =
+        -luma[ym + xm] - 2 * luma[ym + x] - luma[ym + xp]
+        + luma[yp + xm] + 2 * luma[yp + x] + luma[yp + xp];
+      return Math.hypot(gx, gy) * 0.25;
+    };
+
+    for (let y = 2; y < rh - 2; y++) {
+      const row = y * rw;
+      for (let x = 2; x < rw - 2; x++) {
+        const a = alpha[row + x];
+        if (a < 128) continue;
+        // Boundary pixel: foreground touching background
+        if (alpha[row + x - 1] < 128 || alpha[row + x + 1] < 128 || alpha[row - rw + x] < 128 || alpha[row + rw + x] < 128) {
+          borderTotal++;
+          // Check peak visual edge within a 2px neighborhood
+          let bestEdge = 0;
+          for (let dy = -2; dy <= 2; dy += 2) {
+            for (let dx = -2; dx <= 2; dx += 2) {
+              const g = sobelAt(x + dx, y + dy);
+              if (g > bestEdge) bestEdge = g;
+            }
+          }
+          if (bestEdge >= 26) borderLocked++;
+        }
+      }
+    }
+
+    const coverage = fgCount / (rw * rh);
+    const edgeLock = borderTotal >= 12 ? borderLocked / borderTotal : 0;
+    const crispness = decisiveFg + fuzzyBand > 20 ? decisiveFg / (decisiveFg + fuzzyBand * 1.4) : 0;
+    const covScore = coverage >= 0.03 && coverage <= 0.82 ? 1 : coverage > 0.01 ? 0.5 : 0;
+    const quality = fgCount > 25 ? Math.max(0, Math.min(1, 0.58 * edgeLock + 0.30 * crispness + 0.12 * covScore)) : 0;
+
     const bbox =
       fgCount > 25
         ? {
@@ -317,9 +374,16 @@ async function segmentFrame(m) {
             y: minY / rh,
             w: (maxX - minX + 1) / rw,
             h: (maxY - minY + 1) / rh,
-            coverage: fgCount / (rw * rh),
+            cx: sumX / fgCount / rw,
+            cy: sumY / fgCount / rh,
+            coverage,
+            edgeLock,
+            crispness,
+            quality,
+            edges: borderLocked,
+            borderTotal,
           }
-        : { x: 0, y: 0, w: 0, h: 0, coverage: 0 };
+        : { x: 0, y: 0, w: 0, h: 0, cx: 0.5, cy: 0.5, coverage: 0, edgeLock: 0, crispness: 0, quality: 0, edges: 0, borderTotal: 0 };
 
     const ms = Math.round(performance.now() - t0);
     self.postMessage({ type: 'segment', id, epoch, width: rw, height: rh, alpha: alpha.buffer, bbox, ms, backend }, [alpha.buffer]);

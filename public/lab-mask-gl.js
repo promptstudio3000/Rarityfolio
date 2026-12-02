@@ -36,11 +36,44 @@ uniform vec2 uRes;          // canvas pixels (w, h)
 uniform vec2 uMaskTexel;    // 1.0 / maskSize
 uniform vec2 uVideoTexel;   // 1.0 / videoSize
 uniform float uHasMask;     // 0 before first neural frame arrives, 1 after
+uniform vec2 uShift;        // live 60 FPS optical-flow UV shift between neural keyframes
+uniform float uMotion;      // 0..1 live motion energy (drives vibration vs dead-straight lock)
+uniform float uQuality;     // 0..1 combined edge-lock & mask crispness score
+uniform vec2 uCenter;       // subject centroid (0..1) for smooth radial perimeter phase
 
 float sampleBlendedMask(vec2 uv) {
-  float a0 = texture(uMaskPrev, uv).r;
-  float a1 = texture(uMaskCurr, uv).r;
+  vec2 muv = clamp(uv - uShift, vec2(0.001), vec2(0.999));
+  float a0 = texture(uMaskPrev, muv).r;
+  float a1 = texture(uMaskCurr, muv).r;
   return mix(a0, a1, uMix);
+}
+
+// Fast 3x3 Sobel luminance gradient on the live 60 FPS video frame
+float liveSobel(vec2 uv) {
+  vec2 px = uVideoTexel * 1.2;
+  const vec3 L = vec3(0.299, 0.587, 0.114);
+  float tl = dot(texture(uVideo, uv + vec2(-px.x, -px.y)).rgb, L);
+  float t  = dot(texture(uVideo, uv + vec2(  0.0, -px.y)).rgb, L);
+  float tr = dot(texture(uVideo, uv + vec2( px.x, -px.y)).rgb, L);
+  float l  = dot(texture(uVideo, uv + vec2(-px.x,   0.0)).rgb, L);
+  float r  = dot(texture(uVideo, uv + vec2( px.x,   0.0)).rgb, L);
+  float bl = dot(texture(uVideo, uv + vec2(-px.x,  px.y)).rgb, L);
+  float b  = dot(texture(uVideo, uv + vec2(  0.0,  px.y)).rgb, L);
+  float br = dot(texture(uVideo, uv + vec2( px.x,  px.y)).rgb, L);
+  float gx = -tl - 2.0 * l - bl + tr + 2.0 * r + br;
+  float gy = -tl - 2.0 * t - tr + bl + 2.0 * b + br;
+  return length(vec2(gx, gy)) * 0.35;
+}
+
+// Semantic quality color ramp: coral (searching) -> amber -> cyan -> emerald (sharp edge lock)
+vec3 qualityColor(float q) {
+  vec3 cLow  = vec3(0.98, 0.32, 0.45);
+  vec3 cMid  = vec3(0.98, 0.74, 0.18);
+  vec3 cGood = vec3(0.22, 0.82, 0.99);
+  vec3 cLock = vec3(0.16, 0.94, 0.62);
+  if (q < 0.40) return mix(cLow, cMid, q / 0.40);
+  if (q < 0.72) return mix(cMid, cGood, (q - 0.40) / 0.32);
+  return mix(cGood, cLock, clamp((q - 0.72) / 0.24, 0.0, 1.0));
 }
 
 // 5x5 Joint Bilateral Color-Guided Mask Upsampling: snaps low-res neural mask onto sharp video edges.
@@ -191,15 +224,54 @@ void main() {
 
   vec3 comp = mix(bgRgb, fgRgb, alpha);
 
-  // Optional live-preview contour rim along the mask boundary (never burned into saved photos/videos)
+  // Razor-thin, motion-reactive & edge-confidence colored contour (live preview only; never on export)
   if (uEdgeGlow > 0.5 && uExport < 0.5) {
-    float ax = sampleBlendedMask(clamp(vUv + vec2(uMaskTexel.x * 1.8, 0.0), 0.0, 1.0))
-             - sampleBlendedMask(clamp(vUv - vec2(uMaskTexel.x * 1.8, 0.0), 0.0, 1.0));
-    float ay = sampleBlendedMask(clamp(vUv + vec2(0.0, uMaskTexel.y * 1.8), 0.0, 1.0))
-             - sampleBlendedMask(clamp(vUv - vec2(0.0, uMaskTexel.y * 1.8), 0.0, 1.0));
-    float edge = smoothstep(0.18, 0.65, length(vec2(ax, ay)));
-    vec3 rimCol = uBgMode == 1 ? vec3(0.49, 0.23, 0.93) : vec3(0.38, 0.85, 0.98);
-    comp = mix(comp, rimCol, edge * 0.72);
+    float liveEdge = liveSobel(vUv);
+
+    // Subtle interior live-edge filaments while moving/searching so the camera feels alive on geometry
+    if (alpha > 0.72 && uMotion > 0.05) {
+      float innerE = smoothstep(0.16, 0.46, liveEdge) * clamp(uMotion * 1.15, 0.0, 1.0);
+      vec3 scanCol = qualityColor(uQuality);
+      comp = mix(comp, scanCol, innerE * 0.26);
+    }
+
+    // Perimeter radial angle around subject centroid
+    vec2 rel = vUv - uCenter;
+    float ang = atan(rel.y, rel.x);
+
+    // Multi-harmonic organic vibration when moving; decays smoothly to 0 (dead-straight) when steady!
+    float motionEnergy = clamp(uMotion * 1.25, 0.0, 1.0);
+    float vib = (sin(ang * 20.0 + uTime * 28.0) * 0.52
+               + sin(ang * 37.0 - uTime * 21.0) * 0.30
+               + cos(ang * 59.0 + uTime * 34.0) * 0.18) * motionEnergy;
+
+    // Slight normal-axis jitter only when moving (0.0 when steady -> perfectly smooth straight line)
+    vec2 jitterUv = vUv + normalize(rel + vec2(1e-4)) * (vib * 0.0038);
+    float alphaLine = motionEnergy > 0.02
+      ? clamp(alpha + (sampleBlendedMask(jitterUv) - alpha) * 0.65 + vib * 0.14, 0.0, 1.0)
+      : alpha;
+
+    // Screen-space pixel distance to the 0.5 contour via fwidth -> true ~1.4px razor-thin line!
+    float fw = max(length(vec2(dFdx(alphaLine), dFdy(alphaLine))), 0.004);
+    float distPx = abs(alphaLine - 0.5) / fw;
+
+    float coreWidth = mix(1.35, 1.85, motionEnergy);
+    float core = 1.0 - smoothstep(coreWidth * 0.45, coreWidth * 1.25, distPx);
+    float halo = (1.0 - smoothstep(1.0, mix(3.6, 5.8, motionEnergy), distPx)) * mix(0.24, 0.42, motionEnergy);
+
+    // Traveling scanning spark along perimeter while moving or still refining edges
+    float pulse = pow(0.5 + 0.5 * sin(ang * 2.0 - uTime * mix(2.2, 8.0, motionEnergy)), 6.0);
+    float spark = pulse * mix(0.18, 0.65, max(motionEnergy, 1.0 - uQuality));
+
+    // Local per-pixel edge confidence combined with global mask quality
+    float localLock = clamp(uQuality * 0.70 + smoothstep(0.05, 0.26, liveEdge) * 0.38 - motionEnergy * 0.22, 0.0, 1.0);
+    vec3 rimCol = qualityColor(localLock);
+    // Keep high contrast on Studio White backdrop
+    if (uBgMode == 1) rimCol *= 0.80;
+
+    float rimAlpha = clamp(core * (0.88 + spark * 0.12) + halo * (0.65 + spark * 0.5), 0.0, 1.0);
+    vec3 brightCol = mix(rimCol, vec3(1.0), core * spark * 0.55);
+    comp = mix(comp, brightCol, rimAlpha);
   }
 
   outColor = vec4(comp, 1.0);
@@ -272,6 +344,10 @@ export function createMaskCompositor(canvas) {
     uMaskTexel: u('uMaskTexel'),
     uVideoTexel: u('uVideoTexel'),
     uHasMask: u('uHasMask'),
+    uShift: u('uShift'),
+    uMotion: u('uMotion'),
+    uQuality: u('uQuality'),
+    uCenter: u('uCenter'),
   };
 
   const texVideo = makeTex(gl, true);
@@ -364,6 +440,10 @@ export function createMaskCompositor(canvas) {
     gl.uniform2f(loc.uMaskTexel, 1 / Math.max(1, maskW), 1 / Math.max(1, maskH));
     gl.uniform2f(loc.uVideoTexel, 1 / Math.max(1, videoW), 1 / Math.max(1, videoH));
     gl.uniform1f(loc.uHasMask, hasMask ? 1.0 : 0.0);
+    gl.uniform2f(loc.uShift, opts.shiftX || 0, opts.shiftY || 0);
+    gl.uniform1f(loc.uMotion, opts.motion ?? 0);
+    gl.uniform1f(loc.uQuality, opts.quality ?? 0.5);
+    gl.uniform2f(loc.uCenter, opts.centerX ?? 0.5, opts.centerY ?? 0.5);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
