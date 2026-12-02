@@ -1,12 +1,12 @@
-// LabMasking · Experimental live object-keying studio camera for both photos and video.
-// Combines off-thread U²-Netp ONNX segmentation (lab-mask-worker.js) with a 60 FPS WebGL2
-// joint-bilateral guided compositor (lab-mask-gl.js) and supports:
-//  - 6 live studio backgrounds: Dim, Studio White, Studio Black, 3D Grid, Bokeh Blur, Transparent
-//  - Smooth background dimming / replacement slider (0–100%)
-//  - Tap-to-lock subject isolation (connected component around tap point) + Auto reset
+// LabMasking · Full-bleed Liquid Glass live object-keying studio camera for both photos and video.
+// Combines off-thread U²-Netp ONNX segmentation (lab-mask-worker.js, WebGPU + WASM fallback)
+// with a 60 FPS WebGL2 joint-bilateral guided compositor (lab-mask-gl.js) and supports:
+//  - 6 live studio backgrounds inside a floating Glass Studio Sheet (Pozadí ▾)
+//  - Smooth background dimming / replacement slider (0–100%, 44px touch height)
+//  - Tap-to-lock subject isolation (aspect-aware coords) + Auto reset in floating ⋯ menu
 //  - Live masked photo capture (PNG alpha in Transparent mode, WebP/JPEG in studio modes)
 //  - Live masked video recording via canvas.captureStream(30) + MediaRecorder (with live bg switching)
-//  - Gallery / test-photo mode so live masking works even without a camera
+//  - Shared camera stream handoff from Capture Wizard + gallery test-photo mode
 import { api, e, t, icon, message, toast } from './ui.js';
 import { uploadPhoto } from './collections-photos.js';
 import { pickBestCloseUpLens, listBackCameras, shortLensName } from './camera.js';
@@ -46,17 +46,25 @@ function fmtSec(sec) {
   return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
 }
 
+function bgLabel(key) {
+  const found = BG_PRESETS.find(([k]) => k === key);
+  return found ? t(...found[1]) : key;
+}
+
 /**
  * Mounts LabMasking inside `host` (the `.cw-body` container of the Capture Wizard).
  * Returns `{ dispose() }`.
  */
 export function mountLabMasking(host, opts) {
+  const usesSharedCamera = typeof opts.ensureCameraStream === 'function';
+
   const st = {
     captureKind: 'photo', // 'photo' | 'video'
     bgMode: 'grid',       // 'dim' | 'white' | 'black' | 'grid' | 'blur' | 'transparent'
     strength: 0.9,
     edgeGlow: true,
     focus: null,          // { x, y } normalized [0..1] or null (Auto)
+    popover: '',          // '' | 'bg' | 'menu' | 'shots'
     modelState: 'loading', // 'loading' | 'ready' | 'error'
     backend: '',
     lastMs: 0,
@@ -71,9 +79,10 @@ export function mountLabMasking(host, opts) {
     steadySince: 0,
     settledAt: 0,
     stream: null,
+    ownsStream: false,
     camReady: false,
     camError: '',
-    staticImg: null,      // HTMLImageElement / ImageBitmap when testing from gallery photo
+    staticImg: null,      // ImageBitmap when testing from gallery photo
     lenses: [],
     lensIdx: 0,
     torch: false,
@@ -113,7 +122,6 @@ export function mountLabMasking(host, opts) {
 
   function sampleMotionAndShift(src) {
     if (st.staticImg) {
-      // Gently decay any brief scan shimmer down to 0 (dead-straight locked line)
       st.motion *= 0.88;
       if (st.motion < 0.005) st.motion = 0;
       st.shiftX = 0;
@@ -134,14 +142,12 @@ export function mountLabMasking(host, opts) {
       return;
     }
 
-    // 1. Live motion energy (mean abs diff)
     let diffSum = 0;
     for (let i = 0; i < currTrackLuma.length; i += 2) {
       diffSum += Math.abs(currTrackLuma[i] - prevTrackLuma[i]);
     }
     const meanDiff = diffSum / (currTrackLuma.length / 2);
     const instMotion = Math.max(0, Math.min(1, (meanDiff - 1.8) / 14));
-    // Fast attack when moving, smooth calm settle when stopping
     const k = instMotion > st.motion ? 0.48 : 0.16;
     st.motion = st.motion + (instMotion - st.motion) * k;
     if (st.motion < 0.01) st.motion = 0;
@@ -153,7 +159,6 @@ export function mountLabMasking(host, opts) {
       st.settledAt = 0;
     }
 
-    // 2. Fast ±3px block-matching around subject centroid to glide the mask at 30-60 FPS
     if (st.coverage > 0.02 && instMotion > 0.02 && instMotion < 0.85) {
       const cx = Math.max(12, Math.min(TW - 12, Math.round(st.centerX * TW)));
       const cy = Math.max(10, Math.min(TH - 10, Math.round(st.centerY * TH)));
@@ -170,7 +175,6 @@ export function mountLabMasking(host, opts) {
               err += Math.abs(prevTrackLuma[r0 + px] - currTrackLuma[r1 + px + dx]);
             }
           }
-          // Slight center bias prevents noise drift when flat
           err += (Math.abs(dx) + Math.abs(dy)) * 18;
           if (err < bestErr) {
             bestErr = err;
@@ -194,17 +198,19 @@ export function mountLabMasking(host, opts) {
       '<div class="cw-lab-target" hidden></div>' +
       '<div class="cw-flash" aria-hidden="true"></div>' +
       '<div class="cw-hud-top">' +
-      '<div class="cw-badges">' +
       '<span class="cw-badge cw-lab-stat" data-lab-stat><i class="cw-dot"></i><span>' + t('Načítám model…', 'Loading model…') + '</span></span>' +
+      '<button type="button" class="cw-icon-glass" data-lab-popover="menu" aria-label="' + e(t('Nastavení LabMasking', 'LabMasking settings')) + '" aria-expanded="false">' + icon('dots', 20) + '</button>' +
       '</div>' +
-      '<div class="cw-cam-tools">' +
-      '<button type="button" class="cw-pill is-on" data-lab-act="auto" title="' + e(t('Automatický výběr předmětu', 'Automatic subject detection')) + '">' + icon('sparkles', 14) + '<span>' + t('Auto', 'Auto') + '</span></button>' +
-      '<button type="button" class="cw-pill is-on" data-lab-act="edge" title="' + e(t('Zvýraznit obrys v náhledu', 'Highlight cutout edge in preview')) + '">' + icon('eye', 14) + '<span>' + t('Obrys', 'Edge') + '</span></button>' +
-      '<button type="button" class="cw-pill" data-lab-act="lens" hidden>' + icon('camera', 14) + '<span>' + t('Čočka', 'Lens') + '</span></button>' +
-      '<button type="button" class="cw-pill" data-lab-act="torch" aria-label="' + e(t('Přisvícení', 'Torch')) + '">' + icon('sun', 14) + '</button>' +
-      '</div></div>' +
+      '<div class="cw-popover cw-popover-top" data-lab-pop="menu" hidden>' +
+      '<div class="cw-pop-list">' +
+      '<button type="button" class="cw-pop-item is-on" data-lab-act="edge">' + icon('eye', 18) + '<span>' + t('Reaktivní obrys hran', 'Reactive edge contour') + '</span><i data-lab-edge-lbl>' + t('ZAP', 'ON') + '</i></button>' +
+      '<button type="button" class="cw-pop-item is-on" data-lab-act="auto">' + icon('sparkles', 18) + '<span>' + t('Automatický výběr předmětu', 'Auto subject detection') + '</span><i data-lab-auto-lbl>' + t('Auto', 'Auto') + '</i></button>' +
+      '<button type="button" class="cw-pop-item" data-lab-act="torch">' + icon('sun', 18) + '<span>' + t('Přisvícení (blesk)', 'Torch light') + '</span><i data-lab-torch-lbl>' + t('VYP', 'OFF') + '</i></button>' +
+      '<button type="button" class="cw-pop-item" data-lab-act="lens" hidden>' + icon('camera', 18) + '<span>' + t('Objektiv', 'Lens') + '</span><i data-lab-lens-lbl>' + t('Čočka', 'Lens') + '</i></button>' +
+      '<button type="button" class="cw-pop-item" data-lab-act="use-cam" hidden>' + icon('camera', 18) + '<span>' + t('Zpět na živou kameru', 'Back to live camera') + '</span><i>↺</i></button>' +
+      '</div>' +
+      '</div>' +
       '<div class="cw-lab-rec-pill" hidden><i></i><span>00:00</span></div>' +
-      '<p class="cw-live-tip cw-lab-tip" data-lab-tip>' + e(t('Ťukni na předmět pro zamčení, nebo nech Auto.', 'Tap an object to lock on, or leave on Auto.')) + '</p>' +
       '<p class="cw-cam-err" data-lab-err hidden></p>' +
       '<div class="cw-lab-vid-sheet" data-lab-vid-sheet hidden>' +
       '<video controls playsinline></video>' +
@@ -214,31 +220,42 @@ export function mountLabMasking(host, opts) {
       '<button type="button" class="cw-done-btn" data-lab-act="vid-save">' + icon('check', 16) + '<span>' + t('Uložit video', 'Save video') + '</span></button>' +
       '</div></div>' +
       '</div>' +
-      '<div class="cw-dock cw-lab-dock">' +
-      (!opts.getItemId()
-        ? '<div class="cw-title-row"><input type="text" class="cw-input" data-cw-title value="' + e(opts.getTitle()) + '" placeholder="' + e(t('Název položky (např. LEGO 71043)', 'Item title (e.g. LEGO 71043)')) + '" maxlength="200"></div>'
-        : '') +
-      '<div class="cw-lab-bgs">' +
+      '<div class="cw-dock cw-dock-glass cw-lab-dock">' +
+      '<div class="cw-popover cw-popover-bottom" data-lab-pop="bg" hidden>' +
+      '<div class="cw-pop-head"><b>' + t('Studio pozadí', 'Studio backdrop') + '</b></div>' +
+      '<div class="cw-lab-bg-grid">' +
       BG_PRESETS.map(
         ([k, lbl]) =>
           '<button type="button" class="cw-bg-chip' + (st.bgMode === k ? ' is-active' : '') + '" data-lab-bg="' + k + '"><i class="cw-sw cw-sw-' + k + '"></i><span>' + e(t(...lbl)) + '</span></button>',
       ).join('') +
       '</div>' +
       '<div class="cw-lab-slider-row">' +
-      '<label>' + t('Pozadí', 'Backdrop') + '</label>' +
-      '<input type="range" min="0" max="100" value="' + Math.round(st.strength * 100) + '" data-lab-strength aria-label="' + e(t('Intenzita maskování pozadí', 'Background masking strength')) + '">' +
+      '<label for="cw-lab-str">' + t('Síla pozadí', 'Backdrop') + '</label>' +
+      '<input id="cw-lab-str" type="range" min="0" max="100" value="' + Math.round(st.strength * 100) + '" data-lab-strength aria-label="' + e(t('Intenzita maskování pozadí', 'Background masking strength')) + '">' +
       '<span data-lab-strength-val>' + Math.round(st.strength * 100) + ' %</span>' +
       '</div>' +
-      '<div class="cw-lab-shots" data-lab-shots hidden></div>' +
-      '<div class="cw-lab-kind-row">' +
-      '<button type="button" class="cw-chip is-active" data-lab-kind="photo">' + icon('camera', 13) + ' ' + t('Foto', 'Photo') + '</button>' +
-      '<button type="button" class="cw-chip" data-lab-kind="video">' + icon('film', 13) + ' ' + t('Video', 'Video') + '</button>' +
-      '<button type="button" class="cw-chip" data-lab-act="use-cam" hidden>' + icon('camera', 13) + ' ' + t('Zpět na kameru', 'Back to camera') + '</button>' +
+      '</div>' +
+      '<div class="cw-popover cw-popover-bottom" data-lab-pop="shots" hidden>' +
+      '<div class="cw-pop-head"><b>' + t('Zachycené masky', 'Captured masks') + '</b></div>' +
+      '<div class="cw-lab-shots" data-lab-shots></div>' +
+      '<div class="cw-pop-actions">' +
+      '<label class="cw-sec-btn">' + icon('image', 18) + '<span>' + t('Z fotky', 'From photo') + '</span><input type="file" accept="image/*" data-lab-pick-more hidden></label>' +
+      '<button type="button" class="cw-done-btn" data-lab-act="save-photos">' + icon('check', 18) + '<span data-lab-save-lbl>' + t('Uložit', 'Save') + '</span></button>' +
+      '</div>' +
+      '</div>' +
+      '<p class="cw-live-tip cw-lab-tip" data-lab-tip>' + e(t('Ťukni na předmět pro zamčení, nebo nech Auto.', 'Tap an object to lock on, or leave on Auto.')) + '</p>' +
+      '<div class="cw-dock-bar">' +
+      '<div class="cw-kind-pill" role="tablist">' +
+      '<button type="button" class="cw-kind-btn is-active" data-lab-kind="photo">' + icon('camera', 14) + '<span>' + t('Foto', 'Photo') + '</span></button>' +
+      '<button type="button" class="cw-kind-btn" data-lab-kind="video">' + icon('film', 14) + '<span>' + t('Video', 'Video') + '</span></button>' +
+      '</div>' +
+      '<button type="button" class="cw-done-btn cw-lab-save-pill" data-lab-act="save-photos" hidden>' + icon('check', 16) + '<span data-lab-save-pill-lbl>' + t('Uložit', 'Save') + '</span></button>' +
       '</div>' +
       '<div class="cw-controls">' +
-      '<label class="cw-sec-btn" title="' + e(t('Otestovat na fotce ze zařízení', 'Test on a photo from device')) + '">' + icon('image', 19) + '<span>' + t('Z fotky', 'From photo') + '</span><input type="file" accept="image/*" data-lab-pick hidden></label>' +
+      '<label class="cw-sec-btn" data-lab-pick-btn title="' + e(t('Otestovat na fotce ze zařízení', 'Test on a photo from device')) + '">' + icon('image', 20) + '<span>' + t('Z fotky', 'Photo') + '</span><input type="file" accept="image/*" data-lab-pick hidden></label>' +
+      '<button type="button" class="cw-stack-btn" data-lab-popover="shots" data-lab-stack-btn hidden aria-label="' + e(t('Zachycené fotky', 'Captured photos')) + '"><img src="" alt=""><span data-lab-stack-count>0</span></button>' +
       '<button type="button" class="cw-shutter" data-lab-act="shutter" aria-label="' + e(t('Vyfotit / natočit s maskou', 'Capture masked photo or video')) + '"><span></span></button>' +
-      '<button type="button" class="cw-done-btn" data-lab-act="save-photos" disabled>' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + '</span></button>' +
+      '<button type="button" class="cw-sec-btn cw-bg-trigger" data-lab-popover="bg" aria-expanded="false"><i class="cw-sw cw-sw-' + st.bgMode + '" data-lab-bg-sw></i><span data-lab-bg-lbl>' + e(bgLabel(st.bgMode)) + '</span>' + icon('down', 15) + '</button>' +
       '</div>' +
       '<p class="cw-note" data-lab-note aria-live="polite"></p>' +
       '</div>';
@@ -253,6 +270,27 @@ export function mountLabMasking(host, opts) {
     if (!el) return;
     el.textContent = text;
     el.classList.toggle('is-err', isErr);
+  }
+
+  function updatePopoversUi() {
+    for (const pop of host.querySelectorAll('[data-lab-pop]')) {
+      pop.hidden = pop.dataset.labPop !== st.popover;
+    }
+    for (const btn of host.querySelectorAll('[data-lab-popover]')) {
+      const open = btn.dataset.labPopover === st.popover;
+      btn.classList.toggle('is-active', open);
+      btn.setAttribute('aria-expanded', String(open));
+    }
+  }
+
+  function updateBgTriggerUi() {
+    const sw = host.querySelector('[data-lab-bg-sw]');
+    if (sw) sw.className = 'cw-sw cw-sw-' + st.bgMode;
+    const lbl = host.querySelector('[data-lab-bg-lbl]');
+    if (lbl) lbl.textContent = bgLabel(st.bgMode);
+    for (const el of host.querySelectorAll('[data-lab-bg]')) {
+      el.classList.toggle('is-active', el.dataset.labBg === st.bgMode);
+    }
   }
 
   function updateStatusBadge() {
@@ -280,11 +318,10 @@ export function mountLabMasking(host, opts) {
 
   function updateFocusUi() {
     const autoBtn = host.querySelector('[data-lab-act="auto"]');
+    const autoLbl = host.querySelector('[data-lab-auto-lbl]');
     const tgt = host.querySelector('.cw-lab-target');
-    if (autoBtn) {
-      autoBtn.classList.toggle('is-on', !st.focus);
-      autoBtn.querySelector('span').textContent = st.focus ? t('Odemknout', 'Unlock') : t('Auto', 'Auto');
-    }
+    if (autoBtn) autoBtn.classList.toggle('is-on', !st.focus);
+    if (autoLbl) autoLbl.textContent = st.focus ? t('Odemknout', 'Unlock') : t('Auto', 'Auto');
     if (tgt) {
       if (st.focus) {
         tgt.hidden = false;
@@ -297,41 +334,72 @@ export function mountLabMasking(host, opts) {
   }
 
   function updateShotsUi() {
+    const count = st.photos.length;
     const strip = host.querySelector('[data-lab-shots]');
-    const saveBtn = host.querySelector('[data-lab-act="save-photos"]');
+    const pickBtn = host.querySelector('[data-lab-pick-btn]');
+    const stackBtn = host.querySelector('[data-lab-stack-btn]');
+    const savePill = host.querySelector('.cw-lab-save-pill');
+    const saveLbl = (opts.getItemId() ? t('Uložit', 'Save') : t('Použít', 'Use')) + (count ? ` (${count})` : '');
+
+    if (pickBtn) pickBtn.hidden = count > 0;
+    if (stackBtn) {
+      stackBtn.hidden = count === 0;
+      if (count > 0) {
+        const last = st.photos[count - 1];
+        const img = stackBtn.querySelector('img');
+        if (img) img.src = last.url;
+        const cntEl = stackBtn.querySelector('[data-lab-stack-count]');
+        if (cntEl) cntEl.textContent = String(count);
+      }
+    }
+    if (savePill) {
+      savePill.hidden = count === 0 || st.recording;
+      const lbl = savePill.querySelector('[data-lab-save-pill-lbl]');
+      if (lbl) lbl.textContent = saveLbl;
+    }
+    const popSaveLbl = host.querySelector('[data-lab-save-lbl]');
+    if (popSaveLbl) popSaveLbl.textContent = saveLbl;
+
     if (strip) {
-      strip.hidden = !st.photos.length;
       strip.innerHTML = st.photos
         .map(
           (p, i) =>
-            '<div class="cw-lab-shot"><img src="' + p.url + '" alt=""><a href="' + p.url + '" download="' + e(p.file.name) + '" class="cw-lab-shot-dl" aria-label="' + e(t('Stáhnout', 'Download')) + '">' + icon('download', 12) + '</a><button type="button" class="cw-lab-shot-rm" data-lab-rm="' + i + '" aria-label="' + e(t('Odebrat', 'Remove')) + '">×</button></div>',
+            '<div class="cw-lab-shot"><img src="' + p.url + '" alt=""><a href="' + p.url + '" download="' + e(p.file.name) + '" class="cw-lab-shot-dl" aria-label="' + e(t('Stáhnout', 'Download')) + '">' + icon('download', 14) + '</a><button type="button" class="cw-lab-shot-rm" data-lab-rm="' + i + '" aria-label="' + e(t('Odebrat', 'Remove')) + '">×</button></div>',
         )
         .join('');
     }
-    if (saveBtn) {
-      saveBtn.disabled = !st.photos.length || st.recording;
-      const lbl = saveBtn.querySelector('span');
-      if (lbl) lbl.textContent = (opts.getItemId() ? t('Uložit', 'Save') : t('Použít', 'Use')) + (st.photos.length ? ` (${st.photos.length})` : '');
+    if (count === 0 && st.popover === 'shots') {
+      st.popover = '';
+      updatePopoversUi();
     }
   }
 
   function updateCamUi() {
+    const stage = host.querySelector('.cw-lab-stage');
+    if (stage) stage.classList.toggle('is-static', !!st.staticImg);
+
     const errEl = host.querySelector('[data-lab-err]');
     if (errEl) {
       const show = !!st.camError && !st.staticImg;
       errEl.hidden = !show;
       errEl.textContent = st.camError;
     }
+    const lenses = usesSharedCamera ? opts.getLenses?.() || [] : st.lenses;
+    const lensIdx = usesSharedCamera ? opts.getLensIdx?.() || 0 : st.lensIdx;
+    const torchOn = usesSharedCamera ? !!opts.isTorchOn?.() : st.torch;
+
     const lensBtn = host.querySelector('[data-lab-act="lens"]');
     if (lensBtn) {
-      lensBtn.hidden = st.lenses.length < 2 || !!st.staticImg;
-      const lbl = lensBtn.querySelector('span');
-      if (lbl && st.lenses[st.lensIdx]) lbl.textContent = shortLensName(st.lenses[st.lensIdx].label, st.lensIdx);
+      lensBtn.hidden = lenses.length < 2 || !!st.staticImg;
+      const lbl = lensBtn.querySelector('[data-lab-lens-lbl]');
+      if (lbl && lenses[lensIdx]) lbl.textContent = shortLensName(lenses[lensIdx].label, lensIdx);
     }
     const torchBtn = host.querySelector('[data-lab-act="torch"]');
     if (torchBtn) {
       torchBtn.hidden = !!st.staticImg;
-      torchBtn.classList.toggle('is-on', st.torch);
+      torchBtn.classList.toggle('is-on', torchOn);
+      const tLbl = torchBtn.querySelector('[data-lab-torch-lbl]');
+      if (tLbl) tLbl.textContent = torchOn ? t('ZAP', 'ON') : t('VYP', 'OFF');
     }
     const backCam = host.querySelector('[data-lab-act="use-cam"]');
     if (backCam) backCam.hidden = !st.staticImg;
@@ -359,7 +427,6 @@ export function mountLabMasking(host, opts) {
             st.centerX = m.bbox.cx ?? 0.5;
             st.centerY = m.bbox.cy ?? 0.5;
           }
-          // Fresh neural mask resets accumulated optical shift cleanly
           st.shiftX = 0;
           st.shiftY = 0;
           if (st.steadySince && performance.now() - st.steadySince > 250) st.settledAt = performance.now();
@@ -374,13 +441,13 @@ export function mountLabMasking(host, opts) {
             if (st.coverage > 0.02 && st.quality >= 0.72) {
               tip.textContent = st.focus
                 ? t(`Hrany zamčeny (${pct} %) ✓ · Připraveno`, `Edges locked (${pct}%) ✓ · Ready`)
-                : t(`Hrany zamčeny (${pct} %) ✓ · Ťukni pro uzamčení kusu`, `Edges locked (${pct}%) ✓ · Tap to lock a piece`);
+                : t(`Hrany zamčeny (${pct} %) ✓ · Ťukni pro uzamčení`, `Edges locked (${pct}%) ✓ · Tap to lock`);
               tip.classList.add('is-ok');
             } else if (st.coverage > 0.02 && st.quality >= 0.38) {
-              tip.textContent = t(`Částečný obrys (${pct} % hran) · Zkus klidnější ruku nebo víc světla`, `Partial outline (${pct}% edges) · Hold steady or add light`);
+              tip.textContent = t(`Částečný obrys (${pct} %) · Klidnější ruka`, `Partial outline (${pct}%) · Hold steady`);
               tip.classList.add('is-mid');
             } else {
-              tip.textContent = t('Hledám hrany předmětu · Namiř proti kontrastnějšímu pozadí', 'Searching for object edges · Aim against clearer contrast');
+              tip.textContent = t('Hledám hrany · Namiř proti kontrastu', 'Searching edges · Aim against contrast');
               tip.classList.add('is-low');
             }
           }
@@ -453,7 +520,6 @@ export function mountLabMasking(host, opts) {
     if (src && compositor) {
       const sw = src.videoWidth || src.width || 0;
       const sh = src.videoHeight || src.height || 0;
-      // Keep render canvas crisp (up to 1280px longer side for 60 FPS mobile & clean HD recording)
       const k = Math.min(1, 1280 / Math.max(sw, sh, 1));
       const rw = Math.max(2, Math.round((sw * k) / 2) * 2);
       const rh = Math.max(2, Math.round((sh * k) / 2) * 2);
@@ -475,7 +541,6 @@ export function mountLabMasking(host, opts) {
         centerY: st.centerY,
       });
 
-      // Adaptive neural cadence: target ~10–30 FPS when fast, pause redundant re-runs once rock-steady!
       if (!st.staticImg && st.modelState === 'ready' && !st.workerBusy) {
         const now = performance.now();
         const isLockedSteady = st.settledAt && st.steadySince && now - st.steadySince > 650 && st.motion < 0.04;
@@ -489,12 +554,39 @@ export function mountLabMasking(host, opts) {
     rafId = requestAnimationFrame(renderLoop);
   }
 
-  async function startCamera(explicitDeviceId = '') {
-    stopCamera();
+  async function attachStream(stream) {
+    if (!stream || st.disposed) return;
+    st.stream = stream;
+    if (videoEl) {
+      if (videoEl.srcObject !== stream) videoEl.srcObject = stream;
+      await videoEl.play().catch(() => {});
+    }
+    st.camReady = true;
     st.camError = '';
     updateCamUi();
+  }
+
+  async function startCamera(explicitDeviceId = '') {
+    st.camError = '';
+    updateCamUi();
+
+    if (usesSharedCamera && !explicitDeviceId) {
+      const stream = await opts.ensureCameraStream();
+      if (st.disposed) return;
+      if (stream) {
+        st.ownsStream = false;
+        await attachStream(stream);
+      } else {
+        st.camReady = false;
+        st.camError = opts.getCamError?.() || t('Živá kamera není dostupná — nahraj testovací fotku přes „Z fotky“!', 'Live camera unavailable — pick a photo via "Photo"!');
+        updateCamUi();
+      }
+      return;
+    }
+
+    stopOwnCamera();
     if (!hasCameraApi()) {
-      st.camError = t('Živá kamera není dostupná — nahraj testovací fotku přes „Z fotky“ a vyzkoušej živé maskování!', 'Live camera unavailable — pick a photo via "From photo" to test live masking!');
+      st.camError = t('Živá kamera není dostupná — nahraj testovací fotku přes „Z fotky“!', 'Live camera unavailable — pick a photo via "Photo"!');
       updateCamUi();
       return;
     }
@@ -512,26 +604,25 @@ export function mountLabMasking(host, opts) {
           stream = await pickBestCloseUpLens(stream, base, '');
         } catch {}
       }
-      st.stream = stream;
+      st.ownsStream = true;
       st.lenses = await listBackCameras();
       const curId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || '';
       const found = st.lenses.findIndex((l) => l.deviceId === curId);
       if (found >= 0) st.lensIdx = found;
-      videoEl.srcObject = stream;
-      await videoEl.play().catch(() => {});
-      st.camReady = true;
-      updateCamUi();
+      await attachStream(stream);
     } catch {
-      st.camError = t('Kameru se nepodařilo spustit. Můžeš vyzkoušet živé klíčování na libovolné fotce přes „Z fotky“.', 'Could not start camera. You can still test live masking on any photo via "From photo".');
+      st.camError = t('Kameru se nepodařilo spustit. Můžeš vyzkoušet živé klíčování na fotce přes „Z fotky“.', 'Could not start camera. You can still test live masking on any photo via "Photo".');
       updateCamUi();
     }
   }
 
-  function stopCamera() {
-    if (st.stream) {
+  function stopOwnCamera() {
+    if (videoEl) videoEl.srcObject = null;
+    if (st.ownsStream && st.stream) {
       for (const tr of st.stream.getTracks()) tr.stop();
-      st.stream = null;
     }
+    st.stream = null;
+    st.ownsStream = false;
     st.camReady = false;
     st.torch = false;
   }
@@ -555,7 +646,6 @@ export function mountLabMasking(host, opts) {
       const ew = Math.max(2, Math.round(sw * k));
       const eh = Math.max(2, Math.round(sh * k));
 
-      // Render a clean export frame (no preview rim glow; true alpha in transparent mode)
       compositor.render(src, {
         width: ew,
         height: eh,
@@ -563,6 +653,8 @@ export function mountLabMasking(host, opts) {
         strength: st.strength,
         edgeGlow: false,
         exportMode: true,
+        shiftX: st.shiftX,
+        shiftY: st.shiftY,
       });
 
       const isAlpha = st.bgMode === 'transparent';
@@ -593,6 +685,8 @@ export function mountLabMasking(host, opts) {
       toast(t('Nahrávání videa z plátna není v tomto prohlížeči podporováno.', 'Canvas video recording is not supported in this browser.'));
       return;
     }
+    st.popover = '';
+    updatePopoversUi();
     const mime = pickVideoMime();
     try {
       const stream = canvasEl.captureStream(30);
@@ -622,7 +716,7 @@ export function mountLabMasking(host, opts) {
         const sec = (Date.now() - st.recStartAt) / 1000;
         const sp = host.querySelector('.cw-lab-rec-pill span');
         if (sp) sp.textContent = fmtSec(sec);
-        if (sec >= 30) stopVideoRecord(); // 30s safety cap
+        if (sec >= 30) stopVideoRecord();
       }, 250);
       updateShotsUi();
     } catch (err) {
@@ -678,7 +772,11 @@ export function mountLabMasking(host, opts) {
       toast(t('Maskované video uloženo.', 'Masked video saved.'));
       opts.finishSaved({ itemId, mode: 'video' });
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      if (err?.message === opts.cancelSentinel) {
+        setNote('');
+      } else {
+        setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      }
     } finally {
       st.busy = false;
     }
@@ -702,17 +800,29 @@ export function mountLabMasking(host, opts) {
       toast(t('Maskované fotky uloženy (' + files.length + ').', 'Masked photos saved (' + files.length + ').'));
       opts.finishSaved({ itemId, mode: 'photos' });
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      if (err?.message === opts.cancelSentinel) {
+        setNote('');
+      } else {
+        setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      }
     } finally {
       st.busy = false;
     }
   }
 
   async function onClick(ev) {
+    const popBtn = ev.target.closest?.('[data-lab-popover]');
+    if (popBtn && !st.recording) {
+      const next = popBtn.dataset.labPopover;
+      st.popover = st.popover === next ? '' : next;
+      updatePopoversUi();
+      return;
+    }
+
     const bgBtn = ev.target.closest?.('[data-lab-bg]');
     if (bgBtn) {
       st.bgMode = bgBtn.dataset.labBg;
-      for (const el of host.querySelectorAll('[data-lab-bg]')) el.classList.toggle('is-active', el === bgBtn);
+      updateBgTriggerUi();
       return;
     }
 
@@ -734,61 +844,85 @@ export function mountLabMasking(host, opts) {
     }
 
     const actBtn = ev.target.closest?.('[data-lab-act]');
-    if (!actBtn) return;
-    const act = actBtn.dataset.labAct;
-    if (act === 'auto') {
-      st.focus = null;
-      updateFocusUi();
-      triggerStaticSegment();
-      return;
+    if (actBtn) {
+      const act = actBtn.dataset.labAct;
+      if (act === 'auto') {
+        st.focus = null;
+        updateFocusUi();
+        triggerStaticSegment();
+        st.popover = '';
+        updatePopoversUi();
+        return;
+      }
+      if (act === 'edge') {
+        st.edgeGlow = !st.edgeGlow;
+        actBtn.classList.toggle('is-on', st.edgeGlow);
+        const lbl = actBtn.querySelector('[data-lab-edge-lbl]');
+        if (lbl) lbl.textContent = st.edgeGlow ? t('ZAP', 'ON') : t('VYP', 'OFF');
+        return;
+      }
+      if (act === 'torch') {
+        if (usesSharedCamera && opts.toggleTorch) {
+          await opts.toggleTorch();
+        } else {
+          const track = st.stream?.getVideoTracks?.()[0];
+          if (!track?.getCapabilities?.()?.torch) return toast(t('Tento objektiv nepodporuje přisvícení.', 'This lens does not support torch.'));
+          st.torch = !st.torch;
+          await track.applyConstraints({ advanced: [{ torch: st.torch }] }).catch(() => (st.torch = false));
+        }
+        updateCamUi();
+        return;
+      }
+      if (act === 'lens') {
+        if (usesSharedCamera && opts.switchLens) {
+          const nextStream = await opts.switchLens();
+          if (nextStream) await attachStream(nextStream);
+        } else if (st.lenses.length > 1) {
+          st.lensIdx = (st.lensIdx + 1) % st.lenses.length;
+          await startCamera(st.lenses[st.lensIdx].deviceId);
+        }
+        updateCamUi();
+        return;
+      }
+      if (act === 'use-cam') {
+        st.sourceEpoch++;
+        st.pendingStatic = false;
+        st.staticImg?.close?.();
+        st.staticImg = null;
+        compositor?.clearMask();
+        st.popover = '';
+        updatePopoversUi();
+        updateCamUi();
+        if (!st.stream) startCamera();
+        return;
+      }
+      if (act === 'shutter') {
+        if (st.captureKind === 'video') toggleVideoRecord();
+        else await captureMaskedPhoto();
+        return;
+      }
+      if (act === 'save-photos') {
+        await saveCapturedPhotos();
+        return;
+      }
+      if (act === 'vid-discard') {
+        const sheet = host.querySelector('[data-lab-vid-sheet]');
+        if (sheet) sheet.hidden = true;
+        if (st.videoUrl) URL.revokeObjectURL(st.videoUrl);
+        st.videoUrl = '';
+        st.videoBlob = null;
+        return;
+      }
+      if (act === 'vid-save') {
+        await saveRecordedVideo();
+        return;
+      }
     }
-    if (act === 'edge') {
-      st.edgeGlow = !st.edgeGlow;
-      actBtn.classList.toggle('is-on', st.edgeGlow);
-      return;
-    }
-    if (act === 'torch') {
-      const track = st.stream?.getVideoTracks?.()[0];
-      if (!track?.getCapabilities?.()?.torch) return toast(t('Tento objektiv nepodporuje přisvícení.', 'This lens does not support torch.'));
-      st.torch = !st.torch;
-      await track.applyConstraints({ advanced: [{ torch: st.torch }] }).catch(() => (st.torch = false));
-      updateCamUi();
-      return;
-    }
-    if (act === 'lens' && st.lenses.length > 1) {
-      st.lensIdx = (st.lensIdx + 1) % st.lenses.length;
-      await startCamera(st.lenses[st.lensIdx].deviceId);
-      return;
-    }
-    if (act === 'use-cam') {
-      st.sourceEpoch++;
-      st.pendingStatic = false;
-      st.staticImg?.close?.();
-      st.staticImg = null;
-      compositor?.clearMask();
-      updateCamUi();
-      if (!st.stream) startCamera();
-      return;
-    }
-    if (act === 'shutter') {
-      if (st.captureKind === 'video') toggleVideoRecord();
-      else await captureMaskedPhoto();
-      return;
-    }
-    if (act === 'save-photos') {
-      await saveCapturedPhotos();
-      return;
-    }
-    if (act === 'vid-discard') {
-      const sheet = host.querySelector('[data-lab-vid-sheet]');
-      if (sheet) sheet.hidden = true;
-      if (st.videoUrl) URL.revokeObjectURL(st.videoUrl);
-      st.videoUrl = '';
-      st.videoBlob = null;
-      return;
-    }
-    if (act === 'vid-save') {
-      await saveRecordedVideo();
+
+    // Dismiss open popover when clicking outside any popover box
+    if (st.popover && !ev.target.closest?.('[data-lab-pop]')) {
+      st.popover = '';
+      updatePopoversUi();
     }
   }
 
@@ -801,35 +935,75 @@ export function mountLabMasking(host, opts) {
     }
   }
 
+  async function loadTestPhoto(file) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      st.sourceEpoch++;
+      st.staticImg?.close?.();
+      st.staticImg = bmp;
+      st.focus = null;
+      st.motion = 0.35;
+      st.shiftX = 0;
+      st.shiftY = 0;
+      st.popover = '';
+      compositor?.clearMask();
+      updatePopoversUi();
+      updateFocusUi();
+      updateCamUi();
+      triggerStaticSegment();
+    } catch (err) {
+      toast(message(err));
+    }
+  }
+
   async function onChange(ev) {
-    if (ev.target.matches?.('[data-lab-pick]') && ev.target.files?.[0]) {
+    if ((ev.target.matches?.('[data-lab-pick]') || ev.target.matches?.('[data-lab-pick-more]')) && ev.target.files?.[0]) {
       const file = ev.target.files[0];
       ev.target.value = '';
-      try {
-        const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-        st.sourceEpoch++;
-        st.staticImg?.close?.();
-        st.staticImg = bmp;
-        st.focus = null;
-        st.motion = 0.35;
-        st.shiftX = 0;
-        st.shiftY = 0;
-        compositor?.clearMask();
-        updateFocusUi();
-        updateCamUi();
-        triggerStaticSegment();
-      } catch (err) {
-        toast(message(err));
-      }
+      await loadTestPhoto(file);
     }
   }
 
   function onCanvasTap(ev) {
     if (!canvasEl || ev.target !== canvasEl) return;
+    if (st.popover) {
+      st.popover = '';
+      updatePopoversUi();
+      return;
+    }
     const rect = canvasEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const x = Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left) / rect.width));
-    const y = Math.max(0.02, Math.min(0.98, (ev.clientY - rect.top) / rect.height));
+
+    // Aspect-aware coordinate mapping for both object-fit: cover (live) and contain (static)
+    const cw = canvasEl.width || rect.width;
+    const ch = canvasEl.height || rect.height;
+    const canvasAr = cw / ch;
+    const rectAr = rect.width / rect.height;
+    let drawW = rect.width,
+      drawH = rect.height,
+      offX = 0,
+      offY = 0;
+    const isContain = !!st.staticImg;
+    if (isContain) {
+      if (canvasAr > rectAr) {
+        drawH = rect.width / canvasAr;
+        offY = (rect.height - drawH) / 2;
+      } else {
+        drawW = rect.height * canvasAr;
+        offX = (rect.width - drawW) / 2;
+      }
+    } else {
+      if (canvasAr > rectAr) {
+        drawW = rect.height * canvasAr;
+        offX = (rect.width - drawW) / 2;
+      } else {
+        drawH = rect.width / canvasAr;
+        offY = (rect.height - drawH) / 2;
+      }
+    }
+
+    const x = Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left - offX) / drawW));
+    const y = Math.max(0.02, Math.min(0.98, (ev.clientY - rect.top - offY) / drawH));
     st.focus = { x, y };
     updateFocusUi();
     triggerStaticSegment();
@@ -853,7 +1027,7 @@ export function mountLabMasking(host, opts) {
       try {
         if (st.recording) st.recorder?.stop();
       } catch {}
-      stopCamera();
+      stopOwnCamera();
       st.staticImg?.close?.();
       try {
         worker?.terminate();

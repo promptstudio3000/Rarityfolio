@@ -5806,21 +5806,28 @@ fieldset.field legend {
 .scan-modes {
   display: flex;
   gap: 2px;
+  max-width: calc(100vw - var(--h-md) - 28px);
+  overflow-x: auto;
+  scrollbar-width: none;
   margin: 0 auto;
   padding: 3px;
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(16, 12, 32, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(20px) saturate(1.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.55);
+}
+.scan-modes::-webkit-scrollbar {
+  display: none;
 }
 .scan-modes a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 38px;
   padding: 0 14px;
   border-radius: var(--r-pill);
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   white-space: nowrap;

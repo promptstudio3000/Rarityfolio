@@ -1,15 +1,6 @@
-// Guided multi-photo, local 360° spin and 3D / LiDAR / Splat capture wizard for own collections
-// (LEGO sets, figures, coins, watches, objects, etc.). Matches the dark full-screen scanner look of
-// the card scanner / grading wizard while staying 100% independent of card-game code.
-//
-// Three modes in one overlay:
-//  1. photos — preset-tailored shot checklist (front, back, details, box/label) with live stability,
-//              sharpness & light meter, 3-frame sharpest-burst stabilization, optional auto-shutter,
-//              lens/torch controls, and gallery fallback.
-//  2. spin   — in-app local 360° turntable / walk-around capture with onion-skin overlay, angle ring,
-//              interactive preview scrubber, saved directly into item_captures (no external app).
-//  3. 3d     — clear choice between Spacesnaiper (LiDAR / Gaussian Splat / photogrammetry handoff)
-//              and direct local 3D / Splat model upload (.glb, .spz, .splat, .ply ≤ 30 MB).
+// Guided multi-photo, local 360° spin, LabMasking and 3D / Splat capture wizard for own collections
+// (LEGO sets, figures, coins, watches, objects, etc.). Uses a unified 100% full-bleed Liquid Glass
+// camera layout matching public/scan-glass.css while staying 100% independent of card-game code.
 import { api, e, t, icon, message, toast } from './ui.js';
 import { uploadPhoto } from './collections-photos.js';
 import { sharpness } from './scan-detect.js';
@@ -19,6 +10,7 @@ const MAX_PHOTOS = 12;
 const MODEL_CHUNK_BYTES = 1800000; // ~2.4 MB base64 per JSON request (under 5 MB server body limit)
 const MAX_MODEL_BYTES = 30 * 1024 * 1024;
 const SPIN_SIZE = 960;
+const CANCEL_SENTINEL = '__cw_cancel__';
 
 const webpOk = (() => {
   try {
@@ -30,17 +22,7 @@ const webpOk = (() => {
   }
 })();
 
-const isIosNative = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
-const isIosWeb = () =>
-  !isIosNative() && (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const hasCameraApi = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && globalThis.isSecureContext !== false;
-
-const ROLE_LABELS = {
-  front: ['Přední / hlavní', 'Front / main'],
-  back: ['Zadní / bok', 'Back / side'],
-  detail: ['Detail', 'Detail'],
-  document: ['Krabice / štítek', 'Box / label'],
-};
 
 /** Guided photo steps tailored to the active collection preset. */
 export function photoStepsFor(preset, kind) {
@@ -154,15 +136,6 @@ async function fileToCanvas(file, maxSide = 1600) {
 /**
  * Opens the full-screen guided capture wizard.
  * @param {object} opts
- * @param {number|null} opts.itemId Existing item id, or null when opened from #c-add / unsaved #c-edit
- * @param {number|null} opts.spaceId Numeric space id (used if creating a new item inline for 360°/3D)
- * @param {string} opts.spaceKey Space key for hash navigation (?sp=...)
- * @param {string} opts.title Existing or draft item title
- * @param {string} opts.preset Collection preset ('lego', 'figures', 'objects', ...)
- * @param {string} opts.kind Collection kind ('own', 'coins', 'stamps')
- * @param {'photos'|'spin'|'3d'} opts.initialMode Starting tab
- * @param {function} opts.onPhotosReady Called with ({ files, roles, identify }) when itemId is null and user finishes photos
- * @param {function} opts.onSaved Called with ({ itemId, mode }) when saved directly to server
  */
 export function openCaptureWizard(opts = {}) {
   const existing = document.querySelector('.cw');
@@ -185,18 +158,19 @@ export function openCaptureWizard(opts = {}) {
     onionSkin: true,
     autoShutter: false,
     torch: false,
+    exposureLocked: false,
     lenses: [],
     lensIdx: 0,
     stream: null,
     camReady: false,
     camError: '',
+    popover: '', // '' | 'menu' | 'steps' | 'spin-review'
     busy: false,
     closed: false,
     steadySince: 0,
     lastShotAt: 0,
     prevLuma: null,
-    metrics: { steady: 0, sharp: 0, light: 0, ok: false, tip: '' },
-    dispose3d: null,
+    metrics: { steady: 0, sharp: 0, light: 0, lightOk: false, steadyOk: false, sharpOk: false, ok: false, tip: '' },
     labHandle: null,
   };
 
@@ -208,37 +182,82 @@ export function openCaptureWizard(opts = {}) {
   document.body.append(root);
   document.documentElement.classList.add('cw-open');
 
-  // Offscreen analysis canvases
+  // Reusable offscreen canvases (2-canvas RAM-safe burst + analysis canvas)
   const meterCanvas = document.createElement('canvas');
   meterCanvas.width = 160;
   meterCanvas.height = 120;
   const meterCtx = meterCanvas.getContext('2d', { willReadFrequently: true });
 
-  const burstCanvas = document.createElement('canvas');
+  const scoreCanvas = document.createElement('canvas');
+  const burstA = document.createElement('canvas');
+  const burstB = document.createElement('canvas');
   let meterTimer = 0;
 
-  function stopCamera() {
+  function hasLiveStream() {
+    return !!state.stream && state.stream.getVideoTracks().some((tr) => tr.readyState === 'live');
+  }
+
+  async function setExposureLock(lock) {
+    const track = state.stream?.getVideoTracks?.()[0];
+    if (!track || !track.getCapabilities || !track.applyConstraints) {
+      state.exposureLocked = false;
+      return;
+    }
+    try {
+      const caps = track.getCapabilities();
+      const adv = {};
+      let any = false;
+      if (Array.isArray(caps.exposureMode)) {
+        const want = lock ? 'manual' : 'continuous';
+        if (caps.exposureMode.includes(want)) {
+          adv.exposureMode = want;
+          any = true;
+        }
+      }
+      if (Array.isArray(caps.whiteBalanceMode)) {
+        const want = lock ? 'manual' : 'continuous';
+        if (caps.whiteBalanceMode.includes(want)) {
+          adv.whiteBalanceMode = want;
+          any = true;
+        }
+      }
+      if (any) {
+        await track.applyConstraints({ advanced: [adv] });
+        state.exposureLocked = !!lock;
+      } else if (!lock) {
+        state.exposureLocked = false;
+      }
+    } catch {
+      if (!lock) state.exposureLocked = false;
+    }
+  }
+
+  function stopMeterLoop() {
     clearInterval(meterTimer);
     meterTimer = 0;
+    state.prevLuma = null;
+    state.steadySince = 0;
+  }
+
+  function stopCamera() {
+    stopMeterLoop();
     if (state.stream) {
       for (const tr of state.stream.getTracks()) tr.stop();
       state.stream = null;
     }
     state.camReady = false;
     state.torch = false;
-    state.prevLuma = null;
-    state.steadySince = 0;
+    state.exposureLocked = false;
   }
 
   function close() {
     if (state.closed) return;
     state.closed = true;
-    stopCamera();
     try {
       state.labHandle?.dispose?.();
       state.labHandle = null;
-      state.dispose3d?.();
     } catch {}
+    stopCamera();
     for (const s of state.steps) if (s.url) URL.revokeObjectURL(s.url);
     for (const f of state.spinFrames) if (f.url) URL.revokeObjectURL(f.url);
     document.documentElement.classList.remove('cw-open');
@@ -247,7 +266,16 @@ export function openCaptureWizard(opts = {}) {
   }
 
   function onKey(ev) {
-    if (ev.key === 'Escape' && !state.busy) close();
+    if (ev.key === 'Escape' && !state.busy) {
+      if (root.querySelector('.cw-name-backdrop')) {
+        root.querySelector('[data-cw-name-cancel]')?.click();
+      } else if (state.popover) {
+        state.popover = '';
+        renderBody();
+      } else {
+        close();
+      }
+    }
   }
   document.addEventListener('keydown', onKey);
 
@@ -255,15 +283,21 @@ export function openCaptureWizard(opts = {}) {
     return root.querySelector('video.cw-video');
   }
 
-  async function startCamera(explicitDeviceId = '') {
-    if (state.closed || state.mode === 'hub' || state.mode === 'lab') return;
+  /**
+   * Acquires or reuses the shared MediaStream across Foto ↔ 360° ↔ Lab so switching tabs
+   * never flashes black or re-initializes the hardware camera.
+   */
+  async function ensureCameraStream(explicitDeviceId = '') {
+    if (!explicitDeviceId && hasLiveStream()) {
+      state.camReady = true;
+      state.camError = '';
+      return state.stream;
+    }
     stopCamera();
     state.camError = '';
-    updateCamUi();
     if (!hasCameraApi()) {
       state.camError = t('Živá kamera není v tomto prohlížeči dostupná. Fotky můžeš nahrát přímo ze souboru nebo galerie.', 'Live camera is not available in this browser. You can pick photos from files or gallery.');
-      updateCamUi();
-      return;
+      return null;
     }
     const baseConstraints = explicitDeviceId
       ? { deviceId: { exact: explicitDeviceId }, width: { ideal: 1920 }, height: { ideal: 1440 } }
@@ -272,7 +306,7 @@ export function openCaptureWizard(opts = {}) {
       let stream = await navigator.mediaDevices.getUserMedia({ video: baseConstraints, audio: false });
       if (state.closed || state.mode === 'hub') {
         for (const tr of stream.getTracks()) tr.stop();
-        return;
+        return null;
       }
       if (!explicitDeviceId) {
         try {
@@ -284,20 +318,33 @@ export function openCaptureWizard(opts = {}) {
       const curId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || '';
       const foundIdx = state.lenses.findIndex((l) => l.deviceId === curId);
       if (foundIdx >= 0) state.lensIdx = foundIdx;
-
-      const v = videoEl();
-      if (v) {
-        v.srcObject = stream;
-        await v.play().catch(() => {});
-      }
       state.camReady = true;
-      updateCamUi();
-      startMeterLoop();
+      state.camError = '';
+      return stream;
     } catch (err) {
+      state.camReady = false;
       state.camError =
         err?.name === 'NotAllowedError'
           ? t('Přístup ke kameře byl zamítnut. Povol kameru v nastavení, nebo nahraj fotky z galerie.', 'Camera access was denied. Allow camera in settings, or pick photos from your gallery.')
           : t('Kameru se nepodařilo spustit. Můžeš vybrat fotky ze zařízení.', 'Could not start the camera. You can pick photos from your device.');
+      return null;
+    }
+  }
+
+  async function startCamera(explicitDeviceId = '') {
+    if (state.closed || state.mode === 'hub' || state.mode === 'lab') return;
+    updateCamUi();
+    const stream = await ensureCameraStream(explicitDeviceId);
+    if (state.closed || state.mode === 'hub' || state.mode === 'lab') return;
+    if (stream) {
+      const v = videoEl();
+      if (v) {
+        if (v.srcObject !== stream) v.srcObject = stream;
+        await v.play().catch(() => {});
+      }
+      updateCamUi();
+      startMeterLoop();
+    } else {
       updateCamUi();
     }
   }
@@ -305,7 +352,7 @@ export function openCaptureWizard(opts = {}) {
   function startMeterLoop() {
     clearInterval(meterTimer);
     meterTimer = setInterval(() => {
-      if (state.closed || !state.camReady || state.busy || state.mode === 'hub') return;
+      if (state.closed || !state.camReady || state.busy || state.mode === 'hub' || state.mode === 'lab') return;
       const v = videoEl();
       if (!v || !v.videoWidth || !v.videoHeight) return;
       const w = meterCanvas.width,
@@ -367,35 +414,60 @@ export function openCaptureWizard(opts = {}) {
     }, 160);
   }
 
-  /** Captures a 3-frame rapid burst and keeps the sharpest frame (software stabilization). */
-  async function captureSharpestBurst() {
+  /**
+   * RAM-safe 2-canvas 3-frame sharpest burst. In Photo mode when the device is steady
+   * and supports native ImageCapture.takePhoto(), prefers hardware ISP still capture.
+   */
+  async function captureSharpestBurst({ allowNativeStill = false } = {}) {
     const v = videoEl();
     if (!v || !v.videoWidth || !v.videoHeight) throw new Error('camera_not_ready');
+
+    if (allowNativeStill && state.metrics.steadyOk && typeof globalThis.ImageCapture !== 'undefined') {
+      const track = state.stream?.getVideoTracks?.()[0];
+      if (track && track.readyState === 'live') {
+        try {
+          const ic = new globalThis.ImageCapture(track);
+          const photoBlob = await Promise.race([
+            ic.takePhoto(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 1400)),
+          ]);
+          if (photoBlob && photoBlob.size > 4000) {
+            return { canvas: null, blob: photoBlob, score: 999 };
+          }
+        } catch {
+          // Silently fall back to 2-canvas sharpest burst
+        }
+      }
+    }
+
     const vw = v.videoWidth,
       vh = v.videoHeight;
-    let bestBlob = null;
     let bestScore = -1;
-    let bestCanvas = null;
+    let bestCanvas = burstA;
+    let scratchCanvas = burstB;
+    scoreCanvas.width = 320;
+    scoreCanvas.height = Math.max(180, Math.round((vh / vw) * 320));
+    const scoreCtx = scoreCanvas.getContext('2d');
 
     for (let i = 0; i < 3; i++) {
-      const c = document.createElement('canvas');
-      c.width = vw;
-      c.height = vh;
-      c.getContext('2d').drawImage(v, 0, 0, vw, vh);
-      // Score sharpness on a quick downscaled canvas so it stays fast on mobile
-      burstCanvas.width = 320;
-      burstCanvas.height = Math.max(180, Math.round((vh / vw) * 320));
-      burstCanvas.getContext('2d').drawImage(c, 0, 0, burstCanvas.width, burstCanvas.height);
-      const sc = sharpness(burstCanvas);
+      scratchCanvas.width = vw;
+      scratchCanvas.height = vh;
+      scratchCanvas.getContext('2d').drawImage(v, 0, 0, vw, vh);
+      scoreCtx.drawImage(scratchCanvas, 0, 0, scoreCanvas.width, scoreCanvas.height);
+      const sc = sharpness(scoreCanvas);
       if (sc > bestScore) {
         bestScore = sc;
-        bestCanvas = c;
+        const prevBest = bestCanvas;
+        bestCanvas = scratchCanvas;
+        scratchCanvas = prevBest;
       }
       if (i < 2) await new Promise((r) => setTimeout(r, 55));
     }
 
     const mime = webpOk ? 'image/webp' : 'image/jpeg';
-    bestBlob = await new Promise((res, rej) => bestCanvas.toBlob((b) => (b ? res(b) : rej(new Error('invalid_image'))), mime, 0.9));
+    const bestBlob = await new Promise((res, rej) =>
+      bestCanvas.toBlob((b) => (b ? res(b) : rej(new Error('invalid_image'))), mime, 0.9),
+    );
     return { canvas: bestCanvas, blob: bestBlob, score: bestScore };
   }
 
@@ -412,10 +484,10 @@ export function openCaptureWizard(opts = {}) {
     state.lastShotAt = Date.now();
     flashShutter();
     try {
-      const { blob } = await captureSharpestBurst();
+      const { blob } = await captureSharpestBurst({ allowNativeStill: true });
       const step = state.steps[state.activeStep];
-      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-      const file = new File([blob], `${step.id}-${Date.now()}.${ext}`, { type: blob.type });
+      const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+      const file = new File([blob], `${step.id}-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' });
       assignStepFile(state.activeStep, file);
     } catch (err) {
       toast(message(err));
@@ -430,7 +502,6 @@ export function openCaptureWizard(opts = {}) {
     if (step.url) URL.revokeObjectURL(step.url);
     step.file = file;
     step.url = URL.createObjectURL(file);
-    // Advance automatically to the next empty step
     const nextEmpty = state.steps.findIndex((s, i) => i > idx && !s.file);
     if (nextEmpty >= 0) state.activeStep = nextEmpty;
     renderBody();
@@ -442,11 +513,13 @@ export function openCaptureWizard(opts = {}) {
     state.lastShotAt = Date.now();
     flashShutter();
     try {
-      const { canvas } = await captureSharpestBurst();
+      const { canvas } = await captureSharpestBurst({ allowNativeStill: false });
       const { blob } = await encodeCanvasFrame(canvas, SPIN_SIZE, 0.82);
       const angle = Math.round((state.spinFrames.length / state.spinTarget) * 360);
       state.spinFrames.push({ blob, url: URL.createObjectURL(blob), angle });
       state.spinPreviewIdx = state.spinFrames.length - 1;
+      // Lock exposure & white balance after Frame #1 for uniform 360° lighting
+      if (state.spinFrames.length === 1) await setExposureLock(true);
       renderBody();
     } catch (err) {
       toast(message(err));
@@ -457,35 +530,83 @@ export function openCaptureWizard(opts = {}) {
 
   async function toggleTorch() {
     const track = state.stream?.getVideoTracks?.()[0];
-    if (!track) return;
+    if (!track) return false;
     const caps = track.getCapabilities?.() || {};
     if (!caps.torch) {
       toast(t('Tento objektiv nepodporuje přisvícení.', 'This lens does not support torch.'));
-      return;
+      return false;
     }
     state.torch = !state.torch;
     try {
       await track.applyConstraints({ advanced: [{ torch: state.torch }] });
       updateCamUi();
+      return state.torch;
     } catch {
       state.torch = false;
+      return false;
     }
   }
 
   async function switchLens() {
-    if (state.lenses.length < 2) return;
+    if (state.lenses.length < 2) return null;
     state.lensIdx = (state.lensIdx + 1) % state.lenses.length;
-    await startCamera(state.lenses[state.lensIdx].deviceId);
+    const devId = state.lenses[state.lensIdx].deviceId;
+    if (state.mode === 'lab') {
+      return await ensureCameraStream(devId);
+    }
+    await startCamera(devId);
+    return state.stream;
   }
 
-  /** Ensures we have a saved item id before saving a 360° spin, Spacesnaiper capture, or 3D model. */
+  /** Lightweight Floating Liquid Glass Name Sheet shown ONLY when saving a new untitled item. */
+  function askItemTitle() {
+    return new Promise((resolve) => {
+      const old = root.querySelector('.cw-name-backdrop');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.className = 'cw-name-backdrop';
+      wrap.innerHTML =
+        '<form class="cw-name-sheet">' +
+        '<h3>' + t('Pojmenuj předmět', 'Name this item') + '</h3>' +
+        '<p>' + t('Zadej název pro uložení záznamu do sbírky.', 'Enter a title to save this capture to your collection.') + '</p>' +
+        '<input type="text" class="cw-input" data-cw-name-input value="' + e(state.title) + '" placeholder="' + e(t('Např. LEGO 71043 Bradavice', 'e.g. LEGO 71043 Hogwarts')) + '" maxlength="200" autocomplete="off" required>' +
+        '<div class="cw-name-acts">' +
+        '<button type="button" class="cw-sec-btn" data-cw-name-cancel>' + t('Zrušit', 'Cancel') + '</button>' +
+        '<button type="submit" class="cw-done-btn">' + icon('check', 16) + '<span>' + t('Uložit', 'Save') + '</span></button>' +
+        '</div>' +
+        '</form>';
+      root.append(wrap);
+      const input = wrap.querySelector('[data-cw-name-input]');
+      setTimeout(() => input?.focus(), 30);
+
+      const finish = (val) => {
+        wrap.remove();
+        resolve(val);
+      };
+      wrap.addEventListener('click', (ev) => {
+        if (ev.target === wrap || ev.target.closest?.('[data-cw-name-cancel]')) finish(null);
+      });
+      wrap.querySelector('form').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const v = String(input?.value || '').trim();
+        if (!v) {
+          input?.focus();
+          return;
+        }
+        finish(v);
+      });
+    });
+  }
+
+  /** Ensures we have a saved item id before saving a 360° spin, 3D capture, or LabMasking video/photo. */
   async function ensureItemId() {
     if (state.itemId) return state.itemId;
-    const titleInput = root.querySelector('[data-cw-title]');
-    const title = String(titleInput?.value || state.title || '').trim();
+    let title = String(state.title || '').trim();
     if (!title) {
-      titleInput?.focus();
-      throw new Error(t('Nejdřív zadej název položky (např. číslo a název LEGO setu).', 'Enter an item title first (e.g. LEGO set number and name).'));
+      const asked = await askItemTitle();
+      if (!asked) throw new Error(CANCEL_SENTINEL);
+      title = asked;
+      state.title = title;
     }
     if (!state.spaceId) throw new Error(t('Chybí aktivní sbírka.', 'Active collection is missing.'));
     const created = await api('v2/items', { space: state.spaceId, title, state: 'owned', qty: 1 });
@@ -494,13 +615,20 @@ export function openCaptureWizard(opts = {}) {
     return state.itemId;
   }
 
+  function showErrNote(err) {
+    if (err?.message === CANCEL_SENTINEL) {
+      setNote('');
+      return;
+    }
+    setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+  }
+
   async function savePhotos({ identify = false } = {}) {
     const taken = state.steps.filter((s) => s.file);
     if (!taken.length) {
       toast(t('Nejdřív vyfoť nebo vyber alespoň jednu fotku.', 'Capture or pick at least one photo first.'));
       return;
     }
-    // Unsaved item flow (#c-add / #c-edit): hand files directly to caller!
     if (!state.itemId && opts.onPhotosReady) {
       const files = taken.map((s) => s.file);
       const roles = taken.map((s) => s.role);
@@ -521,7 +649,7 @@ export function openCaptureWizard(opts = {}) {
       close();
       opts.onSaved?.({ itemId: savedId, mode: 'photos' });
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      showErrNote(err);
     } finally {
       state.busy = false;
     }
@@ -533,7 +661,7 @@ export function openCaptureWizard(opts = {}) {
       return;
     }
     state.busy = true;
-    setNote(t('Ukládám lokální 360° otáčení…', 'Saving local 360° spin…'));
+    setNote(t('Ukládám 360° záznam…', 'Saving 360° capture…'));
     try {
       const id = await ensureItemId();
       const started = await api('v2/items/capture-local-start', { item: id, mode: 'spin' });
@@ -543,12 +671,12 @@ export function openCaptureWizard(opts = {}) {
         const image = await fileToBase64(state.spinFrames[i].blob);
         await api('v2/items/capture-local-frame', { capture: cid, position: i, image }, { timeout: 60000 });
       }
-      toast(t('Lokální 360° otáčení uloženo.', 'Local 360° spin saved.'));
+      toast(t('360° záznam uložen.', '360° capture saved.'));
       const savedId = id;
       close();
       opts.onSaved?.({ itemId: savedId, mode: 'spin' });
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      showErrNote(err);
     } finally {
       state.busy = false;
     }
@@ -568,7 +696,7 @@ export function openCaptureWizard(opts = {}) {
         }
       }, 2400);
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      showErrNote(err);
     } finally {
       state.busy = false;
     }
@@ -587,12 +715,11 @@ export function openCaptureWizard(opts = {}) {
       const buf = await file.arrayBuffer();
       const parts = Math.max(1, Math.ceil(buf.byteLength / MODEL_CHUNK_BYTES));
       const uid = 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
-      let res = null;
       for (let p = 0; p < parts; p++) {
         const pct = Math.round(((p + 1) / parts) * 100);
         setNote(t('Nahrávám 3D model (' + pct + ' %)…', 'Uploading 3D model (' + pct + '%)…'));
         const slice = buf.slice(p * MODEL_CHUNK_BYTES, Math.min((p + 1) * MODEL_CHUNK_BYTES, buf.byteLength));
-        res = await api(
+        await api(
           'v2/items/capture-local-model',
           { item: id, upload: uid, part: p, parts, filename: file.name, data: arrayBufferToBase64(slice) },
           { timeout: 120000 },
@@ -603,7 +730,7 @@ export function openCaptureWizard(opts = {}) {
       close();
       opts.onSaved?.({ itemId: savedId, mode: '3d' });
     } catch (err) {
-      setNote(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err), true);
+      showErrNote(err);
     } finally {
       state.busy = false;
     }
@@ -623,6 +750,8 @@ export function openCaptureWizard(opts = {}) {
       tipEl.textContent = m.tip;
       tipEl.classList.toggle('is-ok', !!m.ok);
     }
+    const dot = root.querySelector('[data-cw-live-dot]');
+    if (dot) dot.classList.toggle('is-ok', !!m.ok);
     const setBadge = (k, ok) => {
       const b = root.querySelector('[data-cw-m="' + k + '"]');
       if (b) b.classList.toggle('is-ok', !!ok);
@@ -641,26 +770,30 @@ export function openCaptureWizard(opts = {}) {
     const lensBtn = root.querySelector('[data-cw-act="lens"]');
     if (lensBtn) {
       lensBtn.hidden = state.lenses.length < 2;
-      const lbl = lensBtn.querySelector('span');
+      const lbl = lensBtn.querySelector('[data-cw-lens-lbl]');
       if (lbl && state.lenses[state.lensIdx]) lbl.textContent = shortLensName(state.lenses[state.lensIdx].label, state.lensIdx);
     }
     const torchBtn = root.querySelector('[data-cw-act="torch"]');
     if (torchBtn) torchBtn.classList.toggle('is-on', state.torch);
   }
 
-  function spinRingSvg() {
+  /** Segmented 360° ring rendered directly around the shutter button. */
+  function spinShutterRingSvg() {
     const n = state.spinTarget;
     const done = state.spinFrames.length;
-    const r = 24;
+    const r = 40;
     const segs = Array.from({ length: n }, (_, i) => {
-      const a0 = (-Math.PI / 2) + (i / n) * Math.PI * 2 + 0.05;
-      const a1 = (-Math.PI / 2) + ((i + 1) / n) * Math.PI * 2 - 0.05;
-      const x0 = 30 + r * Math.cos(a0), y0 = 30 + r * Math.sin(a0);
-      const x1 = 30 + r * Math.cos(a1), y1 = 30 + r * Math.sin(a1);
+      const gap = n >= 16 ? 0.05 : 0.07;
+      const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2 + gap;
+      const a1 = -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 - gap;
+      const x0 = 44 + r * Math.cos(a0),
+        y0 = 44 + r * Math.sin(a0);
+      const x1 = 44 + r * Math.cos(a1),
+        y1 = 44 + r * Math.sin(a1);
       const cls = i < done ? 'is-done' : i === done ? 'is-cur' : '';
       return `<path class="cw-ring-seg ${cls}" d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}"/>`;
     }).join('');
-    return `<svg class="cw-ring" viewBox="0 0 60 60" width="54" height="54" aria-hidden="true">${segs}<text x="30" y="34" text-anchor="middle">${done}/${n}</text></svg>`;
+    return `<svg class="cw-spin-ring-svg" viewBox="0 0 88 88" width="88" height="88" aria-hidden="true">${segs}</svg>`;
   }
 
   function renderHeader() {
@@ -674,9 +807,9 @@ export function openCaptureWizard(opts = {}) {
       );
     }
     const tab = (id, ic, label) =>
-      `<button type="button" class="cw-tab${state.mode === id ? ' is-active' : ''}" data-cw-mode="${id}">${icon(ic, 14)}<span>${e(label)}</span></button>`;
+      `<button type="button" class="cw-tab${state.mode === id ? ' is-active' : ''}" data-cw-mode="${id}" role="tab" aria-selected="${state.mode === id}">${icon(ic, 14)}<span>${e(label)}</span></button>`;
     return (
-      '<header class="cw-head">' +
+      '<header class="cw-head cw-head-glass">' +
       '<button type="button" class="cw-close" data-cw-mode="hub" aria-label="' + e(t('Zpět na výběr', 'Back to modes')) + '">' + icon('left', 20) + '</button>' +
       '<div class="cw-tabs cw-tabs-4" role="tablist">' +
       tab('photos', 'camera', t('Foto', 'Photo')) +
@@ -689,51 +822,47 @@ export function openCaptureWizard(opts = {}) {
     );
   }
 
-  function renderCameraShell() {
+  function renderCameraMenuPopover() {
+    if (state.popover !== 'menu') return '';
     const isSpin = state.mode === 'spin';
-    const lastSpin = isSpin && state.onionSkin && state.spinFrames.length ? state.spinFrames[state.spinFrames.length - 1] : null;
-    const step = state.steps[state.activeStep];
+    const m = state.metrics;
+    const lensLabel = state.lenses[state.lensIdx] ? shortLensName(state.lenses[state.lensIdx].label, state.lensIdx) : t('Čočka', 'Lens');
     return (
-      '<div class="cw-stage">' +
-      '<video class="cw-video" playsinline autoplay muted></video>' +
-      (lastSpin ? '<img class="cw-onion" src="' + lastSpin.url + '" alt="" aria-hidden="true">' : '') +
-      '<div class="cw-reticle' + (isSpin ? ' is-spin' : '') + '" aria-hidden="true"><span></span></div>' +
-      '<div class="cw-flash" aria-hidden="true"></div>' +
-      '<div class="cw-hud-top">' +
-      '<div class="cw-badges">' +
-      '<span class="cw-badge" data-cw-m="light">' + icon('sun', 13) + ' ' + t('Světlo', 'Light') + '</span>' +
-      '<span class="cw-badge" data-cw-m="steady">' + icon('shield', 13) + ' ' + t('Stabilita', 'Steady') + '</span>' +
-      '<span class="cw-badge" data-cw-m="sharp">' + icon('eye', 13) + ' ' + t('Ostrost', 'Sharp') + '</span>' +
+      '<div class="cw-popover cw-popover-top" data-cw-pop-box>' +
+      '<div class="cw-pop-metrics">' +
+      '<span class="cw-badge' + (m.lightOk ? ' is-ok' : '') + '" data-cw-m="light">' + icon('sun', 13) + ' ' + t('Světlo', 'Light') + '</span>' +
+      '<span class="cw-badge' + (m.steadyOk ? ' is-ok' : '') + '" data-cw-m="steady">' + icon('shield', 13) + ' ' + t('Stabilita', 'Steady') + '</span>' +
+      '<span class="cw-badge' + (m.sharpOk ? ' is-ok' : '') + '" data-cw-m="sharp">' + icon('eye', 13) + ' ' + t('Ostrost', 'Sharp') + '</span>' +
       '</div>' +
-      '<div class="cw-cam-tools">' +
-      '<button type="button" class="cw-pill' + (state.autoShutter ? ' is-on' : '') + '" data-cw-act="auto" title="' + e(t('Automatická spoušť při stabilizaci', 'Auto-shutter when steady')) + '">' + icon('sparkles', 14) + '<span>' + t('Auto', 'Auto') + '</span></button>' +
-      '<button type="button" class="cw-pill" data-cw-act="lens" hidden>' + icon('camera', 14) + '<span>' + t('Čočka', 'Lens') + '</span></button>' +
-      '<button type="button" class="cw-pill' + (state.torch ? ' is-on' : '') + '" data-cw-act="torch" aria-label="' + e(t('Přisvícení', 'Torch')) + '">' + icon('sun', 14) + '</button>' +
-      (isSpin ? '<button type="button" class="cw-pill' + (state.onionSkin ? ' is-on' : '') + '" data-cw-act="onion" title="' + e(t('Průhledný překryv předchozího snímku', 'Ghost overlay of previous shot')) + '">' + icon('layers', 14) + '</button>' : '') +
-      '</div></div>' +
-      '<div class="cw-hud-guide">' +
       (isSpin
-        ? spinRingSvg() +
-          '<div><b>' +
-          (state.spinFrames.length >= state.spinTarget
-            ? t('Všech ' + state.spinTarget + ' úhlů hotovo!', 'All ' + state.spinTarget + ' angles done!')
-            : t('Úhel ' + (state.spinFrames.length + 1) + ' z ' + state.spinTarget + ' (' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°)', 'Angle ' + (state.spinFrames.length + 1) + ' of ' + state.spinTarget + ' (' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°)')) +
-          '</b><small>' +
-          t('Pootoč předmět o ~' + Math.round(360 / state.spinTarget) + '° (nebo ho obejdi) a drž ho ve středu rámečku.', 'Rotate the item by ~' + Math.round(360 / state.spinTarget) + '° (or walk around) keeping it centered.') +
-          '</small></div>'
-        : '<div><b>' + e(t(...step.title)) + '</b><small>' + e(t(...step.tip)) + '</small></div>') +
+        ? '<div class="cw-pop-section"><small>' + t('Počet úhlů 360°', '360° angle count') + '</small><div class="cw-seg-row">' +
+          [8, 12, 16]
+            .map((cnt) => '<button type="button" class="cw-seg-btn' + (state.spinTarget === cnt ? ' is-active' : '') + '" data-cw-target="' + cnt + '">' + cnt + ' ' + t('úhlů', 'angles') + '</button>')
+            .join('') +
+          '</div></div>'
+        : '') +
+      '<div class="cw-pop-list">' +
+      '<button type="button" class="cw-pop-item' + (state.autoShutter ? ' is-on' : '') + '" data-cw-act="auto">' + icon('sparkles', 18) + '<span>' + t('Auto-spoušť při stabilizaci', 'Auto-shutter when steady') + '</span><i>' + (state.autoShutter ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>' +
+      (isSpin
+        ? '<button type="button" class="cw-pop-item' + (state.onionSkin ? ' is-on' : '') + '" data-cw-act="onion">' + icon('layers', 18) + '<span>' + t('Průhledný překryv', 'Ghost overlay') + '</span><i>' + (state.onionSkin ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>'
+        : '') +
+      '<button type="button" class="cw-pop-item' + (state.torch ? ' is-on' : '') + '" data-cw-act="torch">' + icon('sun', 18) + '<span>' + t('Přisvícení (blesk)', 'Torch light') + '</span><i>' + (state.torch ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>' +
+      '<button type="button" class="cw-pop-item" data-cw-act="lens"' + (state.lenses.length < 2 ? ' hidden' : '') + '>' + icon('camera', 18) + '<span>' + t('Objektiv', 'Lens') + '</span><i data-cw-lens-lbl>' + e(lensLabel) + '</i></button>' +
+      (isSpin && state.spinFrames.length
+        ? '<button type="button" class="cw-pop-item is-danger" data-cw-act="spin-undo">' + icon('undo', 18) + '<span>' + t('Vrátit poslední úhel', 'Undo last angle') + '</span><i>' + state.spinFrames.length + '</i></button>'
+        : '') +
       '</div>' +
-      '<p class="cw-live-tip" data-cw-tip>' + e(state.metrics.tip || t('Namiř kameru na předmět…', 'Point camera at the item…')) + '</p>' +
-      '<p class="cw-cam-err"' + (state.camError ? '' : ' hidden') + '>' + e(state.camError) + '</p>' +
       '</div>'
     );
   }
 
-  function renderPhotosDock() {
-    const takenCount = state.steps.filter((s) => s.file).length;
+  function renderStepsPopover() {
+    if (state.popover !== 'steps') return '';
+    const step = state.steps[state.activeStep];
     const canAddMore = state.steps.length < MAX_PHOTOS;
     return (
-      '<div class="cw-dock">' +
+      '<div class="cw-popover cw-popover-bottom" data-cw-pop-box>' +
+      '<div class="cw-pop-head"><b>' + e(t(...step.title)) + '</b><small>' + e(t(...step.tip)) + '</small></div>' +
       '<div class="cw-steps">' +
       state.steps
         .map(
@@ -752,16 +881,86 @@ export function openCaptureWizard(opts = {}) {
         ? '<button type="button" class="cw-step cw-step-add" data-cw-act="add-detail">' + icon('plus', 18) + '<span class="cw-step-lbl">' + t('Další detail', 'Add detail') + '</span></button>'
         : '') +
       '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSpinReviewPopover() {
+    if (state.popover !== 'spin-review') return '';
+    const n = state.spinFrames.length;
+    const prev = state.spinFrames[Math.min(state.spinPreviewIdx, Math.max(0, n - 1))];
+    return (
+      '<div class="cw-popover cw-popover-bottom" data-cw-pop-box>' +
+      '<div class="cw-pop-head"><b>' + t('Náhled 360° záznamu', '360° capture preview') + ' (' + n + '/' + state.spinTarget + ')</b></div>' +
+      (prev
+        ? '<div class="cw-spin-preview"><img src="' + prev.url + '" alt=""><input type="range" min="0" max="' + Math.max(0, n - 1) + '" value="' + Math.min(state.spinPreviewIdx, Math.max(0, n - 1)) + '" data-cw-spin-scrub aria-label="' + e(t('Náhled 360° otáčení', '360° spin preview')) + '"></div>'
+        : '') +
+      '<div class="cw-pop-actions">' +
+      '<label class="cw-sec-btn">' + icon('image', 18) + '<span>' + t('Z galerie', 'From gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="spin" hidden></label>' +
+      (n
+        ? '<button type="button" class="cw-sec-btn" data-cw-act="spin-undo">' + icon('undo', 18) + '<span>' + t('Zpět krok', 'Undo') + '</span></button>'
+        : '') +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function hudStatusHtml() {
+    const isSpin = state.mode === 'spin';
+    if (isSpin && state.exposureLocked) {
+      return '<span class="cw-glass-chip is-ok">' + icon('lock', 13) + ' AE · ' + state.spinFrames.length + '/' + state.spinTarget + '</span>';
+    }
+    const takenCount = state.steps.filter((s) => s.file).length;
+    const label = isSpin
+      ? state.spinFrames.length + '/' + state.spinTarget + ' · ' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°'
+      : t('Hotovo ', 'Done ') + takenCount + '/' + state.steps.length + (state.autoShutter ? ' · Auto' : '');
+    return '<span class="cw-glass-chip" data-cw-hud-pill><i class="cw-live-dot' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-live-dot></i>' + e(label) + '</span>';
+  }
+
+  function renderCameraShell() {
+    const isSpin = state.mode === 'spin';
+    const lastSpin = isSpin && state.onionSkin && state.spinFrames.length ? state.spinFrames[state.spinFrames.length - 1] : null;
+    const menuActive = state.popover === 'menu' || state.autoShutter || state.torch;
+    return (
+      '<div class="cw-stage">' +
+      '<video class="cw-video" playsinline autoplay muted></video>' +
+      (lastSpin ? '<img class="cw-onion" src="' + lastSpin.url + '" alt="" aria-hidden="true">' : '') +
+      '<div class="cw-reticle' + (isSpin ? ' is-spin' : '') + '" aria-hidden="true"><span></span></div>' +
+      '<div class="cw-flash" aria-hidden="true"></div>' +
+      '<div class="cw-hud-top">' +
+      '<div class="cw-hud-status">' + hudStatusHtml() + '</div>' +
+      '<button type="button" class="cw-icon-glass' + (menuActive ? ' is-active' : '') + '" data-cw-popover="menu" aria-label="' + e(t('Nastavení kamery', 'Camera settings')) + '" aria-expanded="' + (state.popover === 'menu') + '">' + icon('dots', 20) + '</button>' +
+      '</div>' +
+      renderCameraMenuPopover() +
+      '<p class="cw-cam-err"' + (state.camError ? '' : ' hidden') + '>' + e(state.camError) + '</p>' +
+      '</div>'
+    );
+  }
+
+  function renderPhotosDock() {
+    const takenCount = state.steps.filter((s) => s.file).length;
+    const step = state.steps[state.activeStep];
+    return (
+      '<div class="cw-dock cw-dock-glass">' +
+      renderStepsPopover() +
+      '<p class="cw-live-tip' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-tip>' + e(state.metrics.tip || t(...step.tip)) + '</p>' +
+      '<div class="cw-dock-bar">' +
+      '<button type="button" class="cw-step-trigger' + (state.popover === 'steps' ? ' is-active' : '') + '" data-cw-popover="steps" aria-expanded="' + (state.popover === 'steps') + '">' +
+      (step.url ? '<img src="' + step.url + '" alt="">' : '<span class="cw-step-dot">' + (state.activeStep + 1) + '</span>') +
+      '<span class="cw-step-trigger-txt">' + e((state.activeStep + 1) + '/' + state.steps.length + ' · ' + t(...step.title)) + '</span>' +
+      icon('down', 16) +
+      '</button>' +
+      (!state.itemId && takenCount && opts.onPhotosReady
+        ? '<button type="button" class="cw-ai-pill" data-cw-act="save-photos-ai">' + icon('sparkles', 15) + '<span>' + t('Rozpoznat AI', 'Identify AI') + '</span></button>'
+        : '') +
+      '</div>' +
       '<div class="cw-controls">' +
       '<label class="cw-sec-btn" title="' + e(t('Vybrat z galerie', 'Pick from gallery')) + '">' + icon('image', 20) + '<span>' + t('Galerie', 'Gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="photos" hidden></label>' +
-      '<button type="button" class="cw-shutter" data-cw-act="shoot-photo" aria-label="' + e(t('Vyfotit (3-snímková stabilizace)', 'Shoot (3-frame stabilization)')) + '"><span></span></button>' +
+      '<button type="button" class="cw-shutter" data-cw-act="shoot-photo" aria-label="' + e(t('Vyfotit', 'Capture photo')) + '"><span></span></button>' +
       (takenCount
         ? '<button type="button" class="cw-done-btn" data-cw-act="save-photos">' + icon('check', 18) + '<span>' + (state.itemId ? t('Uložit', 'Save') : t('Použít', 'Use')) + ' (' + takenCount + ')</span></button>'
         : '<button type="button" class="cw-sec-btn" disabled>' + icon('check', 18) + '<span>0</span></button>') +
       '</div>' +
-      (!state.itemId && takenCount && opts.onPhotosReady
-        ? '<div class="cw-extra-row"><button type="button" class="cw-link-btn" data-cw-act="save-photos-ai">' + icon('sparkles', 15) + '<span>' + t('Použít fotky a rovnou rozpoznat (OCR + AI)', 'Use photos & identify (OCR + AI)') + '</span></button></div>'
-        : '') +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
     );
@@ -769,29 +968,25 @@ export function openCaptureWizard(opts = {}) {
 
   function renderSpinDock() {
     const n = state.spinFrames.length;
-    const prev = state.spinFrames[state.spinPreviewIdx] || state.spinFrames[0];
+    const last = state.spinFrames[n - 1];
+    const angleStep = Math.round(360 / state.spinTarget);
+    const tipText =
+      n >= state.spinTarget
+        ? t('Všech ' + state.spinTarget + ' úhlů hotovo ✓', 'All ' + state.spinTarget + ' angles done ✓')
+        : state.metrics.tip || t('Pootoč předmět o ~' + angleStep + '° a vyfoť úhel ' + (n + 1) + '/' + state.spinTarget, 'Rotate ~' + angleStep + '° and shoot angle ' + (n + 1) + '/' + state.spinTarget);
     return (
-      '<div class="cw-dock">' +
-      (!state.itemId
-        ? '<div class="cw-title-row"><input type="text" class="cw-input" data-cw-title value="' + e(state.title) + '" placeholder="' + e(t('Název položky (např. LEGO 71043 Bradavice)', 'Item title (e.g. LEGO 71043 Hogwarts)')) + '" maxlength="200"></div>'
-        : '') +
-      '<div class="cw-spin-bar">' +
-      '<div class="cw-dens">' +
-      [8, 12, 16]
-        .map((cnt) => '<button type="button" class="cw-chip' + (state.spinTarget === cnt ? ' is-active' : '') + '" data-cw-target="' + cnt + '">' + cnt + ' ' + t('úhlů', 'angles') + '</button>')
-        .join('') +
-      '</div>' +
-      (n
-        ? '<button type="button" class="cw-chip" data-cw-act="spin-undo">' + icon('trash', 13) + ' ' + t('Zpět krok', 'Undo last') + '</button>'
-        : '') +
-      '</div>' +
-      (n >= 2
-        ? '<div class="cw-spin-preview"><img src="' + prev.url + '" alt=""><input type="range" min="0" max="' + (n - 1) + '" value="' + Math.min(state.spinPreviewIdx, n - 1) + '" data-cw-spin-scrub aria-label="' + e(t('Náhled 360° otáčení', '360° spin preview')) + '"><span>' + t('Vyzkoušej otáčení', 'Test spin') + ' (' + n + ')</span></div>'
-        : '') +
+      '<div class="cw-dock cw-dock-glass">' +
+      renderSpinReviewPopover() +
+      '<p class="cw-live-tip' + (state.metrics.ok || n >= state.spinTarget ? ' is-ok' : '') + '" data-cw-tip>' + e(tipText) + '</p>' +
       '<div class="cw-controls">' +
-      '<label class="cw-sec-btn" title="' + e(t('Vybrat sérii fotek z galerie', 'Pick photo sequence from gallery')) + '">' + icon('image', 20) + '<span>' + t('Z fotek', 'Photos') + '</span><input type="file" accept="image/*" multiple data-cw-pick="spin" hidden></label>' +
+      (n
+        ? '<button type="button" class="cw-stack-btn' + (state.popover === 'spin-review' ? ' is-active' : '') + '" data-cw-popover="spin-review" aria-label="' + e(t('Náhled a úprava 360° snímků', 'Preview & manage 360° frames')) + '"><img src="' + last.url + '" alt=""><span>' + n + '/' + state.spinTarget + '</span></button>'
+        : '<label class="cw-sec-btn" title="' + e(t('Vybrat sérii fotek z galerie', 'Pick photo sequence from gallery')) + '">' + icon('image', 20) + '<span>' + t('Z fotek', 'Photos') + '</span><input type="file" accept="image/*" multiple data-cw-pick="spin" hidden></label>') +
+      '<div class="cw-spin-shutter-wrap">' +
+      spinShutterRingSvg() +
       '<button type="button" class="cw-shutter" data-cw-act="shoot-spin"' + (n >= state.spinTarget ? ' disabled' : '') + ' aria-label="' + e(t('Vyfotit úhel', 'Capture angle')) + '"><span></span></button>' +
-      '<button type="button" class="cw-done-btn" data-cw-act="save-spin"' + (n < 4 ? ' disabled' : '') + '>' + icon('check', 18) + '<span>' + t('Uložit 360°', 'Save 360°') + (n ? ' (' + n + ')' : '') + '</span></button>' +
+      '</div>' +
+      '<button type="button" class="cw-done-btn" data-cw-act="save-spin"' + (n < 4 ? ' disabled' : '') + '>' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + (n ? ' (' + n + ')' : '') + '</span></button>' +
       '</div>' +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
@@ -866,9 +1061,6 @@ export function openCaptureWizard(opts = {}) {
     return (
       '<div class="cw-3d-scroll">' +
       '<div class="cw-3d-intro"><h2>' + t('Vyber způsob zachycení', 'Choose how to capture') + '</h2></div>' +
-      (!state.itemId
-        ? '<input type="text" class="cw-input" data-cw-title value="' + e(state.title) + '" placeholder="' + e(t('Název položky (např. LEGO 71043)', 'Item title (e.g. LEGO 71043)')) + '" maxlength="200">'
-        : '') +
       '<div class="cw-pick-list">' +
       '<button type="button" class="cw-pick" data-cw-mode="photos">' +
       demoPhotoSvg() +
@@ -914,7 +1106,17 @@ export function openCaptureWizard(opts = {}) {
       getItemId: () => state.itemId,
       getTitle: () => state.title,
       ensureItemId,
+      cancelSentinel: CANCEL_SENTINEL,
       onPhotosReady: opts.onPhotosReady,
+      // Shared camera stream & lens/torch bridge
+      ensureCameraStream,
+      getSharedStream: () => (hasLiveStream() ? state.stream : null),
+      getCamError: () => state.camError,
+      getLenses: () => state.lenses,
+      getLensIdx: () => state.lensIdx,
+      isTorchOn: () => state.torch,
+      switchLens,
+      toggleTorch,
       finishPhotos(payload) {
         close();
         opts.onPhotosReady?.(payload);
@@ -927,13 +1129,20 @@ export function openCaptureWizard(opts = {}) {
   }
 
   function renderAll() {
+    state.popover = '';
     if (state.labHandle) {
       try {
         state.labHandle.dispose();
       } catch {}
       state.labHandle = null;
     }
-    const keepVideo = state.stream && state.mode !== 'hub' && state.mode !== 'lab';
+    if (state.mode !== 'spin' && state.exposureLocked) {
+      setExposureLock(false);
+    }
+    root.classList.toggle('is-camera', state.mode !== 'hub');
+    root.classList.toggle('is-hub', state.mode === 'hub');
+
+    const keepVideo = hasLiveStream() && (state.mode === 'photos' || state.mode === 'spin');
     root.innerHTML =
       renderHeader() +
       '<div class="cw-body">' +
@@ -947,7 +1156,7 @@ export function openCaptureWizard(opts = {}) {
     if (state.mode === 'hub') {
       stopCamera();
     } else if (state.mode === 'lab') {
-      stopCamera();
+      stopMeterLoop();
       mountLab();
     } else if (keepVideo) {
       const v = videoEl();
@@ -957,54 +1166,57 @@ export function openCaptureWizard(opts = {}) {
       }
       updateCamUi();
       updateTelemetry();
+      startMeterLoop();
     } else {
       startCamera();
     }
   }
 
   function renderBody() {
-    // Re-render only dock + guide + onion skin so the live <video> stream never flickers!
+    // Re-render dock + floating HUD + popovers without touching the live <video> element!
     if (state.mode === 'hub' || state.mode === 'lab') return renderAll();
+
     const dock = root.querySelector('.cw-dock');
     const tmp = document.createElement('div');
     tmp.innerHTML = state.mode === 'spin' ? renderSpinDock() : renderPhotosDock();
     if (dock && tmp.firstElementChild) dock.replaceWith(tmp.firstElementChild);
 
-    const guide = root.querySelector('.cw-hud-guide');
-    if (guide) {
-      if (state.mode === 'spin') {
-        guide.innerHTML =
-          spinRingSvg() +
-          '<div><b>' +
-          (state.spinFrames.length >= state.spinTarget
-            ? t('Všech ' + state.spinTarget + ' úhlů hotovo!', 'All ' + state.spinTarget + ' angles done!')
-            : t('Úhel ' + (state.spinFrames.length + 1) + ' z ' + state.spinTarget + ' (' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°)', 'Angle ' + (state.spinFrames.length + 1) + ' of ' + state.spinTarget + ' (' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°)')) +
-          '</b><small>' +
-          t('Pootoč předmět o ~' + Math.round(360 / state.spinTarget) + '° (nebo ho obejdi) a drž ho ve středu rámečku.', 'Rotate the item by ~' + Math.round(360 / state.spinTarget) + '° (or walk around) keeping it centered.') +
-          '</small></div>';
-      } else {
-        const step = state.steps[state.activeStep];
-        guide.innerHTML = '<div><b>' + e(t(...step.title)) + '</b><small>' + e(t(...step.tip)) + '</small></div>';
-      }
-    }
-
     const stage = root.querySelector('.cw-stage');
-    if (stage && state.mode === 'spin') {
-      let onion = stage.querySelector('.cw-onion');
-      const last = state.onionSkin && state.spinFrames.length ? state.spinFrames[state.spinFrames.length - 1] : null;
-      if (last) {
-        if (!onion) {
-          onion = document.createElement('img');
-          onion.className = 'cw-onion';
-          onion.alt = '';
-          onion.setAttribute('aria-hidden', 'true');
-          stage.insertBefore(onion, stage.querySelector('.cw-reticle'));
+    if (stage) {
+      // Update top HUD status + menu button + top popover
+      const oldHud = stage.querySelector('.cw-hud-top');
+      const oldPop = stage.querySelector('.cw-popover-top');
+      if (oldPop) oldPop.remove();
+
+      const menuActive = state.popover === 'menu' || state.autoShutter || state.torch;
+      const isSpin = state.mode === 'spin';
+      if (oldHud) {
+        oldHud.innerHTML =
+          '<div class="cw-hud-status">' + hudStatusHtml() + '</div>' +
+          '<button type="button" class="cw-icon-glass' + (menuActive ? ' is-active' : '') + '" data-cw-popover="menu" aria-label="' + e(t('Nastavení kamery', 'Camera settings')) + '" aria-expanded="' + (state.popover === 'menu') + '">' + icon('dots', 20) + '</button>';
+        if (state.popover === 'menu') {
+          oldHud.insertAdjacentHTML('afterend', renderCameraMenuPopover());
         }
-        onion.src = last.url;
-      } else if (onion) {
-        onion.remove();
+      }
+
+      if (isSpin) {
+        let onion = stage.querySelector('.cw-onion');
+        const last = state.onionSkin && state.spinFrames.length ? state.spinFrames[state.spinFrames.length - 1] : null;
+        if (last) {
+          if (!onion) {
+            onion = document.createElement('img');
+            onion.className = 'cw-onion';
+            onion.alt = '';
+            onion.setAttribute('aria-hidden', 'true');
+            stage.insertBefore(onion, stage.querySelector('.cw-reticle'));
+          }
+          onion.src = last.url;
+        } else if (onion) {
+          onion.remove();
+        }
       }
     }
+    updateCamUi();
   }
 
   root.addEventListener('click', async (ev) => {
@@ -1012,18 +1224,24 @@ export function openCaptureWizard(opts = {}) {
     if (modeBtn) {
       const next = modeBtn.dataset.cwMode;
       if (next !== state.mode && !state.busy) {
-        // Keep typed title across mode switches
-        const ti = root.querySelector('[data-cw-title]');
-        if (ti) state.title = ti.value.trim();
         state.mode = next;
         renderAll();
       }
       return;
     }
 
+    const popBtn = ev.target.closest?.('[data-cw-popover]');
+    if (popBtn && !state.busy) {
+      const next = popBtn.dataset.cwPopover;
+      state.popover = state.popover === next ? '' : next;
+      renderBody();
+      return;
+    }
+
     const stepBtn = ev.target.closest?.('[data-cw-step]');
     if (stepBtn && !state.busy) {
       state.activeStep = Number(stepBtn.dataset.cwStep);
+      state.popover = '';
       renderBody();
       return;
     }
@@ -1045,46 +1263,66 @@ export function openCaptureWizard(opts = {}) {
     }
 
     const actBtn = ev.target.closest?.('[data-cw-act]');
-    if (!actBtn) return;
-    const act = actBtn.dataset.cwAct;
-    if (act === 'close' && !state.busy) return close();
-    if (act === 'shoot-photo') return takePhotoBurst();
-    if (act === 'shoot-spin') return takeSpinBurst();
-    if (act === 'save-photos') return savePhotos({ identify: false });
-    if (act === 'save-photos-ai') return savePhotos({ identify: true });
-    if (act === 'save-spin') return saveLocalSpin();
-    if (act === 'torch') return toggleTorch();
-    if (act === 'lens') return switchLens();
-    if (act === 'auto') {
-      state.autoShutter = !state.autoShutter;
-      actBtn.classList.toggle('is-on', state.autoShutter);
-      toast(state.autoShutter ? t('Auto-spoušť zapnuta — stačí držet telefon v klidu.', 'Auto-shutter on — just hold steady.') : t('Auto-spoušť vypnuta.', 'Auto-shutter off.'));
-      return;
+    if (actBtn) {
+      const act = actBtn.dataset.cwAct;
+      if (act === 'close' && !state.busy) return close();
+      if (act === 'shoot-photo') return takePhotoBurst();
+      if (act === 'shoot-spin') return takeSpinBurst();
+      if (act === 'save-photos') return savePhotos({ identify: false });
+      if (act === 'save-photos-ai') return savePhotos({ identify: true });
+      if (act === 'save-spin') return saveLocalSpin();
+      if (act === 'torch') {
+        await toggleTorch();
+        renderBody();
+        return;
+      }
+      if (act === 'lens') {
+        await switchLens();
+        renderBody();
+        return;
+      }
+      if (act === 'auto') {
+        state.autoShutter = !state.autoShutter;
+        renderBody();
+        toast(state.autoShutter ? t('Auto-spoušť zapnuta — stačí držet telefon v klidu.', 'Auto-shutter on — just hold steady.') : t('Auto-spoušť vypnuta.', 'Auto-shutter off.'));
+        return;
+      }
+      if (act === 'onion') {
+        state.onionSkin = !state.onionSkin;
+        renderBody();
+        return;
+      }
+      if (act === 'spin-undo' && state.spinFrames.length) {
+        const removed = state.spinFrames.pop();
+        if (removed?.url) URL.revokeObjectURL(removed.url);
+        state.spinPreviewIdx = Math.max(0, state.spinFrames.length - 1);
+        if (!state.spinFrames.length && state.exposureLocked) {
+          await setExposureLock(false);
+        }
+        if (!state.spinFrames.length && state.popover === 'spin-review') state.popover = '';
+        renderBody();
+        return;
+      }
+      if (act === 'add-detail' && state.steps.length < MAX_PHOTOS) {
+        state.extraCount++;
+        state.steps.push({
+          id: 'detail-' + state.extraCount,
+          role: 'detail',
+          title: ['Detail #' + (state.extraCount + 1), 'Detail #' + (state.extraCount + 1)],
+          tip: ['Vyfoť další detail, poškození, potisk, značku nebo příslušenství.', 'Capture another close-up, wear mark, print, logo or accessory.'],
+          file: null,
+          url: '',
+        });
+        state.activeStep = state.steps.length - 1;
+        state.popover = '';
+        renderBody();
+        return;
+      }
     }
-    if (act === 'onion') {
-      state.onionSkin = !state.onionSkin;
-      actBtn.classList.toggle('is-on', state.onionSkin);
-      renderBody();
-      return;
-    }
-    if (act === 'spin-undo' && state.spinFrames.length) {
-      const removed = state.spinFrames.pop();
-      if (removed?.url) URL.revokeObjectURL(removed.url);
-      state.spinPreviewIdx = Math.max(0, state.spinFrames.length - 1);
-      renderBody();
-      return;
-    }
-    if (act === 'add-detail' && state.steps.length < MAX_PHOTOS) {
-      state.extraCount++;
-      state.steps.push({
-        id: 'detail-' + state.extraCount,
-        role: 'detail',
-        title: ['Detail #' + (state.extraCount + 1), 'Detail #' + (state.extraCount + 1)],
-        tip: ['Vyfoť další detail, poškození, potisk, značku nebo příslušenství.', 'Capture another close-up, wear mark, print, logo or accessory.'],
-        file: null,
-        url: '',
-      });
-      state.activeStep = state.steps.length - 1;
+
+    // Clicking on the viewfinder outside any popover dismisses open popover
+    if (state.popover && !ev.target.closest?.('[data-cw-pop-box]')) {
+      state.popover = '';
       renderBody();
     }
   });
@@ -1095,9 +1333,6 @@ export function openCaptureWizard(opts = {}) {
       const img = root.querySelector('.cw-spin-preview img');
       const f = state.spinFrames[state.spinPreviewIdx];
       if (img && f) img.src = f.url;
-    }
-    if (ev.target.matches?.('[data-cw-title]')) {
-      state.title = ev.target.value;
     }
   });
 
@@ -1139,6 +1374,7 @@ export function openCaptureWizard(opts = {}) {
           state.spinFrames.push({ blob, url: URL.createObjectURL(blob), angle });
         }
         state.spinPreviewIdx = Math.max(0, state.spinFrames.length - 1);
+        state.popover = '';
         setNote('');
         renderBody();
       } catch (err) {

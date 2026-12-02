@@ -546,6 +546,7 @@ function capturePreview(c) {
   const video = by('video')[0];
   const frames = by('frame');
   const model = by('splat')[0] || by('mesh')[0];
+  if (!video && frames.length > 1) preloadSpinFrames(frames.map((f) => f.id).join(','));
   return (
     '<div class="c-capture-preview">' +
     (video
@@ -609,8 +610,21 @@ document.addEventListener('click', async (ev) => {
     btn.disabled = false;
   }
 });
-/** Dragging over a spin (or its slider) shows the next frame; frames load as they are reached. */
+/** Preload all frames of a 360° spin once so first drag/scrub is instant 60 FPS with zero flicker. */
+const preloadedSpins = new Set();
+function preloadSpinFrames(idsCsv) {
+  if (!idsCsv || preloadedSpins.has(idsCsv)) return;
+  preloadedSpins.add(idsCsv);
+  const ids = String(idsCsv).split(',').filter(Boolean);
+  for (let i = 1; i < ids.length; i++) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = captureFile(ids[i]);
+  }
+}
+/** Dragging over a spin (or its slider) shows the next frame; all frames preload smoothly. */
 function spinTo(fig, i) {
+  preloadSpinFrames(fig.dataset.cSpin);
   const ids = fig.dataset.cSpin.split(',');
   const n = ((i % ids.length) + ids.length) % ids.length;
   fig.querySelector('img').src = captureFile(ids[n]);
@@ -623,6 +637,7 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('pointerdown', (ev) => {
   const fig = ev.target.closest?.('[data-c-spin]');
   if (!fig || ev.target.type === 'range') return;
+  preloadSpinFrames(fig.dataset.cSpin);
   const x0 = ev.clientX;
   const start = Number(fig.querySelector('input').value);
   const step = Math.max(4, fig.clientWidth / fig.dataset.cSpin.split(',').length);

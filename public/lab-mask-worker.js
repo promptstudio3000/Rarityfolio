@@ -42,26 +42,34 @@ async function initModel() {
   if (session) return { ok: true, backend };
   if (typeof WebAssembly === 'undefined') return { ok: false, backend: 'none', error: 'no_wasm' };
   try {
-    ort = await import('/assets/scan/ort.wasm.min.mjs');
-    ort.env.wasm.wasmPaths = '/assets/scan/';
-    ort.env.wasm.simd = true;
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+    // Prefer real WebGPU via ORT JSEP build when hardware GPU adapter exists (15–45 ms / frame!),
+    // falling back seamlessly to standard SIMD WASM without loading JSEP bytes on non-WebGPU devices.
+    const gpuAdapter =
+      typeof navigator !== 'undefined' && navigator.gpu?.requestAdapter
+        ? await navigator.gpu.requestAdapter().catch(() => null)
+        : null;
 
-    // Try WebGPU first on supporting browsers (Safari 18+, Chrome, Edge) for 15–40 ms inference,
-    // falling back seamlessly to SIMD WASM everywhere else.
-    const tryWebGpu = typeof navigator !== 'undefined' && !!navigator.gpu;
-    if (tryWebGpu) {
+    if (gpuAdapter) {
       try {
-        session = await ort.InferenceSession.create(MODEL_URL, {
+        const ortGpu = await import('/assets/scan/ort.webgpu.min.mjs');
+        ortGpu.env.wasm.wasmPaths = '/assets/scan/';
+        ortGpu.env.wasm.simd = true;
+        ortGpu.env.wasm.numThreads = 1;
+        session = await ortGpu.InferenceSession.create(MODEL_URL, {
           executionProviders: ['webgpu'],
           graphOptimizationLevel: 'all',
         });
+        ort = ortGpu;
         backend = 'webgpu';
       } catch {
         session = null;
       }
     }
     if (!session) {
+      ort = await import('/assets/scan/ort.wasm.min.mjs');
+      ort.env.wasm.wasmPaths = '/assets/scan/';
+      ort.env.wasm.simd = true;
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
       session = await ort.InferenceSession.create(MODEL_URL, {
         executionProviders: ['wasm'],
         graphOptimizationLevel: 'all',

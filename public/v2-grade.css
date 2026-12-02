@@ -682,8 +682,11 @@ html:has(.gw) body {
   background: linear-gradient(rgba(8, 4, 20, 0.7), transparent);
 }
 .gw-close {
-  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 12, 32, 0.44);
   color: #fff;
+  backdrop-filter: blur(20px) saturate(1.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.55);
 }
 .gw-progress {
   display: flex;
@@ -720,9 +723,11 @@ html:has(.gw) body {
   gap: 6px;
 }
 .gw-chip {
-  height: 34px;
+  height: 40px;
   min-width: 44px;
   padding: 0 12px;
+  backdrop-filter: blur(20px) saturate(1.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.55);
   border: 0;
   border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.16);
