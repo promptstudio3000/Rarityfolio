@@ -5788,28 +5788,37 @@ fieldset.field legend {
   position: absolute;
   inset: 0 0 auto;
   z-index: 4;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--h-md) minmax(0, 1fr) var(--h-md);
   align-items: center;
-  gap: var(--s-2);
-  padding: 10px 12px 28px;
-  background: linear-gradient(rgba(8, 4, 20, 0.62), transparent);
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 14px;
+  background: linear-gradient(rgba(8, 4, 20, 0.56), transparent);
   pointer-events: none;
 }
 .scan-top > * {
   pointer-events: auto;
 }
 .scan-close {
-  flex: none;
-  background: rgba(255, 255, 255, 0.14);
+  justify-self: start;
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
 }
 .scan-modes {
+  justify-self: center;
   display: flex;
   gap: 2px;
-  max-width: calc(100vw - var(--h-md) - 28px);
+  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 auto;
+  margin: 0;
   padding: 3px;
   border-radius: var(--r-pill);
   background: rgba(16, 12, 32, 0.46);
@@ -5840,14 +5849,6 @@ fieldset.field legend {
   .scan-mode-long {
     display: none;
   }
-  .scan-modes {
-    max-width: calc(100vw - var(--h-md) - 28px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .scan-modes::-webkit-scrollbar {
-    display: none;
-  }
   .scan-modes a {
     gap: 4px;
     padding: 0 9px;
@@ -5856,17 +5857,9 @@ fieldset.field legend {
   .scan-modes a svg {
     display: none;
   }
-  .scan-top::after {
-    display: none;
-  }
 }
 @media (max-width: 375px) {
-  .scan-close {
-    width: 36px;
-    height: 36px;
-  }
   .scan-modes {
-    max-width: calc(100vw - 56px);
     padding: 2px;
   }
   .scan-modes a {
@@ -5874,12 +5867,6 @@ fieldset.field legend {
     padding: 0 7px;
     font-size: 11px;
   }
-}
-/* Same width as the close button, so the mode switch stays centred. */
-.scan-top::after {
-  content: '';
-  flex: none;
-  width: var(--h-md);
 }
 .scan-stage {
   position: relative;
@@ -5935,28 +5922,56 @@ fieldset.field legend {
 .scan-stage[data-state='waiting'] .camera-guide {
   opacity: 0.35;
 }
+/* Top-right corner rail: camera switcher and torch stack neatly from the top-right corner with zero gaps. */
+.cam-corner-stack {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.cam-corner-stack > * {
+  pointer-events: auto;
+}
 .cam-switch,
 .cam-torch {
   position: absolute;
-  top: 10px;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
   right: 12px;
-  z-index: 5;
+  z-index: 6;
   display: grid;
   place-items: center;
   width: var(--h-md);
   height: var(--h-md);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform 120ms ease;
 }
 .cam-torch {
-  top: 62px;
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+}
+.cam-corner-stack > .cam-switch,
+.cam-corner-stack > .cam-torch {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+.cam-switch:active,
+.cam-torch:active {
+  transform: scale(0.93);
 }
 .cam-torch.is-on {
-  background: rgba(251, 191, 36, 0.88);
+  border-color: rgba(253, 224, 71, 0.85);
+  background: rgba(251, 191, 36, 0.9);
   color: #1a1030;
 }
 .cam-switch[hidden],
@@ -5975,13 +5990,18 @@ fieldset.field legend {
   grid-template-columns: var(--h-lg) minmax(0, 1fr) var(--h-lg);
   align-items: center;
   gap: var(--s-3);
-  padding: 0 var(--s-4);
+  padding: 0 12px;
 }
 .scan-upload {
   width: var(--h-lg);
   height: var(--h-lg);
-  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
 }
 .scan-shutter {
   justify-self: center;
@@ -6504,7 +6524,7 @@ button.row.scan-next:hover {
 .scan-cam.is-live .scan-stage {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: auto;
   height: auto;
   max-height: none;
   aspect-ratio: auto;
@@ -6513,13 +6533,8 @@ button.row.scan-next:hover {
   padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
   background: none;
 }
-.scan-cam.is-live .cam-switch {
-  top: calc(env(safe-area-inset-top, 0px) + 62px);
-}
-.scan-cam.is-live .cam-torch {
-  top: calc(env(safe-area-inset-top, 0px) + 114px);
-}
 .scan-cam.is-live .scan-modes,
+.scan-cam.is-live .scan-mode-pick,
 .scan-cam.is-live .scan-close,
 .scan-cam.is-live .cam-switch,
 .scan-cam.is-live .cam-torch,
@@ -6532,14 +6547,14 @@ button.row.scan-next:hover {
   -webkit-backdrop-filter: var(--lv-blur);
   box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.55);
 }
-/* What is in the frame right now: a small pill under the mode switch. */
+/* What is in the frame right now: a small pill under the mode switch, always clear of right-corner buttons. */
 .scan-cam.is-live .live-bar {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 62px);
   left: 50%;
   z-index: 4;
   width: max-content;
-  max-width: calc(100% - 2 * var(--h-md) - 48px);
+  max-width: calc(100% - 136px);
   min-height: 0;
   padding: 6px 14px;
   border-radius: 18px;
@@ -6568,7 +6583,7 @@ button.row.scan-next:hover {
 .live-picker {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 10;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -6956,12 +6971,6 @@ button.nav-label:hover {
 .lot-cam-wrap .camera-guide {
   display: none;
 }
-.lot-cam-wrap .cam-switch {
-  top: calc(env(safe-area-inset-top, 0px) + 62px);
-}
-.lot-cam-wrap .cam-torch {
-  top: calc(env(safe-area-inset-top, 0px) + 114px);
-}
 /* The lot camera fills the screen like the other scanner modes; hint and shutter float over it. */
 .lot-cam-wrap {
   display: block;
@@ -6972,12 +6981,17 @@ button.nav-label:hover {
 .lot-cam-wrap .scan-stage {
   position: absolute;
   inset: 0;
+  z-index: auto;
   height: auto;
   max-height: none;
   aspect-ratio: auto;
 }
 .lot-cam-wrap .scan-top {
   padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: none;
+}
+.lot-cam-wrap .scan-controls {
+  padding: 0;
 }
 .page[data-view='scanner']:has(.lot-cam-wrap:not([hidden])) {
   padding-bottom: 0;
@@ -6996,11 +7010,11 @@ button.nav-label:hover {
 .lot-cam-bar {
   position: absolute;
   inset: auto 0 0;
-  z-index: 3;
+  z-index: 4;
   display: grid;
-  gap: var(--s-2);
-  padding: var(--s-8) var(--s-3) calc(env(safe-area-inset-bottom, 0px) + var(--s-3));
-  background: linear-gradient(transparent, rgba(8, 4, 20, 0.72) 45%);
+  gap: 10px;
+  padding: 28px 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background: linear-gradient(transparent, rgba(8, 4, 20, 0.62) 44%);
 }
 .lot-cam-hint {
   margin: 0;
@@ -8275,23 +8289,26 @@ label:has(select:not([data-native])) {
 }
 
 /* Scanner modes (audit, step 8): a phone shows the current mode as one chip that opens the list;
-   wider screens keep the tabs. */
+   wider screens keep the tabs. Always dead-center in column 2 of .scan-top's 3-column grid. */
 .scan-mode-pick {
   display: none;
+  justify-self: center;
   align-items: center;
   gap: 6px;
-  height: 40px;
-  margin: 0 auto;
+  height: var(--h-md);
+  max-width: 100%;
+  margin: 0;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
 }
 /* An icon leading a row of the picker (the check mark of the chosen row stays on the right). */
 .picker-row > .i:first-child {
@@ -8303,9 +8320,6 @@ label:has(select:not([data-native])) {
   }
   .scan-top .scan-modes {
     display: none;
-  }
-  .scan-top::after {
-    display: block;
   }
 }
 

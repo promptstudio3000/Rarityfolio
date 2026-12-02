@@ -52,7 +52,7 @@ struct NativeObjectScannerView: View {
             #endif
 
             VStack(spacing: 12) {
-                // Liquid Glass top bar
+                // Liquid Glass top bar (unified 12pt corner grid)
                 HStack {
                     Button {
                         finish(.failure(CancellationError()))
@@ -62,6 +62,7 @@ struct NativeObjectScannerView: View {
                             .foregroundColor(.white)
                             .frame(width: 44, height: 44)
                             .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
                     Spacer()
                     Text(title)
@@ -69,13 +70,14 @@ struct NativeObjectScannerView: View {
                         .foregroundColor(.white)
                         .lineLimit(1)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 9)
                         .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
 
                 Spacer()
 
@@ -86,7 +88,7 @@ struct NativeObjectScannerView: View {
                         .multilineTextAlignment(.center)
                         .padding(12)
                         .background(Color.red.opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 12)
                 }
 
                 // Bottom Liquid Glass controls
@@ -150,8 +152,8 @@ struct NativeObjectScannerView: View {
                         #endif
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 18)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 14)
             }
         }
         .interactiveDismissDisabled()

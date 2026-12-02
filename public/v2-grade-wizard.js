@@ -116,6 +116,7 @@ export async function wizardView(q) {
     '">' +
     icon('x', 20) +
     '</button><div class="gw-progress" data-gw-progress></div><span class="gw-top-end" data-gw-top-end></span></div>' +
+    '<div class="gw-corner-stack" data-gw-corner hidden></div>' +
     '<div class="gw-cam" aria-hidden="true"><video autoplay muted playsinline></video><svg class="gw-guide" preserveAspectRatio="xMidYMid slice"></svg><div class="gw-flash"></div></div>' +
     '<div class="gw-body" data-gw-body></div></section>'
   );
@@ -210,7 +211,12 @@ function paint() {
   paintProgress(root);
   const body = root.querySelector('[data-gw-body]');
   const end = root.querySelector('[data-gw-top-end]');
+  const corner = root.querySelector('[data-gw-corner]');
   end.innerHTML = '';
+  if (corner) {
+    corner.innerHTML = '';
+    corner.hidden = true;
+  }
   if (W.screen.startsWith('video')) {
     pauseLoop();
     paintVideo(root, body);
@@ -225,18 +231,25 @@ function paint() {
       e(t('Automatická spoušť po zaměření', 'Auto shutter when aligned')) +
       '">' +
       e(W.auto ? t('Auto', 'Auto') : t('Manuál', 'Manual')) +
-      '</button>' +
+      '</button>';
+    const cornerHtml =
       (C.cam?.cameras?.length > 1
-        ? '<button type="button" class="gw-chip" data-gw-act="lens" title="' +
+        ? '<button type="button" class="gw-corner-btn gw-corner-pill" data-gw-act="lens" title="' +
           e(t('Přepnout zadní čočku (Makro / Hlavní)', 'Switch rear camera lens')) +
           '">' +
+          icon('refresh', 16) +
+          '<span>' +
           e(C.cam.lensName || t('Čočka', 'Lens')) +
-          '</button>'
+          '</span></button>'
         : '') +
       (C.cam?.torchSupported
-        ? '<button type="button" class="gw-chip gw-torch' + (C.cam.torch ? ' is-on' : '') + '" data-gw-act="torch" aria-pressed="' + !!C.cam.torch + '" aria-label="' + e(t('Svítilna', 'Torch')) + '">' + icon('sun', 18) + '</button>'
+        ? '<button type="button" class="gw-corner-btn gw-torch' + (C.cam.torch ? ' is-on' : '') + '" data-gw-act="torch" aria-pressed="' + !!C.cam.torch + '" aria-label="' + e(t('Svítilna', 'Torch')) + '">' + icon('sun', 20) + '</button>'
         : '') +
-      (C.cam?.zoom ? '<button type="button" class="gw-chip' + (C.cam.zoom > 1 ? ' is-on' : '') + '" data-gw-act="zoom">2×</button>' : '');
+      (C.cam?.zoom ? '<button type="button" class="gw-corner-btn' + (C.cam.zoom > 1 ? ' is-on' : '') + '" data-gw-act="zoom" aria-label="2×">2×</button>' : '');
+    if (corner) {
+      corner.innerHTML = cornerHtml;
+      corner.hidden = !cornerHtml;
+    }
     startCam();
   } else {
     pauseLoop();

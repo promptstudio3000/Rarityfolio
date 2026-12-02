@@ -671,22 +671,27 @@ html:has(.gw) body {
 }
 .gw-top {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   display: grid;
-  grid-template-columns: var(--h-md) minmax(0, 1fr) auto;
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
   align-items: center;
-  gap: var(--s-2);
+  gap: 8px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px;
 }
 .gw[data-screen='shoot'] .gw-top {
-  background: linear-gradient(rgba(8, 4, 20, 0.7), transparent);
+  background: linear-gradient(rgba(8, 4, 20, 0.56), transparent);
 }
 .gw-close {
+  justify-self: start;
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(16, 12, 32, 0.44);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
-  backdrop-filter: blur(20px) saturate(1.55);
-  -webkit-backdrop-filter: blur(20px) saturate(1.55);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
 }
 .gw-progress {
   display: flex;
@@ -698,6 +703,10 @@ html:has(.gw) body {
 .gw-progress-title {
   font-weight: var(--fw-semibold);
   font-size: var(--fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 .gw-dots {
   display: flex;
@@ -717,25 +726,82 @@ html:has(.gw) body {
   background: #fff;
 }
 .gw-top-end {
+  justify-self: end;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
 }
 .gw-chip {
-  height: 40px;
-  min-width: 44px;
-  padding: 0 12px;
-  backdrop-filter: blur(20px) saturate(1.55);
-  -webkit-backdrop-filter: blur(20px) saturate(1.55);
-  border: 0;
+  height: var(--h-md);
+  min-width: var(--h-md);
+  padding: 0 13px;
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
   font: inherit;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
 }
 .gw-chip.is-on {
+  border-color: #fff;
+  background: #fff;
+  color: #1a1030;
+}
+/* Secondary camera tools (Lens, Torch, 2x) stacked neatly in the top-right corner rail below Auto. */
+.gw-corner-stack {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.gw-corner-stack[hidden] {
+  display: none;
+}
+.gw-corner-stack > * {
+  pointer-events: auto;
+}
+.gw-corner-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: var(--h-md);
+  height: var(--h-md);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(18, 10, 36, 0.44);
+  color: #fff;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform 120ms ease;
+}
+.gw-corner-btn:active {
+  transform: scale(0.93);
+}
+.gw-corner-btn.gw-corner-pill {
+  width: auto;
+  min-width: var(--h-md);
+  padding: 0 12px;
+}
+.gw-corner-btn.is-on {
+  border-color: #fff;
   background: #fff;
   color: #1a1030;
 }
@@ -933,13 +999,14 @@ html:has(.gw) body {
   width: 100%;
 }
 
-/* Shooting: the instruction card and the controls sit at the bottom over the camera. */
+/* Shooting: the instruction card and the controls sit at the bottom over the camera on unified 12px rails. */
 .gw[data-screen='shoot'] .gw-body {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   overflow: visible;
-  background: linear-gradient(transparent 55%, rgba(8, 4, 20, 0.78));
+  padding: 0 12px calc(var(--safe-b) + 14px);
+  background: linear-gradient(transparent 55%, rgba(8, 4, 20, 0.72));
 }
 .gw-shoot {
   display: grid;
@@ -1071,9 +1138,13 @@ html:has(.gw) body {
 .gw-ctl {
   width: var(--h-lg);
   height: var(--h-lg);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(18, 10, 36, 0.44);
   color: #fff;
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65);
   cursor: pointer;
 }
 .gw-ctl.is-on {
@@ -2207,16 +2278,13 @@ html:has(.gw) body {
   font-size: var(--fs-sm);
   cursor: pointer;
 }
-/* Three scanner modes on a phone: short labels, no icons, no centring spacer. */
+/* Three scanner modes on a phone: short labels, no icons. */
 @media (max-width: 460px) {
   .scan-modes a {
     padding: 0 11px;
   }
   .scan-modes a .i,
   .scan-modes .scan-mode-long {
-    display: none;
-  }
-  .scan-top::after {
     display: none;
   }
 }

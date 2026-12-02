@@ -340,7 +340,7 @@ export async function scanner(q = {}) {
     '<input class="input" name="text" required maxlength="200" enterkeyhint="search" autocomplete="off" value="' +
     e(q.find || '') +
     '" placeholder="' +
-    t('Hledat ručně: název nebo číslo', 'Search by hand: name or number') +
+    t('Hledat: název nebo číslo', 'Search: name or number') +
     '"></label><button type="submit" class="icon-btn sg-go" aria-label="' +
     e(t('Hledat', 'Search')) +
     '" title="' +

@@ -903,10 +903,10 @@ struct NativeLabMaskingView: View {
             }
             .ignoresSafeArea()
 
-            // Floating Liquid Glass HUD (top + bottom)
-            VStack {
-                // Top floating bar
-                HStack(spacing: 10) {
+            // Floating Liquid Glass HUD (unified 4-corner 12pt rail grid)
+            VStack(spacing: 8) {
+                // Top floating bar: ✕ left, centered status badge, ⋯ right
+                HStack(spacing: 8) {
                     Button {
                         engine.stop()
                         completion(.failure(CancellationError()))
@@ -916,9 +916,12 @@ struct NativeLabMaskingView: View {
                             .foregroundColor(.white)
                             .frame(width: 44, height: 44)
                             .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
 
-                    // Live ANE + LiDAR status badge
+                    Spacer(minLength: 4)
+
+                    // Live ANE + LiDAR status badge (dead-center)
                     HStack(spacing: 6) {
                         Circle()
                             .fill(engine.instanceCount > 0 ? Color.green : Color.orange)
@@ -930,10 +933,10 @@ struct NativeLabMaskingView: View {
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 36)
-                    .background(Color.black.opacity(0.68), in: Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
+                    .background(Color.black.opacity(0.62), in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1))
 
-                    Spacer()
+                    Spacer(minLength: 4)
 
                     Button {
                         showBgSheet = false
@@ -944,22 +947,45 @@ struct NativeLabMaskingView: View {
                             .foregroundColor(.white)
                             .frame(width: 44, height: 44)
                             .background(showMenu ? AnyShapeStyle(Color.purple.opacity(0.7)) : AnyShapeStyle(.ultraThinMaterial), in: Circle())
+                            .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
 
-                if engine.isRecording {
-                    HStack(spacing: 6) {
-                        Circle().fill(Color.white).frame(width: 7, height: 7)
-                        Text(String(format: "%02d:%02d", engine.recordSeconds / 60, engine.recordSeconds % 60))
-                            .font(.system(size: 13, weight: .bold).monospacedDigit())
-                            .foregroundColor(.white)
+                // Second row: centered REC pill (when recording) + 1-tap circular Torch tucked plumb under ⋯
+                HStack(alignment: .top) {
+                    Color.clear.frame(width: 44, height: 1)
+
+                    Spacer()
+
+                    if engine.isRecording {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.white).frame(width: 7, height: 7)
+                            Text(String(format: "%02d:%02d", engine.recordSeconds / 60, engine.recordSeconds % 60))
+                                .font(.system(size: 13, weight: .bold).monospacedDigit())
+                                .foregroundColor(.white)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.red.opacity(0.92), in: Capsule())
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Color.red.opacity(0.9), in: Capsule())
+
+                    Spacer()
+
+                    Button {
+                        engine.toggleTorch()
+                    } label: {
+                        Image(systemName: engine.torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(engine.torchOn ? Color(red: 0.1, green: 0.06, blue: 0.19) : .white)
+                            .frame(width: 44, height: 44)
+                            .background(engine.torchOn ? AnyShapeStyle(Color.yellow.opacity(0.92)) : AnyShapeStyle(.ultraThinMaterial), in: Circle())
+                            .overlay(Circle().stroke(engine.torchOn ? Color.yellow : Color.white.opacity(0.18), lineWidth: 1))
+                    }
+                    .accessibilityLabel("Svítilna")
                 }
+                .padding(.horizontal, 12)
 
                 // Floating ⋯ Glass Settings Popover
                 if showMenu {
@@ -980,34 +1006,23 @@ struct NativeLabMaskingView: View {
                             .tint(.cyan)
                         }
 
-                        HStack(spacing: 8) {
+                        if engine.tapPoint != nil {
                             Button {
-                                engine.toggleTorch()
+                                engine.resetFocus()
+                                showMenu = false
                             } label: {
-                                Label(engine.torchOn ? "Blesk ZAP" : "Blesk", systemImage: engine.torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+                                Label("Odemknout zamčenou instanci", systemImage: "sparkles")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundColor(.white)
                                     .frame(maxWidth: .infinity, minHeight: 42)
-                                    .background(engine.torchOn ? Color.purple.opacity(0.55) : Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            if engine.tapPoint != nil {
-                                Button {
-                                    engine.resetFocus()
-                                    showMenu = false
-                                } label: {
-                                    Label("Odemknout", systemImage: "sparkles")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(.white)
-                                        .frame(maxWidth: .infinity, minHeight: 42)
-                                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                                }
+                                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
                     .padding(14)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.2), lineWidth: 1))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
@@ -1020,7 +1035,7 @@ struct NativeLabMaskingView: View {
                         .multilineTextAlignment(.center)
                         .padding(12)
                         .background(Color.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 12)
                 }
 
                 // Floating Glass Studio Backdrop + LiDAR Depth Sheet
@@ -1080,14 +1095,15 @@ struct NativeLabMaskingView: View {
                     .padding(14)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
                     .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.22), lineWidth: 1))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                 }
 
-                // Bottom Liquid Glass dock
+                // Bottom Liquid Glass dock (unified 12pt side rails + dead-center shutter)
                 VStack(spacing: 10) {
-                    Text(engine.tapPoint == nil ? "Ťukni na předmět pro zamčení instance + LiDAR hloubky" : "Instance zamčena ✓ · Ťukni jinam nebo Odemknout v ⋯")
+                    Text(engine.tapPoint == nil ? "Ťukni na předmět pro zamčení instance" : "Instance zamčena ✓ · Ťukni jinam nebo Odemknout v ⋯")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(.white.opacity(0.92))
+                        .lineLimit(1)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
                         .background(Color.black.opacity(0.58), in: Capsule())
@@ -1102,27 +1118,29 @@ struct NativeLabMaskingView: View {
                     .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     .disabled(engine.isRecording)
 
-                    // Shutter row
-                    HStack {
+                    // Shutter row: balanced 3-slot layout so shutter stays dead-center (0pt offset)
+                    HStack(spacing: 8) {
                         // Left: quick LiDAR toggle (on Pro) or spacer
-                        if engine.lidarAvailable {
-                            Button {
-                                engine.depthGateEnabled.toggle()
-                                engine.syncConfigToLock()
-                            } label: {
-                                Label(engine.depthGateEnabled ? String(format: "%.2fm", engine.depthCutoff) : "LiDAR", systemImage: "cube.transparent")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .frame(minHeight: 46)
-                                    .background(engine.depthGateEnabled ? Color.cyan.opacity(0.38) : Color.black.opacity(0.5), in: Capsule())
-                                    .overlay(Capsule().stroke(engine.depthGateEnabled ? Color.cyan : Color.white.opacity(0.2), lineWidth: 1))
+                        Group {
+                            if engine.lidarAvailable {
+                                Button {
+                                    engine.depthGateEnabled.toggle()
+                                    engine.syncConfigToLock()
+                                } label: {
+                                    Label(engine.depthGateEnabled ? String(format: "%.2fm", engine.depthCutoff) : "LiDAR", systemImage: "cube.transparent")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 46)
+                                        .background(engine.depthGateEnabled ? Color.cyan.opacity(0.38) : Color.black.opacity(0.5), in: Capsule())
+                                        .overlay(Capsule().stroke(engine.depthGateEnabled ? Color.cyan : Color.white.opacity(0.2), lineWidth: 1))
+                                }
+                            } else {
+                                Color.clear.frame(height: 46)
                             }
-                        } else {
-                            Color.clear.frame(width: 84, height: 46)
                         }
-
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                         // Center shutter
                         Button {
@@ -1150,8 +1168,6 @@ struct NativeLabMaskingView: View {
                             }
                         }
 
-                        Spacer()
-
                         // Right: Pozadí ▾ trigger
                         Button {
                             showMenu = false
@@ -1160,6 +1176,7 @@ struct NativeLabMaskingView: View {
                             HStack(spacing: 5) {
                                 Text(engine.bgMode.label)
                                     .font(.system(size: 13, weight: .bold))
+                                    .lineLimit(1)
                                 Image(systemName: "chevron.down")
                                     .font(.system(size: 11, weight: .bold))
                             }
@@ -1170,10 +1187,11 @@ struct NativeLabMaskingView: View {
                             .overlay(Capsule().stroke(showBgSheet ? Color.cyan : Color.white.opacity(0.22), lineWidth: 1))
                         }
                         .disabled(engine.isRecording)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 12)
                 }
-                .padding(.bottom, 16)
+                .padding(.bottom, 14)
             }
 
             // FULL-SCREEN REVIEW SHEET (always on top zIndex 50 — NEVER overlapped by bottom dock!)

@@ -14,7 +14,8 @@ export function cameraStage() {
     '<img class="scan-still" alt="" hidden>' +
     '<div class="camera-guide" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="scanline"></span></div>' +
     '<p class="camera-message" role="status"></p>' +
-    // Camera switch + mobile torch (shown only when the active lens supports flash).
+    // Camera switch + mobile torch stacked cleanly in the top-right corner rail (zero floating gaps).
+    '<div class="cam-corner-stack">' +
     '<label class="cam-switch" hidden title="' +
     e(t('Změnit kameru', 'Switch camera')) +
     '">' +
@@ -29,6 +30,7 @@ export function cameraStage() {
     '">' +
     icon('sun', 20) +
     '</button>' +
+    '</div>' +
     '</div>'
   );
 }

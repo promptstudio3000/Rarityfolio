@@ -290,6 +290,7 @@ export function openCaptureWizard(opts = {}) {
     for (const f of state.spinFrames) if (f.url) URL.revokeObjectURL(f.url);
     document.documentElement.classList.remove('cw-open');
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', close);
     root.remove();
   }
 
@@ -306,6 +307,7 @@ export function openCaptureWizard(opts = {}) {
     }
   }
   document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', close);
 
   function videoEl() {
     return root.querySelector('video.cw-video');
@@ -1110,10 +1112,11 @@ export function openCaptureWizard(opts = {}) {
   function renderPhotosDock() {
     const takenCount = state.steps.filter((s) => s.file).length;
     const step = state.steps[state.activeStep];
+    const shortTip = state.metrics.tip || t('Namiř na předmět v dobrém světle', 'Frame the item in good light');
     return (
       '<div class="cw-dock cw-dock-glass">' +
       renderStepsPopover() +
-      '<p class="cw-live-tip' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-tip>' + e(state.metrics.tip || t(...step.tip)) + '</p>' +
+      '<p class="cw-live-tip' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-tip>' + e(shortTip) + '</p>' +
       '<div class="cw-dock-bar">' +
       '<button type="button" class="cw-step-trigger' + (state.popover === 'steps' ? ' is-active' : '') + '" data-cw-popover="steps" aria-expanded="' + (state.popover === 'steps') + '">' +
       (step.url ? '<img src="' + step.url + '" alt="">' : '<span class="cw-step-dot">' + (state.activeStep + 1) + '</span>') +
