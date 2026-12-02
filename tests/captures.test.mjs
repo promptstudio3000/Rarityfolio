@@ -209,3 +209,59 @@ test('previews fail safely: refused exchange, changed file, removal deletes rows
   call('POST items/capture-remove', ann, { id: c });
   assert.equal(one('SELECT count(*) n FROM item_capture_files WHERE capture_id=?', c).n, 0);
 });
+
+test('local 360° spin and chunked 3D / Gaussian Splat uploads work safely', async () => {
+  const { sniffModel } = await import('../server/collections-captures.mjs');
+  const sp4 = call('POST collections', ann, { name: 'LEGO Local', preset: 'lego' }).id;
+  const it = call('POST items', ann, { space: sp4, title: 'Millennium Falcon 75192' }).id;
+
+  // 1. Local 360° spin (start + 4 JPEG frames)
+  const started = call('POST items/capture-local-start', ann, { item: it, mode: 'spin' });
+  assert.ok(started.capture > 0);
+  // Minimal valid JPEG (SOI + SOS + data)
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0xff, 0xd9]);
+  for (let i = 0; i < 4; i++) {
+    const fRes = call('POST items/capture-local-frame', ann, { capture: started.capture, position: i, image: jpeg.toString('base64') });
+    assert.equal(fRes.ok, true);
+  }
+  assert.throws(() => call('POST items/capture-local-frame', ben, { capture: started.capture, position: 0, image: jpeg.toString('base64') }), /capture_not_found/);
+  assert.throws(() => call('POST items/capture-local-frame', ann, { capture: started.capture, position: 0, image: Buffer.from('not-an-image').toString('base64') }), /invalid_image/);
+
+  const detail1 = call('GET item', ann, {}, { id: it });
+  const spinRec = detail1.captures.find((c) => c.id === started.capture);
+  assert.equal(spinRec.remote_space, 'local');
+  assert.equal(spinRec.preview, 'ready');
+  assert.equal(spinRec.files.filter((f) => f.role === 'frame').length, 4);
+  assert.equal(spinRec.files.filter((f) => f.role === 'poster').length, 1);
+
+  // 2. Local GLB mesh upload (single part)
+  const glb = Buffer.concat([Buffer.from('glTF', 'latin1'), Buffer.alloc(64, 1)]);
+  assert.deepEqual(sniffModel(glb, 'falcon.glb'), { role: 'mesh', mime: 'model/gltf-binary' });
+  const glbRes = call('POST items/capture-local-model', ann, { item: it, part: 0, parts: 1, filename: 'falcon.glb', data: glb.toString('base64') });
+  assert.equal(glbRes.role, 'mesh');
+  assert.equal(glbRes.bytes, glb.length);
+
+  // 3. Local PLY Gaussian Splat upload (chunked 2 parts)
+  const ply = Buffer.from('ply\nformat binary_little_endian 1.0\nend_header\n' + 'x'.repeat(64), 'latin1');
+  const p0 = ply.subarray(0, 32);
+  const p1 = ply.subarray(32);
+  const up0 = call('POST items/capture-local-model', ann, { item: it, upload: 'u_test_1234', part: 0, parts: 2, filename: 'set.ply', data: p0.toString('base64') });
+  assert.equal(up0.ok, true);
+  const up1 = call('POST items/capture-local-model', ann, { item: it, upload: 'u_test_1234', part: 1, parts: 2, filename: 'set.ply', data: p1.toString('base64') });
+  assert.equal(up1.role, 'splat');
+  assert.equal(up1.bytes, ply.length);
+
+  // 4. Rejects non-3D files & foreign items
+  assert.throws(() => call('POST items/capture-local-model', ann, { item: it, part: 0, parts: 1, filename: 'evil.html', data: Buffer.from('<html>nope</html>').toString('base64') }), /invalid_3d_file/);
+  assert.throws(() => call('POST items/capture-local-model', ben, { item: it, part: 0, parts: 1, filename: 'falcon.glb', data: glb.toString('base64') }), /item_not_found/);
+
+  // 5. Local masked video upload (MP4 + WebM chunked, rejects non-video)
+  const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(48, 2)]);
+  const v0 = call('POST items/capture-local-video', ann, { item: it, upload: 'v_test_1234', part: 0, parts: 2, data: webm.subarray(0, 24).toString('base64') });
+  assert.equal(v0.ok, true);
+  const v1 = call('POST items/capture-local-video', ann, { item: it, upload: 'v_test_1234', part: 1, parts: 2, data: webm.subarray(24).toString('base64') });
+  assert.equal(v1.mime, 'video/webm');
+  assert.equal(v1.bytes, webm.length);
+  assert.throws(() => call('POST items/capture-local-video', ann, { item: it, part: 0, parts: 1, data: Buffer.from('not-a-video-file-data').toString('base64') }), /invalid_video/);
+  assert.throws(() => call('POST items/capture-local-video', ben, { item: it, part: 0, parts: 1, data: webm.toString('base64') }), /item_not_found/);
+});

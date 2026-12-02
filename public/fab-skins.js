@@ -166,7 +166,7 @@ const ART = {
 const ICON = {
   cars: { c: '#1e293b', s: 0.78 }, coins: { c: '#5b3a06' }, figures: { c: '#7c2d12', y: -5 }, music: { s: 0.8 }, films: { s: 0.62 },
   sports: { y: 7, s: 0.85 }, memorabilia: { x: -6 }, coasters: { s: 0.85 }, mtg: { s: 0.9 }, books: { x: 2 }, watches: { s: 0.85 },
-  cameras: { s: 0.85 }, stamps: { y: -2, s: 0.85 }, postcards: { x: -4, s: 0.85 },
+  cameras: { s: 0.85 }, stamps: { y: -2, s: 0.85 }, postcards: { x: -4, s: 0.85 }, lego: { y: 1 },
 };
 const SCAN = 'M27 32V29.5A2.5 2.5 0 0 1 29.5 27H32M40 27H42.5A2.5 2.5 0 0 1 45 29.5V32M45 40V42.5A2.5 2.5 0 0 1 42.5 45H40M32 45H29.5A2.5 2.5 0 0 1 27 42.5V40M29 36H43';
 const PLUS = 'M36 27V45M27 36H45';
@@ -183,10 +183,13 @@ export function fabSvg(s, action) {
   const style = fabStyleOf(s),
     pal = PALETTES[s?.palette]?.grad || VIOLET,
     ic = ICON[style] || {},
-    k = ic.s || 1;
+    k = ic.s || 1,
+    hasTx = k !== 1 || !!ic.x || !!ic.y,
+    tx = hasTx ? ` transform="translate(${36 + (ic.x || 0)},${36 + (ic.y || 0)}) scale(${k}) translate(-36,-36)"` : '',
+    isAdd = action === 'add' || action === 'plus';
   return (
     `<svg class="fab-art" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true" focusable="false">${ART[style]('fab-', pal)}` +
-    `<g transform="translate(${36 + (ic.x || 0)} ${36 + (ic.y || 0)}) scale(${k}) translate(-36 -36)" fill="none" stroke="${ic.c || '#fff'}" stroke-width="${num(2.4 / k)}" stroke-linecap="round" stroke-linejoin="round"><path d="${action === 'add' ? PLUS : SCAN}"/></g></svg>`
+    `<g${tx} fill="none" stroke="${ic.c || '#fff'}" stroke-width="${num(2.4 / k)}" stroke-linecap="round" stroke-linejoin="round"><path d="${isAdd ? PLUS : SCAN}"/></g></svg>`
   );
 }
 

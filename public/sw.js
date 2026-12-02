@@ -1,9 +1,9 @@
 // Service worker of the one Rarityfolio app (scope /). The former /v2/ edition is merged in:
 // its modules are listed below and its worker (/v2/sw.js) only retires itself.
-const cache = 'pokelandia-shell-124';
+const cache = 'pokelandia-shell-127';
 // Detector model + ONNX runtime (20 MB, cache-first, never revalidated): RAISE THIS NUMBER whenever a
 // file in /assets/scan/ changes, otherwise returning visitors keep the old one for ever.
-const scanCache = 'pokelandia-scan-v1';
+const scanCache = 'pokelandia-scan-v2';
 const NETWORK_FIRST = new Set(['/', '/index.html', '/app.js']);
 const shell = [
   '/',
@@ -32,6 +32,10 @@ const shell = [
   '/messages.js',
   '/label-scan.js',
   '/capture-3d.js',
+  '/item-capture-wizard.js',
+  '/lab-mask-gl.js',
+  '/lab-mask-view.js',
+  '/lab-mask-worker.js',
   '/music-release.js',
   '/views.js',
   '/chart.js',
@@ -105,8 +109,8 @@ const shell = [
 // Install the scanner when its route first requests it. A scanner update or a failed
 // optional download must not hold up the offline login shell.
 const scanOnDemand = new Set([
-  '/barcode-scan.js', '/camera.js', '/label-scan.js', '/live-scan.js', '/lot-scan.js',
-  '/ocr-worker.js', '/pack.js', '/scan-detect.js', '/scan-flow.js', '/scan-worker.js',
+  '/barcode-scan.js', '/camera.js', '/label-scan.js', '/lab-mask-gl.js', '/lab-mask-view.js', '/lab-mask-worker.js',
+  '/live-scan.js', '/lot-scan.js', '/ocr-worker.js', '/pack.js', '/scan-detect.js', '/scan-flow.js', '/scan-worker.js',
 ]);
 self.addEventListener('install', (e) =>
   e.waitUntil(

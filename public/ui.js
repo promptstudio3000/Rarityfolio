@@ -442,6 +442,8 @@ const errors = {
   capture_not_found: ['Tento požadavek na záznam už neplatí. Spusť záznam znovu.', 'This record request is no longer valid. Start the recording again.'],
   invalid_capture: ['Odpověď ze Spacesnaiperu nesedí.', 'The answer from Spacesnaiper does not match.'],
   too_many_captures: ['Předmět už má 20 záznamů. Nějaký odeber.', 'The item already has 20 records. Remove one.'],
+  invalid_3d_file: ['Nepodporovaný 3D soubor. Nahraj .glb, .spz, .splat nebo .ply (do 30 MB).', 'Unsupported 3D file. Upload .glb, .spz, .splat or .ply (up to 30 MB).'],
+  invalid_video: ['Nepodporovaný formát videa. Podporujeme MP4 a WebM (do 30 MB).', 'Unsupported video format. MP4 and WebM up to 30 MB are supported.'],
   isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
   music_lookup_failed: ['MusicBrainz je teď přetížený a neodpověděl. Zkus to za chvíli, nebo nahrávku vyplň ručně.', 'MusicBrainz is busy and did not answer. Try again in a moment, or fill the record in by hand.'],
 };

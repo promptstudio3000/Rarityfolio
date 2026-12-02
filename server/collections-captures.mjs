@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { one, all, run, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownItem, captureHook } from './collections.mjs';
-import { mediaRoot, usedBytes } from './collections-media.mjs';
+import { mediaRoot, usedBytes, sniff as sniffImage, stripMetadata } from './collections-media.mjs';
 import { quotaOf } from './plans.mjs';
 import { env } from './env.mjs';
 
@@ -47,7 +47,7 @@ export const EXPORT = [
 ];
 const MAX_FRAMES = 72;
 const MAX_TOTAL = 150 * MB;
-const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'model/gltf-binary': 'glb' };
+const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/webm': 'webm', 'model/gltf-binary': 'glb' };
 export const captureExt = (role, mime) =>
   EXT[mime] || (role === 'mesh' ? 'glb' : role === 'splat' ? 'splat' : 'bin');
 const fileExt = captureExt;
@@ -260,9 +260,245 @@ export function removeCapture(u, b) {
   return { captures: capturesOf(c.item_id) };
 }
 
+/* ---------------- Local 360° spin & 3D / Gaussian Splat uploads ---------------- */
+const MAX_LOCAL_FRAME = 1.5 * MB;
+const MAX_LOCAL_MODEL = 30 * MB;
+const MAX_MODEL_PART = 2.2 * MB;
+const MAX_MODEL_PARTS = 16;
+const MODEL_UPLOAD_TTL = 5 * 60 * 1000;
+const modelUploads = new Map(); // `${u}:${item}:${upload}` -> { u, parts, total, at }
+
+/** Magic-byte & extension validation for local 3D meshes (.glb) and Gaussian splats (.spz, .ply, .splat). */
+export function sniffModel(buf, filename = '') {
+  if (!Buffer.isBuffer(buf) || buf.length < 12 || buf.length > MAX_LOCAL_MODEL) return null;
+  const ext = String(filename || '').toLowerCase().split('.').pop();
+  if (buf.subarray(0, 4).toString('latin1') === 'glTF') return { role: 'mesh', mime: 'model/gltf-binary' };
+  if (buf.length >= 16 && buf[0] === 0x1f && buf[1] === 0x8b && (ext === 'spz' || ext === 'splat' || ext === ''))
+    return { role: 'splat', mime: 'model/x-spz' };
+  if (buf.length >= 16 && buf.subarray(0, 3).toString('latin1') === 'ply' && (buf[3] === 0x0a || buf[3] === 0x0d))
+    return { role: 'splat', mime: 'application/x-ply' };
+  if (ext === 'splat' && buf.length >= 32 && buf.length % 32 === 0) return { role: 'splat', mime: 'model/x-splat' };
+  return null;
+}
+
+/** Magic-byte validation for local recorded videos (MP4 or WebM, ≤30 MB). */
+export function sniffVideo(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 16 || buf.length > MAX_LOCAL_MODEL) return null;
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'video/webm';
+  if (buf.subarray(4, 8).toString('latin1') === 'ftyp') return 'video/mp4';
+  return null;
+}
+
+function storeCaptureBytes(buf, role, mime) {
+  const hash = createHash('sha256').update(buf).digest('hex');
+  const file = capturePath(hash, fileExt(role, mime));
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, buf);
+  }
+  return hash;
+}
+
+/** Creates a local capture record (e.g. an in-app guided 360° spin) without leaving the app. */
+export function startLocalCapture(u, b) {
+  const it = ownItem(u, b.item);
+  const mode = b.mode === 'spin' || b.mode === 'object' ? b.mode : fail('invalid_choice');
+  if (one('SELECT count(*) n FROM item_captures WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_captures', 409);
+  const state = 'local_' + b64url(randomBytes(24));
+  const verifier = b64url(randomBytes(24));
+  const id = Number(
+    run(
+      "INSERT INTO item_captures(item_id,user_id,mode,state,verifier,status,remote_space,preview) VALUES(?,?,?,?,?,'captured','local','ready')",
+      it.id,
+      u,
+      mode,
+      state,
+      verifier,
+    ).lastInsertRowid,
+  );
+  return { capture: id, captures: capturesOf(it.id) };
+}
+
+/** Uploads one JPEG/WebP frame of a local 360° spin (EXIF-stripped, quota-checked). */
+export function addLocalFrame(u, b) {
+  const c =
+    one("SELECT * FROM item_captures WHERE id=? AND user_id=? AND remote_space='local'", Number(b.capture) || 0, u) ||
+    fail('capture_not_found', 404);
+  const pos = Number(b.position);
+  if (!Number.isInteger(pos) || pos < 0 || pos >= MAX_FRAMES) fail('invalid_choice');
+  const raw = typeof b.image === 'string' ? b.image : '';
+  if (!raw || raw.length > Math.ceil((MAX_LOCAL_FRAME * 4) / 3) + 16) fail('too_large', 413);
+  const decoded = Buffer.from(raw, 'base64');
+  if (!decoded.length || decoded.length > MAX_LOCAL_FRAME) fail('invalid_image');
+  const mime = sniffImage(decoded) || fail('invalid_image');
+  const clean = stripMetadata(decoded, mime);
+  const hash = createHash('sha256').update(clean).digest('hex');
+  const known = one('SELECT 1 FROM item_capture_files f JOIN item_captures c ON c.id=f.capture_id WHERE f.hash=? AND c.user_id=?', hash, u);
+  if (!known && usedBytes(u) + clean.length > quotaOf(u)) fail('storage_full', 413);
+  storeCaptureBytes(clean, 'frame', mime);
+  transaction(() => {
+    run("DELETE FROM item_capture_files WHERE capture_id=? AND role='frame' AND position=?", c.id, pos);
+    run('INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,?,?,?,?)', c.id, 'frame', pos, hash, mime, clean.length);
+    if (pos === 0) {
+      run("DELETE FROM item_capture_files WHERE capture_id=? AND role='poster'", c.id);
+      run('INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,?,?,?,?)', c.id, 'poster', 0, hash, mime, clean.length);
+    }
+    run("UPDATE item_captures SET preview='ready',updated=CURRENT_TIMESTAMP WHERE id=?", c.id);
+  });
+  return { ok: true, capture: c.id, position: pos, bytes: clean.length };
+}
+
+/** Chunked or single-part local 3D model / Gaussian splat upload (.glb, .spz, .ply, .splat, ≤30 MB). */
+export function uploadLocalModel(u, b) {
+  const it = ownItem(u, b.item);
+  if (one('SELECT count(*) n FROM item_captures WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_captures', 409);
+  const parts = Math.max(1, Number(b.parts) || 1);
+  const part = Number(b.part) || 0;
+  if (!Number.isInteger(parts) || parts < 1 || parts > MAX_MODEL_PARTS || !Number.isInteger(part) || part < 0 || part >= parts)
+    fail('invalid_choice');
+  const raw = typeof b.data === 'string' ? b.data : '';
+  if (!raw || raw.length > Math.ceil((MAX_MODEL_PART * 4) / 3) + 16) fail('too_large', 413);
+  const chunk = Buffer.from(raw, 'base64');
+  if (!chunk.length || chunk.length > MAX_MODEL_PART) fail('too_large', 413);
+  const filename = typeof b.filename === 'string' ? b.filename.slice(0, 120) : '';
+  const now = Date.now();
+  for (const [k, v] of modelUploads) if (now - v.at > MODEL_UPLOAD_TTL) modelUploads.delete(k);
+
+  let full;
+  if (parts === 1) {
+    full = chunk;
+  } else {
+    const uid = typeof b.upload === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.upload) ? b.upload : fail('invalid_choice');
+    const key = `${u}:${it.id}:${uid}`;
+    let slot = modelUploads.get(key);
+    if (!slot) {
+      let mine = 0;
+      for (const v of modelUploads.values()) if (v.u === u) mine++;
+      if (mine >= 2 || modelUploads.size >= 50) fail('try_later', 429);
+      slot = { u, parts: new Array(parts), total: 0, at: now };
+      modelUploads.set(key, slot);
+    }
+    if (slot.parts.length !== parts) fail('invalid_choice');
+    if (slot.parts[part]) slot.total -= slot.parts[part].length;
+    slot.parts[part] = chunk;
+    slot.total += chunk.length;
+    slot.at = now;
+    if (slot.total > MAX_LOCAL_MODEL) {
+      modelUploads.delete(key);
+      fail('too_large', 413);
+    }
+    if (part < parts - 1) return { ok: true, part, received: slot.total };
+    if (slot.parts.some((p) => !p)) {
+      modelUploads.delete(key);
+      fail('invalid_choice');
+    }
+    full = Buffer.concat(slot.parts);
+    modelUploads.delete(key);
+  }
+
+  const kind = sniffModel(full, filename) || fail('invalid_3d_file');
+  if (usedBytes(u) + full.length > quotaOf(u)) fail('storage_full', 413);
+  const hash = storeCaptureBytes(full, kind.role, kind.mime);
+  const state = 'local_' + b64url(randomBytes(24));
+  const verifier = b64url(randomBytes(24));
+  const id = transaction(() => {
+    const cid = Number(
+      run(
+        "INSERT INTO item_captures(item_id,user_id,mode,state,verifier,status,remote_space,preview) VALUES(?,?,'object',?,?,'captured','local','ready')",
+        it.id,
+        u,
+        state,
+        verifier,
+      ).lastInsertRowid,
+    );
+    run(
+      'INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,0,?,?,?)',
+      cid,
+      kind.role,
+      hash,
+      kind.mime,
+      full.length,
+    );
+    return cid;
+  });
+  return { capture: id, role: kind.role, bytes: full.length, captures: capturesOf(it.id) };
+}
+
+/** Chunked or single-part local recorded video upload (MP4/WebM ≤30 MB, e.g. from LabMasking). */
+export function uploadLocalVideo(u, b) {
+  const it = ownItem(u, b.item);
+  if (one('SELECT count(*) n FROM item_captures WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_captures', 409);
+  const parts = Math.max(1, Number(b.parts) || 1);
+  const part = Number(b.part) || 0;
+  if (!Number.isInteger(parts) || parts < 1 || parts > MAX_MODEL_PARTS || !Number.isInteger(part) || part < 0 || part >= parts)
+    fail('invalid_choice');
+  const raw = typeof b.data === 'string' ? b.data : '';
+  if (!raw || raw.length > Math.ceil((MAX_MODEL_PART * 4) / 3) + 16) fail('too_large', 413);
+  const chunk = Buffer.from(raw, 'base64');
+  if (!chunk.length || chunk.length > MAX_MODEL_PART) fail('too_large', 413);
+  const now = Date.now();
+  for (const [k, v] of modelUploads) if (now - v.at > MODEL_UPLOAD_TTL) modelUploads.delete(k);
+
+  let full;
+  if (parts === 1) {
+    full = chunk;
+  } else {
+    const uid = typeof b.upload === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.upload) ? b.upload : fail('invalid_choice');
+    const key = `v:${u}:${it.id}:${uid}`;
+    let slot = modelUploads.get(key);
+    if (!slot) {
+      let mine = 0;
+      for (const v of modelUploads.values()) if (v.u === u) mine++;
+      if (mine >= 2 || modelUploads.size >= 50) fail('try_later', 429);
+      slot = { u, parts: new Array(parts), total: 0, at: now };
+      modelUploads.set(key, slot);
+    }
+    if (slot.parts.length !== parts) fail('invalid_choice');
+    if (slot.parts[part]) slot.total -= slot.parts[part].length;
+    slot.parts[part] = chunk;
+    slot.total += chunk.length;
+    slot.at = now;
+    if (slot.total > MAX_LOCAL_MODEL) {
+      modelUploads.delete(key);
+      fail('too_large', 413);
+    }
+    if (part < parts - 1) return { ok: true, part, received: slot.total };
+    if (slot.parts.some((p) => !p)) {
+      modelUploads.delete(key);
+      fail('invalid_choice');
+    }
+    full = Buffer.concat(slot.parts);
+    modelUploads.delete(key);
+  }
+
+  const mime = sniffVideo(full) || fail('invalid_video');
+  if (usedBytes(u) + full.length > quotaOf(u)) fail('storage_full', 413);
+  const hash = storeCaptureBytes(full, 'video', mime);
+  const state = 'local_' + b64url(randomBytes(24));
+  const verifier = b64url(randomBytes(24));
+  const id = transaction(() => {
+    const cid = Number(
+      run(
+        "INSERT INTO item_captures(item_id,user_id,mode,state,verifier,status,remote_space,preview) VALUES(?,?,'video',?,?,'captured','local','ready')",
+        it.id,
+        u,
+        state,
+        verifier,
+      ).lastInsertRowid,
+    );
+    run('INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,0,?,?,?)', cid, 'video', hash, mime, full.length);
+    return cid;
+  });
+  return { capture: id, mime, bytes: full.length, captures: capturesOf(it.id) };
+}
+
 register({
   'POST items/capture': { auth: 'user', fn: ({ u, b }) => startCapture(u, b) },
   'POST items/capture-return': { auth: 'user', fn: ({ u, b }) => returnCapture(u, b) },
   'POST items/capture-remove': { auth: 'user', fn: ({ u, b }) => removeCapture(u, b) },
+  'POST items/capture-local-start': { auth: 'user', fn: ({ u, b }) => startLocalCapture(u, b) },
+  'POST items/capture-local-frame': { auth: 'user', fn: ({ u, b }) => addLocalFrame(u, b) },
+  'POST items/capture-local-model': { auth: 'user', fn: ({ u, b }) => uploadLocalModel(u, b) },
+  'POST items/capture-local-video': { auth: 'user', fn: ({ u, b }) => uploadLocalVideo(u, b) },
   'GET items/capture-file': { auth: 'user', fn: ({ u, q, req, res }) => sendFile(u, q.id, req, res) },
 });

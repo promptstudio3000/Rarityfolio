@@ -513,19 +513,22 @@ function gallery(it) {
           .join('') +
         '</div>'
       : '') +
+    '<div class="c-wizard-bar">' +
     photoButton(it.id, it.photos.length ? t('Přidat fotku', 'Add a photo') : t('Vyfotit nebo přidat fotku', 'Take or add a photo')) +
+    '<button type="button" class="btn btn-ghost" data-c-wizard-open="photos" data-item="' + it.id + '" data-title="' + e(it.title) + '">' + icon('sparkles', 16) + '<span>' + t('Foto průvodce', 'Photo guide') + '</span></button>' +
+    '</div>' +
     '<p class="c-upload" aria-live="polite"></p>'
   );
 }
 
-/* ---------------- Spacesnaiper records (server/collections-captures.mjs) ---------------- */
+/* ---------------- 3D, 360° & video records (server/collections-captures.mjs) ---------------- */
 const CAPTURE_MODES = [
-  ['object', ['Obejít předmět', 'Walk around'], 'sparkles'],
+  ['object', ['3D model', '3D model'], 'box'],
   ['video', ['Video', 'Video'], 'camera'],
-  ['spin', ['Otáčení na podložce', 'Turntable spin'], 'layers'],
+  ['spin', ['360° záznam', '360° capture'], 'layers'],
 ];
 const CAPTURE_STATUS = {
-  pending: ['Čeká na Spacesnaiper', 'Waiting for Spacesnaiper'],
+  pending: ['Zpracovává se', 'Processing'],
   captured: ['Nahráno', 'Recorded'],
   exported: ['Připraveno', 'Ready'],
   cancelled: ['Zrušeno', 'Cancelled'],
@@ -534,9 +537,9 @@ const CAPTURE_STATUS = {
 const captureFile = (id) => '/api/v2/items/capture-file?id=' + id;
 /** Light previews of a record: poster, video, a spin to drag through, the 3D file (server importPreviews). */
 function capturePreview(c) {
-  if (c.preview === 'queued') return '<p class="c-capture-preview muted">' + t('Stahuji náhledy ze Spacesnaiperu…', 'Fetching previews from Spacesnaiper…') + '</p>';
+  if (c.preview === 'queued') return '<p class="c-capture-preview muted">' + t('Připravuji náhled…', 'Preparing preview…') + '</p>';
   if (c.preview === 'failed')
-    return '<p class="c-capture-preview muted">' + t('Náhledy se nepodařilo stáhnout. Originál je ve Spacesnaiperu.', 'The previews could not be fetched. The original is in Spacesnaiper.') + '</p>';
+    return '<p class="c-capture-preview muted">' + t('Náhled se nepodařilo načíst.', 'The preview could not be loaded.') + '</p>';
   if (c.preview !== 'ready' || !c.files?.length) return '';
   const by = (role) => c.files.filter((f) => f.role === role);
   const poster = by('poster')[0];
@@ -628,8 +631,6 @@ document.addEventListener('pointerdown', (ev) => {
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
 });
-/** Only the iPhone app can hand over to Spacesnaiper and take its answer back (rarityfolio://). */
-const canCapture = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
 let previewTimer = 0;
 function capturesBox(it) {
   const list = it.captures || [];
@@ -641,23 +642,22 @@ function capturesBox(it) {
   }
   const modeName = (m) => t(...(CAPTURE_MODES.find(([k]) => k === m)?.[1] || ['', '']));
   return (
-    '<section class="c-captures" data-c-captures="' + it.id + '"><h3>' + t('3D a video ve Spacesnaiperu', '3D and video in Spacesnaiper') + '</h3>' +
+    '<section class="c-captures" data-c-captures="' + it.id + '"><h3>' + t('3D, 360° a video', '3D, 360° and video') + '</h3>' +
     (list.length
       ? '<ul class="c-capture-list">' +
         list
           .map((c) =>
-            '<li><span><b>' + e(modeName(c.mode)) + '</b> <span class="chip' + (c.status === 'failed' ? ' c-danger' : c.status === 'pending' ? '' : ' ok') + '">' + e(t(...CAPTURE_STATUS[c.status])) + '</span>' +
+            '<li><span><b>' + e(modeName(c.mode)) + '</b> ' +
+            '<span class="chip' + (c.status === 'failed' ? ' c-danger' : c.status === 'pending' ? '' : ' ok') + '">' + e(t(...CAPTURE_STATUS[c.status])) + '</span>' +
             '<br><small class="muted">' + e(date(c.updated.slice(0, 10))) + (c.error ? ' · ' + e(c.error) : '') + '</small></span>' +
             '<button type="button" class="icon-btn sm" data-c-capture-remove="' + c.id + '" aria-label="' + e(t('Odebrat záznam', 'Remove the record')) + '">' + icon('trash', 14) + '</button>' +
             capturePreview(c) + '</li>')
           .join('') +
         '</ul>'
       : '') +
-    (canCapture()
-      ? '<div class="c-capture-modes">' +
-        CAPTURE_MODES.map(([k, l, ic]) => '<button type="button" class="btn btn-ghost sm" data-c-capture="' + k + '">' + icon(ic, 16) + '<span>' + e(t(...l)) + '</span></button>').join('') +
-        '</div><small class="muted">' + t('Záznam vznikne ve Spacesnaiperu a originál zůstane tam. Sem se vrátí odkaz.', 'The record is made in Spacesnaiper and the original stays there. A link comes back here.') + '</small>'
-      : '<small class="muted">' + t('Záznam 3D nebo videa ve Spacesnaiperu jde spustit z aplikace Rarityfolio v iPhonu.', 'Recording 3D or video in Spacesnaiper starts from the Rarityfolio iPhone app.') + '</small>') +
+    '<div class="c-capture-modes">' +
+    '<button type="button" class="btn btn-primary sm" data-c-wizard-open="hub" data-item="' + it.id + '" data-title="' + e(it.title) + '">' + icon('box', 16) + '<span>' + t('Zachytit 3D / 360° / video', 'Capture 3D / 360° / video') + '</span></button>' +
+    '</div>' +
     '<p class="c-capture-note" aria-live="polite"></p></section>'
   );
 }
@@ -670,11 +670,11 @@ document.addEventListener('click', async (ev) => {
   try {
     if (start) {
       const r = await api('v2/items/capture', { item: Number(box.dataset.cCaptures), mode: start.dataset.cCapture });
-      note.textContent = t('Otevírám Spacesnaiper…', 'Opening Spacesnaiper…');
+      note.textContent = t('Spouštím 3D skener…', 'Starting 3D scanner…');
       location.href = r.link;
-      // Without Spacesnaiper on the phone nothing opens; say so instead of waiting silently.
+      // Without the capture app on the phone nothing opens; say so instead of waiting silently.
       setTimeout(() => {
-        if (document.visibilityState === 'visible') note.textContent = t('Spacesnaiper se neotevřel. Je v tomto iPhonu nainstalovaný?', 'Spacesnaiper did not open. Is it installed on this iPhone?');
+        if (document.visibilityState === 'visible') note.textContent = t('3D skener se na tomto zařízení neotevřel.', '3D scanner did not open on this device.');
       }, 2500);
     } else {
       await api('v2/items/capture-remove', { id: Number(del.dataset.cCaptureRemove) });
@@ -684,6 +684,54 @@ document.addEventListener('click', async (ev) => {
     note.textContent = message(err);
   }
 });
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest?.('[data-c-wizard-open]');
+  if (!btn) return;
+  const s = activeSpace();
+  const form = btn.closest('form[data-form="c-item"]');
+  const itemId = Number(btn.dataset.item || form?.elements?.id?.value || 0) || null;
+  const draftTitle = String(btn.dataset.title || form?.elements?.title?.value || '').trim();
+  const initialMode = btn.dataset.cWizardOpen || 'photos';
+  const { openCaptureWizard } = await import('./item-capture-wizard.js');
+  openCaptureWizard({
+    itemId,
+    spaceId: s?.id || null,
+    spaceKey: s?.key || '',
+    title: draftTitle,
+    preset: s?.preset || 'objects',
+    kind: s?.kind || 'own',
+    initialMode,
+    onPhotosReady({ files, identify }) {
+      if (form && form.isConnected) {
+        const dt = new DataTransfer();
+        for (const fl of files) dt.items.add(fl);
+        const inp = form.querySelector('.c-form-photo [data-c-photo]') || form.querySelector('[data-c-photo]');
+        if (inp) {
+          inp.files = dt.files;
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (identify && files[0]) {
+          const aiInp = form.querySelector('[data-c-ai-item-file]') || form.querySelector('[data-c-nature-file]') || form.querySelector('[data-c-label-file]');
+          if (aiInp) {
+            const dt1 = new DataTransfer();
+            dt1.items.add(files[0]);
+            aiInp.files = dt1.files;
+            aiInp.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        return;
+      }
+      const via = identify ? (NATURE_PRESETS.has(s?.preset) ? 'nature' : 'ai-item') : s?.kind === 'coins' ? 'coin' : 'photo';
+      handoff = { via, files };
+      location.hash = href('c-edit', { via });
+    },
+    onSaved({ itemId: savedId }) {
+      const target = href('c-item', { id: savedId });
+      if (location.hash === target) refresh();
+      else location.hash = target;
+    },
+  });
+});
 /** #c-capture?url=rarityfolio://capture?… (from ios SceneDelegate): saves the answer, opens the item. */
 export async function captureReturnView(q) {
   try {
@@ -691,7 +739,7 @@ export async function captureReturnView(q) {
     location.replace('#c-item?id=' + r.item + '&sp=' + encodeURIComponent(r.space));
     return '';
   } catch (err) {
-    return pageHead({ title: t('Záznam ze Spacesnaiperu', 'Record from Spacesnaiper') }) + '<p class="panel form-error">' + e(message(err)) + '</p>';
+    return pageHead({ title: t('3D záznam', '3D capture') }) + '<p class="panel form-error">' + e(message(err)) + '</p>';
   }
 }
 
@@ -742,22 +790,27 @@ export async function addView() {
       : preset === 'music'
         ? t('Nahrávka se doplní podle EAN (MusicBrainz / Discogs).', 'The record is filled in from the EAN (MusicBrainz / Discogs).')
         : t('Produkt se doplní podle čárového kódu (Open Food/Products Facts).', 'The product is filled in from the barcode (Open Food/Products Facts).');
+  const wizardRow = (mode, ic, title, sub, accent = false) =>
+    '<button type="button" class="row c-add-opt' + (accent ? ' c-add-wizard' : '') + '" data-c-wizard-open="' + mode + '">' + body(ic, title, sub) + '</button>';
   const rows = coins
     ? [
         file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Líc, případně i rub. Najde ji v katalogu a doplní údaje.', 'Obverse, optionally the reverse. It is found in the catalogue and the details filled in.'), 'multiple'),
+        wizardRow('hub', 'sparkles', t('Zachytit kamerou (Foto, 360°, 3D)', 'Capture with camera (Photo, 360°, 3D)'), t('Průvodce focením líc/rub/detail, 360° záznam, 3D model i video.', 'Guided obverse/reverse/detail photos, 360° spin, 3D model & video.'), true),
         link({ via: 'find' }, 'search', t('Najít v katalogu', 'Find in the catalogue'), t('Podle nominálu, roku a země.', 'By face value, year and country.')),
       ]
     : isNature
       ? [
           link({ via: 'nature-find' }, 'search', t('Najít druh v katalogu (zdarma)', 'Find species in catalogue (free)'), t('Vyhledání v iNaturalist a GBIF podle českého nebo latinského názvu.', 'Search iNaturalist and GBIF by common or scientific name.')),
           can.nature ? file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Druh se určí z fotky a ověří v katalogu.', 'The species is identified from the photo and checked against the catalogue.')) : '',
+          wizardRow('hub', 'sparkles', t('Zachytit kamerou (Foto, 360°, 3D)', 'Capture with camera (Photo, 360°, 3D)'), t('Průvodce focením detailů se stabilizací, 360° záznam nebo video.', 'Guided detail photos with stabilization, 360° capture or video.'), true),
           file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
         ]
       : [
+          wizardRow('hub', 'camera', t('Zachytit kamerou (Foto, 3D, 360°, Video)', 'Capture (Photo, 3D, 360°, Video)'), t('Vyber si: Foto průvodce se stabilizací, Naskenovat 3D, 360° záznam, video nebo Import.', 'Choose: Guided photos with stabilization, Scan in 3D, 360° capture, video or Import.'), true),
           code ? file('barcode', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub) : '',
           file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
           can.item ? file('ai-item', 'sparkles', t('Vyfotit a rozpoznat ✦', 'Photograph and identify ✦'), t('Nejdřív přečte kód a text v zařízení, AI jen když to nestačí.', 'Reads the code and text on the device first, AI only when that is not enough.')) : '',
-          file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
+          file('photo', 'image', t('Vybrat fotky ze zařízení', 'Pick photos from device'), t('Rychlý výběr z galerie bez průvodce.', 'Quick gallery picker without the guide.'), 'multiple'),
         ];
   return (
     pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), sub: e(t('Vyber, jak chceš začít.', 'Choose how to start.')), back: ['c-items', {}, nounTitle()] }) +
@@ -851,10 +904,14 @@ export async function editView(q) {
   const sideSlot = (role, caption) =>
     '<figure class="c-side"><label class="c-side-coin is-empty c-photo-btn" aria-label="' + e(caption) + '">' + icon('camera', 26) +
     '<input type="file" accept="image/*" data-c-photo="" data-role="' + role + '" aria-label="' + e(caption) + '" hidden></label><figcaption>' + e(caption) + '</figcaption></figure>';
+  const wizardBar = () =>
+    '<div class="c-wizard-bar">' +
+    '<button type="button" class="btn btn-ghost sm" data-c-wizard-open="hub"' + (editing ? ' data-item="' + it.id + '" data-title="' + e(it.title) + '"' : '') + '>' + icon('sparkles', 16) + '<span>' + t('Zachytit kamerou (Foto, 3D, 360°, Video)', 'Capture (Photo, 3D, 360°, Video)') + '</span></button>' +
+    '</div>';
   const photoDrop = () =>
     '<div class="c-form-photo"><label class="c-drop c-photo-btn">' + icon('camera', 24) + '<b>' + t('Vyfotit nebo přidat fotky', 'Take or add photos') + '</b>' +
     '<small class="muted">' + t('První fotka bude titulní. Další můžeš přidat i později.', 'The first photo becomes the cover. More can follow later.') + '</small>' +
-    '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label><div class="c-picked" aria-live="polite"></div></div>';
+    '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label>' + wizardBar() + '<div class="c-picked" aria-live="polite"></div></div>';
   return (
     pageHead({
       title: editing ? t('Upravit', 'Edit') + ' · ' + it.title : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
@@ -864,7 +921,7 @@ export async function editView(q) {
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
-    (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
+    (editing ? wizardBar() : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' + wizardBar() : photoDrop()) +
     (coins ? coinFinder(it, !editing) : '') +
     (isNature ? natureFinder(preset, can.nature) : '') +
     (preset === 'lego' ? legoTools() : '') +
