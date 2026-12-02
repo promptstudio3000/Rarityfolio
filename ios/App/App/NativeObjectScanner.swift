@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import SwiftUI
 import QuickLook
 import UIKit
@@ -36,6 +37,7 @@ struct NativeObjectScannerView: View {
 
     @StateObject private var st = ObjectScanVM()
     @State private var scanID = UUID()
+    @State private var dragStartIdx = 0
 
     private var scanFolder: URL { workDir.appendingPathComponent(scanID.uuidString, isDirectory: true) }
     private var imagesDir: URL { scanFolder.appendingPathComponent("images", isDirectory: true) }
@@ -79,7 +81,13 @@ struct NativeObjectScannerView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 10)
 
-                Spacer()
+                // Interactive preview of captured angles / rendered 3D model so the screen is never black
+                if st.savedPhotos {
+                    capturedPreviewStage
+                        .padding(.horizontal, 12)
+                }
+
+                Spacer(minLength: 4)
 
                 if let err = st.error {
                     Text(err)
@@ -128,19 +136,18 @@ struct NativeObjectScannerView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
                     } else if st.savedPhotos {
                         VStack(spacing: 10) {
-                            Text("Zachyceno \(st.photoCount) snímků")
-                                .font(.headline)
-                                .foregroundColor(.white)
                             if PhotogrammetrySession.isSupported {
                                 Button("Vypočítat 3D model v telefonu") {
                                     reconstructOnDevice()
                                 }
                                 .buttonStyle(GlassPillButtonStyle(primary: true))
+                                .frame(maxWidth: .infinity)
                             }
                             Button("Uložit jen jako 360° otáčení") {
                                 exportSpinFrames()
                             }
                             .buttonStyle(GlassPillButtonStyle(primary: false))
+                            .frame(maxWidth: .infinity)
                         }
                         .padding(14)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
@@ -182,12 +189,15 @@ struct NativeObjectScannerView: View {
                 switch state {
                 case .completed:
                     st.photoCount = listCapturedImages().count
+                    // Free ARKit / LiDAR buffers immediately before PhotogrammetrySession runs
+                    st.session = nil
                     if st.photoCount == 0 {
                         st.error = "Žádné snímky nebyly zachyceny. Zkus to znovu."
                         finish(.failure(CancellationError()))
                         return
                     }
                     st.savedPhotos = true
+                    loadPreviewThumbs()
                     return
                 case .failed(let err):
                     finish(.failure(err))
@@ -339,8 +349,140 @@ struct NativeObjectScannerView: View {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Interactive captured-angle preview + filmstrip so the collector immediately sees their scanned
+    /// object (and can drag to rotate through all captured angles) before running 3D reconstruction.
+    @ViewBuilder
+    private var capturedPreviewStage: some View {
+        VStack(spacing: 10) {
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(Color.white.opacity(0.06))
+                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.18), lineWidth: 1))
+
+                if let poster = st.posterData, st.usdzURL != nil, let img = UIImage(data: poster) {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .padding(6)
+                } else if !st.previewThumbs.isEmpty {
+                    let idx = max(0, min(st.previewThumbs.count - 1, st.previewIdx))
+                    Image(uiImage: st.previewThumbs[idx])
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .padding(6)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 4)
+                                .onChanged { val in
+                                    let count = max(1, st.previewThumbs.count)
+                                    let delta = Int((val.translation.width / 18.0).rounded())
+                                    let next = ((dragStartIdx + delta) % count + count) % count
+                                    if next != st.previewIdx { st.previewIdx = next }
+                                }
+                                .onEnded { _ in
+                                    dragStartIdx = st.previewIdx
+                                }
+                        )
+                } else {
+                    VStack(spacing: 8) {
+                        ProgressView().tint(.white)
+                        Text("Načítám náhled \(st.photoCount) snímků…")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(.white.opacity(0.75))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                // Corner status pill
+                HStack(spacing: 6) {
+                    Image(systemName: st.usdzURL != nil ? "cube.fill" : "view.3d")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(st.usdzURL != nil ? .green : .cyan)
+                    Text(
+                        st.usdzURL != nil
+                            ? "3D model hotový ✓"
+                            : "✓ \(st.photoCount) snímků · táhni pro otočení"
+                    )
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.62), in: Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                .padding(12)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: 360)
+
+            // Horizontal filmstrip of captured angles
+            if !st.previewThumbs.isEmpty && st.usdzURL == nil {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(st.previewThumbs.enumerated()), id: \.offset) { idx, thumb in
+                            Button {
+                                st.previewIdx = idx
+                                dragStartIdx = idx
+                            } label: {
+                                Image(uiImage: thumb)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(st.previewIdx == idx ? Color.purple : Color.white.opacity(0.2), lineWidth: st.previewIdx == idx ? 2.5 : 1)
+                                    )
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                .frame(height: 60)
+            }
+        }
+    }
+
+    private func loadPreviewThumbs() {
+        let all = listCapturedImages()
+        guard !all.isEmpty else { return }
+        let maxThumbs = min(16, all.count)
+        let pickedURLs: [URL] = (0..<maxThumbs).map { i in
+            let idx = min(all.count - 1, Int(Double(i) / Double(maxThumbs) * Double(all.count)))
+            return all[idx]
+        }
+        Task.detached(priority: .userInitiated) {
+            var imgs = [UIImage]()
+            imgs.reserveCapacity(pickedURLs.count)
+            let opts: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 640,
+            ]
+            for url in pickedURLs {
+                autoreleasepool {
+                    if let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+                       let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) {
+                        imgs.append(UIImage(cgImage: cg))
+                    }
+                }
+            }
+            await MainActor.run {
+                st.previewThumbs = imgs
+                st.previewIdx = 0
+                dragStartIdx = 0
+            }
+        }
+    }
+
     private func reconstructOnDevice() {
         guard st.working == nil else { return }
+        st.session = nil
         st.progress = 0.02
         st.statusLabel = "Počítám 3D model z LiDARu…"
         st.error = nil
@@ -349,6 +491,8 @@ struct NativeObjectScannerView: View {
         let outFolder = scanFolder
         let usdzOut = outFolder.appendingPathComponent("model.usdz")
         let glbOut = outFolder.appendingPathComponent("model.glb")
+        try? FileManager.default.removeItem(at: usdzOut)
+        try? FileManager.default.removeItem(at: glbOut)
 
         st.working = Task {
             do {
@@ -465,6 +609,8 @@ private final class ObjectScanVM: ObservableObject {
     @Published var canTakeDetail = false
     @Published var savedPhotos = false
     @Published var photoCount = 0
+    @Published var previewThumbs: [UIImage] = []
+    @Published var previewIdx = 0
     @Published var progress: Double?
     @Published var statusLabel = ""
     @Published var error: String?

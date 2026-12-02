@@ -2198,9 +2198,13 @@ html.cw-open .tabbar {
   grid-template-columns: 96px minmax(0, 1fr) 18px;
   align-items: center;
   gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 10px 14px 10px 10px;
   border-radius: 22px;
   text-align: left;
+  text-decoration: none;
+  cursor: pointer;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(18px) saturate(1.4);
@@ -2560,8 +2564,14 @@ html.cw-open .tabbar {
 .c-wizard-bar {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--s-2);
+  width: 100%;
   margin-top: var(--s-2);
+}
+.c-wizard-bar > .btn {
+  width: 100%;
+  justify-content: center;
 }
 button.c-add-opt {
   width: 100%;
@@ -2570,6 +2580,249 @@ button.c-add-opt {
 }
 .c-add-wizard {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* ---- Unified Animated Liquid Glass Add Hub (#c-add across ALL categories) ---- */
+.c-add-hub {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 14px 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(124, 58, 237, 0.24), transparent 62%),
+    radial-gradient(90% 50% at 88% 92%, rgba(14, 165, 233, 0.16), transparent 60%),
+    #0b0918;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 48px -24px rgba(7, 5, 20, 0.72);
+  color: #f8fafc;
+}
+.c-add-sec {
+  margin: 4px 4px 0;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(248, 250, 252, 0.62);
+}
+.c-add-sec:first-child {
+  margin-top: 0;
+}
+.c-add-foot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+.c-add-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 140ms var(--ease), background 140ms var(--ease);
+}
+.c-add-pill:active {
+  transform: scale(0.97);
+}
+
+/* 5. AI Identify demo: glowing neural star + scan beam */
+.cw-demo-ai {
+  background: radial-gradient(circle at 50% 45%, rgba(236, 72, 153, 0.28), rgba(9, 8, 20, 0.96) 76%);
+}
+.cw-ai-frame {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  border: 1.5px dashed rgba(244, 114, 182, 0.62);
+  display: grid;
+  place-items: center;
+  background: rgba(236, 72, 153, 0.1);
+  animation: cw-pulse-ok 2.6s ease-in-out infinite;
+}
+.cw-scan-beam-ai {
+  background: linear-gradient(90deg, transparent, #fde047, #f472b6, transparent);
+  box-shadow: 0 0 10px #f472b6;
+}
+.cw-demo-tag-ai {
+  background: rgba(236, 72, 153, 0.85);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* 6. Barcode / ISBN demo: crisp vertical bars + sweeping laser beam */
+.cw-demo-barcode {
+  background: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.22), rgba(9, 8, 20, 0.96) 76%);
+}
+.cw-bc-bars {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 36px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+}
+.cw-bc-bars i {
+  display: block;
+  height: 100%;
+  background: #0f172a;
+  border-radius: 0.5px;
+}
+.cw-bc-bars i:nth-child(odd) { width: 3px; }
+.cw-bc-bars i:nth-child(even) { width: 1.5px; }
+.cw-bc-bars i:nth-child(3),
+.cw-bc-bars i:nth-child(7) { width: 4px; }
+.cw-bc-laser {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: #fb7185;
+  box-shadow: 0 0 10px #f43f5e, 0 0 4px #fff;
+  animation: cw-bc-sweep 2.4s ease-in-out infinite;
+}
+
+/* 7. Label OCR demo: printed lines + glowing cyan reader bar */
+.cw-demo-ocr {
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.24), rgba(9, 8, 20, 0.96) 76%);
+}
+.cw-ocr-sheet {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  width: 58px;
+  padding: 9px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.cw-ocr-sheet i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(248, 250, 252, 0.72);
+}
+.cw-ocr-sheet .l1 { width: 85%; }
+.cw-ocr-sheet .l2 { width: 65%; background: #7dd3fc; }
+.cw-ocr-sheet .l3 { width: 92%; }
+.cw-ocr-hi {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: rgba(56, 189, 248, 0.34);
+  border-top: 1px solid rgba(125, 211, 252, 0.85);
+  border-bottom: 1px solid rgba(125, 211, 252, 0.85);
+  animation: cw-ocr-read 2.6s ease-in-out infinite;
+}
+
+/* 8. Catalogue Search demo: mini cards + orbiting search magnifier */
+.cw-demo-catalog {
+  background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.22), rgba(9, 8, 20, 0.96) 76%);
+}
+.cw-cat-rows {
+  display: grid;
+  gap: 4px;
+  width: 56px;
+}
+.cw-cat-rows i {
+  display: block;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.cw-cat-rows i:nth-child(2) {
+  background: rgba(52, 211, 153, 0.26);
+  border-color: rgba(52, 211, 153, 0.6);
+}
+.cw-cat-lens {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 185, 129, 0.88);
+  color: #042f2e;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.65);
+  animation: cw-cat-bob 3s ease-in-out infinite;
+}
+
+/* 9. Manual / Description demo: neat form sheet + pulsing pen */
+.cw-demo-manual {
+  background: radial-gradient(circle at 50% 45%, rgba(139, 92, 246, 0.22), rgba(9, 8, 20, 0.96) 76%);
+}
+.cw-man-card {
+  display: grid;
+  gap: 5px;
+  width: 54px;
+  padding: 9px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.cw-man-card i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.cw-man-card .m1 { width: 70%; background: #c4b5fd; }
+.cw-man-card .m2 { width: 95%; }
+.cw-man-card .m3 { width: 55%; animation: cw-man-type 2.4s ease-in-out infinite; }
+.cw-man-pen {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(168, 85, 247, 0.88);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.65);
+}
+
+@keyframes cw-bc-sweep {
+  0%, 100% { top: 24px; opacity: 0.55; }
+  50% { top: 54px; opacity: 1; }
+}
+@keyframes cw-ocr-read {
+  0%, 100% { top: 4px; }
+  50% { top: 24px; }
+}
+@keyframes cw-cat-bob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-4px, -4px) scale(1.06); }
+}
+@keyframes cw-man-type {
+  0%, 100% { width: 35%; opacity: 0.5; }
+  50% { width: 85%; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-ai-frame, .cw-bc-laser, .cw-ocr-hi, .cw-cat-lens, .cw-man-card .m3 {
+    animation: none;
+  }
 }
 
 /* ---------------- LabMasking (5th capture mode · full-bleed Liquid Glass studio) ---------------- */

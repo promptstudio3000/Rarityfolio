@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import ModelIO
 import SceneKit
 import UIKit
@@ -23,23 +24,25 @@ enum GLBExporter {
     }
 
     static func exportUSDZToGLB(usdzURL: URL, outputURL: URL, maxTextureSide: CGFloat = 1024) -> Exported? {
-        let asset = MDLAsset(url: usdzURL)
-        asset.loadTextures()
+        return autoreleasepool {
+            let asset = MDLAsset(url: usdzURL)
+            asset.loadTextures()
 
-        var primitives: [PrimitiveData] = []
-        for i in 0..<asset.count {
-            collectMeshes(from: asset.object(at: i), parentTransform: matrix_identity_float4x4, out: &primitives, maxTextureSide: maxTextureSide)
-        }
-        guard !primitives.isEmpty else { return nil }
+            var primitives: [PrimitiveData] = []
+            for i in 0..<asset.count {
+                collectMeshes(from: asset.object(at: i), parentTransform: matrix_identity_float4x4, out: &primitives, maxTextureSide: maxTextureSide)
+            }
+            guard !primitives.isEmpty else { return nil }
 
-        guard let glbData = buildGLB(from: primitives) else { return nil }
-        do {
-            try glbData.write(to: outputURL, options: .atomic)
-        } catch {
-            return nil
+            guard let glbData = buildGLB(from: primitives) else { return nil }
+            do {
+                try glbData.write(to: outputURL, options: .atomic)
+            } catch {
+                return nil
+            }
+            let poster = renderPoster(usdzURL: usdzURL)
+            return Exported(glbURL: outputURL, posterData: poster)
         }
-        let poster = renderPoster(usdzURL: usdzURL)
-        return Exported(glbURL: outputURL, posterData: poster)
     }
 
     private static func collectMeshes(from object: MDLObject, parentTransform: simd_float4x4, out: inout [PrimitiveData], maxTextureSide: CGFloat) {
@@ -117,7 +120,11 @@ enum GLBExporter {
             prim.indices = rawIndices
 
             if let mat = sub.material, let prop = mat.property(with: .baseColor) {
-                if let tex = prop.textureSamplerValue?.texture, let cg = tex.imageFromTexture()?.takeRetainedValue() {
+                // CRITICAL: MDLTexture.imageFromTexture() follows the Objective-C "Get" rule (returns
+                // an autoreleased, UNRETAINED CGImage). Must use takeUnretainedValue() — using
+                // takeRetainedValue() over-releases the CGImage and crashes with EXC_BAD_ACCESS in
+                // objc_autoreleasePoolPop when the detached worker thread exits!
+                if let tex = prop.textureSamplerValue?.texture, let cg = tex.imageFromTexture()?.takeUnretainedValue() {
                     prim.baseColorTextureJPEG = encodeTextureJPEG(cg, maxSide: maxTextureSide)
                 } else if prop.type == .float3 {
                     let c = prop.float3Value
@@ -342,11 +349,14 @@ enum GLBExporter {
     }
 
     private static func renderPoster(usdzURL: URL) -> Data? {
-        guard let scene = try? SCNScene(url: usdzURL, options: nil) else { return nil }
-        let renderer = SCNRenderer(device: nil, options: nil)
-        renderer.scene = scene
-        renderer.autoenablesDefaultLighting = true
-        let img = renderer.snapshot(atTime: 0, with: CGSize(width: 640, height: 640), antialiasingMode: .multisampling4X)
-        return img.jpegData(compressionQuality: 0.82)
+        return autoreleasepool {
+            guard let device = MTLCreateSystemDefaultDevice(),
+                  let scene = try? SCNScene(url: usdzURL, options: nil) else { return nil }
+            let renderer = SCNRenderer(device: device, options: nil)
+            renderer.scene = scene
+            renderer.autoenablesDefaultLighting = true
+            let img = renderer.snapshot(atTime: 0, with: CGSize(width: 640, height: 640), antialiasingMode: .multisampling4X)
+            return img.jpegData(compressionQuality: 0.82)
+        }
     }
 }

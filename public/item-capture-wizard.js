@@ -161,6 +161,97 @@ async function fileToCanvas(file, maxSide = 1600) {
 }
 
 /**
+ * Shared animated mini-demo previews for the unified Liquid Glass Capture Hub
+ * (used identically by #c-add across all categories and by the in-wizard Hub).
+ */
+export const captureDemos = {
+  photo: () =>
+    '<div class="cw-demo cw-demo-photo" aria-hidden="true">' +
+    '<div class="cw-photo-fan">' +
+    '<span class="p1"></span><span class="p2"></span><span class="p3">' +
+    '<svg viewBox="0 0 44 44" width="26" height="26"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g0)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#fde047"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#fb923c"/><defs><linearGradient id="cw-g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
+    '</span></div>' +
+    '<span class="cw-photo-check">✓</span>' +
+    '<span class="cw-demo-tag">' + t('FOTO', 'PHOTO') + '</span>' +
+    '</div>',
+
+  ai: () =>
+    '<div class="cw-demo cw-demo-ai" aria-hidden="true">' +
+    '<div class="cw-ai-frame">' +
+    '<svg viewBox="0 0 44 44" width="30" height="30"><path d="M22 6l3.4 10.6L36 20l-10.6 3.4L22 34l-3.4-10.6L8 20l10.6-3.4z" fill="url(#cw-gai)"/><defs><linearGradient id="cw-gai" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
+    '</div>' +
+    '<span class="cw-scan-beam cw-scan-beam-ai"></span>' +
+    '<span class="cw-demo-tag cw-demo-tag-ai">AI ✦</span>' +
+    '</div>',
+
+  scan3d: () =>
+    '<div class="cw-demo cw-demo-3d" aria-hidden="true">' +
+    '<div class="cw-cube-scene"><div class="cw-cube">' +
+    '<i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i>' +
+    '</div></div>' +
+    '<span class="cw-splat-dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
+    '<span class="cw-scan-beam"></span>' +
+    '<span class="cw-demo-tag">3D</span>' +
+    '</div>',
+
+  spin: () =>
+    '<div class="cw-demo cw-demo-spin" aria-hidden="true">' +
+    '<div class="cw-turntable"></div>' +
+    '<div class="cw-spin-obj">' +
+    '<svg viewBox="0 0 44 44" width="38" height="38"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g1)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#f472b6"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#c084fc"/><defs><linearGradient id="cw-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
+    '</div>' +
+    '<div class="cw-spin-track"><i></i></div>' +
+    '<span class="cw-demo-tag">360°</span>' +
+    '</div>',
+
+  video: () =>
+    '<div class="cw-demo cw-demo-video" aria-hidden="true">' +
+    '<div class="cw-vid-frame"></div>' +
+    '<div class="cw-vid-subject">' +
+    '<svg viewBox="0 0 44 44" width="34" height="34"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g2)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#60a5fa"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>' +
+    '</div>' +
+    '<span class="cw-rec"><i></i>REC</span>' +
+    '<div class="cw-vid-bar"><i></i></div>' +
+    '</div>',
+
+  lab: () =>
+    '<div class="cw-demo cw-demo-lab" aria-hidden="true">' +
+    '<div class="cw-lab-bg-morph"></div>' +
+    '<div class="cw-lab-cutout">' +
+    '<svg viewBox="0 0 44 44" width="36" height="36"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g3)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#67e8f9"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs></svg>' +
+    '</div>' +
+    '<span class="cw-demo-tag cw-demo-tag-lab">LAB</span>' +
+    '</div>',
+
+  barcode: () =>
+    '<div class="cw-demo cw-demo-barcode" aria-hidden="true">' +
+    '<div class="cw-bc-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<span class="cw-bc-laser"></span>' +
+    '<span class="cw-demo-tag">EAN</span>' +
+    '</div>',
+
+  ocr: () =>
+    '<div class="cw-demo cw-demo-ocr" aria-hidden="true">' +
+    '<div class="cw-ocr-sheet"><i class="l1"></i><i class="l2"></i><i class="l3"></i><span class="cw-ocr-hi"></span></div>' +
+    '<span class="cw-demo-tag">OCR</span>' +
+    '</div>',
+
+  catalog: () =>
+    '<div class="cw-demo cw-demo-catalog" aria-hidden="true">' +
+    '<div class="cw-cat-rows"><i></i><i></i><i></i></div>' +
+    '<span class="cw-cat-lens">' + icon('search', 18) + '</span>' +
+    '<span class="cw-demo-tag">' + t('KAT', 'CAT') + '</span>' +
+    '</div>',
+
+  manual: () =>
+    '<div class="cw-demo cw-demo-manual" aria-hidden="true">' +
+    '<div class="cw-man-card"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>' +
+    '<span class="cw-man-pen">' + icon('edit', 15) + '</span>' +
+    '<span class="cw-demo-tag">' + t('POPIS', 'TEXT') + '</span>' +
+    '</div>',
+};
+
+/**
  * Opens the full-screen guided capture wizard.
  * @param {object} opts
  */
@@ -168,8 +259,10 @@ export function openCaptureWizard(opts = {}) {
   const existing = document.querySelector('.cw');
   if (existing) existing.remove();
 
+  const requestedMode = opts.initialMode || 'hub';
+  const directMode = !!opts.directMode;
   const state = {
-    mode: ['hub', 'photos', 'spin', 'lab'].includes(opts.initialMode) ? opts.initialMode : 'hub',
+    mode: ['hub', 'photos', 'spin', 'lab'].includes(requestedMode) ? requestedMode : 'hub',
     itemId: opts.itemId ? Number(opts.itemId) : null,
     spaceId: opts.spaceId ? Number(opts.spaceId) : null,
     spaceKey: opts.spaceKey || '',
@@ -763,6 +856,7 @@ export function openCaptureWizard(opts = {}) {
       const res = await plug.scanObject3D({ title: state.title || t('3D sken předmětu', '3D object scan') });
       if (!res || res.cancelled) {
         setNote('');
+        if (directMode && state.mode === 'hub') close();
         return;
       }
       if (res.kind === 'glb' || res.kind === 'usdz') {
@@ -820,6 +914,7 @@ export function openCaptureWizard(opts = {}) {
       });
       if (!res || res.cancelled) {
         setNote('');
+        if (directMode && state.mode === 'hub') close();
         return true;
       }
       if (res.kind === 'photo' && res.data) {
@@ -1166,69 +1261,11 @@ export function openCaptureWizard(opts = {}) {
     );
   }
 
-  function demoPhotoSvg() {
-    return (
-      '<div class="cw-demo cw-demo-photo" aria-hidden="true">' +
-      '<div class="cw-photo-fan">' +
-      '<span class="p1"></span><span class="p2"></span><span class="p3">' +
-      '<svg viewBox="0 0 44 44" width="26" height="26"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g0)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#fde047"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#fb923c"/><defs><linearGradient id="cw-g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
-      '</span></div>' +
-      '<span class="cw-photo-check">✓</span>' +
-      '<span class="cw-demo-tag">' + t('FOTO', 'PHOTO') + '</span>' +
-      '</div>'
-    );
-  }
-
-  function demo3dSvg() {
-    return (
-      '<div class="cw-demo cw-demo-3d" aria-hidden="true">' +
-      '<div class="cw-cube-scene"><div class="cw-cube">' +
-      '<i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i>' +
-      '</div></div>' +
-      '<span class="cw-splat-dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
-      '<span class="cw-scan-beam"></span>' +
-      '<span class="cw-demo-tag">3D</span>' +
-      '</div>'
-    );
-  }
-
-  function demoSpinSvg() {
-    return (
-      '<div class="cw-demo cw-demo-spin" aria-hidden="true">' +
-      '<div class="cw-turntable"></div>' +
-      '<div class="cw-spin-obj">' +
-      '<svg viewBox="0 0 44 44" width="38" height="38"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g1)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#f472b6"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#c084fc"/><defs><linearGradient id="cw-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
-      '</div>' +
-      '<div class="cw-spin-track"><i></i></div>' +
-      '<span class="cw-demo-tag">360°</span>' +
-      '</div>'
-    );
-  }
-
-  function demoVideoSvg() {
-    return (
-      '<div class="cw-demo cw-demo-video" aria-hidden="true">' +
-      '<div class="cw-vid-frame"></div>' +
-      '<div class="cw-vid-subject">' +
-      '<svg viewBox="0 0 44 44" width="34" height="34"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g2)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#60a5fa"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>' +
-      '</div>' +
-      '<span class="cw-rec"><i></i>REC</span>' +
-      '<div class="cw-vid-bar"><i></i></div>' +
-      '</div>'
-    );
-  }
-
-  function demoLabSvg() {
-    return (
-      '<div class="cw-demo cw-demo-lab" aria-hidden="true">' +
-      '<div class="cw-lab-bg-morph"></div>' +
-      '<div class="cw-lab-cutout">' +
-      '<svg viewBox="0 0 44 44" width="36" height="36"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g3)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#67e8f9"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs></svg>' +
-      '</div>' +
-      '<span class="cw-demo-tag cw-demo-tag-lab">LAB</span>' +
-      '</div>'
-    );
-  }
+  const demoPhotoSvg = captureDemos.photo;
+  const demo3dSvg = captureDemos.scan3d;
+  const demoSpinSvg = captureDemos.spin;
+  const demoVideoSvg = captureDemos.video;
+  const demoLabSvg = captureDemos.lab;
 
   function renderHubBody() {
     return (
@@ -1572,6 +1609,22 @@ export function openCaptureWizard(opts = {}) {
     }
   });
 
-  renderAll();
+  if (requestedMode === 'lab') {
+    // Prefer native 60 FPS ANE + LiDAR LabMasking on iOS 17+ before falling back to web LabMasking
+    state.mode = 'hub';
+    renderAll();
+    void (async () => {
+      const handled = await startNativeLabOrVideo({ mode: 'photo', bgMode: 'grid', strength: 0.9 });
+      if (!handled && !state.closed) {
+        state.mode = 'lab';
+        renderAll();
+      }
+    })();
+  } else {
+    renderAll();
+    if (requestedMode === 'scan3d') void startInApp3dScan();
+    else if (requestedMode === 'video') void startInAppVideo();
+    else if (opts.importFile) void uploadLocal3dFile(opts.importFile);
+  }
   return { close };
 }
