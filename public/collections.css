@@ -857,6 +857,7 @@ a.c-kind:hover {
 .c-form-photo {
   display: grid;
   gap: var(--s-3);
+  min-width: 0;
 }
 /* New item: the photo comes first, one large place to tap. */
 .c-drop {
@@ -2567,11 +2568,18 @@ html.cw-open .tabbar {
   justify-content: center;
   gap: var(--s-2);
   width: 100%;
+  min-width: 0;
   margin-top: var(--s-2);
 }
 .c-wizard-bar > .btn {
   width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 14px;
   justify-content: center;
+  white-space: normal;
+  text-align: center;
 }
 button.c-add-opt {
   width: 100%;
