@@ -118,6 +118,16 @@ fi
 if [[ -n "$collector" ]];then
   runuser -u rarityfolio -- env RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite /usr/local/bin/node "$candidate/scripts/reconcile-collector.mjs" "$collector" "$provider_id" "$confirmed"
 fi
+# Built-in test account aktimel, copied once from Pokelandia on the same server (scripts/copy-pokelandia-account.mjs).
+# Export runs as root (Pokelandia's database), import as rarityfolio; the password hash only travels through the pipe.
+# An existing account is left alone, and a failure here never stops the deploy.
+pokelandia_db=/var/lib/pokelandia/pokelandia.sqlite
+if [[ -r "$pokelandia_db" ]]; then
+  if ! /usr/local/bin/node "$candidate/scripts/copy-pokelandia-account.mjs" export "$pokelandia_db" aktimel |
+       runuser -u rarityfolio -- env RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite /usr/local/bin/node "$candidate/scripts/copy-pokelandia-account.mjs" import; then
+    echo '! test account aktimel was not copied from Pokelandia' >&2
+  fi
+fi
 systemctl reload caddy
 # The scanner service (deploy/scan-service) reads its code and the catalogue from the running release.
 if systemctl is-active --quiet rarityfolio-scan; then
