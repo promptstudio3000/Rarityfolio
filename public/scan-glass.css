@@ -32,7 +32,7 @@
 .scan-glass .scan-stage {
   position: absolute;
   inset: 0;
-  z-index: auto;
+  z-index: 0;
   height: auto;
   max-height: none;
   aspect-ratio: auto;
@@ -44,17 +44,21 @@
 .scan-glass .scan-stage .camera-message {
   inset: 40% 24px auto;
 }
+.scan-glass .cam-switch {
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+}
+.scan-glass .cam-torch {
+  top: calc(env(safe-area-inset-top, 0px) + 114px);
+}
 
 /* One glass material for every overlay. */
 .scan-glass .scan-modes,
-.scan-glass .scan-mode-pick,
 .scan-glass .scan-close,
 .scan-glass .cam-switch,
 .scan-glass .cam-torch,
 .scan-glass .scan-status,
 .scan-glass .sg-sheet,
 .scan-glass .sg-search .searchbox,
-.scan-glass .sg-go,
 .scan-glass .sg-narrow summary,
 .scan-glass .sg-narrow-body,
 .scan-glass .scan-upload {
@@ -197,12 +201,6 @@
   border-color: rgba(255, 255, 255, 0.5);
   background: var(--sg-bg-strong);
 }
-.scan-glass .sg-go {
-  flex: none;
-  width: var(--h-md);
-  height: var(--h-md);
-  border-radius: 50%;
-}
 .sg-narrow {
   position: relative;
   flex: none;
@@ -244,9 +242,9 @@
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
-/* Shutter row: aligns strictly with the 12px dock rails. */
+/* Shutter row. */
 .scan-glass .scan-controls {
-  padding: 0;
+  padding: 0 4px;
 }
 .scan-glass .scan-shutter {
   box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.7);

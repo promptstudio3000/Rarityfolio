@@ -263,6 +263,10 @@ export function removeCapture(u, b) {
 /* ---------------- Local 360° spin & 3D / Gaussian Splat uploads ---------------- */
 const MAX_LOCAL_FRAME = 1.5 * MB;
 const MAX_LOCAL_MODEL = 50 * MB;
+const MAX_LOCAL_VIDEO = 50 * MB;
+// Unfinished chunked uploads are held in memory: at most this many at once on the whole server
+// (2 per member), so they never take more than MAX_UPLOADS × 50 MB.
+const MAX_UPLOADS = 8;
 const MAX_MODEL_PART = 2.2 * MB;
 const MAX_MODEL_PARTS = 32;
 const MODEL_UPLOAD_TTL = 5 * 60 * 1000;
@@ -283,9 +287,9 @@ export function sniffModel(buf, filename = '') {
   return null;
 }
 
-/** Magic-byte validation for local recorded videos (MP4 or WebM, ≤30 MB). */
+/** Magic-byte validation for local recorded videos (MP4 or WebM, ≤50 MB). */
 export function sniffVideo(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 16 || buf.length > MAX_LOCAL_MODEL) return null;
+  if (!Buffer.isBuffer(buf) || buf.length < 16 || buf.length > MAX_LOCAL_VIDEO) return null;
   if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'video/webm';
   if (buf.subarray(4, 8).toString('latin1') === 'ftyp') return 'video/mp4';
   return null;
@@ -387,7 +391,7 @@ export function uploadLocalModel(u, b) {
     if (!slot) {
       let mine = 0;
       for (const v of modelUploads.values()) if (v.u === u) mine++;
-      if (mine >= 2 || modelUploads.size >= 50) fail('try_later', 429);
+      if (mine >= 2 || modelUploads.size >= MAX_UPLOADS) fail('try_later', 429);
       slot = { u, parts: new Array(parts), total: 0, at: now };
       modelUploads.set(key, slot);
     }
@@ -447,7 +451,7 @@ export function uploadLocalModel(u, b) {
   return { capture: id, role: kind.role, bytes: full.length, captures: capturesOf(it.id) };
 }
 
-/** Chunked or single-part local recorded video upload (MP4/WebM ≤30 MB, e.g. from LabMasking). */
+/** Chunked or single-part local recorded video upload (MP4/WebM ≤50 MB, e.g. from LabMasking). */
 export function uploadLocalVideo(u, b) {
   const it = ownItem(u, b.item);
   if (one('SELECT count(*) n FROM item_captures WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_captures', 409);
@@ -472,7 +476,7 @@ export function uploadLocalVideo(u, b) {
     if (!slot) {
       let mine = 0;
       for (const v of modelUploads.values()) if (v.u === u) mine++;
-      if (mine >= 2 || modelUploads.size >= 50) fail('try_later', 429);
+      if (mine >= 2 || modelUploads.size >= MAX_UPLOADS) fail('try_later', 429);
       slot = { u, parts: new Array(parts), total: 0, at: now };
       modelUploads.set(key, slot);
     }
@@ -481,7 +485,7 @@ export function uploadLocalVideo(u, b) {
     slot.parts[part] = chunk;
     slot.total += chunk.length;
     slot.at = now;
-    if (slot.total > MAX_LOCAL_MODEL) {
+    if (slot.total > MAX_LOCAL_VIDEO) {
       modelUploads.delete(key);
       fail('too_large', 413);
     }
@@ -519,25 +523,6 @@ export function uploadLocalVideo(u, b) {
   return { capture: id, mime, bytes: full.length, captures: capturesOf(it.id) };
 }
 
-let workerProbe = { at: 0, online: false };
-async function captureCapabilities() {
-  const now = Date.now();
-  if (now - workerProbe.at > 30000) {
-    try {
-      const r = await fetch(service() + '/v1/workers/status', { signal: AbortSignal.timeout(2500) });
-      if (r.ok) {
-        const j = await r.json();
-        workerProbe = { at: now, online: !!(j.publicOnline || j.privateOnline) };
-      } else {
-        workerProbe = { at: now, online: false };
-      }
-    } catch {
-      workerProbe = { at: now, online: false };
-    }
-  }
-  return { splatWorkerOnline: workerProbe.online, maxModelBytes: MAX_LOCAL_MODEL };
-}
-
 register({
   'POST items/capture': { auth: 'user', fn: ({ u, b }) => startCapture(u, b) },
   'POST items/capture-return': { auth: 'user', fn: ({ u, b }) => returnCapture(u, b) },
@@ -546,6 +531,5 @@ register({
   'POST items/capture-local-frame': { auth: 'user', fn: ({ u, b }) => addLocalFrame(u, b) },
   'POST items/capture-local-model': { auth: 'user', fn: ({ u, b }) => uploadLocalModel(u, b) },
   'POST items/capture-local-video': { auth: 'user', fn: ({ u, b }) => uploadLocalVideo(u, b) },
-  'GET items/capture-capabilities': { auth: 'user', fn: () => captureCapabilities() },
   'GET items/capture-file': { auth: 'user', fn: ({ u, q, req, res }) => sendFile(u, q.id, req, res) },
 });
