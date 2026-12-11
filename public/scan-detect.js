@@ -33,6 +33,26 @@ export function detectorModel() {
     return FT_MODEL;
   }
 }
+/** Where the card detector comes from: the model Spacesnaiper published (synced by the server, named by its
+ * SHA-256; server/sdk-models.mjs) or the bundled file. The original detector (?detector=std) stays bundled. */
+let detectorSourceInfo = { source: 'bundled', version: null };
+export const detectorSource = () => detectorSourceInfo;
+const SDK_MODEL_URL = /^\/sdk-models\/[0-9a-f]{64}\.onnx$/;
+async function detectorUrl(model) {
+  const bundled = '/assets/scan/' + (/^detector(-ft\d*)?\.onnx$/.test(model) ? model : 'detector.onnx');
+  if (model !== FT_MODEL) return bundled;
+  try {
+    const res = await fetch('/api/scan/detector', { credentials: 'same-origin', signal: AbortSignal.timeout(3000) });
+    const m = res.ok ? await res.json() : null;
+    if (m?.source === 'spacesnaiper' && m.format === 'quaddet-v1' && SDK_MODEL_URL.test(m.url)) {
+      detectorSourceInfo = { source: 'spacesnaiper', version: m.version || null };
+      return m.url;
+    }
+  } catch {
+    /* the bundled detector answers when the server cannot say */
+  }
+  return bundled;
+}
 export async function ensureLocalDetector(model = detectorModel()) {
   if (ortState === 'ready') return true;
   if (ortState === 'failed' && Date.now() < retryAfter) return false;
@@ -50,10 +70,17 @@ export async function ensureLocalDetector(model = detectorModel()) {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.simd = true;
     ortMod = ort;
-    ortSession = await ort.InferenceSession.create('/assets/scan/' + (/^detector(-ft\d*)?\.onnx$/.test(model) ? model : 'detector.onnx'), {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
-    });
+    const url = await detectorUrl(model);
+    const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+    try {
+      ortSession = await ort.InferenceSession.create(url, options);
+    } catch (err) {
+      // A published model that does not load here must not leave the scanner without a detector.
+      if (url.startsWith('/assets/scan/')) throw err;
+      console.warn('Spacesnaiper detector failed to load, using the bundled one', err?.message || err);
+      detectorSourceInfo = { source: 'bundled', version: null };
+      ortSession = await ort.InferenceSession.create('/assets/scan/' + FT_MODEL, options);
+    }
     ortState = 'ready';
     return true;
   } catch (err) {
