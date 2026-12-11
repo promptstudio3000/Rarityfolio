@@ -161,97 +161,6 @@ async function fileToCanvas(file, maxSide = 1600) {
 }
 
 /**
- * Shared animated mini-demo previews for the unified Liquid Glass Capture Hub
- * (used identically by #c-add across all categories and by the in-wizard Hub).
- */
-export const captureDemos = {
-  photo: () =>
-    '<div class="cw-demo cw-demo-photo" aria-hidden="true">' +
-    '<div class="cw-photo-fan">' +
-    '<span class="p1"></span><span class="p2"></span><span class="p3">' +
-    '<svg viewBox="0 0 44 44" width="26" height="26"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g0)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#fde047"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#fb923c"/><defs><linearGradient id="cw-g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
-    '</span></div>' +
-    '<span class="cw-photo-check">✓</span>' +
-    '<span class="cw-demo-tag">' + t('FOTO', 'PHOTO') + '</span>' +
-    '</div>',
-
-  ai: () =>
-    '<div class="cw-demo cw-demo-ai" aria-hidden="true">' +
-    '<div class="cw-ai-frame">' +
-    '<svg viewBox="0 0 44 44" width="30" height="30"><path d="M22 6l3.4 10.6L36 20l-10.6 3.4L22 34l-3.4-10.6L8 20l10.6-3.4z" fill="url(#cw-gai)"/><defs><linearGradient id="cw-gai" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
-    '</div>' +
-    '<span class="cw-scan-beam cw-scan-beam-ai"></span>' +
-    '<span class="cw-demo-tag cw-demo-tag-ai">AI ✦</span>' +
-    '</div>',
-
-  scan3d: () =>
-    '<div class="cw-demo cw-demo-3d" aria-hidden="true">' +
-    '<div class="cw-cube-scene"><div class="cw-cube">' +
-    '<i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i>' +
-    '</div></div>' +
-    '<span class="cw-splat-dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
-    '<span class="cw-scan-beam"></span>' +
-    '<span class="cw-demo-tag">3D</span>' +
-    '</div>',
-
-  spin: () =>
-    '<div class="cw-demo cw-demo-spin" aria-hidden="true">' +
-    '<div class="cw-turntable"></div>' +
-    '<div class="cw-spin-obj">' +
-    '<svg viewBox="0 0 44 44" width="38" height="38"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g1)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#f472b6"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#c084fc"/><defs><linearGradient id="cw-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>' +
-    '</div>' +
-    '<div class="cw-spin-track"><i></i></div>' +
-    '<span class="cw-demo-tag">360°</span>' +
-    '</div>',
-
-  video: () =>
-    '<div class="cw-demo cw-demo-video" aria-hidden="true">' +
-    '<div class="cw-vid-frame"></div>' +
-    '<div class="cw-vid-subject">' +
-    '<svg viewBox="0 0 44 44" width="34" height="34"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g2)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#60a5fa"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>' +
-    '</div>' +
-    '<span class="cw-rec"><i></i>REC</span>' +
-    '<div class="cw-vid-bar"><i></i></div>' +
-    '</div>',
-
-  lab: () =>
-    '<div class="cw-demo cw-demo-lab" aria-hidden="true">' +
-    '<div class="cw-lab-bg-morph"></div>' +
-    '<div class="cw-lab-cutout">' +
-    '<svg viewBox="0 0 44 44" width="36" height="36"><rect x="7" y="14" width="30" height="20" rx="4" fill="url(#cw-g3)"/><rect x="12" y="9" width="8" height="6" rx="1.8" fill="#67e8f9"/><rect x="24" y="9" width="8" height="6" rx="1.8" fill="#a78bfa"/><defs><linearGradient id="cw-g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs></svg>' +
-    '</div>' +
-    '<span class="cw-demo-tag cw-demo-tag-lab">LAB</span>' +
-    '</div>',
-
-  barcode: () =>
-    '<div class="cw-demo cw-demo-barcode" aria-hidden="true">' +
-    '<div class="cw-bc-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
-    '<span class="cw-bc-laser"></span>' +
-    '<span class="cw-demo-tag">EAN</span>' +
-    '</div>',
-
-  ocr: () =>
-    '<div class="cw-demo cw-demo-ocr" aria-hidden="true">' +
-    '<div class="cw-ocr-sheet"><i class="l1"></i><i class="l2"></i><i class="l3"></i><span class="cw-ocr-hi"></span></div>' +
-    '<span class="cw-demo-tag">OCR</span>' +
-    '</div>',
-
-  catalog: () =>
-    '<div class="cw-demo cw-demo-catalog" aria-hidden="true">' +
-    '<div class="cw-cat-rows"><i></i><i></i><i></i></div>' +
-    '<span class="cw-cat-lens">' + icon('search', 18) + '</span>' +
-    '<span class="cw-demo-tag">' + t('KAT', 'CAT') + '</span>' +
-    '</div>',
-
-  manual: () =>
-    '<div class="cw-demo cw-demo-manual" aria-hidden="true">' +
-    '<div class="cw-man-card"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>' +
-    '<span class="cw-man-pen">' + icon('edit', 15) + '</span>' +
-    '<span class="cw-demo-tag">' + t('POPIS', 'TEXT') + '</span>' +
-    '</div>',
-};
-
-/**
  * Opens the full-screen guided capture wizard.
  * @param {object} opts
  */
@@ -1261,46 +1170,25 @@ export function openCaptureWizard(opts = {}) {
     );
   }
 
-  const demoPhotoSvg = captureDemos.photo;
-  const demo3dSvg = captureDemos.scan3d;
-  const demoSpinSvg = captureDemos.spin;
-  const demoVideoSvg = captureDemos.video;
-  const demoLabSvg = captureDemos.lab;
 
   function renderHubBody() {
+    // The choice looks like the rest of Rarityfolio (#c-add): one panel, one row per way to record.
+    const row = (attrs, ic, title, sub) =>
+      '<button type="button" class="row c-add-opt" ' + attrs + '>' +
+      '<span class="row-icon">' + icon(ic, 20) + '</span><span class="row-main"><span class="row-title">' + title + '</span><span class="row-sub">' + e(sub) + '</span></span>' +
+      icon('right', 18) + '</button>';
     return (
-      '<div class="cw-3d-scroll">' +
-      '<div class="cw-3d-intro"><h2>' + t('Vyber způsob zachycení', 'Choose how to capture') + '</h2></div>' +
-      '<div class="cw-pick-list">' +
-      '<button type="button" class="cw-pick" data-cw-mode="photos">' +
-      demoPhotoSvg() +
-      '<span class="cw-pick-body"><b>' + t('Foto průvodce', 'Photo guide') + '</b><small>' + t('Více úhlů, detaily a automatická stabilizace ostrosti.', 'Multiple angles, close-up details and sharpness stabilization.') + '</small></span>' +
-      icon('right', 18) +
-      '</button>' +
-      '<button type="button" class="cw-pick is-featured" data-cw-sn="object">' +
-      demo3dSvg() +
-      '<span class="cw-pick-body"><b>' + t('Naskenovat 3D', 'Scan in 3D') + '</b><small>' + t('Prostorový 3D model, kterým lze volně otáčet ze všech stran.', 'Interactive spatial 3D model you can orbit freely.') + '</small></span>' +
-      icon('right', 18) +
-      '</button>' +
-      '<button type="button" class="cw-pick" data-cw-mode="spin">' +
-      demoSpinSvg() +
-      '<span class="cw-pick-body"><b>' + t('360° záznam', '360° capture') + '</b><small>' + t('Plynulé otočení předmětu kolem dokola.', 'Smooth full-circle rotation around the item.') + '</small></span>' +
-      icon('right', 18) +
-      '</button>' +
-      '<button type="button" class="cw-pick" data-cw-sn="video">' +
-      demoVideoSvg() +
-      '<span class="cw-pick-body"><b>' + t('Natočit video', 'Record video') + '</b><small>' + t('Krátká prohlídka předmětu v pohybu.', 'Short showcase clip in motion.') + '</small></span>' +
-      icon('right', 18) +
-      '</button>' +
-      '<button type="button" class="cw-pick is-lab" data-cw-mode="lab">' +
-      demoLabSvg() +
-      '<span class="cw-pick-body"><b>LabMasking <span class="cw-lab-pill">BETA</span></b><small>' + t('Živé klíčování pro fotky i video — bílé, černé, rozmazané nebo 3D pozadí.', 'Live object keying for photos & video — white, black, blur or 3D backdrop.') + '</small></span>' +
-      icon('right', 18) +
-      '</button>' +
-      '</div>' +
-      '<div class="cw-import-row">' +
-      '<label class="cw-import-btn">' + icon('upload', 16) + '<span>' + t('Import', 'Import') + '</span><small>.glb · .usdz · .spz · .splat · .ply</small><input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-cw-model-file hidden></label>' +
-      '</div>' +
+      '<div class="cw-hub-page">' +
+      '<p class="cw-hub-sub">' + e(t('Vyber, jak chceš předmět zaznamenat.', 'Choose how to record the item.')) + '</p>' +
+      '<section class="panel"><div class="list c-add">' +
+      row('data-cw-mode="photos"', 'camera', e(t('Foto průvodce', 'Photo guide')), t('Více úhlů a detailů, vyfotí se samo, když je obraz ostrý.', 'Several angles and close-ups, shot automatically once the picture is sharp.')) +
+      row('data-cw-sn="object"', 'box', e(t('Obejít předmět ve 3D', 'Walk around in 3D')), t('3D model, kterým jde otáčet. Na iPhonu s LiDARem, jinak záznam 360°.', 'A 3D model you can turn around. On an iPhone with LiDAR, otherwise a 360° capture.')) +
+      row('data-cw-mode="spin"', 'layers', e(t('Otáčení na podložce', 'Turntable spin')), t('Snímky dokola, v detailu se jimi dá otáčet.', 'Shots all the way round, to turn through on the item page.')) +
+      row('data-cw-sn="video"', 'camera', e(t('Video', 'Video')), t('Krátké video předmětu.', 'A short video of the item.')) +
+      row('data-cw-mode="lab"', 'sparkles', 'LabMasking <span class="chip">BETA</span>', t('Fotky a video s vymaskovaným pozadím.', 'Photos and video with the background masked out.')) +
+      '<label class="row c-add-opt"><span class="row-icon">' + icon('upload', 20) + '</span><span class="row-main"><span class="row-title">' + e(t('Nahrát 3D soubor', 'Upload a 3D file')) + '</span><span class="row-sub">' + e(t('GLB, USDZ, SPZ, PLY nebo SPLAT do 50 MB.', 'GLB, USDZ, SPZ, PLY or SPLAT up to 50 MB.')) + '</span></span>' + icon('right', 18) +
+      '<input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-cw-model-file hidden></label>' +
+      '</div></section>' +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
     );

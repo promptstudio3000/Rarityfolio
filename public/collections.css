@@ -3182,3 +3182,63 @@ button.c-add-opt {
     animation: none;
   }
 }
+
+/* ---- Capture wizard in the Rarityfolio look (Spacesnaiper works only in the background) ----
+   The camera screens use the scanner's glass (scan-glass.css --sg-*); the choice of what to record
+   is the app's ordinary light page with one panel of rows, like #c-add. */
+.cw {
+  --cw-glass: rgba(18, 10, 36, 0.42);
+  --cw-glass-strong: rgba(18, 10, 36, 0.62);
+  --cw-line: rgba(255, 255, 255, 0.18);
+  --cw-blur: blur(18px) saturate(1.5);
+}
+.cw.is-hub {
+  background: var(--bg);
+  color: var(--text);
+}
+.cw.is-hub .cw-head-hub {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cw.is-hub .cw-head-title {
+  color: var(--text);
+}
+.cw.is-hub .cw-close {
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cw-hub-page {
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--s-4) var(--s-4) var(--s-6);
+  overflow-y: auto;
+}
+.cw-hub-sub {
+  margin: 0 0 var(--s-3);
+  color: var(--text-2);
+}
+.cw.is-hub .cw-note {
+  color: var(--text-2);
+}
+/* A button row (#c-add and the capture choice) draws exactly like the label rows around it. */
+.c-add button.row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.c-add button.row:last-child {
+  border-bottom: 0;
+}

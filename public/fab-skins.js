@@ -186,7 +186,7 @@ export function fabSvg(s, action) {
     k = ic.s || 1,
     hasTx = k !== 1 || !!ic.x || !!ic.y,
     tx = hasTx ? ` transform="translate(${36 + (ic.x || 0)},${36 + (ic.y || 0)}) scale(${k}) translate(-36,-36)"` : '',
-    isAdd = action === 'add' || action === 'plus';
+    isAdd = action === 'add';
   return (
     `<svg class="fab-art" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true" focusable="false">${ART[style]('fab-', pal)}` +
     `<g${tx} fill="none" stroke="${ic.c || '#fff'}" stroke-width="${num(2.4 / k)}" stroke-linecap="round" stroke-linejoin="round"><path d="${isAdd ? PLUS : SCAN}"/></g></svg>`
