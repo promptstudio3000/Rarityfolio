@@ -43,6 +43,7 @@ import './op-scan.mjs';
 import { scanReader, keepGame, emptyIdentify } from './scan-games.mjs';
 import { aiScan, aiPrinting, aiEnabled } from './scan-ai.mjs';
 import { scanMatch, scanFrame, matchHealthy } from './scan-match.mjs';
+import { currentModel, modelPath, scheduleModelSync } from './sdk-models.mjs';
 import { historyPokemon } from './history.mjs';
 import { albumList, renameAlbum, deleteAlbum } from './albums.mjs';
 import { refreshRetail } from './retail.mjs';
@@ -171,6 +172,8 @@ async function api(req, res, path, q) {
     user = current(req),
     u = user?.id || 0;
   if (path.startsWith('v2/')) return v2(req, res, path.slice(3), q, b, user);
+  // Which card detector the scanner loads: the one Spacesnaiper published (server/sdk-models.mjs) or the bundled one.
+  if (!post && path === 'scan/detector') return currentModel('card-quad-detector');
   if (post && path === 'start') return guest(req, res, b);
   if (post && ['register', 'login'].includes(path))
     return authenticate(req, res, user, b, path === 'register');
@@ -563,6 +566,17 @@ const server = createServer(async (req, res) => {
       res.end(req.method === 'HEAD' ? undefined : page.html);
       return;
     }
+    // A model synced from Spacesnaiper, named by its SHA-256, so it never changes under its address.
+    const sdkModel = /^\/sdk-models\/([0-9a-f]{64})\.onnx$/.exec(uri.pathname);
+    if (sdkModel) {
+      const file = modelPath(sdkModel[1]);
+      if (!existsSync(file)) fail('not_found', 404);
+      const size = statSync(file).size;
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': size, 'Cache-Control': 'public,max-age=31536000,immutable' });
+      if (req.method === 'HEAD') res.end();
+      else createReadStream(file).on('error', () => res.destroy()).pipe(res);
+      return;
+    }
     // A card picture taken down for a rights holder (server/takedown.mjs) is gone for old addresses too.
     if (blockedAsset(uri.pathname)) fail('not_found', 404);
     const name = staticFile(res, uri.pathname);
@@ -600,6 +614,7 @@ const server = createServer(async (req, res) => {
   }
 });
 if (process.env.NODE_ENV === 'production') {
+  scheduleModelSync();
   setTimeout(() => checkWishes().catch(console.error), 30000).unref();
   setInterval(() => checkWishes().catch(console.error), 300000).unref();
   // Daily market prices and collection value snapshots (TCGCSV publishes one build per day).
