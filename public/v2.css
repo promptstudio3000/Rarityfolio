@@ -2062,10 +2062,21 @@ a.v2-goal:hover {
 }
 .v2-shop-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   margin-top: 4px;
+}
+/* The estimate and the ⋯ menu share the first line, the buttons follow under them on a narrow card. */
+.v2-shop-foot > small:first-child {
+  order: -2;
+  flex: 1 1 auto;
+}
+.v2-shop-foot > .icon-btn {
+  order: -1;
+}
+.v2-shop-foot .btn-ghost {
+  padding-inline: 8px;
 }
 .v2-near-card {
   display: grid;
@@ -2600,3 +2611,4 @@ details.v2-calc-manual {
 #rf-limit{max-width:min(460px,94vw);max-height:85dvh;border:0;border-radius:20px;padding:0;background:var(--surface);color:var(--text);overflow:auto}
 #rf-limit::backdrop{background:rgb(8 6 22/.55)}
 #rf-limit form{margin-top:16px}
+[data-push-offer] { margin-bottom: var(--s-3) }

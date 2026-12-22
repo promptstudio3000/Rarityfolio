@@ -2091,6 +2091,22 @@ main#main {
     color var(--dur-2) var(--ease),
     transform var(--dur-2) var(--spring);
 }
+/* Market in the tab bar carries its count on the icon's corner. */
+.tab {
+  position: relative;
+}
+.tab .badge {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 8px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+.tab .badge[hidden] {
+  display: none;
+}
 .tab.is-active {
   color: var(--accent-text);
 }

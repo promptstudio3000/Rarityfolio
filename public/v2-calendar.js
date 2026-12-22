@@ -1,5 +1,5 @@
 // P5 · collector calendar (releases, prereleases, products) and notifications on this device.
-import { state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn, csOrEn, tr } from './ui.js';
+import { localStore, state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn, csOrEn, tr } from './ui.js';
 
 const kindName = (k) =>
   ({
@@ -81,6 +81,7 @@ async function device() {
   return s;
 }
 const TOPICS = () => [
+  ['trade', t('Výměny a zprávy', 'Trades and messages'), t('Když ti někdo navrhne výměnu, odpoví na tvůj návrh nebo ti napíše.', 'When someone proposes a trade, answers your proposal or writes to you.')],
   ['wish', t('Slevy na hlídané karty', 'Price drops on watched cards'), t('Když nabídka v obchodě klesne pod tvůj limit ze Seznamu přání.', 'When a shop offer falls below your wishlist limit.')],
   ['release', t('Nové anglické edice', 'New English sets'), t('Den před vydáním a před předpremiérami, v 9:00.', 'The day before a release or prerelease, at 9:00.')],
   ['release-jp', t('Japonské edice', 'Japanese sets'), t('Den před vydáním v Japonsku.', 'The day before a Japanese release.')],
@@ -110,7 +111,7 @@ function pushPanel(s) {
   else if (!s.here)
     body =
       '<p>' +
-      e(t('Dáme vědět, když hlídaná karta zlevní nebo zítra vychází nová edice. Nic jiného neposíláme.', 'We let you know when a watched card drops in price or a new set comes out tomorrow. Nothing else.')) +
+      e(t('Dáme vědět, když ti někdo navrhne výměnu nebo napíše, když hlídaná karta zlevní a den před novou edicí. Co z toho chceš, si pak vybereš.', 'We let you know when someone proposes a trade or writes to you, when a watched card drops in price and the day before a new set. You choose which of these you want.')) +
       '</p><div class="v2-actions">' +
       action('v2-push-on', icon('bell', 18) + '<span>' + t('Zapnout upozornění', 'Turn on notifications') + '</span>', 'btn btn-primary') +
       '</div>';
@@ -134,6 +135,23 @@ function pushPanel(s) {
           '</p>'
         : '');
   return '<section class="panel v2-push">' + head + body + '</section>';
+}
+
+const OFFER_KEY = 'rf-push-offer';
+/** A short offer to turn on trade and message notifications, shown where trades and messages are; '' once they are on, dismissed or impossible here. */
+export async function pushOffer() {
+  if (!state.user?.member || globalThis.RarityfolioNative || localStore(OFFER_KEY)) return '';
+  if (!supported() && !(apple() && !standalone())) return '';
+  const s = await device();
+  if (!s.server || s.permission === 'denied' || s.here?.topics.includes('trade')) return '';
+  return (
+    '<div class="notice" data-push-offer>' + icon('bell', 18) + '<span>' +
+    e(t('Dostávej na telefon upozornění na návrhy výměn a zprávy.', 'Get trade proposals and messages as notifications on your phone.')) +
+    '</span>' +
+    (s.supported ? action('v2-push-on', t('Zapnout', 'Turn on'), 'btn btn-sm btn-primary') : anchor('v2-calendar', {}, t('Jak na to', 'How to'), 'btn btn-sm btn-primary')) +
+    action('v2-push-later', icon('x', 16), 'icon-btn sm ghost', 'aria-label="' + e(t('Skrýt', 'Hide')) + '"') +
+    '</div>'
+  );
 }
 
 /* ---------- Calendar ---------- */
@@ -275,7 +293,12 @@ const feed = (region, all, protocol) =>
   '/api/v2/calendar.ics?' +
   new URLSearchParams({ ...(region ? { region } : {}), ...(all ? {} : { kinds: 'set,special-set,prerelease,event' }), lang: csOrEn() });
 
-export const calendarActions = {
+/** Used by every screen with a notification offer (Calendar, Market, messages). */
+export const pushActions = {
+  'v2-push-later': (btn) => {
+    localStore(OFFER_KEY, '1');
+    btn.closest('[data-push-offer]')?.remove();
+  },
   'v2-push-on': async (_btn, app) => {
     // Ask first, while the tap still counts as a user gesture (Safari requires it).
     const permission = await Notification.requestPermission();
@@ -284,7 +307,7 @@ export const calendarActions = {
       return app.refresh();
     }
     try {
-      const { publicKey } = await api('v2/push');
+      const { publicKey, devices } = await api('v2/push');
       const reg = (await registration()) || (await navigator.serviceWorker.ready);
       let sub = await reg.pushManager.getSubscription();
       const key = bytes(publicKey);
@@ -293,14 +316,19 @@ export const calendarActions = {
         await sub.unsubscribe();
         sub = null;
       }
+      // A device that already gets something keeps its choice and adds trades.
+      const here = sub && devices.find((d) => d.endpoint === sub.endpoint);
+      const topics = here ? [...here.topics, 'trade'] : ['trade', 'wish', 'release'];
       sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      await api('v2/push-subscribe', { ...sub.toJSON(), topics: ['wish', 'release'], lang: csOrEn() });
+      await api('v2/push-subscribe', { ...sub.toJSON(), topics, lang: csOrEn() });
       toast(t('Upozornění jsou zapnutá', 'Notifications are on'));
     } catch (err) {
       toast(say(err));
     }
     await app.refresh();
   },
+};
+export const calendarActions = {
   'v2-push-off': async (_btn, app) => {
     const sub = await (await registration())?.pushManager.getSubscription();
     if (sub) {
