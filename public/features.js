@@ -423,6 +423,10 @@ export function profileView(opts = {}) {
           : t('Vygeneruj jednorázový kód pro případ zapomenutí hesla.', 'Generate a one-time code in case you forget your password.')) +
         '</span></span><span class="row-end">' +
         action('recovery-rotate', u.hasRecovery ? t('Nový kód', 'Rotate code') : t('Vytvořit kód', 'Generate code'), 'btn btn-sm btn-secondary') +
+        '</span></div><div class="row"><span class="row-main"><span class="row-title">' +
+        t('Heslo', 'Password') +
+        '</span></span><span class="row-end">' +
+        action('password-open', t('Změnit heslo', 'Change password'), 'btn btn-sm btn-secondary') +
         '</span></div>'
       : '') +
     // AI consent (App Store 5.1.2): card photos go to the AI provider only after the collector agrees.
