@@ -1,9 +1,9 @@
 // Market by place (migration 15, public/v2-geo.js): where a collector trades, from the continent
-// down to the city, and public offers filtered by how near their owner is. Only what the user
+// down to the city, and public offers filtered by continent or country, nearest first. Only what the user
 // typed is stored (no coordinates, no address); private profiles never appear.
 import { one, all, fail } from '../db.mjs';
 import { register } from './routes.mjs';
-import { cleanPlace, nearness, inScope, SCOPES } from '../../public/v2-geo.js';
+import { cleanPlace, cleanWhere, inWhere, nearness, placesOf, SCOPES } from '../../public/v2-geo.js';
 import { trustOf } from './trust.mjs';
 import { hiddenFor } from './safety.mjs';
 import { free } from './trades.mjs';
@@ -24,11 +24,10 @@ export function parsePlace(b) {
   }
 }
 
-/** Public offers of other collectors (cards of the active game) grouped by owner, nearest first, with counts per scope. */
+/** Public offers of other collectors (cards of the active game) grouped by owner, nearest first, with the places that have any. */
 function offers(u, q) {
   const me = placeOf(u);
-  // Without an own place nobody can be "in my country": a narrower circle would hide everyone.
-  const scope = me && SCOPES.includes(q.scope) ? q.scope : 'world';
+  const where = cleanWhere(q.where);
   const term = String(q.q || '').trim().slice(0, 60);
   const rows = all(
     `SELECT l.user_id,l.printing_id printing,l.qty,p.variant,p.edition,c.id card_id,c.name,c.number,c.image,s.code,s.name set_name
@@ -60,21 +59,21 @@ function offers(u, q) {
   }
   const only = ['card', 'sealed'].includes(q.kind) ? q.kind : '';
   const kinds = { card: 0, sealed: 0 };
-  const counts = Object.fromEntries(SCOPES.map((s) => [s, 0]));
+  const found = [];
   const people = [];
   for (const [id, every] of by) {
     const list = only ? every.filter((o) => o.kind === only) : every;
     const place = placeOf(id);
     const near = me ? nearness(me, place) : 'world';
-    for (const s of SCOPES) if (inScope(s, near)) counts[s] += list.length;
-    if (!inScope(scope, near)) continue;
+    if (list.length) found.push({ place, n: list.length });
+    if (!inWhere(where, place)) continue;
     for (const o of every) kinds[o.kind]++;
     if (!list.length) continue;
     people.push({ trader: trustOf(id), place, near, total: list.length, offers: list.slice(0, 12).map((o) => (o.kind === 'card' ? withTerms([o])[0] : o)) });
   }
   const rank = (n) => SCOPES.indexOf(n);
   people.sort((a, b) => rank(b.near) - rank(a.near) || (b.trader?.trades || 0) - (a.trader?.trades || 0) || b.total - a.total);
-  return { me, scope, q: term, counts, kind: only, kinds, people: people.slice(0, 60) };
+  return { me, where, q: term, places: placesOf(found), kind: only, kinds, people: people.slice(0, 60) };
 }
 
 register({

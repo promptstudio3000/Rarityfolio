@@ -92,7 +92,7 @@ test('seed creates the demo collectors with sets over 20 %, offers, wants and tr
   );
   assert.ok(one('SELECT count(*) n FROM trade2 WHERE a_user=? OR b_user=?', central, central).n > 0);
   // Demo accounts trade with each other.
-  assert.ok(call('GET trade-matches', pokemon, { scope: 'world' }).length > 0);
+  assert.ok(call('GET trade-matches', pokemon).length > 0);
 });
 
 test('demo accounts stay out of real collectors\' Market, but not of admins or each other', () => {

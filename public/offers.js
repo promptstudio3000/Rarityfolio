@@ -50,7 +50,7 @@ function row(o, { sub, thumb, cta, about, report }) {
   return (
     '<div class="row offer-row"><span class="row-thumb">' + thumb + '</span><span class="row-main"><span class="row-title">' +
     anchor('collector', { handle: o.handle }, '@' + e(o.handle)) + '</span><span class="row-sub">' + e(sub.filter(Boolean).join(' · ')) + '</span><b class="offer-ask">' +
-    e(askText(o) || t('K výměně', 'For trade')) + '</b></span><span class="row-end offer-ends">' + cta + writeButton(o.handle, about, 'btn btn-sm btn-ghost') + safetyMenu({ user: o.user_id, handle: o.handle, ...report, cls: 'icon-btn ghost btn-sm' }) + '</span></div>'
+    e(askText(o) || noPrice(o)) + '</b></span><span class="row-end offer-ends">' + cta + writeButton(o.handle, about, 'btn btn-sm btn-ghost') + safetyMenu({ user: o.user_id, handle: o.handle, ...report, cls: 'icon-btn ghost btn-sm' }) + '</span></div>'
   );
 }
 /** Other collectors' offers of the open card, under the block with own copies. */
@@ -110,11 +110,12 @@ export async function mountProductOffers(main, id) {
 
 /* ---------- Sealed products in the Market ---------- */
 export const productArt = (o) => (o.image ? '<img src="' + e(o.image) + '" alt="" loading="lazy">' : icon('box', 22));
-const sealedMark = () => '<span class="sealed-mark">' + icon('box', 12) + e(t('Zabalené', 'Sealed')) + '</span>';
-/** A sealed product among a collector's offers: the mark tells it from a card at first sight. */
-export const sealedTile = (o) =>
-  '<a class="v2-offer is-sealed" href="' + e(href('products', { id: o.product_id })) + '" title="' + e(o.name) + '"><span class="v2-offer-art">' + productArt(o) + sealedMark() +
-  (o.qty > 1 ? '<b class="v2-offer-qty">' + f(o.qty) + '×</b>' : '') + '</span><small>' + e(o.name) + '</small><b class="offer-ask">' + e(askText(o) || t('Domluvou', 'Make an offer')) + '</b></a>';
+export const noPrice = (o) => (o.kind === 'sealed' ? t('Cena dohodou', 'Price on request') : t('K výměně', 'For trade'));
+export const sealedMark = () => '<small class="v2-offer-sealed">' + icon('box', 12) + e(t('Zabalené', 'Sealed')) + '</small>';
+const sealedTile = (o) =>
+  '<a class="v2-offer" href="' + e(href('products', { id: o.product_id })) + '" title="' + e(o.name) + '"><span class="v2-offer-art">' + productArt(o) +
+  (o.qty > 1 ? '<b class="v2-offer-qty">' + f(o.qty) + '×</b>' : '') + '</span><span class="v2-offer-name">' + e(o.name) + '</span>' +
+  (o.ask_amount != null ? '<b class="v2-offer-price">' + e(askText(o)) + '</b>' : '<small>' + e(noPrice(o)) + '</small>') + sealedMark() + '</a>';
 /** Sealed products on a collector's profile. */
 export const sealedPanel = (p) =>
   p.sealed?.length
@@ -131,7 +132,7 @@ export function mySealedPanel(list) {
       .map(
         (o) =>
           '<div class="row"><span class="row-thumb">' + productArt(o) + '</span><span class="row-main">' + anchor('products', { id: o.product_id }, e(o.name), 'row-title') +
-          '<span class="row-sub">' + f(o.qty) + '× · ' + e(askText(o) || t('Domluvou', 'Make an offer')) + '</span></span><span class="row-end">' + sealedOfferButton({ ...o, offer: o }) + '</span></div>',
+          '<span class="row-sub">' + f(o.qty) + '× · ' + e(askText(o) || t('Cena dohodou', 'Price on request')) + '</span></span><span class="row-end">' + sealedOfferButton({ ...o, offer: o }) + '</span></div>',
       )
       .join('') +
     '</div></section>'
@@ -145,8 +146,8 @@ export const sealedOfferButton = (s) =>
     : '';
 export const offerNewButton = () =>
   state.user?.member
-    ? action('offer-new', icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary')
-    : anchor('register', {}, icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary');
+    ? action('offer-new', icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary v2-mkt-offer', 'aria-label="' + e(t('Nabídnout v Marketu', 'Offer in the Market')) + '"')
+    : anchor('register', {}, icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary v2-mkt-offer', 'aria-label="' + e(t('Nabídnout v Marketu', 'Offer in the Market')) + '"');
 
 let kind = 'card';
 let results = [];
@@ -217,7 +218,7 @@ function formStep(i) {
       (card
         ? termFields()
         : priceFields(o?.ask_amount, o?.ask_currency) +
-          '<p class="fineprint">' + e(t('Bez ceny se ukáže „Domluvou“. Zájemce ti napíše a peníze si předáte mezi sebou, aplikace je nepřevádí.', 'Without a price it shows “Make an offer”. Buyers write to you and you pay each other directly; the app moves no money.')) + '</p>' +
+          '<p class="fineprint">' + e(t('Bez ceny se ukáže „Cena dohodou“. Zájemce ti napíše a peníze si předáte mezi sebou, aplikace je nepřevádí.', 'Without a price it shows “Price on request”. Buyers write to you and you pay each other directly; the app moves no money.')) + '</p>' +
           '<p class="fineprint">' + e(t('Kusy, které ještě nemáš v Neotevřených baleních, tam přidáme.', 'Pieces not yet among your sealed products will be added there.')) + '</p>') +
       '<p class="form-error" role="alert"></p><div class="sheet-foot">' +
       (o ? action('offer-off', t('Stáhnout', 'Withdraw'), 'btn btn-ghost', card ? 'data-printing="' + e(i.printing) + '"' : 'data-product="' + e(i.product_id) + '"') : '') +

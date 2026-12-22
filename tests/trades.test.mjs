@@ -246,7 +246,7 @@ test('a private proposer gets a counter-offer, without showing their private lis
   const counter = call('POST trade', open, want(1));
   assert.equal(tradesWaiting(shy), 1);
   // Accepted: both hand over, and the promised card leaves the Market.
-  const offered = () => call('GET market-offers', ash, {}, { scope: 'world', q: 'open' }).people.length;
+  const offered = () => call('GET market-offers', ash, {}, { q: 'open' }).people.length;
   assert.equal(offered(), 1);
   call('POST trade-action', shy, { id: counter.id, action: 'accept' });
   assert.equal(offered(), 0);
