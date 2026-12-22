@@ -15,6 +15,7 @@ import { one, all, run, str, int, fail, root, quantity } from '../db.mjs';
 import { register } from './routes.mjs';
 import { trustOf, reviewsOf } from './trust.mjs';
 import { free, refValue } from './trades.mjs';
+import { withTerms, sealedOffers } from './offer-terms.mjs';
 import { convert } from './value.mjs';
 import { valueNow } from '../portfolio.mjs';
 import { traitIndex, speciesList } from './traits.mjs';
@@ -182,14 +183,14 @@ function listingsOf(owner, viewer) {
         ),
       )
     : new Set();
-  const offers = withInfo(theirs('offer'))
+  const offers = withInfo(withTerms(theirs('offer'), owner))
     .map((o) => ({ ...o, qty: Math.min(o.qty, free(owner, o.printing)), value: refValue(o.printing), wanted: myWants.has(o.printing) }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => b.wanted - a.wanted || (b.value || 0) - (a.value || 0));
   const wants = withInfo(theirs('want'))
     .map((w) => ({ ...w, value: refValue(w.printing), have: looks ? Math.max(0, free(viewer, w.printing)) : 0 }))
     .sort((a, b) => (b.have > 0) - (a.have > 0) || (b.value || 0) - (a.value || 0));
-  return { offers, wants, match: looks ? { get: offers.filter((o) => o.wanted).length, give: wants.filter((w) => w.have > 0).length } : null };
+  return { offers, wants, sealed: sealedOffers(viewer, { owner, limit: LISTED }), match: looks ? { get: offers.filter((o) => o.wanted).length, give: wants.filter((w) => w.have > 0).length } : null };
 }
 
 /**
@@ -231,6 +232,7 @@ export function collectorProfile(viewer, handle) {
     top: shown ? shown.cards.map((c) => (s.value ? c : { ...c, value: undefined })) : null,
     topChosen: shown ? shown.custom : undefined,
     offers: lists.offers,
+    sealed: lists.sealed,
     wants: lists.wants,
     match: m.visible ? lists.match : null,
     showcase: showcaseOf(m.id),

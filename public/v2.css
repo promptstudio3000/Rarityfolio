@@ -228,7 +228,15 @@ a.v2-goal:hover {
     display: none;
   }
 }
+.v2-sealed {
+  flex-wrap: wrap;
+}
+.v2-sealed .row-main {
+  flex: 1 1 180px;
+}
 .v2-sealed .row-end {
+  flex-wrap: wrap;
+  margin-left: auto;
   gap: var(--s-2);
 }
 
@@ -2057,6 +2065,8 @@ a.v2-goal:hover {
   white-space: nowrap;
 }
 .v2-shop-title {
+  display: grid;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -2612,3 +2622,50 @@ details.v2-calc-manual {
 #rf-limit::backdrop{background:rgb(8 6 22/.55)}
 #rf-limit form{margin-top:16px}
 [data-push-offer] { margin-bottom: var(--s-3) }
+
+/* Collectors' offers with a price (public/offers.js) */
+.offer-ask {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.offer-row {
+  flex-wrap: wrap;
+}
+.offer-row .row-main {
+  flex: 1 1 150px;
+}
+.offer-ends {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.v2-offer.is-sealed .v2-offer-art {
+  display: grid;
+  place-items: center;
+}
+.sealed-mark {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 4, 20, 0.78);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.offer-find {
+  margin: var(--s-3) 0;
+}
+.list-terms {
+  display: grid;
+  gap: var(--s-3);
+}
+.list-terms[hidden] {
+  display: none;
+}

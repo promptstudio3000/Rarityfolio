@@ -340,10 +340,12 @@ export async function tradePanels() {
   const listingRow = (l, own) =>
     '<div class="row"><span class="row-thumb">' + photo(l) + '</span><span class="row-main">' +
     anchor('card', { id: l.card_id }, e(l.name), 'row-title') +
-    '<span class="row-sub">' + e(l.code + ' · ' + l.variant) + ' · ' + (l.kind === 'offer' ? t('nabízí', 'offers') : t('hledá', 'wants')) + ' ' + f(l.qty) + '×</span></span><span class="row-end">' +
-    price(l.price) +
+    '<span class="row-sub">' + (l.ask_amount != null ? '<b>' + e(money(l.ask_amount, l.ask_currency)) + '</b> · ' : '') + e(l.code + ' · ' + l.variant) + ' · ' + (l.kind === 'offer' ? t('nabízí', 'offers') : t('hledá', 'wants')) + ' ' + f(l.qty) + '×' +
+    '</span></span><span class="row-end">' +
+    (l.ask_amount != null ? '' : price(l.price)) +
     (own
-      ? action('del-listing', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odebrat', 'Remove') + '" data-kind="' + l.kind + '" data-id="' + e(l.printing_id) + '"')
+      ? (l.kind === 'offer' ? action('offer-card', t('Upravit', 'Edit'), 'btn btn-sm btn-secondary', 'data-printing="' + e(l.printing_id) + '"') : '') +
+        action('del-listing', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odebrat', 'Remove') + '" data-kind="' + l.kind + '" data-id="' + e(l.printing_id) + '"')
       : l.kind === 'offer' && state.user.member
         ? anchor('v2-trade-new', { partner: l.user_id, want: l.printing_id }, t('Navrhnout', 'Propose'), 'btn btn-sm btn-soft')
         : '') +

@@ -7,6 +7,7 @@ import { cleanPlace, nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { trustOf } from './trust.mjs';
 import { hiddenFor } from './safety.mjs';
 import { free } from './trades.mjs';
+import { withTerms, sealedOffers } from './offer-terms.mjs';
 
 /** A user's place, or null when they have not set one. */
 export function placeOf(u) {
@@ -50,20 +51,30 @@ function offers(u, q) {
     r.qty = Math.min(r.qty, free(r.user_id, r.printing));
     if (r.qty < 1) continue;
     if (!by.has(r.user_id)) by.set(r.user_id, []);
-    by.get(r.user_id).push(r);
+    by.get(r.user_id).push({ kind: 'card', ...r });
   }
+  // Sealed products stand in the same list; they come first, because a page shows only a few offers.
+  for (const o of sealedOffers(u, { term, limit: 1000 })) {
+    if (!by.has(o.user_id)) by.set(o.user_id, []);
+    by.get(o.user_id).unshift(o);
+  }
+  const only = ['card', 'sealed'].includes(q.kind) ? q.kind : '';
+  const kinds = { card: 0, sealed: 0 };
   const counts = Object.fromEntries(SCOPES.map((s) => [s, 0]));
   const people = [];
-  for (const [id, list] of by) {
+  for (const [id, every] of by) {
+    const list = only ? every.filter((o) => o.kind === only) : every;
     const place = placeOf(id);
     const near = me ? nearness(me, place) : 'world';
     for (const s of SCOPES) if (inScope(s, near)) counts[s] += list.length;
     if (!inScope(scope, near)) continue;
-    people.push({ trader: trustOf(id), place, near, total: list.length, offers: list.slice(0, 12) });
+    for (const o of every) kinds[o.kind]++;
+    if (!list.length) continue;
+    people.push({ trader: trustOf(id), place, near, total: list.length, offers: list.slice(0, 12).map((o) => (o.kind === 'card' ? withTerms([o])[0] : o)) });
   }
   const rank = (n) => SCOPES.indexOf(n);
   people.sort((a, b) => rank(b.near) - rank(a.near) || (b.trader?.trades || 0) - (a.trader?.trades || 0) || b.total - a.total);
-  return { me, scope, q: term, counts, people: people.slice(0, 60) };
+  return { me, scope, q: term, counts, kind: only, kinds, people: people.slice(0, 60) };
 }
 
 register({
