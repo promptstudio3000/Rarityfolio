@@ -1195,7 +1195,7 @@ export const migrations = [
     // How the offered card is kept: in a protective sleeve, or still factory sealed. The change
     // history compares whole rows as JSON, so its stored listings get the new columns too;
     // otherwise changes made before this step could no longer be undone.
-    v: 38,
+    v: 40,
     name: 'listing-packaging',
     up(db) {
       db.exec(`ALTER TABLE listings ADD COLUMN sleeved INTEGER NOT NULL DEFAULT 0 CHECK(sleeved IN (0,1));

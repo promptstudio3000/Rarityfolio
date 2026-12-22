@@ -115,9 +115,9 @@ test('user columns are added only when missing', () => {
   assert.throws(() => addUserColumn(db, 'bad;name', 'TEXT'));
 });
 
-test('migration 38 adds the packaging marks, also to listings stored in the change history', () => {
+test('migration 40 adds the packaging marks, also to listings stored in the change history', () => {
   const db = fresh();
-  migrate(db, migrations.filter((m) => m.v < 38));
+  migrate(db, migrations.filter((m) => m.v < 40));
   // The history table is created by the server (installJournal), not by a migration.
   db.exec('CREATE TABLE journal_rows(seq INTEGER PRIMARY KEY,action_id INTEGER,owner INTEGER,tbl TEXT,k_old TEXT,k_new TEXT,old TEXT,new TEXT)');
   const old = '{"user_id":1,"printing_id":"p","kind":"offer","qty":1}';
