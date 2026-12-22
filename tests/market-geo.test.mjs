@@ -108,6 +108,21 @@ test('matches can be limited to the neighbourhood', () => {
   assert.deepEqual(who(undefined), ['brno:city', 'wien:continent']);
 });
 
+test('a collector without a place sees every offer, whatever circle the page asks for', () => {
+  const lost = Number(run("INSERT INTO users(handle,password,visible) VALUES('lost','x',1)").lastInsertRowid);
+  const d = call('GET market-offers', lost, {}, { scope: 'country' });
+  assert.equal(d.scope, 'world');
+  assert.deepEqual(d.people.map((p) => p.trader.handle).sort(), ['brno', 'praha', 'tokyo', 'wien']);
+  run('INSERT INTO wish_items(user_id,printing_id) VALUES(?,?)', lost, P(1));
+  assert.deepEqual(call('GET trade-matches', lost, {}, { scope: 'country' }).map((m) => m.partner.handle), ['brno']);
+});
+
+test('offers are found by the collector’s handle too', () => {
+  const found = (q) => call('GET market-offers', me, {}, { scope: 'world', q }).people.map((p) => p.trader.handle);
+  assert.deepEqual(found('wien'), ['wien']);
+  assert.deepEqual(found('@Praha'), ['praha']);
+});
+
 test('sleeved and sealed marks show on the offer and filter the market', () => {
   listing(brno, { printing: P(1), kind: 'offer', qty: 1, sleeved: true, sealed: false });
   listing(praha, { printing: P(2), kind: 'offer', qty: 1, sleeved: true, sealed: true });

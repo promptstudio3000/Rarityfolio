@@ -266,19 +266,19 @@ function matchesPanel(list) {
 /* ---------- Market by place (public/v2-geo.js, server/v2/market-geo.mjs) ---------- */
 let placeCache = null;
 const myPlace = async () => (placeCache ??= (await api('v2/trade-settings').catch(() => ({}))).place || null);
-const SCOPE_KEY = 'poke-market-scope';
-/** The scope from the address, the last one used, or the country. */
+// A new key: the old one also held the country nobody had picked, which hid most offers.
+const SCOPE_KEY = 'rf-market-scope';
+/** The scope from the address, the last one picked, or everyone (the nearest come first). */
 function scopeOf(q) {
-  let s = q.scope;
-  if (!SCOPES.includes(s))
-    try {
-      s = localStorage.getItem(SCOPE_KEY);
-    } catch {}
-  if (!SCOPES.includes(s)) s = 'country';
   try {
-    localStorage.setItem(SCOPE_KEY, s);
+    if (SCOPES.includes(q.scope)) {
+      localStorage.setItem(SCOPE_KEY, q.scope);
+      return q.scope;
+    }
+    const saved = localStorage.getItem(SCOPE_KEY);
+    if (SCOPES.includes(saved)) return saved;
   } catch {}
-  return s;
+  return SCOPES.includes(q.scope) ? q.scope : 'world';
 }
 const NEAR = () => ({
   city: t('ve tvém městě', 'in your city'),
@@ -718,21 +718,22 @@ async function marketParts(q, withPeople) {
       '</div></section>'
     );
   };
+  const circle = d.scope || scope; // the server widens it for a collector without a place
   const none = d.people.length
     ? ''
     : '<section class="panel">' +
       empty(
         pack ? t('Žádná nabídka s tímto balením', 'No offers packed like this') : d.q ? t('Žádný sběratel teď tuhle kartu nenabízí', 'No collector offers that card right now') : t('Tady zatím nikdo ze sběratelů nenabízí', 'No collector offers here yet'),
-        scope !== 'world'
+        circle !== 'world'
           ? t('Zkus širší okruh, třeba celou zemi nebo celý svět.', 'Try a wider circle, e.g. the whole country or world.')
           : t('Nabídni svoje karty v detailu karty přes ⋯ → Nabídnout nebo hledat. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page via ⋯ → Offer or request; collectors nearby will see them.'),
-        scope !== 'world' ? anchor('trade', { scope: SCOPES[Math.max(0, SCOPES.indexOf(scope) - 1)], q: d.q || undefined, pack: pack || undefined }, t('Rozšířit okruh', 'Widen the circle'), 'btn btn-secondary') : '',
+        circle !== 'world' ? anchor('trade', { scope: 'world', q: d.q || undefined, pack: pack || undefined }, t('Celý svět', 'Whole world'), 'btn btn-secondary') : '',
         'trade',
       ) +
       '</section>';
   return {
     d,
-    scope,
+    scope: d.scope || scope,
     hub,
     marketplacesPanel,
     shopOffersHtml,
@@ -1617,6 +1618,7 @@ export const tradeActions = {
     if (confirmText && !(await app.ask(confirmText, t('Potvrdit', 'Confirm'), act === 'cancel' || act === 'decline'))) return;
     try {
       const d = await api('v2/trade-action', { id: Number(btn.dataset.id), action: act });
+      window.dispatchEvent(new Event('rf-counts'));
       toast(d.state === 'completed' ? t('Výměna dokončena, karty jsou ve sbírkách', 'Trade complete; the cards are in the collections') : t('Uloženo', 'Saved'));
     } catch (err) {
       toast(say(err));

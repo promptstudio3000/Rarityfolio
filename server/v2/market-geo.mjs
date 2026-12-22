@@ -6,6 +6,7 @@ import { register } from './routes.mjs';
 import { cleanPlace, nearness, inScope, SCOPES } from '../../public/v2-geo.js';
 import { trustOf } from './trust.mjs';
 import { hiddenFor } from './safety.mjs';
+import { free } from './trades.mjs';
 
 /** A user's place, or null when they have not set one. */
 export function placeOf(u) {
@@ -28,7 +29,8 @@ export const PACKS = new Set(['sleeved', 'sealed']);
 /** Public offers of other collectors (cards of the active game) grouped by owner, nearest first, with counts per scope. */
 function offers(u, q) {
   const me = placeOf(u);
-  const scope = SCOPES.includes(q.scope) ? q.scope : 'world';
+  // Without an own place nobody can be "in my country": a narrower circle would hide everyone.
+  const scope = me && SCOPES.includes(q.scope) ? q.scope : 'world';
   const term = String(q.q || '').trim().slice(0, 60);
   const pack = PACKS.has(q.pack) ? q.pack : '';
   const rows = all(
@@ -37,17 +39,21 @@ function offers(u, q) {
      JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id
      WHERE l.kind='offer' AND x.visible=1 AND x.password IS NOT NULL AND l.user_id<>? AND lang_hidden(l.printing_id)=0
        ${pack ? `AND l.${pack}=1` : ''}
-       AND (?='' OR instr(lower(c.name),lower(?))>0 OR lower(s.code)=lower(?))
+       AND (?='' OR instr(lower(c.name),lower(?))>0 OR lower(s.code)=lower(?) OR instr(lower(x.handle),lower(?))>0)
      ORDER BY l.user_id LIMIT 2000`,
     u,
     term,
     term,
     term,
+    term.replace(/^@/, ''),
   );
   const by = new Map();
   const hidden = hiddenFor(u);
   for (const r of rows) {
     if (hidden.has(r.user_id)) continue;
+    // Only what can still be traded: graded or promised copies are not on offer (as on the profile).
+    r.qty = Math.min(r.qty, free(r.user_id, r.printing));
+    if (r.qty < 1) continue;
     if (!by.has(r.user_id)) by.set(r.user_id, []);
     by.get(r.user_id).push(r);
   }

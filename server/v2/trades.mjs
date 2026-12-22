@@ -82,7 +82,8 @@ function parseItems(list) {
 export function proposeTrade(u, b) {
   return transaction(() => {
     const partner = trader(int(Number(b.partner), 1, MAX));
-    if (!partner || partner.id === u || !publicTrader(partner)) fail('invalid_trade');
+    // A private collector takes no new proposals, but whoever wrote first can get a counter-offer.
+    if (!partner || partner.id === u || (!publicTrader(partner) && !(b.parent && partner.member))) fail('invalid_trade');
     assertCanContact(u, partner.id);
     if (one("SELECT count(*) n FROM trade2 WHERE a_user=? AND state='proposed'", u).n >= MAX_OPEN) fail('too_many_open', 409);
     const give = parseItems(b.give),
@@ -103,7 +104,7 @@ export function proposeTrade(u, b) {
       ? new Map(all("SELECT printing_id,qty FROM trade2_items WHERE trade_id=? AND side='a'", parent.id).map((r) => [r.printing_id, r.qty]))
       : new Map();
     for (const w of want) {
-      const listed = one("SELECT qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", partner.id, w.printing)?.qty || 0;
+      const listed = (publicTrader(partner) && one("SELECT qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", partner.id, w.printing)?.qty) || 0;
       if (w.qty > Math.max(listed, proposed.get(w.printing) || 0)) fail('not_offered', 409);
       if (free(partner.id, w.printing) < w.qty) fail('not_enough', 409);
     }
@@ -276,6 +277,16 @@ export function tradeDetail(u, id) {
   };
 }
 
+/** Trades waiting for this collector: proposals to answer and handovers to confirm. */
+export const tradesWaiting = (u) =>
+  one(
+    `SELECT count(*) n FROM trade2 WHERE (state='proposed' AND b_user=?)
+       OR (state='accepted' AND ((a_user=? AND a_done IS NULL) OR (b_user=? AND b_done IS NULL)))`,
+    u,
+    u,
+    u,
+  ).n;
+
 export function tradeList(u) {
   const rows = all('SELECT * FROM trade2 WHERE a_user=? OR b_user=? ORDER BY updated DESC,id DESC LIMIT 200', u, u);
   const handles = new Map(all('SELECT id,handle FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(rows.flatMap((t) => [t.a_user, t.b_user]))).map((r) => [r.id, r.handle]));
@@ -308,6 +319,7 @@ export function tradeList(u) {
 /** Two-way matches inside the active game: their public offers ∩ my wants, their public wants ∩ my free cards. */
 export function matches(u, scope = 'world') {
   const me = placeOf(u);
+  if (!me) scope = 'world'; // no own place, nothing to measure from
   const wants = [
     ...new Set(
       [
@@ -358,16 +370,19 @@ export function matches(u, scope = 'world') {
 /** Everything the composer needs for one partner, optionally prefilled from a counter-offer. */
 function compose(u, q) {
   const partner = trader(int(Number(q.partner), 1, MAX));
-  if (!partner || partner.id === u || !publicTrader(partner)) fail('invalid_trade');
+  const open = publicTrader(partner);
+  if (!partner || partner.id === u || (!open && !(q.parent && partner.member))) fail('invalid_trade');
   assertCanContact(u, partner.id);
+  // The lists of a private partner stay private: a counter-offer works with the proposed cards only.
+  const listed = (kind) => (open ? all('SELECT printing_id printing,qty,sleeved,sealed FROM listings WHERE user_id=? AND kind=?', partner.id, kind) : []);
   const myWants = new Set(
     [...all('SELECT printing_id FROM wish_items WHERE user_id=?', u), ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want'", u)].map((r) => r.printing_id),
   );
-  const offers = withInfo(all("SELECT printing_id printing,qty,sleeved,sealed FROM listings WHERE user_id=? AND kind='offer'", partner.id))
+  const offers = withInfo(listed('offer'))
     .map((o) => ({ ...o, qty: Math.min(o.qty, free(partner.id, o.printing)), value: refValue(o.printing), wanted: myWants.has(o.printing) }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => b.wanted - a.wanted || (b.value || 0) - (a.value || 0));
-  const theirWants = withInfo(all("SELECT printing_id printing,qty FROM listings WHERE user_id=? AND kind='want'", partner.id))
+  const theirWants = withInfo(listed('want'))
     .map((w) => ({ ...w, free: free(u, w.printing), value: refValue(w.printing) }))
     .filter((w) => w.free > 0);
   let prefill = { give: theirWants.map((w) => ({ printing: w.printing, qty: Math.min(w.qty, w.free) })), want: offers.filter((o) => o.wanted).map((o) => ({ printing: o.printing, qty: 1 })), cash: 0 };

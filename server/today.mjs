@@ -3,7 +3,7 @@
 import { all, one, activeGame, jpShown } from './db.mjs';
 import { lastHistoryDay, pragueDay } from './price-history.mjs';
 import { progress } from './v2/goals.mjs';
-import { matches } from './v2/trades.mjs';
+import { matches, tradesWaiting } from './v2/trades.mjs';
 import { calendarEvents, addDays } from './v2/calendar.mjs';
 
 const RISE = { days: 30, floor: 1, step: 0.05, rows: 3 };
@@ -75,6 +75,7 @@ export function today(user, { member = false } = {}) {
     goal: nearestGoal(user),
     alerts: one('SELECT count(*) n FROM wish_alerts WHERE user_id=? AND active=1 AND seen=0 AND lang_hidden(printing_id)=0', user).n,
     traders,
+    trades: member ? tradesWaiting(user) : 0,
     release: nextRelease(),
   };
 }
