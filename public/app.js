@@ -701,6 +701,7 @@ async function render(soft = false) {
     }
     main.setAttribute('aria-busy', 'false');
     document.title = (main.querySelector('h1')?.textContent || 'Rarityfolio') + ' · Rarityfolio';
+    offerRecoveryCode(name);
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
@@ -759,11 +760,14 @@ async function switchLanguage(lang) {
 
 /** Reloads the app at `hash`, dropping everything the previous account left in memory. */
 function restartAt(hash) {
+  recoveryCodeSaved();
   history.replaceState(null, '', hash);
   location.reload();
   return new Promise(() => {});
 }
 async function boot() {
+  // This browser knows the app: / opens it from now on, not the landing page (server/landing.mjs).
+  document.cookie = 'rf_app=1; path=/; max-age=31536000; samesite=lax';
   try {
     const flash = sessionStorage.getItem('rf-flash');
     if (flash) {
@@ -1485,6 +1489,7 @@ async function clicked(btn) {
       const code = btn.dataset.code || '';
       try {
         await navigator.clipboard.writeText(code);
+        recoveryCodeSaved();
         toast(t('Kód zkopírován', 'Code copied'));
       } catch {
         toast(code);
@@ -1509,6 +1514,38 @@ async function clicked(btn) {
       return;
   }
 }
+/**
+ * The code of a new account waits in this tab until its owner has seen it. It used to open while the
+ * app was moving to the first screen, and that change of address closed it at once, unread.
+ */
+let recoveryCode = '';
+function keepRecoveryCode(code) {
+  recoveryCode = code;
+  try {
+    sessionStorage.setItem('rf-recovery', code);
+  } catch {
+    /* no storage: kept in memory */
+  }
+}
+/** After a screen is drawn: shows the waiting code, except over the first question ("What do you collect?"). */
+function offerRecoveryCode(name) {
+  if (!state.user?.member || ['c-interests', 'scanner'].includes(name) || $('#dialog').open) return;
+  let code = recoveryCode;
+  try {
+    code ||= sessionStorage.getItem('rf-recovery') || '';
+  } catch {
+    /* no storage */
+  }
+  if (code) showRecoveryCode(code);
+}
+function recoveryCodeSaved() {
+  recoveryCode = '';
+  try {
+    sessionStorage.removeItem('rf-recovery');
+  } catch {
+    /* no storage */
+  }
+}
 function showRecoveryCode(code) {
   modal(
     '<div class="stack">' +
@@ -1521,7 +1558,7 @@ function showRecoveryCode(code) {
       e(code) +
       '</code>' +
       action('recovery-copy', label('check', t('Kopírovat', 'Copy'), 15), 'btn btn-secondary btn-sm', 'data-code="' + e(code) + '"') +
-      '</div><div class="sheet-foot"><button type="button" class="btn btn-primary" data-close>' +
+      '</div><div class="sheet-foot"><button type="button" class="btn btn-primary" data-close data-recovery-saved>' +
       t('Mám uloženo', 'I saved it') +
       '</button></div></div>',
     { title: t('Kód pro obnovu účtu', 'Account recovery code') },
@@ -1687,6 +1724,8 @@ async function submitted(form) {
     const res = await api(k, checkAuthForm(b, k === 'register'));
     const code = res.recoveryCode;
     delete res.recoveryCode;
+    if (code) keepRecoveryCode(code);
+    else recoveryCodeSaved();
     state.user = res;
     localStore('poke-guest', null);
     // A new account (or first sign-in with an empty collection) starts with the guided onboarding hub.
@@ -1707,7 +1746,6 @@ async function submitted(form) {
     localStore(obKey, '1');
     // Before the import guide comes "Co sbíráš?" once (server/interests.mjs), so the app shows only what they collect.
     await (showWelcome && interests && !interests.done ? nav('c-interests', { welcome: 1 }) : showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
-    if (code) showRecoveryCode(code);
     return;
   }
   if (k === 'account-delete') {
@@ -1989,6 +2027,7 @@ $('#search').addEventListener('click', (ev) => {
 });
 installSelectPicker();
 $('#dialog').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-recovery-saved]')) recoveryCodeSaved();
   if (ev.target.id === 'dialog') close();
 });
 /* 3D tilt for the large card artwork (pointer devices only). */

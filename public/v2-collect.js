@@ -516,11 +516,11 @@ function welcomeView() {
     anchor('scanner', { mode: 'live' }, icon('eye', 18) + '<span>' + t('Live skener', 'Live view') + '</span>', 'btn btn-ghost') +
     '</div></section>' +
     '</div>' +
-    '<section class="panel"><div class="panel-head"><h2>' +
-    t('Podporované platformy (návod krok za krokem)', 'Supported platforms (step-by-step guides)') +
-    '</h2></div>' +
+    '<details class="panel"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:650">' + icon('cards', 18) + '<span>' +
+    t('Mám sbírku v jiné aplikaci: návod krok za krokem', 'My collection is in another app: step-by-step guides') +
+    '</span></summary>' +
     sourceList(true) +
-    '</section><section class="panel"><div class="list">' +
+    '</details><section class="panel"><div class="list">' +
     anchor('dashboard', {}, sourceRow('sparkles', t('Začínám od nuly — chci jen procházet katalog', 'Starting from scratch — browse the catalogue'), t('Karty si přidáš postupně nebo si nejdřív prohlédneš ceny a trh.', 'Add cards as you go or explore prices and market first.')), 'row') +
     '</div></section>'
   );

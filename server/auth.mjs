@@ -116,6 +116,19 @@ function rate(key, limit = 35) {
   if (++x.n > limit) fail('try_later', 429);
   if (attempts.size > 10000) for (const [k, v] of attempts) if (v.until < t) attempts.delete(k);
 }
+/** Is a collector name free? With one that is taken comes a close one that is not (the landing page's form). */
+export function handleFree(req, b) {
+  rate('handle:' + clientAddress(req), 120);
+  const handle = str(b.handle, 40);
+  if (!/^[\p{L}\p{N}_.-]{3,40}$/u.test(handle)) fail('invalid_handle');
+  const used = (h) => !!one('SELECT 1 FROM users WHERE handle=?', h);
+  if (!used(handle)) return { free: true };
+  for (let i = 0; i < 20; i++) {
+    const near = handle.slice(0, 35) + (i < 8 ? i + 2 : 100 + Math.floor(Math.random() * 9900));
+    if (!used(near)) return { free: false, suggestion: near };
+  }
+  return { free: false };
+}
 export async function authenticate(req, res, user, b, register) {
   rate(clientAddress(req));
   const handle = str(b.handle, 40);

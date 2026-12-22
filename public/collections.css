@@ -748,6 +748,29 @@ a.c-kind:hover {
 .c-interests [hidden] {
   display: none;
 }
+.c-more {
+  margin-top: var(--s-4);
+}
+.c-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: fit-content;
+  min-height: var(--h-md);
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  list-style: none;
+}
+.c-more > summary::-webkit-details-marker {
+  display: none;
+}
+.c-more > summary .i {
+  transition: rotate var(--dur-2) var(--ease);
+}
+.c-more[open] > summary .i {
+  rotate: 45deg;
+}
 .c-pick-actions {
   position: sticky;
   bottom: var(--s-3);

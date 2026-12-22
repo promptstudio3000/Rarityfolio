@@ -18,7 +18,7 @@ import {
   changeQuantity,
   activeGame,
 } from './db.mjs';
-import {
+import { handleFree,
   current,
   profile,
   guest,
@@ -67,6 +67,7 @@ import { installJournal, journaled, journalApi } from './journal.mjs';
 import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
+import { landingPage, landingLang, wantsLanding, APP_COOKIE } from './landing.mjs';
 import { screenreview } from './screenreview.mjs';
 import { knownLang } from './langs.mjs';
 import { blockedAsset } from './takedown.mjs';
@@ -177,6 +178,7 @@ async function api(req, res, path, q) {
   if (post && path === 'start') return guest(req, res, b);
   if (post && ['register', 'login'].includes(path))
     return authenticate(req, res, user, b, path === 'register');
+  if (post && path === 'handle') return handleFree(req, b);
   if (post && path === 'reset-password') return resetPassword(req, res, b);
   if (post && path === 'recovery-code') return rotateRecoveryCode(req, user);
   if (post && path === 'logout') {
@@ -539,6 +541,18 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('method', 405);
+    // Landing page for browsers that have not opened the app yet, and the way from it into the app.
+    if (uri.pathname === '/app') {
+      res.writeHead(302, { Location: '/', 'Set-Cookie': APP_COOKIE, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (uri.pathname === '/welcome' || (uri.pathname === '/' && wantsLanding(req))) {
+      const html = landingPage(landingLang(req, uri.searchParams), { member: !!current(req)?.password });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache', Vary: 'Cookie, Accept-Language' });
+      res.end(req.method === 'HEAD' ? undefined : html);
+      return;
+    }
     // Privacy Policy and Terms of Use (data/legal, server/legal.mjs).
     if (/^\/(privacy|terms)\/?$/.test(uri.pathname)) {
       const html = legalPage(uri.pathname.replace(/\//g, ''));
