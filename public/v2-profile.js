@@ -76,7 +76,8 @@ function heroActions(p) {
         'btn btn-primary',
       ),
     );
-  else if (p.public) out.push(anchor('register', {}, label('sparkles', t('Založit účet a měnit', 'Sign up to trade')), 'btn btn-primary'));
+  if (!p.self && p.public && state.user?.member) out.push(writeButton(p.handle, '', 'btn btn-glass'));
+  if (!p.self && p.public && !state.user?.member) out.push(anchor('register', {}, label('sparkles', t('Založit účet a měnit', 'Sign up to trade')), 'btn btn-primary'));
   out.push(shareButton(p));
   if (!p.self) out.push(safetyMenu({ user: p.id, handle: p.handle, cls: 'btn btn-glass' }));
   return '<div class="cp-actions">' + out.join('') + '</div>';

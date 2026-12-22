@@ -1,13 +1,15 @@
 // P5 · notifications on the phone: Web Push subscriptions per device, topics, and an outgoing
-// queue built from what V1 already records (wish_alerts) plus calendar reminders.
+// queue built from what V1 already records (wish_alerts), calendar reminders, trades and messages.
 // wishlist.mjs stays unchanged; push_log guarantees each message reaches each device once.
 import { one, all, run, str, fail } from '../db.mjs';
 import { register } from './routes.mjs';
 import { deliver, generateVapid, pushEndpoint, subscriptionKeys } from './webpush.mjs';
+import { blockedEither, suspended } from './safety.mjs';
+import { otherOf } from '../messages.mjs';
 import { calendarEvents, pragueNow, addDays } from './calendar.mjs';
 
-export const TOPICS = ['wish', 'release', 'release-jp'];
-const DEFAULT_TOPICS = ['wish', 'release'];
+export const TOPICS = ['wish', 'trade', 'release', 'release-jp'];
+const DEFAULT_TOPICS = ['wish', 'trade', 'release'];
 const MAX_DEVICES = 10;
 const L = (lang, cs, en) => (lang === 'cs' ? cs : en);
 const sqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
@@ -222,6 +224,82 @@ function releaseQueue(byUser, now) {
   return out;
 }
 
+/**
+ * Trades and messages addressed to this collector: a new proposal or counter-offer, the answer to
+ * mine, the other side's confirmed handover, and unread messages (who wrote, never the text).
+ * Each step of a trade is sent once, a conversation once per run of unread messages.
+ */
+function tradeQueue(byUser, now) {
+  const users = [...byUser].filter(([, subs]) => subs.some((s) => topicsOf(s).includes('trade'))).map(([u]) => u);
+  if (!users.length) return [];
+  const ids = JSON.stringify(users),
+    cutoff = sqlTime(new Date(+now - 2 * 86400000));
+  const listens = new Set(users);
+  const fine = (user, other) => listens.has(user) && !suspended(user) && !suspended(other) && !blockedEither(user, other);
+  const out = [];
+  const trades = all(
+    `SELECT t.*,a.handle a_handle,b.handle b_handle FROM trade2 t JOIN users a ON a.id=t.a_user JOIN users b ON b.id=t.b_user
+     WHERE t.updated>=? AND t.state<>'countered' AND (t.a_user IN (SELECT value FROM json_each(?)) OR t.b_user IN (SELECT value FROM json_each(?)))
+     ORDER BY t.updated LIMIT 500`,
+    cutoff,
+    ids,
+    ids,
+  );
+  for (const t of trades) {
+    const add = (side, stamp, cs, en) => {
+      const [user, other, handle] = side === 'a' ? [t.a_user, t.b_user, t.b_handle] : [t.b_user, t.a_user, t.a_handle];
+      if (!fine(user, other)) return;
+      out.push({
+        user,
+        kind: 'trade',
+        log: [[String(t.id), stamp]],
+        topic: 'trade',
+        payload: (lang) => ({ title: L(lang, cs[0], en[0]), body: L(lang, cs[1], en[1]).replace('@', '@' + handle), url: '/#v2-trade?id=' + t.id, tag: 'trade-' + t.id }),
+      });
+    };
+    if (t.state === 'proposed')
+      t.parent_id
+        ? add('b', 'proposed', ['Protinávrh výměny', '@ navrhuje jiné podmínky.'], ['Counter-offer', '@ suggests different terms.'])
+        : add('b', 'proposed', ['Nový návrh výměny', '@ ti nabízí výměnu.'], ['New trade proposal', '@ proposes a trade.']);
+    if (t.state === 'declined') add('a', 'declined', ['Návrh odmítnut', '@ tvůj návrh nepřijímá.'], ['Proposal declined', '@ declined your proposal.']);
+    if (t.state === 'cancelled' && t.accepted && t.closed_by)
+      add(t.closed_by === t.a_user ? 'b' : 'a', 'cancelled', ['Výměna zrušena', '@ domluvenou výměnu ruší.'], ['Trade cancelled', '@ cancelled the agreed trade.']);
+    if (t.state === 'accepted') {
+      if (t.a_done && !t.b_done) add('b', 'done', ['Potvrď předání', '@ už předání karet potvrzuje.'], ['Confirm the handover', '@ already confirmed the handover.']);
+      else if (t.b_done && !t.a_done) add('a', 'done', ['Potvrď předání', '@ už předání karet potvrzuje.'], ['Confirm the handover', '@ already confirmed the handover.']);
+      else add('a', 'accepted', ['Návrh přijat', '@ výměnu přijímá. Domluvte si předání.'], ['Proposal accepted', '@ accepted your trade. Arrange the handover.']);
+    }
+    // Whoever confirmed first learns that the cards have moved; the other one has just done it.
+    if (t.state === 'completed' && t.a_done && t.b_done && t.a_done !== t.b_done)
+      add(t.a_done < t.b_done ? 'a' : 'b', 'completed', ['Výměna dokončena', 'Předání s @ je potvrzené, karty jsou převedené.'], ['Trade complete', 'The handover with @ is confirmed and the cards have moved.']);
+  }
+  const unread = all(
+    `SELECT t.*,min(m.id) first_unread,max(m.created) newest FROM dm_threads t JOIN dm_messages m ON m.thread_id=t.id AND m.hidden IS NULL
+       AND ((m.sender=t.visitor AND m.id>t.owner_read) OR (m.sender=t.owner AND m.id>t.visitor_read))
+     GROUP BY t.id,m.sender HAVING newest>=? ORDER BY newest LIMIT 500`,
+    cutoff,
+  );
+  for (const t of unread) {
+    const sender = one('SELECT sender FROM dm_messages WHERE id=?', t.first_unread).sender;
+    const user = sender === t.owner ? t.visitor : t.owner;
+    if (!fine(user, sender)) continue;
+    const from = otherOf(user, t);
+    out.push({
+      user,
+      kind: 'message',
+      log: [[String(t.id), String(t.first_unread)]],
+      topic: 'trade',
+      payload: (lang) => ({
+        title: L(lang, 'Nová zpráva', 'New message'),
+        body: from.external ? L(lang, 'Píše ti návštěvník tvé výlohy.', 'A visitor of your showcase wrote to you.') : L(lang, 'Píše ti ', 'From ') + from.label + '.',
+        url: '/#message?id=' + t.id,
+        tag: 'message-' + t.id,
+      }),
+    });
+  }
+  return out;
+}
+
 /** How messages leave the server; tests swap `send` for a fake push service. */
 export const transport = { send: deliver };
 let busy = false;
@@ -238,7 +316,7 @@ export async function runPush({ now = new Date(), send = transport.send } = {}) 
       if (!byUser.has(s.user_id)) byUser.set(s.user_id, []);
       byUser.get(s.user_id).push(s);
     }
-    for (const m of [...wishQueue(byUser, now), ...releaseQueue(byUser, now)]) {
+    for (const m of [...tradeQueue(byUser, now), ...wishQueue(byUser, now), ...releaseQueue(byUser, now)]) {
       const targets = (byUser.get(m.user) || []).filter((s) => topicsOf(s).includes(m.topic));
       if (!targets.length) continue;
       // Each device claims the message before sending, so a restart or a parallel run never repeats
@@ -301,7 +379,7 @@ async function sendTest(u, send = transport.send) {
         s,
         {
           title: 'Rarityfolio',
-          body: L(s.lang, 'Upozornění fungují. Takhle se ozveme, když hlídaná karta zlevní nebo vychází nová edice.', 'Notifications work. This is how we tell you about price drops and new sets.'),
+          body: L(s.lang, 'Upozornění fungují. Takhle se ozveme, když ti někdo navrhne výměnu, napíše nebo když hlídaná karta zlevní.', 'Notifications work. This is how we tell you about trade proposals, messages and price drops.'),
           url: '/#v2-calendar',
           tag: 'test',
         },

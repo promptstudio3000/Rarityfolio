@@ -7,6 +7,9 @@ import { COUNTRIES, CONTINENTS, AREAS, SCOPES, scopesOf, levelName, placeLabel }
 // Report / block (App Store 1.2): the ⋯ menu; v2.js wires the re-exported actions with this module.
 import { safetyMenu, safetyError } from './v2-safety.js';
 export { safetyActions, safetyForms } from './v2-safety.js';
+import { writeButton } from './messages.js';
+import { pushOffer } from './v2-calendar.js';
+export { pushActions } from './v2-calendar.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
 /** " (120 Kč)" after a count; nothing when the side has no known value. */
@@ -82,6 +85,7 @@ function trustChips(p) {
   );
 }
 const variant = (i) => [i.variant, i.edition].filter(Boolean).join(' · ');
+const cardLabel = (o) => o.name + ' (' + [o.code, o.number && '#' + o.number].filter(Boolean).join(' ') + ')';
 const itemRow = (i, end = '') =>
   '<div class="row v2-trade-item"><span class="row-thumb">' +
   photo(i) +
@@ -159,7 +163,7 @@ export async function tradesView(q, name = 'trade') {
           ? '<section class="panel"><div class="panel-head"><h2>' + icon('trade', 18) + t('Starší návrhy 1 za 1', 'Earlier one-for-one proposals') + '</h2></div>' + v1.legacy + '</section>'
           : '');
     }
-    return head + memberGate() + privateNote() + '<div class="v2-filters">' + seg + '</div>' + body;
+    return head + memberGate() + privateNote() + (await pushOffer()) + '<div class="v2-filters">' + seg + '</div>' + body;
   }
   const tab = OFFER_TABS.includes(q.tab) ? q.tab : 'offers';
   if (tab === 'settings') return head + privateNote() + (await settingsPanel());
@@ -560,7 +564,7 @@ async function marketParts(q, withPeople) {
         : o.channel === 'p2p' && state.user?.member && o.userId === state.user.id
           ? anchor('card', { id: o.card_id, tab: 'copies' }, e(t('Moje nabídka', 'My offer')), 'btn btn-sm btn-secondary')
           : o.channel === 'p2p' && state.user?.member
-          ? anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-primary')
+          ? anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-primary') + writeButton(o.handle, cardLabel(o), 'btn btn-sm btn-ghost')
           : anchor('card', { id: o.card_id }, e(t('Detail', 'Detail')), 'btn btn-sm btn-secondary');
     return (
       '<article class="v2-shop-card">' +
@@ -693,7 +697,7 @@ async function marketParts(q, withPeople) {
       nearChip(p.near) +
       '</h2><span class="safety-head">' +
       (state.user?.member
-        ? anchor('v2-trade-new', { partner: p.trader.id }, icon('trade', 16) + '<span>' + t('Sestavit výměnu', 'Build a trade') + '</span>', 'btn btn-sm btn-primary')
+        ? anchor('v2-trade-new', { partner: p.trader.id, want: p.total === 1 ? p.offers[0].printing : undefined }, icon('trade', 16) + '<span>' + t('Sestavit výměnu', 'Build a trade') + '</span>', 'btn btn-sm btn-primary') + writeButton(p.trader.handle, p.total === 1 ? cardLabel(p.offers[0]) : '')
         : anchor('register', {}, t('Přihlásit k výměně', 'Sign in to trade'), 'btn btn-sm btn-secondary')) +
       safetyMenu({ user: p.trader.id, handle: p.trader.handle }) +
       '</span></div>' +
@@ -983,7 +987,7 @@ function composer() {
   const d = draft;
   const p = d.partner;
   const wantRows = d.offers
-    .map((o) => itemRow(o, (o.wanted ? '<span class="chip ok">' + t('hledáš', 'wanted') + '</span>' : '') + qtyInput('want|' + o.printing, d.want.get(o.printing)?.qty || 0, o.qty)))
+    .map((o) => itemRow(o, (o.wanted ? '<span class="chip ok">' + t('hledáš', 'wanted') + '</span>' : '') + (d.want.get(o.printing)?.qty ? qtyInput('want|' + o.printing, d.want.get(o.printing).qty, o.qty) : action('v2-trade-add', icon('plus', 16) + '<span>' + t('Přidat', 'Add') + '</span>', 'btn btn-sm btn-soft', 'data-printing="' + e(o.printing) + '" data-from="offers"'))))
     .join('');
   const giveRows = [...d.give.values()]
     .map((g) =>
@@ -1060,7 +1064,7 @@ function composer() {
           '</small></span></label>',
       )
       .join('') +
-    '</div></div><div class="v2-actions">' +
+    '</div></div><p class="form-error" role="alert"></p><div class="v2-actions">' +
     action('v2-trade-even', t('Vyrovnat doplatkem', 'Even out with a top-up'), 'btn btn-secondary') +
     '<button class="btn btn-primary" type="submit">' +
     icon('trade', 18) +
@@ -1068,6 +1072,14 @@ function composer() {
     (d.parent ? t('Poslat protinávrh', 'Send counter-offer') : t('Poslat návrh', 'Send proposal')) +
     '</span></button></div></section></form>'
   );
+}
+/** What a proposal still needs before it can go out, in words; '' when it is complete (the server checks the same). */
+function missingPart(give, want, cash) {
+  const p = '@' + draft.partner.handle;
+  if (!give.length && !want.length) return t('Vyber aspoň jednu kartu: u karty, kterou chceš od {0}, klepni na Přidat.', 'Pick at least one card: tap Add next to the card you want from {0}.', [p]);
+  if (!give.length && cash <= 0) return t('Za karty od {0} ještě nic nenabízíš. Přidej svou kartu, nebo vyplň doplatek (Vyrovnat doplatkem ho spočítá).', 'You offer nothing for the cards from {0} yet. Add a card of yours or fill in a top-up (Even out with a top-up works it out).', [p]);
+  if (!want.length && cash >= 0) return t('Za svoje karty zatím nic nechceš. Vyber kartu od {0}, nebo napiš doplatek se znaménkem minus.', 'You ask for nothing for your cards yet. Pick a card from {0} or enter a top-up with a minus sign.', [p]);
+  return '';
 }
 export async function composeView(q) {
   // A trade is always composed with someone: without a partner the list of trades opens instead.
@@ -1093,8 +1105,13 @@ export async function composeView(q) {
       protection: c.partner?.handle === 'demo-trader' && (c.protectionModes || []).includes('escrow_near') ? 'escrow_near' : 'tracked',
     };
     for (const w of c.prefill.want) if (!offers.has(w.printing)) draft.want.delete(w.printing);
-    // The printing clicked in the market comes in with one copy (audit M05).
-    const clicked = q.want && draft.want.get(q.want);
+    // A card clicked in the market comes in alone with one copy (audit M05): what the partner wants
+    // from me stays a suggestion. A single offer needs no click at all.
+    const clicked = draft.want.get(q.want) || (c.offers.length === 1 && !c.parent ? draft.want.get(c.offers[0].printing) : null);
+    if (q.want && clicked) {
+      for (const w of draft.want.values()) w.qty = 0;
+      draft.give.clear();
+    }
     if (clicked && !clicked.qty) clicked.qty = 1;
     found = [];
   }
@@ -1465,9 +1482,11 @@ export async function tradeView(q) {
       title: t('Výměna s @', 'Trade with @') + e(d.partner.handle),
       sub: stateChip(d.state) + ' ' + trustChips(d.partner),
       actions:
+        writeButton(d.partner.handle, '', 'btn btn-secondary') +
         anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary') +
         safetyMenu({ user: d.partner.id, handle: d.partner.handle, kind: 'trade', ref: d.id }),
     }) +
+    (['proposed', 'accepted'].includes(d.state) ? await pushOffer() : '') +
     '<section class="panel v2-trade-status"><p>' +
     e(status) +
     '</p>' +
@@ -1603,6 +1622,11 @@ export const tradeActions = {
   'v2-trade-add': (btn, app) => {
     const form = document.querySelector('form[data-form="v2-trade-send"]');
     syncDraft(form);
+    if (btn.dataset.from === 'offers') {
+      const w = draft.want.get(btn.dataset.printing);
+      if (w) w.qty = 1;
+      return app.render(true);
+    }
     const src = (btn.dataset.from === 'wants' ? draft.theirWants : found).find((x) => x.printing === btn.dataset.printing);
     if (src && !draft.give.has(src.printing)) draft.give.set(src.printing, { ...src, qty: 1, condition: null });
     app.render(true);
@@ -1657,6 +1681,10 @@ export const tradeForms = {
     syncDraft(form);
     const give = [...draft.give.values()].filter((i) => i.qty > 0).map((i) => ({ printing: i.printing, qty: i.qty, condition: i.condition || undefined }));
     const want = [...draft.want.values()].filter((i) => i.qty > 0).map((i) => ({ printing: i.printing, qty: i.qty }));
+    const out = form.querySelector('.form-error');
+    const missing = missingPart(give, want, draft.cash);
+    out.textContent = missing;
+    if (missing) return out.scrollIntoView({ block: 'center' });
     try {
       const r = await api('v2/trade', {
         partner: draft.partner.id,
@@ -1672,7 +1700,8 @@ export const tradeForms = {
       toast(t('Návrh odeslán', 'Proposal sent'));
       go('v2-trade', { id: r.id });
     } catch (err) {
-      toast(say(err));
+      out.textContent = say(err);
+      out.scrollIntoView({ block: 'center' });
     }
   },
   'v2-trade-ship': async (b, _form, app) => {

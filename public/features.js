@@ -345,7 +345,7 @@ export async function tradePanels() {
     (own
       ? action('del-listing', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odebrat', 'Remove') + '" data-kind="' + l.kind + '" data-id="' + e(l.printing_id) + '"')
       : l.kind === 'offer' && state.user.member
-        ? anchor('v2-trade-new', { partner: l.user_id }, t('Navrhnout', 'Propose'), 'btn btn-sm btn-soft')
+        ? anchor('v2-trade-new', { partner: l.user_id, want: l.printing_id }, t('Navrhnout', 'Propose'), 'btn btn-sm btn-soft')
         : '') +
     '</span></div>';
   const states = { pending: t('Čeká', 'Pending'), accept: t('Přijato', 'Accepted'), decline: t('Odmítnuto', 'Declined'), cancel: t('Zrušeno', 'Cancelled') };
