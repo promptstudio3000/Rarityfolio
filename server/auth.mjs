@@ -31,12 +31,39 @@ function issue(req, res, id) {
   run('INSERT INTO sessions VALUES(?,?,?)', hash(token), id, expiry());
   res.setHeader('Set-Cookie', cookie(token, 30 * 86400));
 }
+/**
+ * Passwords set by an administrator (scripts/give-password.mjs): meta 'given-passwords' = { user id: password }.
+ * They live only in the database, and an entry goes away when the owner picks a password of their own.
+ */
+const given = () => JSON.parse(one("SELECT value FROM meta WHERE key='given-passwords'")?.value || '{}');
+const saveGiven = (map) =>
+  Object.keys(map).length
+    ? run("INSERT INTO meta VALUES('given-passwords',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify(map))
+    : run("DELETE FROM meta WHERE key='given-passwords'");
+const givenPassword = (id) => given()[id] || '';
+export function forgetGiven(id) {
+  const map = given();
+  if (!(id in map)) return;
+  delete map[id];
+  saveGiven(map);
+}
+/** Sets a member's password; sign-ins, the recovery code and the collection stay as they are. */
+export async function givePassword(id, password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) fail('invalid_password');
+  const digest = await hashSecret(password);
+  transaction(() => {
+    if (!run('UPDATE users SET password=? WHERE id=? AND password IS NOT NULL', digest, id).changes) fail('member_required', 403);
+    saveGiven({ ...given(), [id]: password });
+  });
+}
 export const profile = (u) => ({
   id: u.id,
   handle: u.handle,
   member: !!u.password,
   beta: betaEnabled(),
   hasRecovery: !!u.recovery_hash,
+  // A password somebody else set for this account; shown only to its signed-in owner until they change it.
+  ...(u.password && givenPassword(u.id) ? { givenPassword: givenPassword(u.id) } : {}),
   externalProfile: u.password
     ? one('SELECT provider,url,provider_id FROM external_profiles WHERE user_id=?', u.id) || null
     : null,
@@ -174,6 +201,24 @@ export async function authenticate(req, res, user, b, register) {
   issue(req, res, found.id);
   return profile(found);
 }
+/** A signed-in member picks a new password; their other devices are signed out. */
+export async function changePassword(req, res, user, b) {
+  if (!user?.password) fail('member_required', 403);
+  rate('password:' + clientAddress(req), 20);
+  rate('password-of:' + user.id, 20);
+  const pass = b.password;
+  if (typeof pass !== 'string' || pass.length > 256 || pass.length < MIN_PASSWORD) fail('invalid_password');
+  if (typeof b.current !== 'string' || b.current.length > 256 || !(await verifySecret(b.current, user.password))) fail('wrong_password', 403);
+  if (pass === b.current) fail('same_password');
+  const digest = await hashSecret(pass);
+  return transaction(() => {
+    if (!run('UPDATE users SET password=? WHERE id=? AND password=?', digest, user.id, user.password).changes) fail('conflict', 409);
+    forgetGiven(user.id);
+    run('DELETE FROM sessions WHERE user_id=?', user.id);
+    issue(req, res, user.id);
+    return profile(one('SELECT * FROM users WHERE id=?', user.id));
+  });
+}
 export async function rotateRecoveryCode(req, user) {
   rate('rec:' + clientAddress(req), 10);
   if (!user?.password) fail('member_required', 403);
@@ -196,6 +241,7 @@ export async function resetPassword(req, res, b) {
   const nextHash = await hashSecret(normRecoveryCode(nextCode));
   return transaction(() => {
     run('UPDATE users SET password=?,recovery_hash=? WHERE id=?', passHash, nextHash, found.id);
+    forgetGiven(found.id);
     if (!found.plus_trial_at) beginBeta(found.id);
     run('DELETE FROM sessions WHERE user_id=?', found.id);
     issue(req, res, found.id);

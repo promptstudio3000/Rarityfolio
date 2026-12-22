@@ -394,6 +394,8 @@ const errors = {
   ],
   password_required: ['Zadej heslo.', 'Enter a password.'],
   invalid_password: ['Heslo je moc krátké: potřebuje alespoň 8 znaků.', 'The password is too short: use at least 8 characters.'],
+  wrong_password: ['Současné heslo nesedí.', 'The current password is incorrect.'],
+  same_password: ['Nové heslo musí být jiné než to současné.', 'The new password must differ from the current one.'],
   bad_credentials: [
     'Jméno nebo heslo nesedí. Jsi tu poprvé? Přepni nahoře na Registraci.',
     'Handle or password is incorrect. New here? Switch to Register above.',
