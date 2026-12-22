@@ -11,7 +11,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { root, all, one, run, transaction } from './db.mjs';
 import { readData } from './importer.mjs';
 import { priceRow } from './seed.mjs';
-import { PRICE_METHOD } from './cardmarket-guide.mjs';
+import { GUIDE_URL, PRICE_METHOD } from './cardmarket-guide.mjs';
+import { checkPrice } from './price-check.mjs';
+import { convertFx } from './cnb-fx.mjs';
+import { currentFx } from './fx-store.mjs';
 
 const dataDir = () => env('DATA') || root + 'data';
 const VARIANTS = { Normal: 'Normal', Holo: 'Holofoil', Reverse: 'Reverse Holofoil' };
@@ -111,7 +114,11 @@ export async function importHistoryFile() {
   return saved;
 }
 
-/** Marks a TCGCSV price row that holds the 7-day average, not the day's own market price. */
+/**
+ * Marks a TCGCSV price row that holds the 7-day average, not the day's own market price. "&market=150"
+ * after it: the average was 150 and the amount is the corrected price (price-check.mjs); "&unsure=1": no
+ * second source confirms it.
+ */
 export const WEEK = '#avg7';
 /**
  * Time-weighted average of a printing's TCGplayer market price over the 7 days ending on `day`: each
@@ -138,7 +145,7 @@ export function weekAverage(printing, day) {
 /** Today's TCGCSV snapshot observations (already in the prices table) also become history points. */
 export function historyFromPrices() {
   const rows = all(
-    "SELECT printing_id,substr(observed,1,10) day,amount FROM prices WHERE printing_id IS NOT NULL AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' AND source NOT LIKE '%#avg7'",
+    "SELECT printing_id,substr(observed,1,10) day,amount FROM prices WHERE printing_id IS NOT NULL AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' AND source NOT LIKE '%#avg7%'",
   );
   return recordHistory(rows);
 }
@@ -249,7 +256,8 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
     history = [],
     current = [],
     sealed = [];
-  let failed = 0;
+  let failed = 0,
+    corrected = 0;
   const doneNow = [];
   for (const group of groups) {
     if (doneBefore.has(String(group))) continue;
@@ -257,23 +265,25 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
     try {
       const data = JSON.parse(await get(source, fetchImpl));
       if (!data.success || !Array.isArray(data.results)) throw Error('Unusable upstream data');
-      const quotes = new Map(data.results.map((p) => [p.productId + ':' + p.subTypeName, p.marketPrice]));
+      const quotes = new Map(data.results.map((p) => [p.productId + ':' + p.subTypeName, p]));
       for (const [card_id, variant, item] of mapping[group] || []) {
-        const amount = quotes.get(item + ':' + VARIANTS[variant]);
+        const quote = quotes.get(item + ':' + VARIANTS[variant]),
+          amount = quote?.marketPrice;
         const printing_id = amount > 0 && Number.isFinite(amount) ? printingFor(card_id, variant) : null;
         if (!printing_id) continue;
         history.push({ printing_id, day, amount });
-        current.push({ printing_id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
+        current.push({ printing_id, amount, mid: quote.midPrice, low: quote.lowPrice, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
       }
       for (const [printing_id, item, subtype] of exact[group] || []) {
-        const amount = quotes.get(item + ':' + subtype);
+        const quote = quotes.get(item + ':' + subtype),
+          amount = quote?.marketPrice;
         if (!(amount > 0 && Number.isFinite(amount)) || !one('SELECT 1 FROM printings WHERE id=?', printing_id)) continue;
         history.push({ printing_id, day, amount });
-        current.push({ printing_id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
+        current.push({ printing_id, amount, mid: quote.midPrice, low: quote.lowPrice, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + item });
       }
       for (const [id, p] of products) {
         if (String(JSON.parse(p.details).market_group) !== group) continue;
-        const amount = quotes.get(id + ':Normal');
+        const amount = quotes.get(id + ':Normal')?.marketPrice;
         if (amount > 0 && Number.isFinite(amount))
           sealed.push({ product_id: p.id, amount, currency: 'USD', observed, source, seller: 'https://www.tcgplayer.com/product/' + id });
       }
@@ -288,8 +298,17 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
     recordHistory(history);
     // The current price is the week's average, so one odd day does not move a card's value; the raw
     // daily price stays in price_history (the chart).
-    for (const raw of current) {
-      const p = { ...raw, amount: weekAverage(raw.printing_id, day) || raw.amount, source: raw.source + WEEK };
+    const eurUsd = convertFx(1, 'EUR', 'USD', currentFx())?.amount || null;
+    for (const { mid, low, ...raw } of current) {
+      const market = weekAverage(raw.printing_id, day) || raw.amount;
+      const eur = eurUsd && one(
+        "SELECT amount FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE ? ORDER BY observed DESC,id DESC LIMIT 1",
+        raw.printing_id,
+        GUIDE_URL + '#%',
+      )?.amount;
+      const checked = checkPrice({ market, mid, low, cardmarket: eur ? eur * eurUsd : null });
+      if (checked.corrected) corrected++;
+      const p = { ...raw, amount: checked.amount, source: raw.source + WEEK + (checked.corrected ? '&market=' + market : checked.unsure ? '&unsure=1' : '') };
       const last = one(
         "SELECT amount,source FROM prices WHERE printing_id=? AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC,id DESC LIMIT 1",
         p.printing_id,
@@ -320,5 +339,5 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
       run(`INSERT INTO meta VALUES('tcgcsv-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, observed);
     }
   });
-  return { observed, failed, saved: history.length, sealed: sealed.length };
+  return { observed, failed, saved: history.length, sealed: sealed.length, corrected };
 }

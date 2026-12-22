@@ -86,10 +86,15 @@ function reference(row) {
   const tcg = ['www.tcgplayer.com', 'tcgplayer.com'].includes(marketHost);
   const cm = ['www.cardmarket.com', 'cardmarket.com'].includes(marketHost);
   let label = 'reference',
-    provider = '';
+    provider = '',
+    check = {};
   if (tcg && ['tcgcsv.com', 'api.tcgdex.net'].includes(feedHost)) {
     // "#avg7": the average of the last 7 days (server/price-history.mjs weekAverage).
-    label = feedHost === 'tcgcsv.com' && new URL(feed).hash === '#avg7' ? 'week' : 'market';
+    // "&market=" and "&unsure=": what the check against other sources found (server/price-check.mjs).
+    const hash = new URLSearchParams(new URL(feed).hash.slice(1));
+    label = feedHost === 'tcgcsv.com' && hash.has('avg7') ? 'week' : 'market';
+    if (Number(hash.get('market')) > 0) check = { market: Number(hash.get('market')) };
+    else if (hash.has('unsure')) check = { unsure: true };
     provider = 'TCGplayer';
   }
   if (cm && feedHost === 'api.tcgdex.net') {
@@ -110,6 +115,7 @@ function reference(row) {
     kind: label,
     provider,
     ...(matched ? { matched } : {}),
+    ...check,
     amount: row.amount,
     currency: row.currency,
     observed: row.observed,

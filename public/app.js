@@ -54,7 +54,10 @@ import {
 } from './ui.js';
 import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.js';
 import { offlineCatalogue } from './offline.js';
-import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, priceSources, renderShopList } from './views.js';
+import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
+// Read through the module object: right after a release a returning browser still holds the previous
+// views.js, and a missing named import would stop the whole app.
+import * as viewsMod from './views.js';
 import { mountCharts, setRange, updateChart } from './chart.js';
 import { fabSvg, fabVars } from './fab-skins.js';
 import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
@@ -684,6 +687,7 @@ async function render(soft = false) {
     });
     if (version !== renderVersion) return;
     nav.from = { name, q };
+    if (u.givenPassword && ['dashboard', 'profile'].includes(name)) main.querySelector('.page')?.insertAdjacentHTML('afterbegin', givenPasswordNote(u.givenPassword));
     if (name === 'dashboard' && u.beta && u.member && !globalThis.RarityfolioNative) {
       // The collection is usable even if the optional beta panel has no connection.
       api('v2/collection/storage', undefined, {timeout: 5000}).then((storage) => {
@@ -1438,7 +1442,7 @@ async function clicked(btn) {
         t('Vytvořit album', 'Create binder'),
       );
     case 'price-sources':
-      return modal(priceSources(state.card), { title: t('Ceny podle zdroje', 'Prices by source') });
+      return modal(viewsMod.priceSources?.(state.card) || '', { title: t('Ceny podle zdroje', 'Prices by source') });
     case 'card-actions':
       return cardActions();
     case 'wish-dialog':
@@ -1546,6 +1550,15 @@ async function clicked(btn) {
           field(t('Jméno sběratele', 'Collector handle'), input('handle', 'text', 'required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none"')) +
           field(t('Kód obnovy', 'Recovery code'), input('code', 'text', 'required maxlength="64" placeholder="PK-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters"')) +
           field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) + '"')),
+        t('Nastavit nové heslo', 'Set new password'),
+      );
+    case 'password-open':
+      return formModal(
+        t('Změnit heslo', 'Change password'),
+        'password',
+        field(t('Současné heslo', 'Current password'), input('current', 'password', 'required maxlength="256" autocomplete="current-password"' + (state.user?.givenPassword ? ' value="' + e(state.user.givenPassword) + '"' : ''))) +
+          field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) + '"')) +
+          '<p class="fineprint">' + t('Na ostatních zařízeních se pak přihlásíš znovu.', 'You will sign in again on your other devices.') + '</p>',
         t('Nastavit nové heslo', 'Set new password'),
       );
     case 'recovery-rotate': {
@@ -1667,6 +1680,16 @@ async function cardActions() {
     { title: c.name },
   );
 }
+
+/** The owner of an account whose password was set for them reads it here until they pick their own. */
+const givenPasswordNote = (password) =>
+  '<section class="panel rf-storage" data-given-password><strong>' +
+  t('Tvoje heslo je teď {0}', 'Your password is now {0}', ['<code>' + e(password) + '</code>']) +
+  '</strong><p>' +
+  t('Nastavili jsme ho testerům, sbírka zůstala beze změny. Změň si ho prosím na vlastní.', 'We set it for our testers; your collection has not changed. Please pick one of your own.') +
+  '</p>' +
+  action('password-open', t('Změnit heslo', 'Change password'), 'btn btn-primary btn-sm') +
+  '</section>';
 
 /* ---------------- Forms ---------------- */
 async function submitted(form) {
@@ -1830,6 +1853,12 @@ async function submitted(form) {
       /* no storage: no message */
     }
     return restartAt('#login');
+  }
+  if (k === 'password') {
+    state.user = await api('password', b);
+    close();
+    toast(t('Heslo změněno', 'Password updated'));
+    return render(true);
   }
   if (k === 'reset-password') {
     const res = await api('reset-password', b);

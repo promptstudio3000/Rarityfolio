@@ -184,3 +184,25 @@ test('the week average weighs each day with the price that held on it, and never
   historyFromPrices();
   assert.equal(one("SELECT count(*) n FROM price_history WHERE printing_id='pf-1:N' AND day='2026-05-21'").n, 0);
 });
+
+test('the daily refresh corrects a price both other sources contradict and keeps the raw one in the history', async () => {
+  const { pricesForCards } = await import('../server/market-data.mjs');
+  const { db } = await import('../server/db.mjs');
+  const { convertFx } = await import('../server/cnb-fx.mjs');
+  const { currentFx } = await import('../server/fx-store.mjs');
+  assert.ok(convertFx(1, 'EUR', 'USD', currentFx()), 'the bundled fixing converts EUR');
+  writeFileSync(join(dir, 'market-ids.json.gz'), gzipSync(JSON.stringify({ 999: [['pf-1', 'Reverse', 5151]] })));
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES('pf-1:R',5,'EUR','2026-06-01T00:00:00.000Z','https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json#week')");
+  run("DELETE FROM price_history WHERE printing_id='pf-1:R'");
+  const fetchImpl = async (url) =>
+    new Response(
+      url.endsWith('last-updated.txt')
+        ? '2026-06-02T20:00:00Z'
+        : JSON.stringify({ success: true, results: [{ productId: 5151, subTypeName: 'Reverse Holofoil', marketPrice: 150, midPrice: 21.2, lowPrice: 15 }] }),
+    );
+  assert.equal((await refreshLive({ fetchImpl, pause: 0 })).corrected, 1);
+  const usd = pricesForCards(db, ['pf-1']).get('pf-1').find((p) => p.id === 'pf-1:R').references.find((r) => r.currency === 'USD');
+  assert.deepEqual([usd.kind, usd.amount, usd.market], ['week', 20, 150]);
+  historyFromPrices();
+  assert.equal(cardHistory('pf-1').series['pf-1:R'].at(-1)[1], 150);
+});

@@ -18,7 +18,10 @@ import {
   changeQuantity,
   activeGame,
 } from './db.mjs';
-import { handleFree,
+import {
+  handleFree,
+  changePassword,
+  forgetGiven,
   current,
   profile,
   guest,
@@ -184,6 +187,7 @@ async function api(req, res, path, q) {
     return authenticate(req, res, user, b, path === 'register');
   if (post && path === 'handle') return handleFree(req, b);
   if (post && path === 'reset-password') return resetPassword(req, res, b);
+  if (post && path === 'password') return changePassword(req, res, user, b);
   if (post && path === 'recovery-code') return rotateRecoveryCode(req, user);
   if (post && path === 'logout') {
     // This device's push subscription stops with the session (audit N03); other devices keep theirs.
@@ -200,6 +204,7 @@ async function api(req, res, path, q) {
       if (typeof b.password !== 'string' || !(await verifySecret(b.password, user.password))) fail('bad_credentials', 401);
     } else if (b.confirm !== true) fail('confirm_required');
     const removed = purgeUser(u);
+    forgetGiven(u);
     logout(req, res);
     return { ok: true, removed };
   }
