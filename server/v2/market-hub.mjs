@@ -9,7 +9,7 @@ import { register } from './routes.mjs';
 import { shopDirectory, buildShopSearchUrl } from '../shops.mjs';
 import { ebayEnabled } from '../ebay.mjs';
 import { convert } from './value.mjs';
-import { decorateOutboundUrl, getIngestToken } from '../affiliate.mjs';
+import { decorateOutboundUrl, outboundLink, getIngestToken } from '../affiliate.mjs';
 import { hiddenFor } from './safety.mjs';
 import { placeOf } from './market-geo.mjs';
 import { COUNTRIES } from '../../public/v2-geo.js';
@@ -122,13 +122,14 @@ function marketHub(q, viewer = 0) {
     const czk = czkRaw != null ? Math.round(czkRaw) : null;
     const marketCzk = refMap.get(o.printing_id) ?? null;
     const dealPct = czk && marketCzk ? Math.round((czk / marketCzk - 1) * 100) : null;
-    const buyUrl = /^https?:\/\//i.test(o.source)
-      ? decorateOutboundUrl(o.source, { shopId: o.shop_id })
+    const buy = /^https?:\/\//i.test(o.source)
+      ? outboundLink(o.source, { shopId: o.shop_id })
       : null;
     return {
       channel: 'shop',
       source: o.source,
-      buyUrl,
+      buyUrl: buy?.url || null,
+      partner: !!buy?.partner,
       seller: o.seller,
       shop_id: o.shop_id || null,
       continent: o.continent,
@@ -274,7 +275,7 @@ function marketHub(q, viewer = 0) {
     count: cmCount,
     countLabelCs: hasTerm ? 'karet v katalogu s EUR cenou' : 'tisků s denní EUR cenou',
     countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
-    url: decorateOutboundUrl(
+    ...outboundLink(
       hasTerm
         ? `https://www.cardmarket.com/${cardmarketLang(lang)}/${g.cardmarket}/Products/Search?searchString=${qEnc}`
         : `https://www.cardmarket.com/${cardmarketLang(lang)}/${g.cardmarket}/Products/Singles`,
@@ -291,7 +292,7 @@ function marketHub(q, viewer = 0) {
     count: tcgCount,
     countLabelCs: hasTerm ? 'karet s USD tržní cenou' : 'tisků s denní USD cenou',
     countLabelEn: hasTerm ? 'matching cards with USD market' : 'printings with daily USD market',
-    url: decorateOutboundUrl(
+    ...outboundLink(
       `https://www.tcgplayer.com/search/${g.tcgplayer}/product?productLineName=${g.tcgplayer}&q=${qEnc}&view=grid`,
       { platform: 'tcgplayer' },
     ),
@@ -306,7 +307,7 @@ function marketHub(q, viewer = 0) {
     count: null,
     countLabelCs: ebayEnabled() ? 'Aukce i Kup teď, nabídky načteme přes oficiální API' : 'Aukce i Kup teď',
     countLabelEn: ebayEnabled() ? 'Auctions and Buy It Now, listings via the official API' : 'Auctions and Buy It Now',
-    url: decorateOutboundUrl(ebayUrl(false), { platform: 'ebay' }),
+    ...outboundLink(ebayUrl(false), { platform: 'ebay' }),
     soldUrl: decorateOutboundUrl(ebayUrl(true), { platform: 'ebay' }),
     live: ebayEnabled() && hasTerm ? { marketplace: eb.marketplace, site: eb.host.replace(/^www\./, '') } : null,
     badgeCs: 'Aukce',
@@ -389,9 +390,11 @@ function marketHub(q, viewer = 0) {
     const rawHref = hasTerm
       ? buildShopSearchUrl(searchTemplates.get(s.id) || '', { name: term, number: '', code: '' }) || s.site_url
       : s.site_url;
+    const link = outboundLink(rawHref, { shopId: s.id });
     return {
       ...s,
-      searchHref: decorateOutboundUrl(rawHref, { shopId: s.id }),
+      searchHref: link.url,
+      partner: link.partner,
     };
   });
 
@@ -427,7 +430,7 @@ async function marketEbay(q, u) {
   return {
     ...r,
     site: eb.host.replace(/^www\./, ''),
-    items: r.items.map((x) => ({ ...x, url: decorateOutboundUrl(x.url, { platform: 'ebay' }) })),
+    items: r.items.map((x) => ({ ...x, ...outboundLink(x.url, { platform: 'ebay' }) })),
   };
 }
 

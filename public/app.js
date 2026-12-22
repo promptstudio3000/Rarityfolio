@@ -40,6 +40,7 @@ import {
   placeholder,
   setSymbol,
   localStore,
+  premiumSurvey,
   cardsWord,
   closeTip,
   setTips,
@@ -80,7 +81,7 @@ const historyMod = () => lazyLoad('./history.js').then((m) => (histMod = m));
 const featuresMod = () => lazyLoad('./features.js');
 
 import {
-  activeSpace, can, syncSpace, restoreSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
+  activeSpace, can, syncSpace, restoreSpace, preferredSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
 } from './collections.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -576,6 +577,7 @@ async function render(soft = false) {
   const version = ++renderVersion;
   const { name, q } = route();
   const u = state.user;
+  document.body.classList.toggle('interest-welcome', name === 'c-interests' && !!q.welcome);
   if (!u.member && (name === 'login' || name === 'register')) {
     document.body.classList.add('auth-page');
     shellKey = '';
@@ -670,6 +672,14 @@ async function render(soft = false) {
     });
     if (version !== renderVersion) return;
     nav.from = { name, q };
+    if (name === 'dashboard' && u.beta && u.member && !globalThis.RarityfolioNative) {
+      // The collection is usable even if the optional beta panel has no connection.
+      api('v2/collection/storage', undefined, {timeout: 5000}).then((storage) => {
+        if (version !== renderVersion || state.user?.id !== u.id) return;
+        const offer = premiumSurvey(storage, true);
+        if (offer) main.querySelector('.page')?.insertAdjacentHTML('afterbegin', offer);
+      }).catch(() => {});
+    }
     if (name === 'scanner') {
       packMod.scanQuote();
       // The camera starts with the scanner screen (a paused stream is reused, no new prompt).
@@ -801,9 +811,9 @@ async function boot() {
     ext = (await extLoad)?.default || {};
     ext.init?.(appContext);
     state.user = user;
-    const toLogin = !state.user.member && !localStore('poke-guest') && !location.hash;
-    if (toLogin || (!user.member && ['login','register'].includes(route().name))) {
-      if (toLogin) history.replaceState(null,'','#login');
+    if (!user.member && !localStore('poke-guest') && !location.hash)
+      history.replaceState(null, '', '#c-interests?welcome=1');
+    if (!user.member && ['login','register'].includes(route().name)) {
       // The form can open immediately even when optional catalogue services are unavailable.
       state.featured ||= { cards: [] };
       fetch('/assets/featured.json').then((r) => r.ok ? r.json() : null).then((featured) => {
@@ -819,13 +829,12 @@ async function boot() {
         .catch(() => ({ cards: [] })),
       api('wish-count').catch(() => ({unread:0})),
       setLang(state.user.lang || state.lang),
-      toLogin ? null : loadSpaces(),
+      loadSpaces(),
     ]);
     optionsGame = spaceLink.headers['X-Collector-Game'] || '';
     state.art = state.featured.images || {};
     state.wishCount = wish.unread;
-    if (toLogin) history.replaceState(null, '', '#login');
-    else restoreSpace();
+    restoreSpace();
     await render();
   } catch (error) {
     if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
@@ -1226,6 +1235,28 @@ async function clicked(btn) {
       return pickLanguage(btn);
     case 'set-lang':
       return switchLanguage(btn.dataset.value);
+    case 'premium-dismiss': {
+      localStore(btn.dataset.key, '1');
+      btn.closest('[data-premium-survey]')?.remove();
+      return;
+    }
+    case 'premium-interest': {
+      if (!state.user?.member || globalThis.RarityfolioNative) return;
+      const panel = btn.closest('[data-premium-survey]');
+      if (!panel || panel.hasAttribute('aria-busy')) return;
+      panel.setAttribute('aria-busy','true');
+      try {
+        const choice = btn.dataset.value === 'cancel' ? null : btn.dataset.value;
+        await api('v2/collection/premium-interest', { choice });
+        toast(choice ? t('Zájem zapsán. Nic neplatíš.', 'Interest recorded. No payment.') : t('Zájem odvolán', 'Preference removed'));
+        if (panel.closest('#rf-limit')) panel.closest('dialog').close();
+        else if (panel.hasAttribute('data-compact')) panel.remove();
+        else if (panel.isConnected) await render(true);
+      } finally {
+        panel.removeAttribute('aria-busy');
+      }
+      return;
+    }
     case 'guest':
       localStore('poke-guest', '1');
       return restartAt('#dashboard');
@@ -1705,8 +1736,9 @@ async function submitted(form) {
     toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
     shellKey = '';
     localStore(obKey, '1');
-    // Before the import guide comes "Co sbíráš?" once (server/interests.mjs), so the app shows only what they collect.
-    await (showWelcome && interests && !interests.done ? nav('c-interests', { welcome: 1 }) : showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
+    // Keep the guest’s chosen collection on registration. Never carry it into somebody else’s account.
+    if (showWelcome && interests && !interests.done) await nav('c-interests', { welcome: 1 });
+    else await nav('dashboard', { sp: preferredSpace(k === 'register' ? activeSpace().key : '') });
     if (code) showRecoveryCode(code);
     return;
   }

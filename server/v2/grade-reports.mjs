@@ -4,6 +4,7 @@
 // grades with the same arithmetic as the browser (public/v2-grade-standards.js), so a stored
 // report never carries numbers the lines do not support.
 import { one, all, run, str, fail, transaction } from '../db.mjs';
+import { requireRoom } from '../storage.mjs';
 import { register } from './routes.mjs';
 import { STANDARDS, measureLines, allGrades } from '../../public/v2-grade-standards.js';
 import { estimate, potential, CORNER_IDS, EDGE_IDS } from '../../public/v2-grade-score.js';
@@ -162,6 +163,12 @@ function save(u, b) {
   if (json.length > 40000) fail('invalid_measure');
   return transaction(() => {
     let id = old?.id;
+    let delta = 0;
+    for (const [kind, pic] of Object.entries(photos)) {
+      const current = id ? one('SELECT sum(length(bytes)) n FROM grade_photos WHERE report_id=? AND kind=?',id,kind).n : 0;
+      delta += (pic?.buf.length || 0) - (current || 0);
+    }
+    requireRoom(u, delta);
     if (old)
     {
       // Lines moved after an AI run: the findings stay, the score follows the new centering.

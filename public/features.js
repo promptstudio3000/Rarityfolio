@@ -397,8 +397,14 @@ export function profileView(opts = {}) {
     (u.member ? (u.visible ? (opts.publicPanel ? t('Veřejný profil', 'Public profile') : t('Veřejný profil pro výměny', 'Public trading profile')) : t('Soukromá sbírka', 'Private collection')) : t('Sbírka je zatím jen v tomto prohlížeči', 'Your collection lives in this browser for now')) +
     '</p></div></section>' +
     (!u.member
-      ? '<section class="panel" style="margin-bottom:16px"><div class="row" style="border:0;padding-top:0"><span class="row-icon">' + icon('sparkles', 20) + '</span><span class="row-main"><span class="row-title">' + t('Ulož si sbírku k účtu', 'Save your collection to an account') + '</span><span class="row-sub" style="white-space:normal">' + t('Otevřeš ji na telefonu, tabletu i počítači. Nic se neztratí.', 'Open it on phone, tablet and computer. Nothing gets lost.') + '</span></span></div><div class="form-actions">' + anchor('register', {}, t('Vytvořit účet', 'Create account'), 'btn btn-primary') + anchor('login', {}, t('Přihlásit se', 'Sign in'), 'btn btn-secondary') + '</div></section>'
+      ? '<section class="panel" style="margin-bottom:16px"><div class="row" style="border:0;padding-top:0"><span class="row-icon">' + icon('sparkles', 20) + '</span><span class="row-main"><span class="row-title">' + t('Ulož si sbírku k účtu', 'Save your collection to an account') + '</span><span class="row-sub" style="white-space:normal">' + t('Otevřeš ji na telefonu, tabletu i počítači. Ulož si také kód pro obnovu.', 'Open it on phone, tablet and computer. Save your recovery code too.') + '</span></span></div><div class="form-actions">' + anchor('register', {}, t('Vytvořit účet', 'Create account'), 'btn btn-primary') + anchor('login', {}, t('Přihlásit se', 'Sign in'), 'btn btn-secondary') + '</div></section>'
       : '') +
+    (opts.storage || '') +
+    (u.beta ? '<section class="panel rf-storage"><strong>' + t('Pomoz vylepšit Rarityfolio', 'Help improve Rarityfolio') +
+      '</strong><p>' + t('Co jsi chtěl udělat a kde ses zasekl? Připiš typ telefonu nebo prohlížeč. Hesla, kódy a soukromé přílohy si nech pro sebe.',
+        'What did you try and where did you get stuck? Mention your device or browser. Do not send passwords, recovery codes or private files.') +
+      '</p><a class="btn btn-secondary btn-sm" href="mailto:promptstudio3000@gmail.com?subject=Rarityfolio%20beta">' +
+      t('Napsat zpětnou vazbu', 'Send feedback') + '</a></section>' : '') +
     (opts.publicPanel || '') +
     '<section class="panel settings-list" data-settings>' +
     section(t('Nastavení', 'Settings')) +
@@ -433,10 +439,11 @@ export function profileView(opts = {}) {
         '</div>') +
     '<div class="row"><span class="row-main"><span class="row-title">' +
     t('Soukromí a podmínky', 'Privacy and terms') +
-    '</span><span class="row-sub"><a href="/privacy" target="_blank" rel="noopener">' +
+    '</span><span class="row-sub" style="white-space:normal"><a href="/privacy" target="_blank" rel="noopener">' +
     t('Zásady ochrany soukromí', 'Privacy Policy') +
     '</a> · <a href="/terms" target="_blank" rel="noopener">' +
     t('Podmínky použití', 'Terms of Use') +
+    '</a> · <a href="/support" target="_blank" rel="noopener">' + t('Podpora', 'Support') +
     '</a></span></span></div>' +
     // Required notice (docs/appstore/licence-dat.md): unofficial, rights stay with the owners, sources named.
     '<div class="row"><span class="row-main"><span class="row-title">' +
@@ -508,13 +515,17 @@ export async function sourceInventoryView(q) {
 export async function adminView() {
   if (!state.user?.admin) return empty(t('Jen pro správce katalogu', 'Catalogue admins only'), '', '', 'lock');
   const page = Math.max(1, Number(new URLSearchParams(location.hash.split('?')[1]).get('page')) || 1);
-  const [jobs, rows, takedowns] = await Promise.all([
+  const [jobs, rows, takedowns, interest] = await Promise.all([
     api('admin/imports'),
     api('admin/reviews?offset=' + (page - 1) * 50),
     api('v2/admin/takedowns').catch(() => ({ takedowns: [] })),
+    state.user.beta ? api('v2/admin/premium-interest').catch(() => null) : null,
   ]);
   return (
     pageHead({ title: t('Správa katalogu', 'Catalogue admin'), sub: t('Opakovatelný import a ruční kontrola sporných tisků.', 'Repeatable import and manual review of disputed printings.') }) +
+    (interest ? '<section class="panel rf-storage"><strong>' + t('Beta · nezávazný zájem o Premium', 'Beta · non-binding Premium interest') + '</strong><span>' +
+      t('Zahájené zkoušky', 'Trials started') + ' ' + interest.trials + ' · ' + t('79 Kč měsíčně', 'CZK 79 monthly') + ' ' + interest.monthly +
+      ' · ' + t('690 Kč ročně', 'CZK 690 yearly') + ' ' + interest.yearly + '</span></section>' : '') +
     '<div class="split"><form class="panel form-grid" data-form="import">' +
     section(t('Importovat dávku', 'Import a batch')) +
     field(t('Označení zdroje', 'Source identifier'), input('source', 'text', 'required placeholder="' + t('např. tcgdex-2026-11', 'e.g. tcgdex-2026-11') + '"'), t('Při opakování použij stejné označení.', 'Reuse the same identifier when repeating.')) +
