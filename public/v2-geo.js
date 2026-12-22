@@ -160,9 +160,8 @@ export const AREAS = {
   ),
 };
 
-/** Filter levels from the widest; a scope keeps everyone at least that near. */
+/** How near a collector can be, from the widest level; nearer ones are listed first. */
 export const SCOPES = ['world', 'continent', 'country', 'area', 'city'];
-const RANK = Object.fromEntries(SCOPES.map((s, i) => [s, i]));
 
 /** City names compare without case, accents and extra spaces ("Brno " = "brno"). */
 export const cityKey = (city) =>
@@ -186,9 +185,36 @@ export function nearness(a, b) {
   if (a.continent && a.continent === b.continent) return 'continent';
   return 'world';
 }
-export const inScope = (scope, near) => (RANK[near] ?? 0) >= (RANK[scope] ?? 0);
-/** The levels this place can filter by (world first). */
-export const scopesOf = (p) => SCOPES.filter((s) => s === 'world' || (s === 'continent' ? p?.continent : s === 'country' ? p?.country : s === 'area' ? p?.area : p?.city));
+
+/** The place filter of the Market: '' (whole world), 'C:EU' (a continent) or 'CZ' (a country). */
+export function cleanWhere(v) {
+  const s = String(v || '').toUpperCase();
+  return s.startsWith('C:') ? (CONTINENTS[s.slice(2)] ? s : '') : COUNTRIES[s] ? s : '';
+}
+export const inWhere = (where, place) => !where || (where.startsWith('C:') ? place?.continent === where.slice(2) : place?.country === where);
+/**
+ * Where there is something to see: { total, continents: [{ code, n, countries: [{ code, n }] }] }
+ * from [{ place, n }], the fullest first. Collectors without a place count only in the total.
+ */
+export function placesOf(list) {
+  const by = new Map();
+  let total = 0;
+  for (const { place, n } of list) {
+    total += n;
+    if (!place?.continent) continue;
+    if (!by.has(place.continent)) by.set(place.continent, { n: 0, countries: new Map() });
+    const c = by.get(place.continent);
+    c.n += n;
+    if (place.country) c.countries.set(place.country, (c.countries.get(place.country) || 0) + n);
+  }
+  const most = (a, b) => b.n - a.n || a.code.localeCompare(b.code);
+  return {
+    total,
+    continents: [...by].map(([code, c]) => ({ code, n: c.n, countries: [...c.countries].map(([k, n]) => ({ code: k, n })).sort(most) })).sort(most),
+  };
+}
+/** The flag emoji of a country (systems without flags show its two letters). */
+export const flagOf = (code) => (/^[A-Z]{2}$/.test(code || '') ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
 
 /**
  * Checks a place from a form: { country, area, city } or { continent } alone. Returns the clean

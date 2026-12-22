@@ -8,7 +8,7 @@ import { register } from './routes.mjs';
 import { convert } from './value.mjs';
 import { trustOf, reviewsOf, tradeWarnings, REGIONS } from './trust.mjs';
 import { balance } from '../../public/v2-trade-math.js';
-import { nearness, inScope, SCOPES } from '../../public/v2-geo.js';
+import { nearness, SCOPES } from '../../public/v2-geo.js';
 import { placeOf, parsePlace } from './market-geo.mjs';
 import { initProtection, getProtection, markProtectionReleased, activeModes } from './trade-escrow.mjs';
 import { hiddenFor, assertCanContact, blockedBy } from './safety.mjs';
@@ -349,9 +349,8 @@ export function tradeList(u) {
 }
 
 /** Two-way matches inside the active game: their public offers ∩ my wants, their public wants ∩ my free cards. */
-export function matches(u, scope = 'world') {
+export function matches(u) {
   const me = placeOf(u);
-  if (!me) scope = 'world'; // no own place, nothing to measure from
   const wants = [
     ...new Set(
       [
@@ -395,7 +394,6 @@ export function matches(u, scope = 'world') {
         both: !!(get.length && give.length),
       };
     })
-    .filter((m) => inScope(SCOPES.includes(scope) ? scope : 'world', m.near))
     .sort((a, b) => b.both - a.both || SCOPES.indexOf(b.near) - SCOPES.indexOf(a.near) || b.get.length + b.give.length - (a.get.length + a.give.length));
 }
 
@@ -534,7 +532,7 @@ register({
   'POST trade': { auth: 'member', fn: ({ u, b }) => proposeTrade(u, b) },
   'POST trade-action': { auth: 'member', fn: ({ u, b }) => actTrade(u, b) },
   'POST trade-review': { auth: 'member', fn: ({ u, b }) => reviewTrade(u, b) },
-  'GET trade-matches': { auth: 'member', fn: ({ u, q }) => matches(u, q.scope) },
+  'GET trade-matches': { auth: 'member', fn: ({ u }) => matches(u) },
   'GET trade-compose': { auth: 'member', fn: ({ u, q }) => compose(u, q) },
   'GET trade-mine': { auth: 'member', fn: ({ u, q }) => searchMine(u, q.q) },
   'GET trade-settings': { auth: 'user', fn: ({ u }) => settings(u) },
