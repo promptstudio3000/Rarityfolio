@@ -253,7 +253,7 @@ test('beta smoke check reads public pages only and flags unfinished public docum
   assert.ok(!actual.issues.some((s)=>s.startsWith('/support')));
   const sample = (url) => new Response(url.endsWith('/health') ?
     JSON.stringify({app:'Rarityfolio',release:'test',schema:39,beta:true}) :
-    url.endsWith('/') ? '<script src="/app.js"></script>' : '<h1>Help</h1><a href="mailto:promptstudio3000@gmail.com">Help</a>');
+    url.endsWith('/index.html') ? '<script src="/app.js"></script>' : '<h1>Help</h1><a href="mailto:promptstudio3000@gmail.com">Help</a>');
   assert.deepEqual((await inspectBeta('test',sample)).issues,[]);
   assert.equal((await inspectBeta('another',sample)).issues.length,1);
   const blank = (url) => url.endsWith('/support') ? new Response('  ') : sample(url);

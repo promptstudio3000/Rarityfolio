@@ -27,6 +27,7 @@ export const TEXTS = {
     phone: 'Put it on your home screen', phonet: 'Rarityfolio runs in your browser and installs like an app, with its own icon and full-screen scanner.', install: 'Install the app',
     ios: 'iPhone and iPad: open this page in Safari, tap Share, then Add to Home Screen.', android: 'Android: open the browser menu, then tap Install app.', desktop: 'Computer: in Chrome or Edge, click the install icon in the address bar.',
     last: 'Start with one card.', priv: 'Your collection is private until you share it, and you can export it at any time.',
+    help: 'Support',
     off: 'Rarityfolio is an independent app. It is not made, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast or any other publisher. Names and card images belong to their owners.', data: 'Card data and images:',
   },
   cs: {
@@ -38,7 +39,7 @@ export const TEXTS = {
     pick: 'Sbírám', other: 'Něco jiného',
     handle: 'Jméno sběratele', pass: 'Heslo', passHint: 'aspoň 8 znaků', show: 'Zobrazit heslo', hide: 'Skrýt heslo',
     submit: 'Založit sbírku', busy: 'Zakládám sbírku…',
-    legal: 'Pokračováním souhlasíš s {terms} a bereš na vědomí {privacy}.', terms: 'podmínkami použití', privacy: 'zásady ochrany soukromí',
+    legal: 'Pokračováním přijímáš {terms} a bereš na vědomí {privacy}.', terms: 'podmínky použití', privacy: 'zásady ochrany soukromí',
     noemail: 'Zdarma. Bez e-mailu a bez platebních údajů.', guest: 'Porozhlédnout se bez účtu',
     taken: 'Jméno „{0}“ už někdo má.', use: 'Použít {0}',
     badName: 'Použij 3 až 40 písmen, číslic, teček nebo pomlček, bez mezer.', badPass: 'Heslo musí mít aspoň 8 znaků.', badWord: 'Zvol prosím jiné jméno.', later: 'Příliš mnoho pokusů. Zkus to za pár minut.', failed: 'Nepovedlo se to. Zkontroluj připojení a zkus to znovu.',
@@ -54,6 +55,7 @@ export const TEXTS = {
     phone: 'Dej si ji na plochu', phonet: 'Rarityfolio běží v prohlížeči a nainstaluje se jako aplikace, s vlastní ikonou a skenerem přes celou obrazovku.', install: 'Nainstalovat aplikaci',
     ios: 'iPhone a iPad: otevři stránku v Safari, klepni na Sdílet a pak Přidat na plochu.', android: 'Android: otevři nabídku prohlížeče a klepni na Nainstalovat aplikaci.', desktop: 'Počítač: v Chromu nebo Edgi klikni na ikonu instalace v adresním řádku.',
     last: 'Začni jednou kartou.', priv: 'Sbírka je soukromá, dokud ji nezveřejníš, a kdykoli si ji můžeš exportovat.',
+    help: 'Podpora',
     off: 'Rarityfolio je nezávislá aplikace. Nevytváří ji, nepodporuje ani nesponzoruje Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast ani jiný vydavatel. Názvy a obrázky karet patří jejich vlastníkům.', data: 'Data a obrázky karet:',
   },
   de: {
@@ -81,6 +83,7 @@ export const TEXTS = {
     phone: 'Auf den Startbildschirm damit', phonet: 'Rarityfolio läuft im Browser und lässt sich wie eine App installieren, mit eigenem Symbol und Vollbild-Scanner.', install: 'App installieren',
     ios: 'iPhone und iPad: Seite in Safari öffnen, Teilen antippen, dann Zum Home-Bildschirm.', android: 'Android: Browsermenü öffnen, dann App installieren antippen.', desktop: 'Computer: in Chrome oder Edge auf das Installationssymbol in der Adressleiste klicken.',
     last: 'Fang mit einer Karte an.', priv: 'Deine Sammlung ist privat, bis du sie teilst, und du kannst sie jederzeit exportieren.',
+    help: 'Hilfe',
     off: 'Rarityfolio ist eine unabhängige App. Sie wird nicht von Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast oder anderen Verlagen hergestellt, unterstützt oder gesponsert. Namen und Kartenbilder gehören ihren Inhabern.', data: 'Kartendaten und Bilder:',
   },
   es: {
@@ -108,6 +111,7 @@ export const TEXTS = {
     phone: 'Ponla en tu pantalla de inicio', phonet: 'Rarityfolio funciona en el navegador y se instala como una app, con su icono y un escáner a pantalla completa.', install: 'Instalar la app',
     ios: 'iPhone y iPad: abre esta página en Safari, toca Compartir y luego Añadir a pantalla de inicio.', android: 'Android: abre el menú del navegador y toca Instalar aplicación.', desktop: 'Ordenador: en Chrome o Edge, haz clic en el icono de instalar de la barra de direcciones.',
     last: 'Empieza con una carta.', priv: 'Tu colección es privada hasta que la compartas, y puedes exportarla cuando quieras.',
+    help: 'Ayuda',
     off: 'Rarityfolio es una app independiente. No está creada, respaldada ni patrocinada por Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast ni ninguna otra editorial. Los nombres y las imágenes de las cartas pertenecen a sus dueños.', data: 'Datos e imágenes de cartas:',
   },
   fr: {
@@ -135,6 +139,7 @@ export const TEXTS = {
     phone: 'Mets-le sur ton écran d’accueil', phonet: 'Rarityfolio fonctionne dans le navigateur et s’installe comme une appli, avec son icône et un scanner plein écran.', install: 'Installer l’appli',
     ios: 'iPhone et iPad : ouvre cette page dans Safari, touche Partager, puis Sur l’écran d’accueil.', android: 'Android : ouvre le menu du navigateur, puis touche Installer l’application.', desktop: 'Ordinateur : dans Chrome ou Edge, clique sur l’icône d’installation dans la barre d’adresse.',
     last: 'Commence par une carte.', priv: 'Ta collection reste privée tant que tu ne la partages pas, et tu peux l’exporter à tout moment.',
+    help: 'Aide',
     off: 'Rarityfolio est une application indépendante. Elle n’est ni créée, ni approuvée, ni sponsorisée par Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast ou un autre éditeur. Les noms et images de cartes appartiennent à leurs propriétaires.', data: 'Données et images des cartes :',
   },
   it: {
@@ -162,6 +167,7 @@ export const TEXTS = {
     phone: 'Mettila nella schermata Home', phonet: 'Rarityfolio gira nel browser e si installa come un’app, con la sua icona e lo scanner a schermo intero.', install: 'Installa l’app',
     ios: 'iPhone e iPad: apri questa pagina in Safari, tocca Condividi, poi Aggiungi a Home.', android: 'Android: apri il menu del browser, poi tocca Installa app.', desktop: 'Computer: in Chrome o Edge fai clic sull’icona di installazione nella barra degli indirizzi.',
     last: 'Inizia da una carta.', priv: 'La tua collezione è privata finché non la condividi, e puoi esportarla quando vuoi.',
+    help: 'Assistenza',
     off: 'Rarityfolio è un’app indipendente. Non è creata, approvata né sponsorizzata da Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast o altri editori. I nomi e le immagini delle carte appartengono ai rispettivi proprietari.', data: 'Dati e immagini delle carte:',
   },
   pl: {
@@ -189,6 +195,7 @@ export const TEXTS = {
     phone: 'Dodaj do ekranu głównego', phonet: 'Rarityfolio działa w przeglądarce i instaluje się jak aplikacja, z własną ikoną i skanerem na pełnym ekranie.', install: 'Zainstaluj aplikację',
     ios: 'iPhone i iPad: otwórz stronę w Safari, stuknij Udostępnij, a potem Do ekranu początkowego.', android: 'Android: otwórz menu przeglądarki i stuknij Zainstaluj aplikację.', desktop: 'Komputer: w Chrome lub Edge kliknij ikonę instalacji na pasku adresu.',
     last: 'Zacznij od jednej karty.', priv: 'Kolekcja jest prywatna, dopóki jej nie udostępnisz, i w każdej chwili możesz ją wyeksportować.',
+    help: 'Pomoc',
     off: 'Rarityfolio to niezależna aplikacja. Nie tworzą jej, nie wspierają ani nie sponsorują Nintendo, Creatures, GAME FREAK, The Pokémon Company, Wizards of the Coast ani inni wydawcy. Nazwy i obrazy kart należą do ich właścicieli.', data: 'Dane i obrazy kart:',
   },
   ja: {
@@ -216,6 +223,7 @@ export const TEXTS = {
     phone: 'ホーム画面に置こう', phonet: 'Rarityfolioはブラウザで動き、アプリのようにインストールできます。専用アイコンと全画面スキャナー付きです。', install: 'アプリをインストール',
     ios: 'iPhoneとiPad：Safariでこのページを開き、共有から「ホーム画面に追加」をタップ。', android: 'Android：ブラウザのメニューから「アプリをインストール」をタップ。', desktop: 'パソコン：ChromeかEdgeで、アドレスバーのインストールアイコンをクリック。',
     last: '最初の1枚から始めよう。', priv: 'コレクションは共有するまで非公開で、いつでも書き出せます。',
+    help: 'サポート',
     off: 'Rarityfolioは独立したアプリです。任天堂、クリーチャーズ、ゲームフリーク、株式会社ポケモン、Wizards of the Coast、その他の発行元が制作、承認、後援するものではありません。名称とカード画像の権利は各権利者に帰属します。', data: 'カードのデータと画像：',
   },
 };

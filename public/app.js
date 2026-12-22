@@ -2059,7 +2059,11 @@ $('#search').addEventListener('click', (ev) => {
 });
 installSelectPicker();
 $('#dialog').addEventListener('click', (ev) => {
-  if (ev.target.closest('[data-recovery-saved]')) recoveryCodeSaved();
+  if (ev.target.closest('[data-recovery-saved]')) {
+    recoveryCodeSaved();
+    close();
+    return;
+  }
   if (ev.target.id === 'dialog') close();
 });
 /* 3D tilt for the large card artwork (pointer devices only). */

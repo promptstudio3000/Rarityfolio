@@ -161,7 +161,7 @@ export function landingPage(lang, { member = false } = {}) {
   <nav aria-label="${T('lang')}">${LANGS.map((l) => `<a href="/welcome?lang=${l}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${NAMES[l]}</a>`).join('')}</nav>
   <p>${T('off')}</p>
   <p>${T('data')} <a href="https://tcgdex.dev" rel="noopener">TCGdex</a>, <a href="https://cardcorpus.com" rel="noopener">CardCorpus</a>, <a href="https://scryfall.com" rel="noopener">Scryfall</a>.</p>
-  <p><a href="/terms">${T('terms')}</a><a href="/privacy">${T('privacy')}</a></p>
+  <p><a href="/terms">${T('terms')}</a><a href="/privacy">${T('privacy')}</a><a href="/support">${T('help')}</a></p>
 </footer>
 </body></html>`;
 }

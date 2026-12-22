@@ -78,7 +78,7 @@ form.join { padding: 20px; border-radius: 22px; background: var(--paper); color:
 .wide { width: 100%; min-height: 54px; margin-top: 14px; font-size: 18px; }
 .fine { margin-top: 10px; color: #5b5078; font-size: 13px; line-height: 1.45; }
 .fine b { color: var(--ink); }
-.fine [data-guest] { display: inline-block; padding: 6px 0; font-size: 15px; font-weight: 650; color: #4b17ad; }
+.fine a[href='/app'] { display: inline-block; padding: 6px 0; font-size: 15px; font-weight: 650; color: #4b17ad; }
 
 .stage { perspective: 1500px; }
 .page { --rx: 0deg; --ry: 0deg; position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; width: min(100%, 640px, 78svh); padding: 16px 16px 16px 44px; border-radius: 20px; background: #1d0f42; box-shadow: 0 50px 90px -30px rgba(5, 0, 25, 0.8), inset 0 0 0 1.5px rgba(255, 255, 255, 0.12); transform: rotateX(calc(9deg + var(--rx))) rotateY(calc(-15deg + var(--ry))) rotateZ(4deg); transition: transform 0.6s var(--ease); }
@@ -182,6 +182,7 @@ footer nav { display: flex; flex-wrap: wrap; margin-left: -10px; }
 footer nav a { display: grid; place-items: center; min-height: 44px; padding: 0 10px; text-decoration: none; }
 footer a:hover, footer [aria-current] { color: #fff; text-decoration: underline; }
 footer p:last-child a { display: inline-block; padding: 10px 20px 10px 0; }
+footer p:last-child a::first-letter { text-transform: uppercase; }
 
 :lang(ja) :is(h1, h2, h3) { letter-spacing: -0.01em; line-height: 1.2; word-break: auto-phrase; }
 

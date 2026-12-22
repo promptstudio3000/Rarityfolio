@@ -91,7 +91,7 @@
         const games = picks.filter((x) => x !== 'other');
         // Cards only: the choice is made, go straight to the first cards. Otherwise pick from the full list.
         const saved = picks.includes('other') || !games.length ? null : await post('v2/collections/interests', { picked: games, lang }).catch(() => null);
-        location.href = saved ? '/app#v2-import?welcome=1' + (games[0] === 'mtg' ? '&sp=mtg' : '') : '/app#c-interests?welcome=1&more=1' + (games.length ? '&pick=' + games.join(',') : '');
+        location.href = saved ? '/app#dashboard' + (games[0] === 'mtg' ? '?sp=mtg' : '') : '/app#c-interests?welcome=1&more=1' + (games.length ? '&pick=' + games.join(',') : '');
       } catch (err) {
         button.disabled = false;
         button.textContent = label;

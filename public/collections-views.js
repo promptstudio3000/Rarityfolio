@@ -2188,7 +2188,7 @@ export async function interestsView(q) {
   const [r, mine] = await Promise.all([api('v2/collections?lang=' + state.lang), api('v2/collections/interests')]);
   const welcome = !!q.welcome;
   // The landing page (public/assets/landing/landing.js) hands over what was ticked there.
-  const picked = new Set([...mine.picked, ...(welcome && !mine.done ? String(q.pick || '').split(',') : [])]);
+  const picked = new Set([...mine.picked, ...(welcome && !mine.done ? String(q.pick || '').split(',').filter(Boolean) : [])]);
   const tile = (key, mark, title, sub) =>
     '<label class="c-kind c-pick" data-pick-text="' + e((title + ' ' + sub).toLowerCase()) + '">' +
     '<input type="checkbox" name="picked" value="' + e(key) + '"' + (picked.has(key) ? ' checked' : '') + '>' +
@@ -2200,7 +2200,7 @@ export async function interestsView(q) {
   const popular = new Set(welcome ? ['pokemon', 'mtg'] : []);
   const games = builtinSpaces().filter((s) => !popular.has(s.key)).map(gameTile);
   const highlights = builtinSpaces().filter((s) => popular.has(s.key)).map(gameTile).join('');
-  const more = q.more || [...picked].some((k) => k && !popular.has(k));
+  const more = q.more || [...picked].some((k) => !popular.has(k));
   const coins = r.presets.find((x) => x.kind === 'coins');
   const groups = PRESET_GROUPS.map(([g, title]) => {
     const list = r.presets.filter((x) => x.kind === 'custom' && x.key !== 'blank' && !popular.has(x.key) && (x.group || 'other') === g);
