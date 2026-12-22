@@ -8,7 +8,7 @@ const round = (n) => Math.round(n * 100) / 100;
  * Version of the price formulas (Cardmarket below, the TCGplayer week in price-history.mjs). It is part
  * of the "already saved" marks, so a deploy with a new formula re-prices everything from the same guide.
  */
-export const PRICE_METHOD = 'week1';
+export const PRICE_METHOD = 'week2';
 
 /**
  * The usual price of one Cardmarket product: half the average sale of the last 7 days, half that of
