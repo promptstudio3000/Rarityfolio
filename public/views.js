@@ -962,6 +962,7 @@ export function priceSources(c) {
           '<tr' + (q.used ? ' class="is-used"' : '') + '><td>' +
           (link ? '<a target="_blank" rel="noopener noreferrer" href="' + e(link) + '">' + e(q.provider || t('Zdroj', 'Source')) + icon('external', 13) + '</a>' : '<b>' + e(q.provider) + '</b>') +
           '<small>' + e([q.label, q.conditionLabel, q.dateText].filter(Boolean).join(' · ')) + '</small>' +
+          (q.marketText ? '<small>' + e(t('Zdroj uvádí ', 'The source says ') + q.marketText) + '</small>' : '') +
           (q.used ? '<span class="mini-chip">' + t('Zobrazená cena', 'Shown price') + '</span>' : '') +
           '</td>' +
           (prints ? '<td>' + e(q.printLabel) + '</td>' : '') +
@@ -969,7 +970,14 @@ export function priceSources(c) {
         );
       })
       .join('') +
-    '</tbody></table><p class="fineprint">' +
+    '</tbody></table>' +
+    (rows.some((q) => q.marketText)
+      ? '<p class="fineprint">' + t('Cena z TCGplayeru byla víc než dvakrát mimo aktuální nabídky i prodeje na Cardmarketu, proto jsme ji upravili.', 'The TCGplayer price was more than twice off both the current listings and the Cardmarket sales, so we adjusted it.') + '</p>'
+      : '') +
+    (rows.some((q) => q.unsure)
+      ? '<p class="fineprint">' + t('Nejistá cena: karta se skoro neprodává a i nejlevnější nabídka je víc než třikrát dražší. Ber ji s rezervou.', 'Uncertain price: the card hardly sells and even the cheapest listing is more than three times higher. Take it with caution.') + '</p>'
+      : '') +
+    '<p class="fineprint">' +
     t(
       'TCGplayer je americký trh, Cardmarket evropský, proto se jejich ceny liší. Cardmarket počítáme z průměru prodejů za 7 a 30 dní, takže pár levných poškozených kusů cenu nesrazí. Nabídky obchodů použijeme jen tehdy, když tržní cena chybí.',
       'TCGplayer is the US market and Cardmarket the European one, so their prices differ. The Cardmarket price blends the average sales of the last 7 and 30 days, so a few cheap damaged copies do not drag it down. Shop offers are used only when no market price is known.',
@@ -1164,7 +1172,7 @@ export async function detail(q) {
         '</b><small>' +
         e(headline.printLabel || '') +
         '</small><small class="detail-price-source">' +
-        e([headline.provider, headline.label].filter(Boolean).join(' · ')) +
+        e([headline.provider, headline.label, headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
         icon('right', 12) +
         '</small></button>'
       : '';
@@ -1195,12 +1203,7 @@ export async function detail(q) {
     e(c.name) +
     '</h1>' +
     headlinePrice +
-    '</div>' + (headlinePrice ? '<p class="fineprint rf-price-source">' +
-      e(headline.count > 1
-        ? t('Průměr nabídek', 'Average asking price') + ' · ' + f(headline.count)
-        : [headline.kind === 'ask' ? t('Nabídka', 'Asking price') : t('Odhad', 'Estimate'), headline.provider, headline.dateText,
-           headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
-      '</p>' : '') + '<div class="chip-row"><span class="chip">#' +
+    '</div><div class="chip-row"><span class="chip">#' +
     e(c.number) +
     ' · ' +
     e(c.code) +

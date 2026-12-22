@@ -5,6 +5,8 @@ const strings = {
     market: 'Tržní cena',
     week: 'Průměr za 7 dní',
     average: 'Vážený průměr 7 a 30 dní',
+    corrected: 'Upraveno podle dalších zdrojů',
+    unsure: 'Nejistá cena',
     trend: 'Cenový trend',
     reference: 'Orientační cena',
     ask: 'Nabídka prodejce',
@@ -25,6 +27,8 @@ const strings = {
     market: 'Market price',
     week: '7-day average',
     average: 'Weighted 7 and 30-day average',
+    corrected: 'Adjusted to other sources',
+    unsure: 'Uncertain price',
     trend: 'Price trend',
     reference: 'Reference price',
     ask: 'Seller offer',
@@ -60,19 +64,19 @@ function locals(lang) {
 }
 function display(row, lang, now) {
   const [locale, l] = locals(lang);
-  const label = l[row.kind] || l.reference;
+  const label = (row.market > 0 && l.corrected) || (row.unsure && l.unsure) || l[row.kind] || l.reference;
   const date = new Date(row.observed);
-  const money = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: row.currency,
-    currencyDisplay: 'code',
-  }).format(row.amount);
+  const format = new Intl.NumberFormat(locale, { style: 'currency', currency: row.currency, currencyDisplay: 'code' });
+  const money = format.format(row.amount);
   return {
     kind: row.kind,
     label,
     amount: row.amount,
     currency: row.currency,
     amountText: money,
+    // What the site itself says when the shown amount was corrected (server/price-check.mjs).
+    marketText: row.market > 0 ? format.format(row.market) : '',
+    unsure: !!row.unsure,
     // The AI matcher only chose which product it is; the amount is the provider's own figure.
     provider: [row.provider || row.seller || '', row.matched === 'ai' ? l.aiMatch : row.matched === 'user' ? l.userMatch : ''].filter(Boolean).join(' · '),
     condition: row.condition || '',
