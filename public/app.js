@@ -53,7 +53,7 @@ import {
 } from './ui.js';
 import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.js';
 import { offlineCatalogue } from './offline.js';
-import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
+import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, priceSources, renderShopList } from './views.js';
 import { mountCharts, setRange, updateChart } from './chart.js';
 import { fabSvg, fabVars } from './fab-skins.js';
 import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
@@ -1371,6 +1371,8 @@ async function clicked(btn) {
         field(t('Název alba', 'Binder name'), input('name', 'text', 'required maxlength="70" autocomplete="off" placeholder="' + t('Např. Scarlet & Violet', 'e.g. Scarlet & Violet') + '"')),
         t('Vytvořit album', 'Create binder'),
       );
+    case 'price-sources':
+      return modal(priceSources(state.card), { title: t('Ceny podle zdroje', 'Prices by source') });
     case 'card-actions':
       return cardActions();
     case 'wish-dialog':

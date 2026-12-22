@@ -22,6 +22,7 @@
 // artist's name (mtgCard() gives both to the card detail).
 import { db, one, all, run, transaction, gameOf } from './db.mjs';
 import { env } from './env.mjs';
+import { pick, PRICE_METHOD } from './cardmarket-guide.mjs';
 
 export const GAME = 'mtg';
 export const PREFIX = 'mtg-';
@@ -174,7 +175,7 @@ function amountFor(row, variant, finishes) {
   return [null, null];
 }
 
-const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE '${GUIDE_URL}%' ORDER BY observed DESC,id DESC LIMIT 1`;
+const LATEST = `SELECT amount,source FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE '${GUIDE_URL}%' ORDER BY observed DESC,id DESC LIMIT 1`;
 function writePrices(created, cards) {
   let saved = 0;
   for (const c of cards) {
@@ -182,7 +183,8 @@ function writePrices(created, cards) {
     if (!g) continue;
     for (const p of all('SELECT id,variant FROM printings WHERE card_id=?', c.card_id)) {
       const [metric, amount] = amountFor(g, p.variant, c.any_finishes);
-      if (!(amount > 0) || one(LATEST, p.id)?.amount === amount) continue;
+      const last = one(LATEST, p.id);
+      if (!(amount > 0) || (last?.amount === amount && last.source === GUIDE_URL + '#' + metric)) continue;
       run(
         `INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,'EUR',?,?,?)
          ON CONFLICT DO UPDATE SET amount=excluded.amount,seller=excluded.seller`,
@@ -230,19 +232,11 @@ export function saveMtgPrices(snapshot) {
       (SELECT cardmarket_id FROM mtg_cards WHERE cardmarket_id IS NOT NULL GROUP BY cardmarket_id HAVING count(*)=1)`);
     const saved = writePrices(created, cards);
     const pruned = pruneMtgPrices();
-    run("INSERT INTO meta VALUES('mtg-prices-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
+    run(`INSERT INTO meta VALUES('mtg-prices-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, created);
     return { observed: created, saved, pruned };
   });
 }
 
-const round = (n) => Math.round(n * 100) / 100;
-function pick(row, suffix = '') {
-  for (const m of ['trend', 'avg30', 'avg7', 'avg']) {
-    const v = row[m + suffix];
-    if (Number.isFinite(v) && v > 0) return [m, round(v)];
-  }
-  return [null, null];
-}
 /** The raw Cardmarket guide → the compact snapshot, limited to `wanted` product ids when given. */
 export function compactMtgGuide(guide, wanted = null) {
   const at = Date.parse(String(guide?.createdAt || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
@@ -262,7 +256,7 @@ export function compactMtgGuide(guide, wanted = null) {
 export async function refreshMtgPrices({ fetchImpl = fetch } = {}) {
   ensureTables();
   if (!one('SELECT 1 FROM mtg_cards LIMIT 1')) return { skipped: 'no-catalogue' };
-  const modified = one("SELECT value FROM meta WHERE key='mtg-prices-modified'")?.value;
+  const modified = one(`SELECT value FROM meta WHERE key='mtg-prices-modified-${PRICE_METHOD}'`)?.value;
   const res = await fetchImpl(GUIDE_URL, {
     headers: { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json', ...(modified ? { 'If-Modified-Since': modified } : {}) },
     signal: AbortSignal.timeout(120000),
@@ -274,8 +268,8 @@ export async function refreshMtgPrices({ fetchImpl = fetch } = {}) {
   const lastModified = res.headers.get('last-modified');
   // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
   const mark = () =>
-    lastModified && run("INSERT INTO meta VALUES('mtg-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
-  if (one("SELECT value FROM meta WHERE key='mtg-prices-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
+    lastModified && run(`INSERT INTO meta VALUES('mtg-prices-modified-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, lastModified);
+  if (one(`SELECT value FROM meta WHERE key='mtg-prices-live-${PRICE_METHOD}'`)?.value === snapshot.created) return mark(), { skipped: 'current' };
   const out = saveMtgPrices(snapshot);
   mark();
   return out;

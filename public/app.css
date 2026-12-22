@@ -2867,6 +2867,59 @@ a.glass-stat:hover {
   gap: 1px;
   font-variant-numeric: tabular-nums;
 }
+.detail-price {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: end;
+  cursor: pointer;
+}
+.detail-price:hover b,
+.detail-price:focus-visible b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.detail-price-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.price-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.price-table th {
+  padding: 0 0 var(--s-2);
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  text-align: start;
+}
+.price-table td {
+  padding: 10px var(--s-2) 10px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.price-table .num {
+  padding-right: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-table td a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: var(--fw-bold);
+}
+.price-table small {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+}
 .detail-price b {
   font-size: var(--fs-xl);
   font-weight: var(--fw-black);
@@ -7669,6 +7722,7 @@ button.nav-label:hover {
   }
   .detail .detail-price {
     align-items: flex-start;
+    text-align: start;
   }
   .detail .own-summary {
     gap: var(--s-2);

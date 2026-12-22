@@ -30,6 +30,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pick } from '../server/cardmarket-guide.mjs';
 
 const arg = (name, dflt) => {
   const i = process.argv.indexOf('--' + name);
@@ -85,14 +86,6 @@ async function fetchAll(dir) {
   writeFileSync(join(dir, 'bulk.json'), JSON.stringify({ default_cards: def, all_cards: all }));
 }
 
-const round = (n) => Math.round(n * 100) / 100;
-function pick(row, suffix = '') {
-  for (const m of ['trend', 'avg30', 'avg7', 'avg']) {
-    const v = row[m + suffix];
-    if (Number.isFinite(v) && v > 0) return [m, round(v)];
-  }
-  return [null, null];
-}
 
 async function main() {
   let dir = arg('dir');

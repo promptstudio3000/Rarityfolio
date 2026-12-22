@@ -3,12 +3,25 @@
 export const GUIDE_URL = 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json';
 export const PRODUCTS_URL = 'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json';
 export const productUrl = (id) => 'https://www.cardmarket.com/en/Pokemon/Products?idProduct=' + id;
-// Price trend first; the averages only when Cardmarket has no trend for the product.
-const METRICS = ['trend', 'avg30', 'avg7', 'avg'];
 const round = (n) => Math.round(n * 100) / 100;
+/**
+ * Version of the price formulas (Cardmarket below, the TCGplayer week in price-history.mjs). It is part
+ * of the "already saved" marks, so a deploy with a new formula re-prices everything from the same guide.
+ */
+export const PRICE_METHOD = 'week1';
 
+/**
+ * The usual price of one Cardmarket product: half the average sale of the last 7 days, half that of
+ * the last 30 days. The month contains the week, so a sale from the last week weighs about five times
+ * an older one, while a few cheap (damaged) copies sold this week cannot drag the price down alone.
+ * Cardmarket's averages and trend cover every condition; its lowest offer ("low") is never used.
+ * A product without recent sales falls back to one average, then to the trend.
+ */
 export function pick(row, suffix = '') {
-  for (const metric of METRICS) {
+  const week = row['avg7' + suffix],
+    month = row['avg30' + suffix];
+  if (Number.isFinite(week) && week > 0 && Number.isFinite(month) && month > 0) return ['week', round((week + month) / 2)];
+  for (const metric of ['avg30', 'avg7', 'trend', 'avg']) {
     const v = row[metric + suffix];
     if (Number.isFinite(v) && v > 0) return [metric, round(v)];
   }
