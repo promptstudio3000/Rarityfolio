@@ -107,3 +107,27 @@ test('matches can be limited to the neighbourhood', () => {
   assert.deepEqual(who('country'), ['brno:city']);
   assert.deepEqual(who(undefined), ['brno:city', 'wien:continent']);
 });
+
+test('sleeved and sealed marks show on the offer and filter the market', () => {
+  listing(brno, { printing: P(1), kind: 'offer', qty: 1, sleeved: true, sealed: false });
+  listing(praha, { printing: P(2), kind: 'offer', qty: 1, sleeved: true, sealed: true });
+  const names = (d) => d.people.map((p) => p.trader.handle).sort();
+  assert.deepEqual(names(call('GET market-offers', me, {}, { scope: 'world', pack: 'sleeved' })), ['brno', 'praha']);
+  const sealed = call('GET market-offers', me, {}, { scope: 'world', pack: 'sealed' });
+  assert.deepEqual(names(sealed), ['praha']);
+  assert.deepEqual([sealed.people[0].offers[0].sleeved, sealed.people[0].offers[0].sealed], [1, 1]);
+  // An unknown value is no filter (and never reaches the SQL).
+  assert.equal(call('GET market-offers', me, {}, { scope: 'world', pack: 'qty' }).people.length, 4);
+  const hub = call('GET market-hub', me, {}, { pack: 'sealed' });
+  assert.deepEqual(hub.offers.map((o) => [o.handle, o.sleeved, o.sealed]), [['praha', 1, 1]]);
+});
+
+test('a client that sends no marks keeps them; a request never has any', () => {
+  const row = (u, p, kind) => ({ ...one('SELECT qty,sleeved,sealed FROM listings WHERE user_id=? AND printing_id=? AND kind=?', u, p, kind) });
+  listing(praha, { printing: P(2), kind: 'offer', qty: 1 });
+  assert.deepEqual(row(praha, P(2), 'offer'), { qty: 1, sleeved: 1, sealed: 1 });
+  listing(praha, { printing: P(2), kind: 'offer', qty: 1, sleeved: false, sealed: false });
+  assert.deepEqual(row(praha, P(2), 'offer'), { qty: 1, sleeved: 0, sealed: 0 });
+  listing(me, { printing: P(6), kind: 'want', qty: 2, sleeved: true, sealed: true });
+  assert.deepEqual(row(me, P(6), 'want'), { qty: 2, sleeved: 0, sealed: 0 });
+});

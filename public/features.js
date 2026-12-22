@@ -29,6 +29,7 @@ import {
   jpOn,
   byShownValue, shownCurrencies, shownCurrency,
   langName,
+  packText,
 } from './ui.js';
 // The history timeline (history.js) is a screen of its own: loaded only for the links it offers.
 const historyLinks = () => import('./history.js').then((m) => m.historyLinks());
@@ -340,7 +341,7 @@ export async function tradePanels() {
   const listingRow = (l, own) =>
     '<div class="row"><span class="row-thumb">' + photo(l) + '</span><span class="row-main">' +
     anchor('card', { id: l.card_id }, e(l.name), 'row-title') +
-    '<span class="row-sub">' + e(l.code + ' · ' + l.variant) + ' · ' + (l.kind === 'offer' ? t('nabízí', 'offers') : t('hledá', 'wants')) + ' ' + f(l.qty) + '×</span></span><span class="row-end">' +
+    '<span class="row-sub">' + (packText(l) ? '<b>' + e(packText(l)) + '</b> · ' : '') + e(l.code + ' · ' + l.variant) + ' · ' + (l.kind === 'offer' ? t('nabízí', 'offers') : t('hledá', 'wants')) + ' ' + f(l.qty) + '×' + '</span></span><span class="row-end">' +
     price(l.price) +
     (own
       ? action('del-listing', icon('x', 18), 'icon-btn sm', 'aria-label="' + t('Odebrat', 'Remove') + '" data-kind="' + l.kind + '" data-id="' + e(l.printing_id) + '"')

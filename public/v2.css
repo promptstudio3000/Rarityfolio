@@ -1573,6 +1573,20 @@ a.v2-goal:hover {
   color: #fff;
   font-size: var(--fs-xs);
 }
+.v2-offer-pack {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px 5px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 4, 20, 0.7);
+  color: #fff;
+}
+.v2-offer .v2-offer-packed {
+  color: var(--text-3);
+}
 .v2-offer-more {
   place-items: center;
   aspect-ratio: 63 / 88;

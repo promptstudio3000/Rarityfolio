@@ -1191,6 +1191,20 @@ export const migrations = [
         DROP TABLE IF EXISTS nature_user_day;`);
     },
   },
+  {
+    // How the offered card is kept: in a protective sleeve, or still factory sealed. The change
+    // history compares whole rows as JSON, so its stored listings get the new columns too;
+    // otherwise changes made before this step could no longer be undone.
+    v: 38,
+    name: 'listing-packaging',
+    up(db) {
+      db.exec(`ALTER TABLE listings ADD COLUMN sleeved INTEGER NOT NULL DEFAULT 0 CHECK(sleeved IN (0,1));
+        ALTER TABLE listings ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0 CHECK(sealed IN (0,1));`);
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal_rows'").get())
+        db.exec(`UPDATE journal_rows SET old=json_insert(old,'$.sleeved',0,'$.sealed',0),new=json_insert(new,'$.sleeved',0,'$.sealed',0)
+          WHERE tbl='listings'`);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

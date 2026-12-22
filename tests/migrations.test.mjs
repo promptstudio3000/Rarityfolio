@@ -114,3 +114,20 @@ test('user columns are added only when missing', () => {
   assert.ok(db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'ui_note'));
   assert.throws(() => addUserColumn(db, 'bad;name', 'TEXT'));
 });
+
+test('migration 38 adds the packaging marks, also to listings stored in the change history', () => {
+  const db = fresh();
+  migrate(db, migrations.filter((m) => m.v < 38));
+  // The history table is created by the server (installJournal), not by a migration.
+  db.exec('CREATE TABLE journal_rows(seq INTEGER PRIMARY KEY,action_id INTEGER,owner INTEGER,tbl TEXT,k_old TEXT,k_new TEXT,old TEXT,new TEXT)');
+  const old = '{"user_id":1,"printing_id":"p","kind":"offer","qty":1}';
+  db.prepare("INSERT INTO journal_rows(tbl,old,new) VALUES('listings',NULL,?),('wish_items',NULL,?)").run(old, old);
+  migrate(db);
+  const rows = db.prepare('SELECT old,new FROM journal_rows ORDER BY seq').all();
+  // Same text as the history triggers write for an unmarked listing: undo compares it as a string.
+  const cols = db.prepare('PRAGMA table_info(listings)').all().map((c) => c.name);
+  assert.deepEqual(cols, ['user_id', 'printing_id', 'kind', 'qty', 'sleeved', 'sealed']);
+  assert.equal(rows[0].new, '{"user_id":1,"printing_id":"p","kind":"offer","qty":1,"sleeved":0,"sealed":0}');
+  assert.equal(rows[0].old, null);
+  assert.equal(rows[1].new, old);
+});

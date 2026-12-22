@@ -796,6 +796,11 @@ export const toggle = (name, caption, checked, hint = '') =>
   '"' +
   (checked ? ' checked' : '') +
   '></label>';
+/** How an offered card is kept: in a sleeve and/or still factory sealed (listings.sleeved, sealed). */
+export const packText = (o) => [o.sealed ? t('Zabalená', 'Sealed') : '', o.sleeved ? t('Sleeved', 'Sleeved') : ''].filter(Boolean).join(' · ');
+export const packChips = (o) =>
+  (o.sealed ? '<span class="chip accent">' + icon('box', 14) + e(t('Zabalená', 'Sealed')) + '</span>' : '') +
+  (o.sleeved ? '<span class="chip">' + icon('shield', 14) + e(t('Sleeved', 'Sleeved')) + '</span>' : '');
 export const empty = (title, detail = '', cta = '', ic = spaceLink.icon) =>
   '<div class="empty"><div class="empty-art">' +
   icon(ic, 28) +

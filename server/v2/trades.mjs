@@ -157,16 +157,18 @@ function complete(t) {
       to = i.side === 'a' ? t.b_user : t.a_user;
     // Read the offer before take(): changeQuantity() drops an offer larger than what is left, and
     // the rest of a listing must survive a partial handover (audit M04: 1 of 3 → 2 still offered).
-    const offered = one("SELECT qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", from, i.printing_id)?.qty || 0;
+    const offer = one("SELECT qty,sleeved,sealed FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", from, i.printing_id);
     take(from, i.printing_id, i.qty);
     changeQuantity(to, i.printing_id, albumFor(to), i.qty);
-    const left = Math.min(offered - i.qty, quantity(from, i.printing_id));
+    const left = Math.min((offer?.qty || 0) - i.qty, quantity(from, i.printing_id));
     if (left > 0)
       run(
-        "INSERT INTO listings(user_id,printing_id,kind,qty) VALUES(?,?,'offer',?) ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty",
+        "INSERT INTO listings(user_id,printing_id,kind,qty,sleeved,sealed) VALUES(?,?,'offer',?,?,?) ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty",
         from,
         i.printing_id,
         left,
+        offer.sleeved,
+        offer.sealed,
       );
     else run("DELETE FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", from, i.printing_id);
     lowerListing(to, i.printing_id, 'want', i.qty);
@@ -315,7 +317,7 @@ export function matches(u, scope = 'world') {
     ),
   ];
   const offers = all(
-    `SELECT l.user_id,l.printing_id printing,l.qty FROM listings l JOIN users x ON x.id=l.user_id
+    `SELECT l.user_id,l.printing_id printing,l.qty,l.sleeved,l.sealed FROM listings l JOIN users x ON x.id=l.user_id
      WHERE l.kind='offer' AND x.visible=1 AND x.password IS NOT NULL AND l.user_id<>? AND l.printing_id IN (SELECT value FROM json_each(?))`,
     u,
     JSON.stringify(wants),
@@ -361,7 +363,7 @@ function compose(u, q) {
   const myWants = new Set(
     [...all('SELECT printing_id FROM wish_items WHERE user_id=?', u), ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want'", u)].map((r) => r.printing_id),
   );
-  const offers = withInfo(all("SELECT printing_id printing,qty FROM listings WHERE user_id=? AND kind='offer'", partner.id))
+  const offers = withInfo(all("SELECT printing_id printing,qty,sleeved,sealed FROM listings WHERE user_id=? AND kind='offer'", partner.id))
     .map((o) => ({ ...o, qty: Math.min(o.qty, free(partner.id, o.printing)), value: refValue(o.printing), wanted: myWants.has(o.printing) }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => b.wanted - a.wanted || (b.value || 0) - (a.value || 0));
@@ -475,7 +477,7 @@ function profilePublic(u, handle) {
     return { ...a, cards: rows, total: one('SELECT count(DISTINCT p.card_id) n FROM holdings h JOIN printings p ON p.id=h.printing_id WHERE h.album_id=?', a.id).n };
   });
   const listed = (kind) =>
-    withInfo(all('SELECT printing_id printing,qty FROM listings WHERE user_id=? AND kind=? ORDER BY printing_id LIMIT 200', t.id, kind)).map((x) => ({ ...x, value: refValue(x.printing) }));
+    withInfo(all('SELECT printing_id printing,qty,sleeved,sealed FROM listings WHERE user_id=? AND kind=? ORDER BY printing_id LIMIT 200', t.id, kind)).map((x) => ({ ...x, value: refValue(x.printing) }));
   return { trader: trustOf(t.id), self: t.id === u, offers: listed('offer'), wants: listed('want'), showcase, reviews: reviewsOf(t.id) };
 }
 

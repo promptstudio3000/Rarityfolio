@@ -61,15 +61,22 @@ export function listing(user, b) {
   if (!['offer', 'want'].includes(kind) || !one('SELECT id FROM printings WHERE id=?', id))
     fail('invalid_listing');
   if (kind === 'offer' && qty > available(user, id)) fail('invalid_quantity');
+  // Packaging marks belong to an offer. A client that does not send them keeps the stored ones.
+  const mark = (v) => (kind !== 'offer' ? 0 : v == null ? null : v ? 1 : 0);
+  const sleeved = mark(b.sleeved),
+    sealed = mark(b.sealed);
   if (!qty)
     run('DELETE FROM listings WHERE user_id=? AND printing_id=? AND kind=?', user, id, kind);
   else
     run(
-      'INSERT INTO listings VALUES(?,?,?,?) ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty',
+      `INSERT INTO listings(user_id,printing_id,kind,qty,sleeved,sealed) VALUES(?1,?2,?3,?4,coalesce(?5,0),coalesce(?6,0))
+       ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty,sleeved=coalesce(?5,sleeved),sealed=coalesce(?6,sealed)`,
       user,
       id,
       kind,
       qty,
+      sleeved,
+      sealed,
     );
   return { ok: true };
 }
