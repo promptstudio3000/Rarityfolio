@@ -227,7 +227,7 @@ function sectionTabs(route_) {
           '<span>' +
             e(text) +
             '</span>' +
-            (k === 'wishlist' ? '<b class="badge" data-badge' + (state.wishCount ? '' : ' hidden') + '>' + f(state.wishCount) + '</b>' : ''),
+            (BADGES[k] ? badgeHtml(k) : ''),
           k === key ? 'is-active' : '',
           k === key ? 'aria-current="page"' : '',
         ),
@@ -299,7 +299,6 @@ function ensureShell() {
   document.body.classList.remove('auth-page');
   document.documentElement.lang = state.lang;
   // No title tooltips: the names are always visible (in the rail as small captions under the icons).
-  const count = state.wishCount;
   // The phone menu lists only what the tab bar does not already hold (app.css hides the marked
   // sections under 768 px). A collection with nothing else keeps its full list.
   const rest = navSections().flat().some((s) => !TABBAR.has(s.key));
@@ -317,7 +316,7 @@ function ensureShell() {
                 '<span>' +
                 e(s.name) +
                 '</span>' +
-                (s.badge ? '<b class="badge" data-badge' + (count ? '' : ' hidden') + '>' + f(count) + '</b><i class="badge-dot" data-badge' + (count ? '' : ' hidden') + '></i>' : ''),
+                (s.badge ? badgeHtml('market') + '<i class="badge-dot" data-badge="market"' + (BADGES.market() ? '' : ' hidden') + '></i>' : ''),
               'nav-item',
               'data-nav="' + s.key + '"' + inBar(s),
             ) +
@@ -386,7 +385,7 @@ function ensureShell() {
     // Always five places: the fourth is Market where the collection has one, else its wanted list
     // (F1b), so the bar never changes shape.
     (can('market')
-      ? anchor('trade', {}, icon('trade', 22) + '<span>Market</span>', 'tab', 'data-tab="market"')
+      ? anchor('trade', {}, icon('trade', 22) + badgeHtml('market') + '<span>Market</span>', 'tab', 'data-tab="market"')
       : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
     '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
     icon('menu', 22) +
@@ -396,10 +395,22 @@ function ensureShell() {
   document.body.classList.toggle('nav-rail', localStore('poke-rail') === '1');
   syncDrawer();
 }
+/** What waits in the Market: price alerts (Hlídám), trades to answer or hand over (Výměny), both together. */
+const BADGES = {
+  wishlist: () => state.wishCount || 0,
+  'v2-trades': () => state.tradeCount || 0,
+  market: () => (state.wishCount || 0) + (state.tradeCount || 0),
+};
+const badgeHtml = (key) => '<b class="badge" data-badge="' + key + '"' + (BADGES[key]() ? '' : ' hidden') + '>' + f(BADGES[key]()) + '</b>';
+function setCounts(r) {
+  state.wishCount = r.unread || 0;
+  state.tradeCount = r.trades || 0;
+}
 function syncBadges() {
   for (const el of document.querySelectorAll('[data-badge]')) {
-    el.hidden = !state.wishCount;
-    if (el.tagName === 'B') el.textContent = f(state.wishCount);
+    const n = BADGES[el.dataset.badge]?.() || 0;
+    el.hidden = !n;
+    if (el.tagName === 'B') el.textContent = f(n);
   }
 }
 function syncTheme() {
@@ -603,7 +614,7 @@ async function render(soft = false) {
       const [options,wishes] = await Promise.all([api('options'),api('wish-count').catch(() => ({unread:0}))]);
       if (version !== renderVersion) return;
       state.opts = options;
-      state.wishCount = wishes.unread;
+      setCounts(wishes);
       optionsGame = game;
     } catch (error) {
       if (version !== renderVersion) return;
@@ -823,7 +834,7 @@ async function boot() {
     ]);
     optionsGame = spaceLink.headers['X-Collector-Game'] || '';
     state.art = state.featured.images || {};
-    state.wishCount = wish.unread;
+    setCounts(wish);
     if (toLogin) history.replaceState(null, '', '#login');
     else restoreSpace();
     await render();
@@ -1494,7 +1505,7 @@ async function clicked(btn) {
     case 'wish-remove':
     case 'wish-seen':
       await api('wishlist', a === 'wish-remove' ? { action: 'remove', ids: [id] } : { action: 'seen', source: id });
-      state.wishCount = (await api('wish-count')).unread;
+      setCounts(await api('wish-count'));
       syncBadges();
       return render(true);
     case 'del-listing':
@@ -1609,7 +1620,7 @@ async function submitted(form) {
     const ids = k === 'wish-card' ? [b.printing] : new FormData(form).getAll('ids');
     if (!ids.length || !ids[0]) return toast(t('Vyber alespoň jeden tisk.', 'Select at least one printing.'));
     await api('wishlist', { action: 'approve', ids, discount: Number(b.discount || 10) });
-    state.wishCount = (await api('wish-count')).unread;
+    setCounts(await api('wish-count'));
     syncBadges();
     close();
     toast(t('Přidáno do wishlistu', 'Added to wishlist'));
@@ -1750,7 +1761,21 @@ async function submitted(form) {
     return albumDeleted(await api('album-delete', { album: a.id, into: Number(b.into) }), a);
   }
   if (k === 'note') await api('note', { card: b.card || state.card.id, note: b.note });
-  if (k === 'listing') await api('listing', { ...b, qty: Number(b.qty) });
+  if (k === 'listing') {
+    await api('listing', { ...b, qty: Number(b.qty) });
+    // An offer on a private profile is seen by nobody, so the choice comes right here.
+    if (
+      !state.user.visible &&
+      (await ask(
+        t(
+          'Uloženo, ale tvůj profil je soukromý, takže to nikdo neuvidí. Zveřejnit profil? Ostatní uvidí přezdívku, nabídky, hledané karty a vybrané části sbírky.',
+          'Saved, but your profile is private, so nobody will see it. Make your profile public? Others will see your handle, offers, wanted cards and chosen parts of your collection.',
+        ),
+        t('Zveřejnit', 'Make public'),
+      ))
+    )
+      state.user = await api('profile', { lang: state.lang, visible: true });
+  }
   if (k === 'track') await api('watch', { kind: 'printing', target: b.target, on: true });
   if (k === 'grade') {
     let photoData = '',
@@ -2045,10 +2070,13 @@ boot();
 async function updateWishBadge() {
   if (!state.user || document.hidden || !navigator.onLine) return;
   try {
-    const { unread } = await api('wish-count');
-    if (unread === state.wishCount) return;
-    if (unread > state.wishCount) toast(t('Wishlist má novou nabídku', 'New wishlist deal available'));
-    state.wishCount = unread;
+    const r = await api('wish-count');
+    const { unread } = r;
+    const trades = r.trades || 0;
+    if (unread === state.wishCount && trades === state.tradeCount) return;
+    if (trades > state.tradeCount) toast(t('Máš výměnu, která čeká na tebe', 'A trade is waiting for you'));
+    else if (unread > state.wishCount) toast(t('Wishlist má novou nabídku', 'New wishlist deal available'));
+    setCounts(r);
     syncBadges();
     if (route().name === 'wishlist' && route().q.tab === 'alerts') await render(true);
   } catch {
@@ -2057,5 +2085,7 @@ async function updateWishBadge() {
 }
 setInterval(updateWishBadge, 60000);
 document.addEventListener('visibilitychange', updateWishBadge);
+// A trade was sent or answered here (v2-trades.js): the Market count follows at once.
+window.addEventListener('rf-counts', updateWishBadge);
 
 window.addEventListener('rf-download-failed', () => toast(t('Stažení selhalo', 'Download failed'), { tone: 'warn' }));

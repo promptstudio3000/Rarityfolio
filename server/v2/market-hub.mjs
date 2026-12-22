@@ -12,6 +12,7 @@ import { convert } from './value.mjs';
 import { decorateOutboundUrl, getIngestToken } from '../affiliate.mjs';
 import { hiddenFor } from './safety.mjs';
 import { placeOf } from './market-geo.mjs';
+import { free } from './trades.mjs';
 import { COUNTRIES } from '../../public/v2-geo.js';
 import { bazaarLinks, ebaySite, cardmarketLang, countryFromLang, BAZAARS } from '../bazaars.mjs';
 import { searchEbayListings } from '../ebay.mjs';
@@ -109,7 +110,11 @@ function marketHub(q, viewer = 0) {
            ORDER BY l.user_id,l.printing_id`,
           ...(hasTerm ? [like, term, term, like] : []),
         )
-  ).filter((o) => !hidden.has(o.user_id));
+  )
+    .filter((o) => !hidden.has(o.user_id))
+    // Graded or promised copies are not on offer (as on the profile).
+    .map((o) => ({ ...o, qty: Math.min(o.qty, free(o.user_id, o.printing_id)) }))
+    .filter((o) => o.qty > 0);
 
   // Market reference prices in CZK for deal calculation & P2P valuation.
   const refMap = refCzkMap([

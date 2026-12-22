@@ -135,6 +135,16 @@ const todayIcon = (name, cls = '') => '<span class="today-ic ' + cls + '">' + ic
 function todayBlock(d, started) {
   const td = d.today || {},
     rows = [];
+  if (td.trades)
+    rows.push(
+      todayRow(
+        'v2-trades',
+        {},
+        todayIcon('trade'),
+        t('Výměny čekají na tebe: {0}', 'Trades waiting for you: {0}', [f(td.trades)]),
+        t('Odpověz na návrh nebo potvrď předání', 'Answer a proposal or confirm a handover'),
+      ),
+    );
   if (td.traders)
     rows.push(
       todayRow(

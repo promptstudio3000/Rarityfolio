@@ -57,6 +57,7 @@ import { refreshYgoPrices, refreshYgoTcg, ygoEnabled } from './ygo-catalogue.mjs
 import { refreshOpPrices, opEnabled } from './op-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
+import { tradesWaiting } from './v2/trades.mjs';
 import { snapshotSpaces } from './collections.mjs';
 import { collectorPage } from './v2/profile.mjs';
 import { showcasePage } from './showcase.mjs';
@@ -314,7 +315,7 @@ async function api(req, res, path, q) {
     const d = decide(u, b);
     return d;
   }
-  if (!post && path === 'wish-count') return wishCount(u);
+  if (!post && path === 'wish-count') return { ...wishCount(u), trades: tradesWaiting(u) };
   if (!post && path === 'pack') return packView(u, q.id);
   if (post && path === 'pack') return packAction(u, b);
   if (!post && path === 'unidentified') return unidentified(u, q);
