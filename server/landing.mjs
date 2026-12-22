@@ -103,7 +103,7 @@ export function landingPage(lang, { member = false } = {}) {
       <p class="note" id="lp-handle-note" role="alert"></p>
       <button class="btn wide">${T('submit')}</button>
       <p class="fine"><b>${T('noemail')}</b> ${legal}</p>
-      <p class="fine"><a href="/app#dashboard" data-guest>${T('guest')}</a></p>
+      <p class="fine"><a href="/app">${T('guest')}</a></p>
     </form>`;
   const pockets = [pic('pikachu'), pic('bolt'), coin, vinyl, pic('charizard'), pic('ragavan'), pic('lucario'), brick, pic('liliana')];
   const names = [CARDS.pikachu, CARDS.bolt, '', '', CARDS.charizard, CARDS.ragavan, CARDS.lucario, '', CARDS.liliana];

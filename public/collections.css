@@ -702,6 +702,30 @@ a.c-kind:hover {
   font-size: var(--fs-xs);
 }
 /* Co sbíráš? (interestsView): tiles to tick. */
+/* Keep the first choice independent of any particular collection's navigation. */
+body.interest-welcome :is(.sidebar,.topbar,.tabbar,.scrim) { display:none !important }
+body.interest-welcome .workspace { margin-left:0 }
+.interest-welcome .page { max-width:1020px; margin-inline:auto; padding-top:var(--safe-t,0px) }
+.c-welcome-head,.c-welcome-head strong,.c-guest-hint { display:flex; align-items:center; gap:8px }
+.c-welcome-head { margin: 0 0 var(--s-6); flex-wrap:wrap }
+.c-welcome-head strong { margin-right:auto; font-size:var(--fs-lg); letter-spacing:-.03em }
+.c-guest-hint { color:var(--text-2); margin:0 0 18px; font-size:var(--fs-sm) }
+.c-guest-hint svg { flex:none }
+.c-interests .c-popular { margin-top:var(--s-4); grid-template-columns:repeat(2,minmax(0,1fr)) }
+.c-popular .c-kind { display:grid; align-content:start; justify-items:start; gap:10px; padding:16px; background:linear-gradient(125deg,var(--surface),var(--accent-soft,var(--surface-2))) }
+.c-popular .c-pick-box { top:15px; translate:none }
+.c-popular .c-kind-text { overflow-wrap:anywhere; gap:4px }
+.interest-welcome .c-pick-actions { bottom:calc(var(--safe-b,0px) + 10px); flex-wrap:wrap; gap:8px }
+.interest-welcome .c-pick-actions .btn-ghost { margin-left:auto }
+.interest-welcome [data-pick-count] { font-size:var(--fs-xs) }
+@media (max-width:760px) {
+  .c-interests .c-popular { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .c-popular .c-kind { padding:12px; font-size:var(--fs-sm) }
+  .c-welcome-head { margin-bottom:20px; gap:3px }
+  .c-welcome-head .btn { padding-inline:8px }
+  .c-welcome-head strong { font-size:16px; gap:4px }
+  .c-welcome-head strong svg { width:27px }
+}
 .c-pick-search {
   width: 100%;
   max-width: 420px;

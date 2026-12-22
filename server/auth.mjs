@@ -3,6 +3,7 @@ import { randomBytes, scrypt as derive, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { one, run, transaction, str, fail, hash } from './db.mjs';
 import { cleanText } from './text-filter.mjs';
+import { beginBeta, betaEnabled } from './plans.mjs';
 import { TERMS_VERSION } from './account.mjs';
 import { knownLang } from './langs.mjs';
 const scrypt = promisify(derive);
@@ -34,6 +35,7 @@ export const profile = (u) => ({
   id: u.id,
   handle: u.handle,
   member: !!u.password,
+  beta: betaEnabled(),
   hasRecovery: !!u.recovery_hash,
   externalProfile: u.password
     ? one('SELECT provider,url,provider_id FROM external_profiles WHERE user_id=?', u.id) || null
@@ -54,7 +56,10 @@ export function logout(req, res) {
 /** A new visitor's collection. Its interface is English unless the visitor already picked Czech. */
 export function guest(req, res, b = {}) {
   const user = current(req);
-  if (user) return profile(user);
+  if (user) {
+    if (user.password && !user.plus_trial_at) beginBeta(user.id);
+    return profile(user);
+  }
   // New guest collections are cheap but persistent: cap how fast one client can create them.
   rate('guest:' + clientAddress(req), 120);
   return transaction(() => {
@@ -157,12 +162,15 @@ export async function authenticate(req, res, user, b, register) {
         ).changes
       )
         fail('conflict', 409);
+      beginBeta(user.id);
       issue(req, res, user.id);
       return { ...profile(one('SELECT * FROM users WHERE id=?', user.id)), recoveryCode };
     });
   }
   const found = one('SELECT * FROM users WHERE handle=?', handle);
   if (!(await verifySecret(pass, found?.password))) fail('bad_credentials', 401);
+  if (b.pendingOwner && String(found.id) !== String(b.pendingOwner)) fail('offline_owner_changed', 409);
+  if (!found.plus_trial_at) beginBeta(found.id);
   issue(req, res, found.id);
   return profile(found);
 }
@@ -188,6 +196,7 @@ export async function resetPassword(req, res, b) {
   const nextHash = await hashSecret(normRecoveryCode(nextCode));
   return transaction(() => {
     run('UPDATE users SET password=?,recovery_hash=? WHERE id=?', passHash, nextHash, found.id);
+    if (!found.plus_trial_at) beginBeta(found.id);
     run('DELETE FROM sessions WHERE user_id=?', found.id);
     issue(req, res, found.id);
     return { ...profile(one('SELECT * FROM users WHERE id=?', found.id)), recoveryCode: nextCode };

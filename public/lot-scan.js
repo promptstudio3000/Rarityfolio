@@ -545,7 +545,7 @@ function renderWorkbench(s, busyText = '') {
       '<div class="panel lot-busy"><span class="spinner"></span><b>' +
       e(busyText || t('Zpracovávám fotku…', 'Processing photo…')) +
       '</b><p class="muted">' +
-      t('Detekuji karty na stole, oceňuji je a ověřuji likviditu.', 'Detecting cards on the table, pricing them and checking liquidity.') +
+      t('Hledám karty a porovnávám dostupné ceny.', 'Detecting cards and comparing available prices.') +
       '</p><button type="button" class="btn btn-ghost btn-sm" data-lot-act="retake">' +
       t('Zrušit', 'Cancel') +
       '</button></div>';

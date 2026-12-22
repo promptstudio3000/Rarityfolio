@@ -1191,6 +1191,22 @@ export const migrations = [
         DROP TABLE IF EXISTS nature_user_day;`);
     },
   },
+  {
+    v: 38,
+    name: 'plus-trial',
+    up(db) {
+      addUserColumn(db, 'plus_trial_at', 'TEXT');
+    },
+  },
+  {
+    v: 39,
+    name: 'beta-premium-interest',
+    up(db) {
+      // The preference belongs to the account and disappears with it. Never a purchase.
+      addUserColumn(db, 'premium_interest', "TEXT CHECK(premium_interest IN ('monthly','yearly'))");
+      addUserColumn(db, 'premium_interest_at', 'TEXT');
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {

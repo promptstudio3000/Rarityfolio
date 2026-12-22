@@ -26,7 +26,7 @@ export function isFinal(root, env = process.env) {
 
 export function checkRelease(root, { final = isFinal(root), warn = () => {} } = {}) {
   const problems = [];
-  const drafts = legalDrafts(root);
+  const drafts = legalDrafts(root, { requirePages: true });
   if (drafts.length && final) problems.push(...drafts.map((d) => 'final release with a draft legal text: ' + d));
   else if (drafts.length) warn(`legal texts are still a draft (${drafts.length} places); a final release will refuse them`);
   const pub = join(root, 'public');
@@ -68,7 +68,7 @@ export function checkRelease(root, { final = isFinal(root), warn = () => {} } = 
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(process.argv[2] || fileURLToPath(new URL('../', import.meta.url)));
+  const root = resolve(process.argv.slice(2).find((arg) => arg !== '--final') || fileURLToPath(new URL('../', import.meta.url)));
   const problems = checkRelease(root, { final: isFinal(root) || process.argv.includes('--final'), warn: (w) => console.warn('! ' + w) });
   for (const p of problems) console.error('✗ ' + p);
   if (problems.length) process.exit(1);

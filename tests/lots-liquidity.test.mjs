@@ -42,6 +42,7 @@ test('liquidity engine computes high liquidity and 30d momentum from price_histo
   assert.equal(liq.level, 'high');
   assert.ok(liq.score >= 65);
   assert.ok(liq.moves30 >= 8);
+  assert.equal(liq.changeDays, 20, 'show the actual available price interval');
   assert.ok(liq.change30 > 0.45 && liq.change30 < 0.55);
 
   const mv = marketMovers(0, { days: 30, limit: 5 });

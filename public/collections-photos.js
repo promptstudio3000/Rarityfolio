@@ -1,7 +1,4 @@
-// Photos of items before upload (design/SBIRKY-VRSTVY.md §6): shrunk on the longer side to the
-// size the account's plan allows (server/plans.mjs: Premium 2048 px, detail 2560 px; free 1600 px,
-// detail 2048 px, a little more compressed), a 480 px thumbnail, WebP where the browser can encode
-// it, else JPEG.
+// Same size and quality on every plan. Thumbnails use the same encoder too.
 // Drawing through a canvas drops EXIF, GPS included; the server strips anything left anyway.
 import { api } from './ui.js';
 
@@ -31,16 +28,7 @@ async function bitmap(file) {
     }
   }
 }
-/** Size and quality for this account (GET collection/storage), asked once per page load. */
-let settings = null;
-const photoSettings = () =>
-  (settings ||= api('v2/collection/storage')
-    .then((r) => r.photo || null)
-    .catch(() => {
-      settings = null;
-      return null;
-    }));
-const FALLBACK = { max: 1600, detail: 2048, quality: 0.75 };
+const PHOTO = { max: 2048, detail: 2560, quality: 0.82 };
 
 function encode(src, max, quality = 0.82) {
   const w0 = src.width,
@@ -71,7 +59,7 @@ const base64 = (blob) =>
 /** Shrinks, re-encodes and uploads one photo to an item. */
 export async function uploadPhoto(item, file, role = 'front') {
   if (!file.type.startsWith('image/')) throw new Error('invalid_image');
-  const p = (await photoSettings()) || FALLBACK;
+  const p = PHOTO;
   const src = await bitmap(file);
   const [big, small] = await Promise.all([encode(src, role === 'detail' ? p.detail : p.max, p.quality), encode(src, 480, p.quality)]);
   src.close?.();

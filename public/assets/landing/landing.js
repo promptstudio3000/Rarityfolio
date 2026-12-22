@@ -105,7 +105,6 @@
       }
     });
   }
-  $('[data-guest]')?.addEventListener('click', () => store('localStorage', 'poke-guest', '1'));
   for (const a of document.querySelectorAll('a[href="#lp-join"]'))
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
