@@ -3293,8 +3293,11 @@ a.glass-stat:hover {
 }
 .product-art {
   display: grid;
+  /* A definite row, so a tall booster fits instead of being cut off. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   aspect-ratio: 1;
+  min-height: 0;
   padding: 14px;
   background:
     radial-gradient(70% 70% at 50% 60%, color-mix(in srgb, var(--accent) 12%, transparent), transparent),
@@ -3343,6 +3346,28 @@ a.glass-stat:hover {
 .product-hero .product-art {
   border-radius: var(--r-xl);
   max-height: 380px;
+}
+.product-gallery {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+}
+.product-strip {
+  display: flex;
+  gap: var(--s-2);
+  overflow-x: auto;
+  border-radius: var(--r-xl);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+/* A little of the next picture shows that there is more. */
+.product-strip .product-art {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+.product-strip .product-art:not(:only-child) {
+  flex-basis: 88%;
 }
 @media (min-width: 900px) {
   .product-hero {

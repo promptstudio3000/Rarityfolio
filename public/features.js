@@ -95,6 +95,27 @@ async function compareProducts(list, q) {
   }
   return '<details class="panel disclosure" style="padding:4px 20px"' + (q.first ? ' open' : '') + '><summary>' + icon('trade', 18) + t('Porovnat dvě balení', 'Compare two products') + icon('down', 18) + '</summary><div>' + form + result + '</div></details>';
 }
+/** The product's pictures: one, or a strip to swipe through (a booster has one picture per artwork). */
+function productGallery(p) {
+  const d = p.details;
+  const pictures = [...new Set([p.image, ...(d.gallery || [])])].filter(Boolean);
+  if (!d.gallery?.length) return '<div class="product-art">' + photo(p, true) + '</div>';
+  const note = {
+    edition: t('Razítko edice na dalších obrázcích nemusí odpovídat.', 'The edition stamp on the other pictures may differ.'),
+    sleeve: t('Vyobrazený bez kartonového obalu.', 'Shown without its cardboard sleeve.'),
+  }[d.gallery_note];
+  const many = pictures.length > 1;
+  return (
+    '<figure class="product-gallery"><div class="product-strip"' +
+    (many ? ' tabindex="0" role="group" aria-label="' + t('Podoby obalu', 'Pack artworks') + '"' : '') +
+    '>' +
+    pictures.map((image, i) => '<div class="product-art">' + (i ? photo({ ...p, image }, true).replace('loading="eager"', 'loading="lazy"') : photo({ ...p, image }, true)) + '</div>').join('') +
+    '</div><figcaption class="fineprint">' +
+    [many && f(pictures.length) + '× ' + t('podoba obalu, posuň do strany', 'artwork, swipe sideways'), note].filter(Boolean).map((x) => e(x) + ' · ').join('') +
+    '© Pokémon · ' + source(d.gallery_source, t('Zdroj obrázků', 'Picture source')) +
+    '</figcaption></figure>'
+  );
+}
 export async function productView(q) {
   if (!q.id) {
     const [pageData, choices] = await Promise.all([
@@ -148,9 +169,9 @@ export async function productView(q) {
     : '';
   return (
     anchor('products', {}, icon('left', 18) + '<span>' + t('Produkty', 'Products') + '</span>', 'back-link') +
-    '<div class="product-hero"><div class="product-art">' +
-    photo(p, true) +
-    '</div><div class="stack"><div><span class="eyebrow">' +
+    '<div class="product-hero">' +
+    productGallery(p) +
+    '<div class="stack"><div><span class="eyebrow">' +
     (links.product[p.kind]
       ? anchor('history', { product: p.kind }, e(p.kind) + ' · ' + t('v historii', 'in history'), 'eyebrow-link')
       : e(p.kind)) +

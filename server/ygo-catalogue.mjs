@@ -40,10 +40,16 @@ export const cardId = (code) => PREFIX + String(code).toLowerCase();
 export const setId = (prefix) => PREFIX + String(prefix).toLowerCase();
 export const printingId = (card, rarityCode) => card + ':' + rarityCode + ':';
 export const IMAGES = '/assets/card-fronts/ygo/';
+/** Pictures of the sets' packaging (scripts/ygo-images.mjs --packs), <set code in lower case>.jpg; used as the set's logo. */
+export const PACKS = '/assets/card-fronts/sealed/ygo/';
+const packFiles = () => {
+  const dir = join(root, 'public', PACKS);
+  return existsSync(dir) ? new Set(readdirSync(dir).filter((f) => f.endsWith('.jpg'))) : new Set();
+};
 const imageDir = () => join(root, 'public', IMAGES);
 const imageFiles = () => (existsSync(imageDir()) ? new Set(readdirSync(imageDir()).filter((f) => f.endsWith('.jpg'))) : new Set());
 /** seed() version suffix: the loader and how many thumbnails are present. */
-export const ygoLoaderVersion = () => YGO_LOADER + '@' + imageFiles().size;
+export const ygoLoaderVersion = () => YGO_LOADER + '@' + imageFiles().size + '+' + packFiles().size;
 /** YGOPRODeck writes some names with HTML entities ("Legendary 5D&apos;s Decks"). */
 const ENTITIES = { amp: '&', apos: "'", quot: '"', lt: '<', gt: '>', '#39': "'", '#039': "'" };
 export const plainName = (text) => String(text || '').replace(/&(amp|apos|quot|lt|gt|#0?39);/g, (_, k) => ENTITIES[k]);
@@ -78,6 +84,7 @@ export function ensureTables() {
 export function loadYgoCatalogue(raw) {
   ensureTables();
   const images = imageFiles();
+  const packs = packFiles();
   transaction(() => {
     const names = new Map();
     for (const [prefix, name, released] of raw.sets || []) {
@@ -91,7 +98,7 @@ export function loadYgoCatalogue(raw) {
         names.get(prefix),
         'Yu-Gi-Oh!',
         released || '',
-        null,
+        packs.has(prefix.toLowerCase() + '.jpg') ? PACKS + prefix.toLowerCase() + '.jpg' : null,
         packUrl(names.get(prefix)),
       );
       run("INSERT INTO set_games(set_id,game) VALUES(?,'ygo') ON CONFLICT(set_id) DO UPDATE SET game='ygo'", setId(prefix));
