@@ -48,7 +48,8 @@ test('one app at /: /v2/ redirects to the same path, the old worker retires itse
   const { addr, stop } = await start();
   try {
     const go = (p, opts) => fetch(addr + p, { redirect: 'manual', ...opts });
-    let res = await go('/');
+    // A browser that knows the app; a new one gets the landing page (tests/landing.test.mjs).
+    let res = await go('/', { headers: { cookie: 'rf_app=1' } });
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /<script type="module" src="\/app\.js">/);

@@ -12,6 +12,7 @@ import { convert } from './v2/value.mjs';
 import { pragueDay } from './price-history.mjs';
 import { REF as CATALOG_REF } from './coins-catalogue.mjs';
 import { PRESETS, COIN_MATERIALS } from './collection-presets.mjs';
+import { makeRoomForSpaceless } from './messages.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
 export const PALETTES = ['emerald', 'coral', 'steel', 'indigo', 'ruby', 'forest', 'sand', 'night', 'gold', 'post'];
@@ -212,6 +213,7 @@ export function removeSpace(u, b) {
     // its showcase (one per pair and space): its messages join that one instead.
     if (one("SELECT 1 FROM sqlite_master WHERE name='dm_threads'"))
       for (const th of all('SELECT id,owner,visitor FROM dm_threads WHERE space_id=?', s.id)) {
+        makeRoomForSpaceless(th.owner, th.visitor);
         const into = one('SELECT id FROM dm_threads WHERE owner=? AND visitor=? AND space_id IS NULL', th.owner, th.visitor);
         if (!into) {
           run('UPDATE dm_threads SET space_id=NULL WHERE id=?', th.id);

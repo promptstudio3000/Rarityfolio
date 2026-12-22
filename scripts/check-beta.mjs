@@ -7,7 +7,8 @@ export const betaOrigin = 'https://rarityfolio.promptstudio3000.com';
 export async function inspectBeta(expected = '', request = fetch) {
   const issues = [];
   const docs = {};
-  const paths = ['/api/v2/health', '/', '/support', '/privacy', '/terms'];
+  // / shows the landing page to a visitor without cookies; the app itself is /index.html.
+  const paths = ['/api/v2/health', '/index.html', '/support', '/privacy', '/terms'];
   await Promise.all(paths.map(async (path) => {
     try {
       const r = await request(betaOrigin + path, {redirect:'error', cache:'no-store', signal:AbortSignal.timeout(12000)});
@@ -25,7 +26,7 @@ export async function inspectBeta(expected = '', request = fetch) {
   if (health.app !== 'Rarityfolio' || health.beta !== true || !(health.schema >= 39))
     issues.push('Server nepotvrdil beta režim se schématem 39 nebo novějším.');
   if (expected && health.release !== expected) issues.push('Nesouhlasí identifikátor sestavení.');
-  if (docs['/'] && !docs['/'].includes('/app.js')) issues.push('Chybí aplikace.');
+  if (docs['/index.html'] && !docs['/index.html'].includes('/app.js')) issues.push('Chybí aplikace.');
 
   for (const p of ['/support','/terms','/privacy']) {
     const s = docs[p];

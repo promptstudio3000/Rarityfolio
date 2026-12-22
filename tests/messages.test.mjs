@@ -140,3 +140,50 @@ test('one owner takes at most 20 new conversations a day from visitors without a
   const member = Number(run("INSERT INTO users(handle,password,visible) VALUES('busy-member','x',1)").lastInsertRowid);
   assert.ok(call('POST messages/start', member, { showcase: busy, body: 'Ahoj' }).thread);
 });
+
+test('collectors write to each other from the Market: one conversation per pair, private profiles only after a trade', () => {
+  const user = (h, visible = 1) => Number(run('INSERT INTO users(handle,password,visible) VALUES(?,?,?)', h, 'x', visible).lastInsertRowid);
+  const [eva, dan, shy] = [user('eva'), user('dan'), user('shy', 0)];
+  assert.deepEqual(call('GET messages/with', eva, {}, { handle: '@Dan' }), { handle: 'dan', thread: null });
+  const id = call('POST messages/start', eva, { to: 'dan', body: 'Je karta ještě volná?' }).thread;
+  assert.equal(call('POST messages/start', dan, { to: 'eva', body: 'Ano' }).thread, id, 'the answer joins the same conversation');
+  assert.equal(call('GET messages', eva).threads[0].with.label, '@dan');
+  assert.equal(call('GET messages', dan).threads[0].with.label, '@eva');
+  assert.equal(call('GET messages', eva).threads[0].collection, '');
+  for (const to of ['shy', 'nobody-here']) assert.throws(() => call('POST messages/start', eva, { to, body: 'x' }), /collector_not_found/);
+  assert.throws(() => call('POST messages/start', eva, { to: 'eva', body: 'x' }), /invalid_choice/);
+  assert.throws(() => call('POST messages/start', guest, { to: 'dan', body: 'x' }), /member_required/);
+  run('INSERT INTO trade2(a_user,b_user) VALUES(?,?)', shy, eva);
+  assert.ok(call('POST messages/start', eva, { to: 'shy', body: 'K tvému návrhu' }).thread);
+  // Only the side that closed the conversation opens it again.
+  call('POST messages/close', dan, { thread: id });
+  assert.throws(() => call('POST messages/start', eva, { to: 'dan', body: 'x' }), /conversation_closed/);
+  assert.equal(call('POST messages/start', dan, { to: 'eva', body: 'Přece jen' }).thread, id);
+  run('INSERT INTO user_blocks(blocker,blocked) VALUES(?,?)', dan, eva);
+  assert.throws(() => call('GET messages/with', eva, {}, { handle: 'dan' }), /blocked/);
+  assert.throws(() => call('POST messages/start', eva, { to: 'dan', body: 'x' }), /blocked/);
+});
+
+test('a conversation about a deleted showcase never joins the Market one, so the owner’s handle stays hidden', () => {
+  const user = (h) => Number(run("INSERT INTO users(handle,password,visible) VALUES(?,'x',1)", h).lastInsertRowid);
+  const setup = (n) => {
+    const owner = user('sowner' + n), visitor = user('svisitor' + n);
+    const sp = call('POST collections', owner, { name: 'Tajná ' + n }).id;
+    call('POST items', owner, { space: sp, title: 'x' });
+    const showcase = call('POST collection/showcase', owner, { sp }).token;
+    call('POST messages/start', visitor, { showcase, body: 'K výloze' });
+    return { owner, visitor, drop: () => call('POST collections/remove', owner, { id: sp, confirm: 'Tajná ' + n }) };
+  };
+  const labels = (u) => call('GET messages', u).threads.map((x) => x.with.label).sort();
+  const before = setup(1);
+  call('POST messages/start', before.visitor, { to: 'sowner1', body: 'Z Marketu' });
+  assert.equal(call('GET messages/unread', before.owner).n, 2);
+  before.drop();
+  assert.deepEqual(labels(before.visitor), ['@sowner1', 'Tajná 1']);
+  assert.equal(call('GET messages/unread', before.owner).n, 2);
+  assert.equal(call('GET messages/unread', before.visitor).n, 0);
+  const after = setup(2);
+  after.drop();
+  call('POST messages/start', after.visitor, { to: 'sowner2', body: 'Z Marketu' });
+  assert.deepEqual(labels(after.visitor), ['@sowner2', 'Tajná 2']);
+});

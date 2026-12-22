@@ -1,0 +1,103 @@
+// The landing page (server/landing.mjs): who gets it, in which language, and signing up from it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { TEXTS } from '../server/landing-texts.mjs';
+import { LANGS } from '../server/langs.mjs';
+
+const dir = mkdtempSync(join(tmpdir(), 'rf-landing-'));
+const port = 21000 + Math.floor(Math.random() * 9000);
+const base = 'http://127.0.0.1:' + port;
+let child;
+
+test.before(async () => {
+  child = spawn(process.execPath, ['server/main.mjs'], { env: { ...process.env, PORT: String(port), RARITYFOLIO_DB: join(dir, 'l.sqlite'), RARITYFOLIO_GAMES: '' }, stdio: 'ignore' });
+  for (let i = 0; i < 300; i++) {
+    if (await fetch(base + '/api/health').then((r) => r.ok, () => false)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error('server did not start');
+});
+test.after(() => {
+  child?.kill();
+  rmSync(dir, { recursive: true, force: true });
+});
+const page = (path, headers = {}) => fetch(base + path, { headers, redirect: 'manual' });
+const isLanding = (html) => html.includes('/landing/landing.js');
+
+test('every language has every text of the page, with its placeholders', () => {
+  assert.deepEqual(Object.keys(TEXTS).sort(), [...LANGS].sort());
+  for (const [lang, x] of Object.entries(TEXTS)) {
+    assert.deepEqual(Object.keys(x).sort(), Object.keys(TEXTS.en).sort(), lang);
+    for (const [k, v] of Object.entries(x)) {
+      assert.ok(v.trim(), lang + ' ' + k);
+      const marks = (s) => (s.match(/\{\w+\}/g) || []).sort();
+      assert.deepEqual(marks(v), marks(TEXTS.en[k]), lang + ' ' + k);
+    }
+  }
+});
+
+test('a new browser gets the landing page, one that knows the app gets the app', async () => {
+  assert.ok(isLanding(await (await page('/')).text()));
+  for (const cookie of ['rf_app=1', 'poke_session=' + 'a'.repeat(64)]) {
+    const html = await (await page('/', { cookie })).text();
+    assert.ok(!isLanding(html) && html.includes('/app.js'), cookie);
+  }
+  assert.ok(isLanding(await (await page('/welcome', { cookie: 'rf_app=1' })).text()));
+  assert.ok(!isLanding(await (await page('/index.html')).text()));
+  const way = await page('/app');
+  assert.equal(way.status, 302);
+  assert.equal(way.headers.get('location'), '/');
+  assert.match(way.headers.get('set-cookie'), /^rf_app=1;/);
+});
+
+test('language: ?lang=, then the browser, then English', async () => {
+  const lang = async (path, accept) => /<html lang="(\w+)"/.exec(await (await page(path, accept ? { 'accept-language': accept } : {})).text())[1];
+  assert.equal(await lang('/'), 'en');
+  assert.equal(await lang('/', 'sk-SK,sk;q=0.9,en;q=0.8'), 'cs');
+  assert.equal(await lang('/', 'sv,de;q=0.5,fr;q=0.8'), 'fr');
+  assert.equal(await lang('/', 'sv'), 'en');
+  assert.equal(await lang('/?lang=ja', 'de'), 'ja');
+  assert.equal(await lang('/?lang=%22%3E', 'de'), 'de');
+});
+
+test('the page has no inline script, says it is unofficial and every file it uses exists', async () => {
+  const html = await (await page('/')).text();
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/);
+  assert.match(html, /not made, endorsed or sponsored by Nintendo/);
+  assert.match(html, /Scryfall/);
+  assert.doesNotMatch(html.replace(/data-say="[^"]*"/, ''), /undefined|\{\w+\}/);
+  for (const [, path] of html.matchAll(/(?:src|href|content)="(?:https:\/\/rarityfolio\.promptstudio3000\.com)?(\/assets\/[^"?]*)/g))
+    assert.ok(existsSync(new URL('../public' + path, import.meta.url)), path);
+});
+
+test('signing up from the page: name check, account, chosen games', async () => {
+  let cookie = '';
+  const post = async (path, body) => {
+    const r = await fetch(base + '/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+    if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+    return { status: r.status, ...(await r.json()) };
+  };
+  assert.equal((await post('handle', { handle: 'Misty' })).free, true);
+  assert.equal(cookie, '', 'checking a name makes no guest');
+  assert.equal((await post('handle', { handle: 'a b' })).error, 'invalid_handle');
+  await post('start', { lang: 'de' });
+  const user = await post('register', { handle: 'Misty', password: 'starmie-121', terms: true });
+  assert.equal(user.member, true);
+  assert.equal(user.lang, 'de');
+  assert.match(user.recoveryCode, /^PK-/);
+  assert.deepEqual((await post('v2/collections/interests', { picked: ['pokemon'], lang: 'de' })).picked, ['pokemon']);
+  const again = await post('handle', { handle: 'Misty' });
+  assert.equal(again.free, false);
+  assert.equal(again.suggestion, 'Misty2');
+  assert.match(await (await page('/welcome', { cookie })).text(), /Open my collection/);
+});
+
+test('the recovery code is kept until its owner confirms it (it used to close unread)', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /offerRecoveryCode\(name\)/);
+  assert.match(readFileSync(new URL('../public/assets/landing/landing.js', import.meta.url), 'utf8'), /rf-recovery/);
+});

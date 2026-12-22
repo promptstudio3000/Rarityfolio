@@ -101,13 +101,14 @@ export function authView(register) {
         t('Sbírka je soukromá, výměny zapneš sám', 'Private by default, trading is opt-in') +
         '</li>' + (state.user?.beta ? '<li>' + icon('check',16) +
           t('Od začátku máš 50 MB. Po týdnu můžeš pokračovat zdarma. Kvalita fotek se nemění.', '50 MB from day one. Continue free after a week with the same photo quality.') + '</li>' : '') + '</ul>' +
-        // App Store guideline 1.2: the Terms (zero tolerance for objectionable content) are accepted here.
-        '<label class="check-row" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="terms" required style="margin-top:4px"><span>' +
+        // App Store guideline 1.2: creating the account accepts the Terms (zero tolerance for objectionable
+        // content). It is said right above the button, so there is no box to tick.
+        '<input type="hidden" name="terms" value="1"><p class="field-hint">' +
         t(
-          'Souhlasím s <a href="/terms" target="_blank" rel="noopener">podmínkami použití</a> a beru na vědomí <a href="/privacy" target="_blank" rel="noopener">zásady ochrany soukromí</a>. V Marketu platí nulová tolerance k podvodům a nevhodnému obsahu.',
-          'I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. The Market has zero tolerance for scams and objectionable content.',
+          'Vytvořením účtu souhlasíš s <a href="/terms" target="_blank" rel="noopener">podmínkami použití</a> a bereš na vědomí <a href="/privacy" target="_blank" rel="noopener">zásady ochrany soukromí</a>. V Marketu platí nulová tolerance k podvodům a nevhodnému obsahu.',
+          'By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. The Market has zero tolerance for scams and objectionable content.',
         ) +
-        '</span></label>'
+        '</p>'
       : '') +
     '<p class="form-error" role="alert"></p><button class="btn btn-primary btn-lg btn-block">' +
     (register ? t('Vytvořit účet', 'Create account') : t('Přihlásit se', 'Sign in')) +

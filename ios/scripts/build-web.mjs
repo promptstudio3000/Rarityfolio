@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULT_API_BASE = 'https://rarityfolio.promptstudio3000.com';
 
 /** Paths under public/ (with forward slashes) that never go into the app. */
-export const EXCLUDED = ['assets/card-fronts', 'sw.js', 'v2-retired-sw.js', 'manifest.webmanifest'];
+export const EXCLUDED = ['assets/card-fronts', 'sw.js', 'v2-retired-sw.js', 'manifest.webmanifest', 'assets/landing'];
 
 /** App-only scripts from ios/web, loaded in this order before the website's own scripts. */
 export const BRIDGE = ['rarityfolio-native.js', 'rarityfolio-offline.js'];
