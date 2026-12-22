@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { root, all, one, run, transaction } from './db.mjs';
 import { readData } from './importer.mjs';
 import { priceRow } from './seed.mjs';
+import { PRICE_METHOD } from './cardmarket-guide.mjs';
 
 const dataDir = () => env('DATA') || root + 'data';
 const VARIANTS = { Normal: 'Normal', Holo: 'Holofoil', Reverse: 'Reverse Holofoil' };
@@ -110,10 +111,34 @@ export async function importHistoryFile() {
   return saved;
 }
 
+/** Marks a TCGCSV price row that holds the 7-day average, not the day's own market price. */
+export const WEEK = '#avg7';
+/**
+ * Time-weighted average of a printing's TCGplayer market price over the 7 days ending on `day`: each
+ * day counts with the price that held on it. Days before the first known price are left out.
+ */
+export function weekAverage(printing, day) {
+  const from = new Date(Date.parse(day + 'T00:00:00Z') - 6 * 86400000).toISOString().slice(0, 10);
+  const points = all(
+    `SELECT day,amount FROM price_history WHERE printing_id=? AND day<=? AND day>=coalesce(
+       (SELECT max(day) FROM price_history WHERE printing_id=? AND day<=?),'') ORDER BY day`,
+    printing, day, printing, from,
+  );
+  let sum = 0,
+    days = 0;
+  points.forEach((p, i) => {
+    const start = p.day > from ? p.day : from;
+    const held = i + 1 < points.length ? daysApart(start, points[i + 1].day) : daysApart(start, day) + 1;
+    sum += p.amount * held;
+    days += held;
+  });
+  return days ? Math.round((sum / days) * 100) / 100 : null;
+}
+
 /** Today's TCGCSV snapshot observations (already in the prices table) also become history points. */
 export function historyFromPrices() {
   const rows = all(
-    "SELECT printing_id,substr(observed,1,10) day,amount FROM prices WHERE printing_id IS NOT NULL AND currency='USD' AND source LIKE 'https://tcgcsv.com/%'",
+    "SELECT printing_id,substr(observed,1,10) day,amount FROM prices WHERE printing_id IS NOT NULL AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' AND source NOT LIKE '%#avg7'",
   );
   return recordHistory(rows);
 }
@@ -198,12 +223,12 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
   const mappingPath = join(dataDir(), 'market-ids.json.gz');
   if (!existsSync(mappingPath)) return { skipped: 'no-mapping' };
   const observed = new Date((await get('https://tcgcsv.com/last-updated.txt', fetchImpl)).trim()).toISOString();
-  if (one("SELECT value FROM meta WHERE key='tcgcsv-live'")?.value === observed) return { skipped: 'current' };
+  if (one(`SELECT value FROM meta WHERE key='tcgcsv-live-${PRICE_METHOD}'`)?.value === observed) return { skipped: 'current' };
   // Groups of this build already saved by an earlier run that had failures (audit M06): the build
   // counts as done only when every group came through, and a retry fetches just the rest.
   let partial = { observed, done: [] };
   try {
-    const p = JSON.parse(one("SELECT value FROM meta WHERE key='tcgcsv-live-partial'")?.value || 'null');
+    const p = JSON.parse(one(`SELECT value FROM meta WHERE key='tcgcsv-live-partial-${PRICE_METHOD}'`)?.value || 'null');
     if (p?.observed === observed && Array.isArray(p.done)) partial = p;
   } catch {
     /* a new build */
@@ -261,12 +286,15 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
   if (!history.length && !doneNow.length) return { failed, saved: 0 };
   transaction(() => {
     recordHistory(history);
-    for (const p of current) {
+    // The current price is the week's average, so one odd day does not move a card's value; the raw
+    // daily price stays in price_history (the chart).
+    for (const raw of current) {
+      const p = { ...raw, amount: weekAverage(raw.printing_id, day) || raw.amount, source: raw.source + WEEK };
       const last = one(
-        "SELECT amount FROM prices WHERE printing_id=? AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC,id DESC LIMIT 1",
+        "SELECT amount,source FROM prices WHERE printing_id=? AND currency='USD' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC,id DESC LIMIT 1",
         p.printing_id,
       );
-      if (last?.amount !== p.amount) priceRow(p);
+      if (last?.amount !== p.amount || last.source !== p.source) priceRow(p);
     }
     for (const p of sealed) {
       const last = one(
@@ -284,12 +312,12 @@ export async function refreshLive({ fetchImpl = fetch, pause = 150 } = {}) {
     );
     if (failed) {
       run(
-        "INSERT INTO meta VALUES('tcgcsv-live-partial',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        `INSERT INTO meta VALUES('tcgcsv-live-partial-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
         JSON.stringify({ observed, done: [...doneBefore, ...doneNow] }),
       );
     } else {
-      run("DELETE FROM meta WHERE key='tcgcsv-live-partial'");
-      run("INSERT INTO meta VALUES('tcgcsv-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", observed);
+      run(`DELETE FROM meta WHERE key='tcgcsv-live-partial-${PRICE_METHOD}'`);
+      run(`INSERT INTO meta VALUES('tcgcsv-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, observed);
     }
   });
   return { observed, failed, saved: history.length, sealed: sealed.length };

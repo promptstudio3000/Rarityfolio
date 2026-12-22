@@ -279,7 +279,7 @@ function marketHub(q, viewer = 0) {
     kind: 'marketplace',
     count: cmCount,
     countLabelCs: hasTerm ? 'karet v katalogu s EUR cenou' : 'tisků s denní EUR cenou',
-    countLabelEn: hasTerm ? 'matching cards with EUR trend' : 'printings with daily EUR trend',
+    countLabelEn: hasTerm ? 'matching cards with EUR price' : 'printings with daily EUR price',
     ...outboundLink(
       hasTerm
         ? `https://www.cardmarket.com/${cardmarketLang(lang)}/${g.cardmarket}/Products/Search?searchString=${qEnc}`

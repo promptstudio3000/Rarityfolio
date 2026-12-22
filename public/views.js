@@ -7,7 +7,7 @@ import { pickSheet } from './picker.js';
 import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
 import { can } from './collections.js';
-import { printPrices, summaryPrice } from './price-view.js';
+import { printPrices, priceTable, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
@@ -945,6 +945,38 @@ function marketDetail(c) {
     )
     .join('');
 }
+/** Sheet behind the card's price: the same card on every site we have a price from (app.js price-sources). */
+export function priceSources(c) {
+  const rows = priceTable(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
+  if (!rows.length) return '';
+  const prints = new Set(rows.map((r) => r.printingId)).size > 1;
+  return (
+    '<table class="price-table"><thead><tr><th scope="col">' + t('Zdroj', 'Source') + '</th>' +
+    (prints ? '<th scope="col">' + t('Tisk', 'Printing') + '</th>' : '') +
+    '<th scope="col" class="num">' + t('Cena', 'Price') + '</th></tr></thead><tbody>' +
+    rows
+      .map((q) => {
+        const link = q.productUrl || q.source;
+        const main = approx(q.amount, q.currency, { short: true });
+        return (
+          '<tr' + (q.used ? ' class="is-used"' : '') + '><td>' +
+          (link ? '<a target="_blank" rel="noopener noreferrer" href="' + e(link) + '">' + e(q.provider || t('Zdroj', 'Source')) + icon('external', 13) + '</a>' : '<b>' + e(q.provider) + '</b>') +
+          '<small>' + e([q.label, q.conditionLabel, q.dateText].filter(Boolean).join(' · ')) + '</small>' +
+          (q.used ? '<span class="mini-chip">' + t('Zobrazená cena', 'Shown price') + '</span>' : '') +
+          '</td>' +
+          (prints ? '<td>' + e(q.printLabel) + '</td>' : '') +
+          '<td class="num"><b>' + e(main) + '</b><small>' + e(q.amountText) + '</small></td></tr>'
+        );
+      })
+      .join('') +
+    '</tbody></table><p class="fineprint">' +
+    t(
+      'TCGplayer je americký trh, Cardmarket evropský, proto se jejich ceny liší. Cardmarket počítáme z průměru prodejů za 7 a 30 dní, takže pár levných poškozených kusů cenu nesrazí. Nabídky obchodů použijeme jen tehdy, když tržní cena chybí.',
+      'TCGplayer is the US market and Cardmarket the European one, so their prices differ. The Cardmarket price blends the average sales of the last 7 and 30 days, so a few cheap damaged copies do not drag it down. Shop offers are used only when no market price is known.',
+    ) +
+    '</p>'
+  );
+}
 const TABS = ['prices', 'copies', 'about'];
 /** Grading is offered on the page from this price up (USD or EUR; CZK counts 25 to one). */
 const GRADE_FROM = 20;
@@ -1125,13 +1157,16 @@ export async function detail(q) {
   const headline = summaryPrice(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
   const headlinePrice =
     headline.kind !== 'unavailable'
-      ? '<span class="detail-price" title="' +
+      ? '<button type="button" class="detail-price" data-action="price-sources" aria-haspopup="dialog" title="' +
         e([headline.printLabel, headline.label, headline.amountText].filter(Boolean).join(' · ')) +
         '"><b>' +
         e(headline.amount && headline.currency ? approx(headline.amount, headline.currency, { short: true }) : headline.amountText) +
         '</b><small>' +
-        e(headline.printLabel || headline.label || '') +
-        '</small></span>'
+        e(headline.printLabel || '') +
+        '</small><small class="detail-price-source">' +
+        e([headline.provider, headline.label].filter(Boolean).join(' · ')) +
+        icon('right', 12) +
+        '</small></button>'
       : '';
   // One way into grading on the page, and only where it can pay off: from a price up, or a top
   // rarity without a known price. Every card still has it in the ⋯ sheet.

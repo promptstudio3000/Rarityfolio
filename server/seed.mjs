@@ -38,10 +38,13 @@ export function saveMarketObservations(observations) {
   const guide = !!loadMapping();
   for (const p of observations) {
     if (guide && p.market === 'Cardmarket trend') continue;
+    // TCGplayer: the week's average from the daily TCGCSV refresh stays the current price; one day's
+    // quote must not replace it.
+    const daily = (id) => p.market === 'TCGplayer market' && one("SELECT 1 FROM prices WHERE printing_id=? AND source LIKE 'https://tcgcsv.com/%#avg7' LIMIT 1", id);
     if (p.printing_id) {
       // Exact mapping (data/market-ids-exact.json.gz): the printing must still belong to the card.
       if (!one('SELECT id FROM printings WHERE id=? AND card_id=?', p.printing_id, p.card_id)) continue;
-      priceRow({ ...p, product_id: undefined });
+      if (!daily(p.printing_id)) priceRow({ ...p, product_id: undefined });
       matched++;
       continue;
     }
@@ -54,7 +57,7 @@ export function saveMarketObservations(observations) {
       (row) => !row.edition || /^(standard|regular)$/i.test(row.edition),
     );
     if (plain.length !== 1) continue;
-    priceRow({ ...p, printing_id: plain[0].id });
+    if (!daily(plain[0].id)) priceRow({ ...p, printing_id: plain[0].id });
     matched++;
   }
   return matched;

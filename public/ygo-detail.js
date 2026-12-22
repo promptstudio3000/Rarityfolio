@@ -65,8 +65,8 @@ export function ygoPrices(c) {
     rows.join('') +
     '</div><p class="fineprint" style="margin:4px 0 12px">' +
     t(
-      'Cardmarket: denní ceník (trend v EUR), 1st Edition i Unlimited dohromady. TCGplayer: tržní cena v USD, edice Unlimited, jinak 1st Edition.',
-      'Cardmarket: daily price guide (EUR trend), 1st Edition and Unlimited together. TCGplayer: USD market price, Unlimited, else 1st Edition.',
+      'Cardmarket: průměr prodejů za 7 a 30 dní v EUR, 1st Edition i Unlimited dohromady. TCGplayer: tržní cena v USD, edice Unlimited, jinak 1st Edition.',
+      'Cardmarket: average sales of the last 7 and 30 days in EUR, 1st Edition and Unlimited together. TCGplayer: USD market price, Unlimited, else 1st Edition.',
     ) +
     (anyUnsure ? ' ~ ' + e(UNSURE()) : '') +
     '</p>'

@@ -57,8 +57,8 @@ export function opPrices(c) {
     rows.join('') +
     '</div><p class="fineprint" style="margin:4px 0 12px">' +
     t(
-      'Cardmarket, denní ceník (trend v EUR). „V.2“ a dál jsou paralelní verze, „(Asia)“ asijský tisk.',
-      'Cardmarket daily price guide (EUR trend). "V.2" and up are parallel versions, "(Asia)" the Asian print.',
+      'Cardmarket, průměr prodejů za 7 a 30 dní v EUR. „V.2“ a dál jsou paralelní verze, „(Asia)“ asijský tisk.',
+      'Cardmarket, average sales of the last 7 and 30 days in EUR. "V.2" and up are parallel versions, "(Asia)" the Asian print.',
     ) +
     '</p>'
   );
