@@ -24,6 +24,7 @@ import {
   stat,
   photo, sourceCurrency,
 } from './ui.js';
+import { can } from './collections.js';
 import { chartBlock } from './chart.js';
 
 const CUR = ['CZK', 'EUR', 'USD'];
@@ -124,6 +125,17 @@ export async function valueView(q) {
     api('v2/grade-ev-top?currency=' + (c === 'EUR' ? 'EUR' : 'CZK')).catch(() => null),
   ]);
   const tt = r.totals;
+  if (tt.copies === 0 && !r.sealed.items && !pf?.actual?.some((point) => point.usd > 0)) {
+    return '<section class="panel">' + empty(
+      t('Kolik stojí tvoje sbírka?', 'What is your collection worth?'),
+      t('Přidej první kartu. U kusů se známou tržní cenou uvidíš odhad hodnoty. Pro výpočet zisku doplň i nákupní cenu.',
+        'Add a card to see an estimate when a market price is available. Enter its purchase price to track profit.'),
+      '<div class="rf-empty-actions">' +
+      anchor('scanner', {}, t('Přidat kartu', 'Add a card'), 'btn btn-primary') +
+      (can('import') ? anchor('v2-import', {}, t('Přenést sbírku', 'Import a collection'), 'btn btn-secondary') : '') +
+      anchor('v2-sealed', { currency: c }, t('Neotevřená balení', 'Sealed products'), 'btn btn-ghost') +
+      '</div>', 'tag') + '</section>';
+  }
   const hasCost = tt.costCopies > 0;
   const coverage = tt.copies ? Math.round((100 * tt.costCopies) / tt.copies) : 0;
   const conv = (rows) => (rows || []).map((x) => [x.day, Math.round(x.usd * (pf?.rate || 1) * 100) / 100]);
@@ -230,7 +242,7 @@ export async function valueView(q) {
         '<span>' +
         e(t('Zisk uvidíš, až ke kusům zapíšeš nákupní cenu v detailu karty, nebo ji naimportuješ.', 'Profit appears once copies have a purchase price on a card’s page or from an import.')) +
         '</span>' +
-        anchor('v2-import', {}, t('Import', 'Import'), 'btn btn-sm btn-secondary') +
+        (can('import') ? anchor('v2-import', {}, t('Import', 'Import'), 'btn btn-sm btn-secondary') : '') +
         '</div>') +
     '<section class="panel"><div class="panel-head"><h2>' +
     t('Podle alb', 'By binder') +

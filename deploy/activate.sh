@@ -46,6 +46,7 @@ fi
 /usr/local/bin/node -e 'const fs=require("node:fs");process.exitCode=JSON.parse(fs.readFileSync(process.argv[1])).id===process.argv[2]?0:1' "$candidate/RELEASE.json" "$release"
 /usr/local/bin/node --check "$candidate/server/main.mjs"
 /usr/local/bin/node "$candidate/scripts/check-release.mjs" "$candidate"
+release_mode=$(/usr/local/bin/node -p 'const m=require(process.argv[1]); m.beta?"beta":m.final?"final":"development"' "$candidate/RELEASE.json")
 previous=$(readlink "$base/current" || true)
 if [[ -n "${RARITYFOLIO_EXPECTED:-}" && "$previous" != "$RARITYFOLIO_EXPECTED" ]]; then
   echo 'Current release changed since preflight' >&2
@@ -109,6 +110,12 @@ for i in $(seq 1 50); do
   sleep 1
 done
 [[ "$ready" == 1 ]]
+# Confirm the deployed build and the public help page before accepting beta traffic.
+if [[ "$release_mode" == beta ]]; then
+  curl --max-time 8 -fsS http://127.0.0.1:4397/api/v2/health |
+    /usr/local/bin/node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const h=JSON.parse(s);process.exitCode=h.beta===true&&h.schema>=39?0:1})'
+  curl --max-time 8 -fsS http://127.0.0.1:4397/support | grep -F 'mailto:promptstudio3000@gmail.com' >/dev/null
+fi
 if [[ -n "$verifier" ]];then
   runuser -u rarityfolio -- env RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite /usr/local/bin/node "$candidate/scripts/provision-profile.mjs" "$collector" "$provider_id" < "$verifier"
 fi
@@ -122,7 +129,7 @@ fi
 # Export runs as root (Pokelandia's database), import as rarityfolio; the password hash only travels through the pipe.
 # An existing account is left alone, and a failure here never stops the deploy.
 pokelandia_db=/var/lib/pokelandia/pokelandia.sqlite
-if [[ -r "$pokelandia_db" ]]; then
+if [[ "$release_mode" == development && -r "$pokelandia_db" ]]; then
   if ! /usr/local/bin/node "$candidate/scripts/copy-pokelandia-account.mjs" export "$pokelandia_db" aktimel |
        runuser -u rarityfolio -- env RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite /usr/local/bin/node "$candidate/scripts/copy-pokelandia-account.mjs" import; then
     echo '! test account aktimel was not copied from Pokelandia' >&2

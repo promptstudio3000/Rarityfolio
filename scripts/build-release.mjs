@@ -1,5 +1,5 @@
 // Builds a release archive for deploy/activate.sh:
-//   node scripts/build-release.mjs [--skip-tests] [--with-fronts] [--final] [--root DIR] [--out DIR]
+//   node scripts/build-release.mjs [--skip-tests] [--with-fronts] [--beta | --final] [--root DIR] [--out DIR]
 // --final marks the final version: it refuses draft legal texts (check-legal.mjs), and so does
 // activate.sh for the release it builds (RELEASE.json "final": true).
 // The archive holds server, the app (public), data, scripts, deploy and a
@@ -16,6 +16,8 @@ import { checkRelease } from './check-release.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
+if (flag('--beta') && (flag('--final') || process.env.RARITYFOLIO_FINAL === '1'))
+  throw new Error('Choose a beta build or a final build.');
 // --root DIR packs another tree, e.g. the running release plus only the files of one feature,
 // while concurrent work in the checkout is not ready to ship.
 const root = resolve(args.includes('--root') ? args[args.indexOf('--root') + 1] : fileURLToPath(new URL('../', import.meta.url)));
@@ -45,6 +47,7 @@ for (const entry of include) walk(join(root, entry));
 files.sort();
 
 const digest = createHash('sha256');
+if (flag('--beta')) digest.update('beta-v1');
 for (const f of files) digest.update(f + '\0').update(readFileSync(join(root, f)));
 const now = new Date();
 const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
@@ -53,7 +56,7 @@ const id = `${stamp}-${digest.digest('hex').slice(0, 8)}`;
 const staging = mkdtempSync(join(tmpdir(), 'rarityfolio-release-'));
 writeFileSync(
   join(staging, 'RELEASE.json'),
-  JSON.stringify({ id, built: now.toISOString(), files: files.length, editions: ['one'], ...(flag('--final') ? { final: true } : {}) }, null, 2) + '\n',
+  JSON.stringify({ id, built: now.toISOString(), files: files.length, editions: ['one'], ...(flag('--beta') ? { beta:true } : {}), ...(flag('--final') ? { final: true } : {}) }, null, 2) + '\n',
 );
 // One -C for the whole list; the manifest from the staging folder is renamed into the root.
 const manifest = join(staging, 'RELEASE.json');

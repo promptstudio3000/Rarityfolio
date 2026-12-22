@@ -11,8 +11,15 @@ import { checkRelease, isFinal } from '../scripts/check-release.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 
-test('the current legal texts are drafts: KONCEPT notes and placeholders are found', () => {
-  const found = legalDrafts(repo);
+test('draft notes and placeholders are detected even after the real documents are finalized', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rf-drafts-'));
+  t.after(() => rmSync(dir, { recursive:true, force:true }));
+  const files = join(dir, 'data', 'legal');
+  mkdirSync(files, { recursive:true });
+  writeFileSync(join(files,'terms.cs.md'), '> KONCEPT. [web](https://example.com)');
+  writeFileSync(join(files,'privacy.cs.md'), 'Provozovatel [IČO, adresa]');
+  const found = legalDrafts(dir, { requirePages: true });
+  assert.ok(found.some((p) => p.includes('support.cs.md is missing')));
   assert.ok(found.some((p) => /terms\.cs\.md:\d+ still has the KONCEPT note/.test(p)));
   assert.ok(found.some((p) => /privacy\.cs\.md:\d+ placeholder \[IČO, adresa\]/.test(p)));
   assert.ok(!found.some((p) => /placeholder \[[^\]]*\]\(/.test(p)), 'Markdown links are not placeholders');
@@ -21,9 +28,9 @@ test('the current legal texts are drafts: KONCEPT notes and placeholders are fou
 test('only a final release is refused; others warn', () => {
   const warnings = [];
   assert.deepEqual(checkRelease(repo, { final: false, warn: (w) => warnings.push(w) }), []);
-  assert.match(warnings[0], /legal texts are still a draft/);
-  const final = checkRelease(repo, { final: true });
-  assert.ok(final.length > 0 && final.every((p) => p.startsWith('final release with a draft legal text: ')));
+  const issues = legalDrafts(repo, { requirePages:true });
+  if (issues.length) assert.match(warnings[0], /legal texts are still a draft/);
+  assert.deepEqual(checkRelease(repo, { final:true }), issues.map((p) => 'final release with a draft legal text: ' + p));
 });
 
 test('final comes from RELEASE.json or RARITYFOLIO_FINAL; a filled-in text passes', () => {
