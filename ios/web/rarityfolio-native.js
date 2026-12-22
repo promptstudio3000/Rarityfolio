@@ -31,6 +31,13 @@
   window.RarityfolioNative = { base: BASE, toRemote: toRemote, isRemotePath: isRemotePath };
 
   /* ---------- fetch ---------- */
+  // The embedded app bundle does not serve the public help and legal pages.
+  document.addEventListener('click', function (event) {
+    var a = event.target.closest && event.target.closest('a[href]');
+    var path = a && a.getAttribute('href');
+    if (/^\/(support|privacy|terms)\/?$/.test(path)) a.href = BASE + path;
+  }, true);
+
   var nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     if (typeof input === 'string') return nativeFetch(toRemote(input), init);

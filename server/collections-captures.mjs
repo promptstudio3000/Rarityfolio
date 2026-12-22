@@ -159,6 +159,8 @@ export async function importPreviews(captureId, { fetchImpl = fetch } = {}) {
     }));
     const stored = files;
     transaction(() => {
+      // A different upload may have used the remaining capacity while this preview downloaded.
+      if (usedBytes(c.user_id) + files.reduce((n,f) => n + f.size, 0) > quotaOf(c.user_id)) throw new PreviewError('storage_full');
       run('DELETE FROM item_capture_files WHERE capture_id=?', c.id);
       for (const f of stored)
         run('INSERT INTO item_capture_files(capture_id,role,position,hash,mime,bytes) VALUES(?,?,?,?,?,?)', c.id, f.role, f.position, f.sha256, f.mime, f.size);

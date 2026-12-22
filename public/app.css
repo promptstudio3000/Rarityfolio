@@ -6060,6 +6060,13 @@ fieldset.field legend {
 .scan-prints legend {
   margin-bottom: 8px;
 }
+.scan-prints.is-missing .choice span {
+  border-color: var(--danger);
+}
+.scan-prints.is-missing #scan-print-hint {
+  color: var(--danger);
+  font-weight: var(--fw-semibold);
+}
 .scan-add-row {
   display: flex;
   gap: var(--s-2);

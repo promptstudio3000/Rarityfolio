@@ -13,10 +13,17 @@ import { fileURLToPath } from 'node:url';
 const PLACEHOLDER = /\[([^\]\n]+)\](?!\()/g;
 const NOTE = /^>\s*KONCEPT\b/;
 
-export function legalDrafts(root) {
+export function legalDrafts(root, { requirePages = false } = {}) {
   const dir = join(root, 'data', 'legal');
-  if (!existsSync(dir)) return [];
   const problems = [];
+  if (requirePages) {
+    for (const page of ['support', 'terms', 'privacy']) {
+      const file = join(dir, page + '.cs.md');
+      if (!existsSync(file) || !readFileSync(file, 'utf8').trim())
+        problems.push('data/legal/' + page + '.cs.md is missing or empty');
+    }
+  }
+  if (!existsSync(dir)) return problems;
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.md')).sort()) {
     readFileSync(join(dir, file), 'utf8')
       .split('\n')
@@ -31,7 +38,7 @@ export function legalDrafts(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] || fileURLToPath(new URL('../', import.meta.url)));
-  const problems = legalDrafts(root);
+  const problems = legalDrafts(root, { requirePages: true });
   for (const p of problems) console.error('✗ ' + p);
   if (problems.length) {
     console.error('The legal texts are still a draft: fill in the operator details and have them checked before the final version.');

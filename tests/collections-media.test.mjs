@@ -128,13 +128,14 @@ test('D12 retries at the 12-photo limit and honours the chosen cover', () => {
   assert.equal(call('GET items', ann, {}, { sp }).items.find((x) => x.id === it).photo, photos[5].id);
 });
 
-test('the plan sets the quota and the photo size: free by default, Premium from user_plans', async () => {
+test('the plan changes capacity while preserving the same photo quality', async () => {
   const { setPlan, PLANS } = await import('../server/plans.mjs');
   const free = call('GET collection/storage', ben);
   assert.equal(free.plan, 'free');
   assert.equal(free.quota, 200 * 1024, 'MEDIA_QUOTA overrides the free quota in tests');
   assert.deepEqual(free.photo, PLANS.free.photo);
-  assert.ok(PLANS.free.photo.max < PLANS.premium.photo.max && PLANS.free.photo.quality < PLANS.premium.photo.quality);
+  assert.deepEqual(PLANS.free.photo, PLANS.premium.photo);
+  assert.deepEqual(PLANS.free.photo, {max:2048,detail:2560,quality:0.82});
   assert.equal(PLANS.premium.quota, 5 * 1024 * 1024 * 1024);
   setPlan(ben, 'premium');
   assert.equal(call('GET collection/storage', ben).plan, 'premium');
