@@ -10,7 +10,7 @@ public/  ──ios/scripts/build-web.mjs──▶  ios/www  ──cap sync──
 
 ## Build na Macu
 
-Potřeba: Xcode 16+, Node 22+ (v projektu Node 24), Apple ID v Xcode (Settings › Accounts).
+Pro vydání používej aktuální stabilní Xcode a podporované SDK podle [požadavků Apple](https://developer.apple.com/support/upcoming-requirements/). Projekt používá Node 24. Přidej Apple ID v Xcode (Settings › Accounts). Viz [kontrolní seznam vydání](../docs/appstore/Rarityfolio-pred-vydanim.md).
 
 ```sh
 npm install                # Capacitor je jen v devDependencies, server ho nepotřebuje
@@ -18,7 +18,7 @@ npm run ios:sync           # postaví ios/www a zkopíruje ho do Xcode projektu
 npm run ios:open           # otevře ios/App/App.xcodeproj
 ```
 
-Build pro App Store (Archive) stav vždy přes `npm run ios:store`. Ten nejdřív spustí
+Pro App Store po ověření ostrého webu použij příkaz `RARITYFOLIO_API_BASE=https://rarityfolio.com npm run ios:store`. Ten nejdřív spustí
 `scripts/check-legal.mjs` a skončí chybou, dokud jsou v právních textech (`data/legal/`) poznámka
 KONCEPT nebo zástupná pole v hranatých závorkách. Do finální verze se dostat nesmí.
 
@@ -32,7 +32,7 @@ Jiný server (třeba Mac v síti při vývoji):
 RARITYFOLIO_API_BASE=http://192.168.1.20:8080 npm run ios:sync
 ```
 
-Výchozí server je `https://rarityfolio.promptstudio3000.com`. Plain `http` jde jen pro adresy
+Výchozí server pro betu je `https://rarityfolio.promptstudio3000.com`. Plain `http` jde jen pro adresy
 v lokální síti (Info.plist má `NSAllowsLocalNetworking`, Apple to v obchodě povoluje).
 
 ## Co dělá `rarityfolio-native.js`
@@ -61,7 +61,10 @@ Načítá se jen v aplikaci, před všemi ostatními skripty, takže kód v `pub
   záporné ID se v dalších změnách přepíše). Co server odmítne, se zahodí a ukáže se „Nepodařilo se uložit: …“.
   Nic se neodešle dvakrát: po nejisté chybě (požadavek mohl dojít) se do fronty dá jen to, co jde
   bezpečně zopakovat (`holding` má klíč, poznámka a fotka se přepisují). Ostatní zápisy offline vrátí 503 `offline`.
-- Přihlášení, odhlášení, registrace a obnova hesla uložená data i frontu smažou (jiný uživatel = čistý stav).
+- Při změně účtu, odhlášení, obnově hesla i zrušení účtu lze odeslání dokončit později zrušením akce.
+  Dokud se změna účtu nepodaří, ani potvrzené zahození frontu nemaže. Nové záznamy ve frontě nesou
+  ID původního účtu. Server při nesouladu vrátí 409 a telefon ponechá změnu ve frontě.
+  Verze 4 přiřadí starším záznamům ID z uložené relace v3. Bez ID záznam na server neodešle.
 - Kontrola v prohlížeči bez telefonu: `node ios/scripts/check-offline.cjs` (spustí server na dočasné
   databázi, postaví `ios/www` proti němu a projde online → offline se změnami → online a odeslání fronty). Potom znovu `npm run ios:sync`,
   protože kontrola nechá `ios/www` nastavené na localhost.

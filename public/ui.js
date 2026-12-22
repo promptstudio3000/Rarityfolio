@@ -342,6 +342,7 @@ export async function api(path, data, opts = {}) {
     // Japanese cards switched on in this browser: the server then includes them everywhere.
     const lang = { ...(jpOn() ? { 'X-Pokelandia-Jp': '1' } : {}), ...spaceLink.headers };
     res = await fetch('/api/' + path, {
+      ...(globalThis.RarityfolioNative ? { rarityfolioOwner: state.user?.id, rarityfolioHandle: state.user?.handle } : {}),
       method: data === undefined ? 'GET' : 'POST',
       ...(data === undefined
         ? { headers: lang }
@@ -362,7 +363,11 @@ export async function api(path, data, opts = {}) {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', onAbort);
   }
-  if (!res.ok) throw Object.assign(new Error(json.error || 'request_failed'), {status:res.status});
+  if (!res.ok) {
+    if (json?.error === 'storage_full' && state.user?.beta && state.user.member && !globalThis.RarityfolioNative)
+      showUploadLimit(state.user.id).catch(() => {});
+    throw Object.assign(new Error(json.error || 'request_failed'), {status:res.status});
+  }
   // The change this request recorded in the history (journal.js offers Undo for it).
   if (data !== undefined) state.lastChange = Number(res.headers.get('X-Pokelandia-Change')) || null;
   return json;
@@ -389,6 +394,8 @@ const errors = {
   ],
   password_required: ['Zadej heslo.', 'Enter a password.'],
   invalid_password: ['Heslo je moc krátké: potřebuje alespoň 8 znaků.', 'The password is too short: use at least 8 characters.'],
+  wrong_password: ['Současné heslo nesedí.', 'The current password is incorrect.'],
+  same_password: ['Nové heslo musí být jiné než to současné.', 'The new password must differ from the current one.'],
   bad_credentials: [
     'Jméno nebo heslo nesedí. Jsi tu poprvé? Přepni nahoře na Registraci.',
     'Handle or password is incorrect. New here? Switch to Register above.',
@@ -426,7 +433,10 @@ const errors = {
   request_failed: ['Server neodpověděl.', 'The server did not respond.'],
   // Own collections (server/collections*.mjs).
   pick_one: ['Vyber aspoň jeden zájem, nebo napiš vlastní sbírku.', 'Pick at least one interest or name a collection of your own.'],
-  storage_full: ['Místo na fotky je plné. Smaž některé fotky nebo napiš správci.', 'Photo storage is full. Delete some photos or contact the admin.'],
+  pending_changes: ['Změny zůstaly v zařízení. Připoj se a počkej na synchronizaci.', 'Changes are still on this device. Connect and wait for sync.'],
+  offline_owner_changed: ['Změny patří jinému účtu. Zkontroluj přihlášení.', 'These edits belong to another account. Check your sign-in.'],
+  interest_unavailable: ['Průzkum už není dostupný.', 'The survey is no longer available.'],
+  storage_full: ['Soubor by překročil limit. Uvolni místo nebo pokračuj bez přílohy. Přehled a možnosti najdeš v profilu.', 'File exceeds your remaining storage. Free up space or continue without it. See your profile for options.'],
   too_many_photos: ['Předmět už má 12 fotek.', 'The item already has 12 photos.'],
   field_exists: ['Podobné pole už ve sbírce je.', 'A similar field already exists.'],
   field_type_locked: ['Pole už obsahuje data, typ změnit nejde. Přidej nové pole.', 'The field holds data; its type cannot change. Add a new field.'],
@@ -896,35 +906,20 @@ export const rarityChip = (rarity) =>
     : '';
 
 export function liquidityChip(liq) {
-  if (!liq || !liq.level) return '';
-  const labels = {
-    high: [t('Vysoká likvidita', 'High liquidity'), 'ok'],
-    medium: [t('Střední likvidita', 'Medium liquidity'), 'accent'],
-    low: [t('Nízká likvidita', 'Low liquidity'), ''],
-  };
-  const [labelText, tone] = labels[liq.level] || labels.low;
-  const chg =
-    liq.change30 != null
-      ? ' · ' + (liq.change30 > 0 ? '+' : '') + (liq.change30 * 100).toFixed(1) + ' %'
-      : '';
-  const tipParts = [
-    labelText + ' (' + liq.score + '/100)',
-    liq.moves30 ? liq.moves30 + ' ' + t('cenových pohybů za 30 dní', 'price moves in 30d') : '',
-    liq.sources ? liq.sources + ' ' + t('tržní zdroje', 'market sources') : '',
-    liq.change30 != null ? '30d: ' + (liq.change30 > 0 ? '+' : '') + (liq.change30 * 100).toFixed(1) + ' %' : '',
-  ].filter(Boolean);
-  return (
-    '<span class="chip ' +
-    tone +
-    ' liq-chip is-' +
-    e(liq.level) +
-    '" title="' +
-    e(tipParts.join(' · ')) +
-    '">' +
-    icon(liq.change30 != null && liq.change30 < -0.02 ? 'downtrend' : 'up', 12) +
-    e(labelText + chg) +
-    '</span>'
-  );
+  // History is measured for the most active printing. It cannot establish how fast a card sells.
+  if (!liq?.level || !liq.moves90) return '';
+  const trend = Number.isFinite(liq.change30) && liq.changeDays > 0;
+  const percent = trend ? new Intl.NumberFormat(state.lang, {
+    style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero',
+  }).format(liq.change30) : '';
+  const text = trend
+    ? t('Změna ceny', 'Price change') + ' ' + percent + ' · ' + f(liq.changeDays) + ' ' +
+      plural(liq.changeDays, ['den', 'dny', 'dní'], ['day', 'days'])
+    : t('Cenové změny za 30 dní', 'Price moves in 30 days') + ' · ' + f(liq.moves30);
+  const tip = t('Podle cen nejaktivnějšího tisku karty. Počet prodejů neznáme.',
+    'Based on prices for the most active printing. Sales volume is unknown.');
+  return '<span class="chip liq-chip" title="' + e(tip) + '">' +
+    icon(trend && liq.change30 < 0 ? 'downtrend' : trend && liq.change30 > 0 ? 'up' : 'tag', 12) + e(text) + '</span>';
 }
 
 function tileValue(c) {
@@ -1305,3 +1300,63 @@ export function setSymbol(set, size = 20) {
 
 /** The native app shares links pointing to its configured web server. */
 export const publicUrl = (path) => (globalThis.RarityfolioNative?.base || location.origin) + path;
+
+/** Membership is server-owned. In beta a preference is a revocable survey response only. */
+const size = (n) => new Intl.NumberFormat(state.lang, { maximumFractionDigits: 1 }).format(n / (n >= 2 ** 30 ? 2 ** 30 : 2 ** 20)) + (n >= 2 ** 30 ? ' GB' : ' MB');
+export const interestKey = (s) => 'rf-interest-hide-' + state.user?.id + '-' + (s.used >= s.quota ? 'full' : 'week');
+export function premiumSurvey(s, compact = false) {
+  if (!s.beta || s.plan === 'premium' || !state.user?.member || globalThis.RarityfolioNative) return '';
+  const full = s.failedUpload || s.used >= s.quota;
+  if (compact && (s.interest || (!full && !s.trialEnded) || localStore(interestKey(s)))) return '';
+  const heading = full ? t('Na další soubor už není dost místa', 'Not enough room for this upload') :
+    s.trialEnded ? t('První týden je za tebou', 'Your first week is complete') : t('Chceš víc místa?', 'Need more space?');
+  const subtitle = full ? t('Pro další soubory uvolni místo. Zájem o Premium limit v betě nezvýší.', 'Free up space to upload more files. Expressing interest does not increase the beta limit.') :
+    t('Zdarma ti zůstává ', 'Keep ') + size(s.quota) + t(', všechny skeny, stejná kvalita fotek a export.', ' for free, with scanning, unchanged photo quality and export.');
+  const choice = (value, label) => action('premium-interest', label,
+    'btn btn-secondary btn-sm', 'data-value="' + value + '" aria-pressed="' + (s.interest === value) + '"');
+  return '<section class="rf-survey' + (compact ? ' panel' : '') + '" data-premium-survey' + (compact ? ' data-compact' : '') + '>' +
+    '<strong>' + heading + '</strong><p>' + subtitle + '</p>' +
+    '<p><b>Premium · ' + size(s.plusQuota) + '</b> · ' + t('Která cena by ti vyhovovala?', 'Which price would work for you?') + '</p>' +
+    '<p class="muted">' + t('Jen nezávazný průzkum. Nic neplatíš a nevzniká předplatné.', 'Non-binding beta survey. No charge or subscription.') + '</p>' +
+    '<div class="rf-survey-actions">' +
+    choice('monthly', t('79 Kč měsíčně', 'CZK 79 monthly')) + choice('yearly', t('690 Kč ročně', 'CZK 690 yearly')) +
+    (s.interest ? action('premium-interest', t('Odvolat zájem', 'Withdraw interest'), 'btn btn-ghost btn-sm', 'data-value="cancel"') :
+      compact ? action('premium-dismiss', t('Pokračovat zdarma', 'Continue free'), 'btn btn-ghost btn-sm', 'data-key="' + e(interestKey(s)) + '"') : '') +
+    '</div><p role="status">' + (s.interest ? t('Zájem uložen. Volbu můžeš změnit v profilu.', 'Preference saved. You can change it in your profile.') : '') + '</p></section>';
+}
+
+export function storagePanel(s, profile = false) {
+  const ratio = s.used / s.quota;
+  const usage = size(s.used) + ' / ' + size(s.quota);
+  const notice = ratio >= 1
+    ? t('Limit je vyčerpaný. Položky bez souborů i export zůstávají dostupné.', 'Storage is full. Adding items without files and exporting still work.')
+    : ratio >= 0.8 ? t('Zbývá nanejvýš pětina místa.', 'At most a fifth of your storage is left.') : '';
+  const names = { personal: t('Vlastní sbírky', 'Personal collections'), cards: t('Fotky karet', 'Card photos'), grading: t('Hodnocení', 'Grading'), lots: t('Nabídky', 'Listings') };
+  const details = Object.entries(s.breakdown || {}).filter(([,n])=>n>0).map(([k,n])=>names[k]+' '+size(n)).join(' · ');
+  return '<section class="rf-storage' + (profile ? ' panel' : '') + '">' +
+    '<strong>' + t('Moje úložiště', 'My storage') + ' · ' + (s.plan === 'premium' ? 'Premium' : t('Zdarma', 'Free')) + '</strong>' +
+    '<span>' + e(usage) + '</span><progress max="1" value="' + Math.min(1, ratio) + '" aria-label="' + e(usage) + '"></progress>' +
+    (details ? '<small class="muted">' + e(details) + '</small>' : '') +
+    (notice ? '<strong>' + notice + '</strong>' : '') +
+    (s.trialUntil && s.beta ? '<p>' + t('První týden končí ', 'Your first week ends on ') + e(new Date(s.trialUntil).toLocaleString(state.lang)) +
+      t('. Limit platí od začátku. Potom můžeš dál sbírat zdarma ve stejné kvalitě.', '. The storage limit applies from day one. Continue free afterwards at the same quality.') + '</p>' : '') +
+    (profile ? premiumSurvey(s) : ratio >= 0.8 ? anchor('profile', {}, t('Spravovat úložiště', 'Manage storage'), 'btn btn-secondary btn-sm') : '') + '</section>';
+}
+
+// A separate dialog keeps an in-progress item or capture form mounted underneath it.
+async function showUploadLimit(owner) {
+  const page = location.hash;
+  const s = await api('v2/collection/storage', undefined, {timeout: 5000});
+  if (page !== location.hash || state.user?.id !== owner || document.querySelector('#rf-limit') || !s.beta || s.plan === 'premium') return;
+  const d = document.createElement('dialog');
+  d.id = 'rf-limit';
+  d.setAttribute('aria-label', t('Limit úložiště', 'Storage limit'));
+  d.innerHTML = '<div class="panel"><p>' + t('Volné místo', 'Space left') + ' · ' + e(size(Math.max(0, s.quota - s.used))) +
+    '</p>' + premiumSurvey({...s, failedUpload:true}) +
+    '<form method="dialog"><button class="btn btn-ghost" autofocus>' + t('Vrátit se k úpravám', 'Back to editing') + '</button></form></div>';
+  function leave() { d.close(); }
+  d.addEventListener('close', () => { window.removeEventListener('hashchange', leave); d.remove(); }, { once:true });
+  document.body.append(d);
+  window.addEventListener('hashchange', leave, { once:true });
+  d.showModal();
+}

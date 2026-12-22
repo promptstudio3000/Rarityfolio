@@ -13,7 +13,7 @@
  * - Changes to the collection made offline (quantities, copies and their photos, notes) wait in a
  *   queue on the phone, show at once on the saved card, and are sent in order once the server
  *   answers. A change the server refuses is dropped and reported; nothing is sent twice.
- * - Signing in, out or as someone else wipes the saved data and the queue.
+ * - Account changes require an empty queue or explicit confirmation before discarding edits.
  */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
   if (!N || !window.indexedDB) return;
 
   var ONLINE_ONLY =
-    /^(v2\/market-hub|v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password)/;
+    /^(v2\/market-hub|v2\/trade|v2\/trades|v2\/ebay|v2\/psa|v2\/push|v2\/grade-ai|v2\/near|v2\/import|v2\/search|lots?\b|listing|watch|settle|scan|identify|advisor|refresh-prices|recovery-code|reset-password|password)/;
   var SESSION_CHANGE = /^(login|register|logout|reset-password|account\/delete)$/;
   var MAX_RESPONSES = 600;
   var MAX_IMAGES = 4000;
@@ -33,9 +33,25 @@
   function db() {
     if (!dbp)
       dbp = new Promise(function (ok, fail) {
-        var r = indexedDB.open('rarityfolio-offline', 3);
+        var r = indexedDB.open('rarityfolio-offline', 4);
         r.onupgradeneeded = function (ev) {
           var d = r.result;
+          // Bind existing v3 edits before a new session can replace the cached /start.
+          if (ev.oldVersion === 3 && d.objectStoreNames.contains('queue') && d.objectStoreNames.contains('responses')) {
+            var read = r.transaction.objectStore('responses').get('start');
+            read.onsuccess = function () {
+              var account = parse(read.result && read.result.body);
+              var owner = account.id;
+              if (!owner) return;
+              var rows = r.transaction.objectStore('queue').openCursor();
+              rows.onsuccess = function () {
+                var cursor = rows.result;
+                if (!cursor) return;
+                if (!cursor.value.owner) cursor.update(Object.assign({}, cursor.value, { owner: owner, ownerHandle: account.handle }));
+                cursor.continue();
+              };
+            };
+          }
           // Version 3 keys saved answers by game too (audit N01): copies saved before could hold
           // another game's answer under the same address, so they go; the queue stays.
           if (ev.oldVersion && ev.oldVersion < 3 && d.objectStoreNames.contains('responses')) d.deleteObjectStore('responses');
@@ -95,15 +111,15 @@
       };
     }).catch(function () {});
   }
-  function clearResponses() {
+  function clearResponses(keepEdits) {
     return Promise.all(
-      ['responses', 'queue'].map(function (store) {
+      (keepEdits ? ['responses'] : ['responses', 'queue']).map(function (store) {
         return tx(store, 'readwrite', function (s) {
           s.clear();
         }).catch(function () {});
       }),
     ).then(function () {
-      pending = 0;
+      if (!keepEdits) pending = 0;
     });
   }
   var all = function (store) {
@@ -240,6 +256,52 @@
       });
   }
 
+  var switching = false;
+  var writing = 0;
+  var generation = 0;
+  function waitForSync() {
+    return new Response(JSON.stringify({ error: 'pending_changes' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+  }
+  async function changeSession(name, input, init) {
+    if (switching || writing) return waitForSync();
+    if (navigator.onLine === false) return offlineError();
+    switching = true;
+    try {
+      if (syncing) await syncing;
+      // Do not mistake an IndexedDB failure for an empty queue (including during startup).
+      var count = await tx('queue', 'readonly', function (s) { return s.count(); }).catch(function () { return null; });
+      if (count === null) return waitForSync();
+      // If the cookie expired, let the original member sign back in to send their own edits.
+      // The server checks the authenticated account id before issuing the new session.
+      var keep = false;
+      if (count && name === 'login' && init && init.body) {
+        var credentials = parse(init.body);
+        var rows = await tx('queue', 'readonly', function (s) { return s.getAll(); });
+        if (credentials.handle && rows.length && rows[0].owner && rows.every(function (item) {
+          return item.owner === rows[0].owner && item.ownerHandle === credentials.handle;
+        })) {
+          credentials.pendingOwner = rows[0].owner;
+          init = Object.assign({}, init, { body: JSON.stringify(credentials) });
+          keep = true;
+        }
+      }
+      if (count && !keep && !window.confirm(cs()
+        ? 'V zařízení čekají neodeslané změny (' + count + '). Zruš akci a počkej na synchronizaci, pokud je chceš zachovat. Opravdu je chceš zahodit a pokračovat?'
+        : 'There are unsent edits on this device (' + count + '). Cancel and wait for sync to keep them. Discard these edits and continue?')) return waitForSync();
+      var res = await upstream(input, init);
+      if (res.ok) {
+        generation++;
+        clearTimeout(refreshTimer);
+        await clearResponses(keep);
+        if (keep) setTimeout(replay, 0);
+        paint();
+      }
+      return res;
+    } finally {
+      switching = false;
+    }
+  }
+
   var upstream = window.fetch;
   var refreshed = Object.create(null);
   window.fetch = function (input, init) {
@@ -248,13 +310,22 @@
     var method = ((init && init.method) || (input instanceof Request ? input.method : 'GET')).toUpperCase();
     var name = path.split('?')[0];
     var readable = method === 'GET' || (method === 'POST' && name === 'start');
+    if (!readable && SESSION_CHANGE.test(name)) return changeSession(name, input, init);
+    if (switching) return Promise.resolve(waitForSync());
+    var epoch = generation;
     if (!readable) {
       var rule = QUEUE[name];
       var body = init && typeof init.body === 'string' ? init.body : null;
       var jpw = headerOf(init, 'X-Pokelandia-Jp') === '1';
       var gamew = headerOf(init, 'X-Collector-Game') || '';
       var queueIt = function () {
-        return enqueue(name, body, jpw, gamew).then(function (answer) {
+        var owner = init.rarityfolioOwner
+          ? Promise.resolve({ id: init.rarityfolioOwner, handle: init.rarityfolioHandle })
+          : get('responses', 'start').then(function (saved) { return parse(saved && saved.body); });
+        return owner.then(function (user) {
+          if (!user.id) throw new Error('offline_owner_changed');
+          return enqueue(name, body, jpw, gamew, user);
+        }).then(function (answer) {
           if (navigator.onLine !== false && !offlineSince) setTimeout(replay, 1500);
           return new Response(JSON.stringify(answer), {
             status: 200,
@@ -264,12 +335,16 @@
       };
       var canQueue = rule && body !== null;
       // Changes wait behind changes still queued, so the server gets them in order.
-      if (canQueue && (pending || navigator.onLine === false)) return queueIt();
+      function tracked(request) {
+        if (!canQueue) return request;
+        writing++;
+        return request.finally(function () { writing--; });
+      }
+      if (canQueue && (pending || navigator.onLine === false)) return tracked(queueIt());
       if (navigator.onLine === false) return Promise.resolve(offlineError());
-      return upstream(input, init).then(
+      return tracked(upstream(input, init).then(
         function (res) {
-          if (res.ok && SESSION_CHANGE.test(name)) clearResponses();
-          else if (res.ok) refreshSoon();
+          if (res.ok) refreshSoon();
           if (canQueue && res.status >= 502 && res.status <= 504 && rule.safe(parse(body))) return queueIt();
           return res;
         },
@@ -277,7 +352,7 @@
           // The request may have reached the server: queue it only if sending it again is harmless.
           return canQueue && rule.safe(parse(body)) ? queueIt() : offlineError();
         },
-      );
+      ));
     }
     if (syncing && name !== 'start') {
       var self = this;
@@ -290,7 +365,7 @@
     refreshed[key] = true;
     return get('responses', key).then(function (saved) {
       var network = upstream(input, init).then(function (res) {
-        if (res.ok) {
+        if (res.ok && epoch === generation && !switching) {
           showOnline();
           save(key, res);
           if (name === 'start') setTimeout(refreshRecent, 4000);
@@ -477,12 +552,12 @@
       };
     });
   }
-  function enqueue(name, body, jp, game) {
+  function enqueue(name, body, jp, game, owner) {
     var b = parse(body);
     var rule = QUEUE[name];
     var temp = !b.id && name === 'v2/copy' ? -(Date.now() % 1e9) - tempIds-- : null;
     return tx('queue', 'readwrite', function (s) {
-      s.add({ path: name, body: body, jp: jp, game: game || '', temp: temp, at: Date.now() });
+      s.add({ owner: owner.id, ownerHandle: owner.handle, path: name, body: body, jp: jp, game: game || '', temp: temp, at: Date.now() });
     })
       .then(function () {
         pending++;
@@ -496,6 +571,7 @@
   var syncing = null;
   /** Sends the waiting changes in order. Stops (and tries later) while the server cannot be reached. */
   function replay() {
+    if (switching) return Promise.resolve();
     if (syncing) return syncing;
     syncing = all('queue')
       .then(function (items) {
@@ -520,13 +596,20 @@
             b.id = ids[b.id];
           }
           var headers = { 'Content-Type': 'application/json' };
+          if (!item.owner) {
+            flash(cs() ? 'Nelze ověřit účet neodeslaných změn.' : 'Cannot verify the account for pending changes.', 8000);
+            return;
+          }
+          headers['X-Rarityfolio-Owner'] = String(item.owner);
           if (item.jp) headers['X-Pokelandia-Jp'] = '1';
           if (item.game) headers['X-Collector-Game'] = item.game;
           return upstream('/api/' + item.path, { method: 'POST', headers: headers, body: JSON.stringify(b), cache: 'no-store' }).then(
             function (res) {
               // Not available now (server error, limit, timeout, signed out): stop and try again
               // later instead of dropping the change (audit N02).
-              if (res.status >= 500 || res.status === 401 || res.status === 408 || res.status === 429) {
+              if (res.status === 409)
+                flash(cs() ? 'Konflikt při synchronizaci. Změny zůstávají v telefonu.' : 'Sync conflict. Changes remain on this device.', 8000);
+              if (res.status >= 500 || res.status === 401 || res.status === 409 || res.status === 408 || res.status === 429) {
                 stop = true;
                 return;
               }
@@ -536,6 +619,12 @@
                   return {};
                 })
                 .then(function (json) {
+                  if (res.status === 413 && json.error === 'storage_full') {
+                    // A queued photo is often the only remaining copy. Preserve it until space is freed.
+                    stop = true;
+                    flash(cs() ? 'Úložiště je plné. Uvolni místo, příloha čeká v telefonu.' : 'Storage full. Free up space to sync this attachment.', 8000);
+                    return;
+                  }
                   if (res.ok) {
                     sent++;
                     if (item.temp && json && json.id) {
@@ -595,6 +684,7 @@
   var OVERVIEW = /^(jp:)?(dashboard|portfolio|cards\?|sets|v2\/value|v2\/goals|wish-count)/;
   var refreshTimer = null;
   function refreshSoon() {
+    var epoch = generation;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(function () {
       all('responses').then(function (rows) {
@@ -615,7 +705,7 @@
           var req = requestOf(key);
           upstream(req.url, req.init)
             .then(function (res) {
-              return res.ok ? save(key, res) : null;
+              return res.ok && epoch === generation && !switching ? save(key, res) : null;
             })
             .catch(function () {})
             .then(function () {
@@ -629,6 +719,7 @@
 
   /** Keeps the saved copy of recently used screens current (in the background, one at a time). */
   function refreshRecent() {
+    var epoch = generation;
     tx('responses', 'readonly', function (s) {
       return s.getAll();
     })
@@ -651,7 +742,7 @@
           var req = requestOf(key);
           upstream(req.url, req.init)
             .then(function (res) {
-              return res.ok ? save(key, res) : null;
+              return res.ok && epoch === generation && !switching ? save(key, res) : null;
             })
             .catch(function () {})
             .then(function () {

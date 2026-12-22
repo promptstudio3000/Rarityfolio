@@ -1,7 +1,7 @@
 // Collector modules of Rarityfolio (merged into the single app at /).
 // Heavy feature modules (AI grading CV/wizard, imports, trades, Pokédex, Japanese, etc.) are
 // lazy-loaded on demand per route so initial mobile boot downloads ~70% less JS.
-import { state, route, jpOn, href } from './ui.js';
+import { state, route, jpOn, href, api, storagePanel } from './ui.js';
 // Old Japanese pages lead to the main catalogue, where Japanese sets now live (server/jp-catalogue.mjs).
 const moved = (name, q) => (location.replace(href(name, q)), '');
 
@@ -84,12 +84,13 @@ export default {
             console.error('profile ' + what, err);
             return '';
           });
-        const [{ profileView }, panel, inbox] = await Promise.all([
+        const [{ profileView }, panel, inbox, storage] = await Promise.all([
           import('./features.js'),
           extra('panel', load('./v2-profile.js').then((m) => m.publicProfilePanel())),
           extra('messages', load('./messages.js').then((m) => m.messagesRow())),
+          extra('storage', api('v2/collection/storage', undefined, { timeout: 5000 }).then((s) => storagePanel(s, true))),
         ]);
-        return profileView({ publicPanel: inbox + panel });
+        return profileView({ publicPanel: inbox + panel, storage });
       },
       'v2-fakes': () => load('./v2-trades.js').then((m) => m.fakesView(q)),
       'v2-moderation': () => load('./v2-safety.js').then((m) => m.moderationView(q)),

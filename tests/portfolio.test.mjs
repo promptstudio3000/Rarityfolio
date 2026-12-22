@@ -11,7 +11,7 @@ process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 process.env.RARITYFOLIO_DATA = dir;
 const { run, one, albumFor, changeQuantity } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
-const { recordHistory, cardHistory, importHistoryFile, refreshLive, pragueDay } = await import('../server/price-history.mjs');
+const { recordHistory, weekAverage, historyFromPrices, cardHistory, importHistoryFile, refreshLive, pragueDay } = await import('../server/price-history.mjs');
 const { portfolioHistory, portfolioSummary, snapshotAll } = await import('../server/portfolio.mjs');
 
 const src = 'https://example.test/portfolio';
@@ -106,9 +106,10 @@ test('live refresh stores the day, adds a changed current price and is idempoten
   const first = await refreshLive({ fetchImpl, pause: 0 });
   assert.equal(first.saved, 1);
   assert.equal(cardHistory('pf-2').series['pf-2:H'].at(-1)[1], 120);
+  // The chart keeps the day's price, the current price is the week's average.
   assert.equal(
     one("SELECT amount FROM prices WHERE printing_id='pf-2:H' AND source LIKE 'https://tcgcsv.com/%' ORDER BY observed DESC LIMIT 1").amount,
-    120,
+    weekAverage('pf-2:H', '2026-03-01'),
   );
   const again = await refreshLive({ fetchImpl, pause: 0 });
   assert.equal(again.skipped, 'current');
@@ -168,4 +169,40 @@ test('the day point does not depend on the Japanese switch and drops to zero aft
   changeQuantity(u, 'ja-pf-1:N', albumFor(u), -1);
   withLanguages(false, () => snapshot(u));
   assert.deepEqual(point(), { usd: 0, copies: 0 });
+});
+
+test('the week average weighs each day with the price that held on it, and never becomes history', () => {
+  run("DELETE FROM price_history WHERE printing_id='pf-1:N'");
+  const put = (day, amount) => run('INSERT INTO price_history(printing_id,day,amount) VALUES(?,?,?)', 'pf-1:N', day, amount);
+  put('2026-05-01', 10);
+  assert.equal(weekAverage('pf-1:N', '2026-05-20'), 10);
+  put('2026-05-20', 80); // one odd day: 6 × 10 + 80
+  assert.equal(weekAverage('pf-1:N', '2026-05-20'), 20);
+  assert.equal(weekAverage('pf-1:N', '2026-05-26'), 80);
+  assert.equal(weekAverage('pf-1:N', '2026-04-01'), null);
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES('pf-1:N',20,'USD','2026-05-21T00:00:00.000Z','https://tcgcsv.com/tcgplayer/3/1/prices#avg7')");
+  historyFromPrices();
+  assert.equal(one("SELECT count(*) n FROM price_history WHERE printing_id='pf-1:N' AND day='2026-05-21'").n, 0);
+});
+
+test('the daily refresh corrects a price both other sources contradict and keeps the raw one in the history', async () => {
+  const { pricesForCards } = await import('../server/market-data.mjs');
+  const { db } = await import('../server/db.mjs');
+  const { convertFx } = await import('../server/cnb-fx.mjs');
+  const { currentFx } = await import('../server/fx-store.mjs');
+  assert.ok(convertFx(1, 'EUR', 'USD', currentFx()), 'the bundled fixing converts EUR');
+  writeFileSync(join(dir, 'market-ids.json.gz'), gzipSync(JSON.stringify({ 999: [['pf-1', 'Reverse', 5151]] })));
+  run("INSERT INTO prices(printing_id,amount,currency,observed,source) VALUES('pf-1:R',5,'EUR','2026-06-01T00:00:00.000Z','https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json#week')");
+  run("DELETE FROM price_history WHERE printing_id='pf-1:R'");
+  const fetchImpl = async (url) =>
+    new Response(
+      url.endsWith('last-updated.txt')
+        ? '2026-06-02T20:00:00Z'
+        : JSON.stringify({ success: true, results: [{ productId: 5151, subTypeName: 'Reverse Holofoil', marketPrice: 150, midPrice: 21.2, lowPrice: 15 }] }),
+    );
+  assert.equal((await refreshLive({ fetchImpl, pause: 0 })).corrected, 1);
+  const usd = pricesForCards(db, ['pf-1']).get('pf-1').find((p) => p.id === 'pf-1:R').references.find((r) => r.currency === 'USD');
+  assert.deepEqual([usd.kind, usd.amount, usd.market], ['week', 20, 150]);
+  historyFromPrices();
+  assert.equal(cardHistory('pf-1').series['pf-1:R'].at(-1)[1], 150);
 });

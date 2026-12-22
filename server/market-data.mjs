@@ -86,21 +86,28 @@ function reference(row) {
   const tcg = ['www.tcgplayer.com', 'tcgplayer.com'].includes(marketHost);
   const cm = ['www.cardmarket.com', 'cardmarket.com'].includes(marketHost);
   let label = 'reference',
-    provider = '';
+    provider = '',
+    check = {};
   if (tcg && ['tcgcsv.com', 'api.tcgdex.net'].includes(feedHost)) {
-    label = 'market';
+    // "#avg7": the average of the last 7 days (server/price-history.mjs weekAverage).
+    // "&market=" and "&unsure=": what the check against other sources found (server/price-check.mjs).
+    const hash = new URLSearchParams(new URL(feed).hash.slice(1));
+    label = feedHost === 'tcgcsv.com' && hash.has('avg7') ? 'week' : 'market';
+    if (Number(hash.get('market')) > 0) check = { market: Number(hash.get('market')) };
+    else if (hash.has('unsure')) check = { unsure: true };
     provider = 'TCGplayer';
   }
   if (cm && feedHost === 'api.tcgdex.net') {
     label = 'trend';
     provider = 'Cardmarket';
   }
-  // Cardmarket price guide (server/cardmarket.mjs): "#trend" or an average; "&match=ai" marks a
+  // Cardmarket price guide (server/cardmarket.mjs): "#week" is the average weighted to the
+  // last week, "#trend" or a single average the fallback; "&match=ai" marks a
   // product link found by the AI matcher.
   let matched = '';
   if (cm && feedHost === 'downloads.s3.cardmarket.com') {
     const hash = new URLSearchParams(new URL(feed).hash.slice(1));
-    label = hash.has('trend') ? 'trend' : 'reference';
+    label = hash.has('week') ? 'average' : hash.has('trend') ? 'trend' : 'reference';
     provider = 'Cardmarket';
     if (['ai', 'user'].includes(hash.get('match'))) matched = hash.get('match');
   }
@@ -108,6 +115,7 @@ function reference(row) {
     kind: label,
     provider,
     ...(matched ? { matched } : {}),
+    ...check,
     amount: row.amount,
     currency: row.currency,
     observed: row.observed,
@@ -154,10 +162,10 @@ export function pricesForCards(db, cardIds, now = new Date()) {
       if (!r.source) continue;
       const key = JSON.stringify([
         row.printing_id,
-        r.kind,
-        r.provider || r.source,
+        // One price per site and feed: the newest, whatever formula an older row used.
+        r.provider ? r.provider + '@' + new URL(r.source).hostname : r.kind + r.source,
         r.currency,
-        r.product_url,
+        ...(r.provider ? [] : [r.product_url]),
       ]);
       if (!seen.has(key)) grouped.get(row.printing_id).references.push(r);
       seen.add(key);
@@ -165,6 +173,8 @@ export function pricesForCards(db, cardIds, now = new Date()) {
     // TCGplayer Market leads (as in the collection value); other references follow, newest first.
     // Cardmarket from its own price guide replaces the copy TCGdex carries (that one may be another product).
     for (const p of grouped.values()) {
+      const tcgcsv = p.references.some((r) => r.provider === 'TCGplayer' && r.source?.startsWith('https://tcgcsv.com/'));
+      if (tcgcsv) p.references = p.references.filter((r) => !(r.provider === 'TCGplayer' && r.source?.startsWith('https://api.tcgdex.net/')));
       const guide = p.references.some((r) => r.source?.startsWith('https://downloads.s3.cardmarket.com/'));
       if (guide) p.references = p.references.filter((r) => !(r.provider === 'Cardmarket' && r.source?.startsWith('https://api.tcgdex.net/')));
       p.references.sort((a, b) => (b.provider === 'TCGplayer') - (a.provider === 'TCGplayer'));

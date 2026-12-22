@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -59,7 +59,10 @@ test('events merge the catalogue, link sets and filter by window, region and kin
   assert.ok(calendarEvents({ now, from: '2027-02-01', to: '2027-02-28' }).every((e) => e.date >= '2027-01-23' && e.date <= '2027-02-28'));
 });
 
-test('API marks how much of a linked set the collector owns', () => {
+test('API marks how much of a linked set the collector owns', (ctx) => {
+  // The calendar shows a window around today; the fixture's set must stay inside it.
+  mock.timers.enable({ apis: ['Date'], now });
+  ctx.after(() => mock.timers.reset());
   const r = routes.get('GET calendar').fn({ u, q: { region: 'en', kinds: 'set' } });
   const dr = r.events.find((e) => e.id === 'en-me06-delta-reign');
   assert.equal(dr.owned, 1);

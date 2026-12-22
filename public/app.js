@@ -40,6 +40,7 @@ import {
   placeholder,
   setSymbol,
   localStore,
+  premiumSurvey,
   cardsWord,
   closeTip,
   setTips,
@@ -54,6 +55,9 @@ import {
 import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.js';
 import { offlineCatalogue } from './offline.js';
 import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
+// Read through the module object: right after a release a returning browser still holds the previous
+// views.js, and a missing named import would stop the whole app.
+import * as viewsMod from './views.js';
 import { mountCharts, setRange, updateChart } from './chart.js';
 import { fabSvg, fabVars } from './fab-skins.js';
 import { journalView, journalActions, undoLatest, offerUndo } from './journal.js';
@@ -80,7 +84,7 @@ const historyMod = () => lazyLoad('./history.js').then((m) => (histMod = m));
 const featuresMod = () => lazyLoad('./features.js');
 
 import {
-  activeSpace, can, syncSpace, restoreSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
+  activeSpace, can, syncSpace, restoreSpace, preferredSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
 } from './collections.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -227,7 +231,7 @@ function sectionTabs(route_) {
           '<span>' +
             e(text) +
             '</span>' +
-            (k === 'wishlist' ? '<b class="badge" data-badge' + (state.wishCount ? '' : ' hidden') + '>' + f(state.wishCount) + '</b>' : ''),
+            (BADGES[k] ? badgeHtml(k) : ''),
           k === key ? 'is-active' : '',
           k === key ? 'aria-current="page"' : '',
         ),
@@ -299,7 +303,6 @@ function ensureShell() {
   document.body.classList.remove('auth-page');
   document.documentElement.lang = state.lang;
   // No title tooltips: the names are always visible (in the rail as small captions under the icons).
-  const count = state.wishCount;
   // The phone menu lists only what the tab bar does not already hold (app.css hides the marked
   // sections under 768 px). A collection with nothing else keeps its full list.
   const rest = navSections().flat().some((s) => !TABBAR.has(s.key));
@@ -317,7 +320,7 @@ function ensureShell() {
                 '<span>' +
                 e(s.name) +
                 '</span>' +
-                (s.badge ? '<b class="badge" data-badge' + (count ? '' : ' hidden') + '>' + f(count) + '</b><i class="badge-dot" data-badge' + (count ? '' : ' hidden') + '></i>' : ''),
+                (s.badge ? badgeHtml('market') + '<i class="badge-dot" data-badge="market"' + (BADGES.market() ? '' : ' hidden') + '></i>' : ''),
               'nav-item',
               'data-nav="' + s.key + '"' + inBar(s),
             ) +
@@ -386,7 +389,7 @@ function ensureShell() {
     // Always five places: the fourth is Market where the collection has one, else its wanted list
     // (F1b), so the bar never changes shape.
     (can('market')
-      ? anchor('trade', {}, icon('trade', 22) + '<span>Market</span>', 'tab', 'data-tab="market"')
+      ? anchor('trade', {}, icon('trade', 22) + badgeHtml('market') + '<span>Market</span>', 'tab', 'data-tab="market"')
       : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
     '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
     icon('menu', 22) +
@@ -396,10 +399,22 @@ function ensureShell() {
   document.body.classList.toggle('nav-rail', localStore('poke-rail') === '1');
   syncDrawer();
 }
+/** What waits in the Market: price alerts (Hlídám), trades to answer or hand over (Výměny), both together. */
+const BADGES = {
+  wishlist: () => state.wishCount || 0,
+  'v2-trades': () => state.tradeCount || 0,
+  market: () => (state.wishCount || 0) + (state.tradeCount || 0),
+};
+const badgeHtml = (key) => '<b class="badge" data-badge="' + key + '"' + (BADGES[key]() ? '' : ' hidden') + '>' + f(BADGES[key]()) + '</b>';
+function setCounts(r) {
+  state.wishCount = r.unread || 0;
+  state.tradeCount = r.trades || 0;
+}
 function syncBadges() {
   for (const el of document.querySelectorAll('[data-badge]')) {
-    el.hidden = !state.wishCount;
-    if (el.tagName === 'B') el.textContent = f(state.wishCount);
+    const n = BADGES[el.dataset.badge]?.() || 0;
+    el.hidden = !n;
+    if (el.tagName === 'B') el.textContent = f(n);
   }
 }
 function syncTheme() {
@@ -576,6 +591,7 @@ async function render(soft = false) {
   const version = ++renderVersion;
   const { name, q } = route();
   const u = state.user;
+  document.body.classList.toggle('interest-welcome', name === 'c-interests' && !!q.welcome);
   if (!u.member && (name === 'login' || name === 'register')) {
     document.body.classList.add('auth-page');
     shellKey = '';
@@ -603,7 +619,7 @@ async function render(soft = false) {
       const [options,wishes] = await Promise.all([api('options'),api('wish-count').catch(() => ({unread:0}))]);
       if (version !== renderVersion) return;
       state.opts = options;
-      state.wishCount = wishes.unread;
+      setCounts(wishes);
       optionsGame = game;
     } catch (error) {
       if (version !== renderVersion) return;
@@ -670,6 +686,15 @@ async function render(soft = false) {
     });
     if (version !== renderVersion) return;
     nav.from = { name, q };
+    if (u.givenPassword && ['dashboard', 'profile'].includes(name)) main.querySelector('.page')?.insertAdjacentHTML('afterbegin', givenPasswordNote(u.givenPassword));
+    if (name === 'dashboard' && u.beta && u.member && !globalThis.RarityfolioNative) {
+      // The collection is usable even if the optional beta panel has no connection.
+      api('v2/collection/storage', undefined, {timeout: 5000}).then((storage) => {
+        if (version !== renderVersion || state.user?.id !== u.id) return;
+        const offer = premiumSurvey(storage, true);
+        if (offer) main.querySelector('.page')?.insertAdjacentHTML('afterbegin', offer);
+      }).catch(() => {});
+    }
     if (name === 'scanner') {
       packMod.scanQuote();
       // The camera starts with the scanner screen (a paused stream is reused, no new prompt).
@@ -701,6 +726,7 @@ async function render(soft = false) {
     }
     main.setAttribute('aria-busy', 'false');
     document.title = (main.querySelector('h1')?.textContent || 'Rarityfolio') + ' · Rarityfolio';
+    offerRecoveryCode(name);
   } catch (err) {
     clearTimeout(pending);
     if (version !== renderVersion) return;
@@ -759,11 +785,14 @@ async function switchLanguage(lang) {
 
 /** Reloads the app at `hash`, dropping everything the previous account left in memory. */
 function restartAt(hash) {
+  recoveryCodeSaved();
   history.replaceState(null, '', hash);
   location.reload();
   return new Promise(() => {});
 }
 async function boot() {
+  // This browser knows the app: / opens it from now on, not the landing page (server/landing.mjs).
+  document.cookie = 'rf_app=1; path=/; max-age=31536000; samesite=lax';
   try {
     const flash = sessionStorage.getItem('rf-flash');
     if (flash) {
@@ -801,9 +830,9 @@ async function boot() {
     ext = (await extLoad)?.default || {};
     ext.init?.(appContext);
     state.user = user;
-    const toLogin = !state.user.member && !localStore('poke-guest') && !location.hash;
-    if (toLogin || (!user.member && ['login','register'].includes(route().name))) {
-      if (toLogin) history.replaceState(null,'','#login');
+    if (!user.member && !localStore('poke-guest') && !location.hash)
+      history.replaceState(null, '', '#c-interests?welcome=1');
+    if (!user.member && ['login','register'].includes(route().name)) {
       // The form can open immediately even when optional catalogue services are unavailable.
       state.featured ||= { cards: [] };
       fetch('/assets/featured.json').then((r) => r.ok ? r.json() : null).then((featured) => {
@@ -819,13 +848,12 @@ async function boot() {
         .catch(() => ({ cards: [] })),
       api('wish-count').catch(() => ({unread:0})),
       setLang(state.user.lang || state.lang),
-      toLogin ? null : loadSpaces(),
+      loadSpaces(),
     ]);
     optionsGame = spaceLink.headers['X-Collector-Game'] || '';
     state.art = state.featured.images || {};
-    state.wishCount = wish.unread;
-    if (toLogin) history.replaceState(null, '', '#login');
-    else restoreSpace();
+    setCounts(wish);
+    restoreSpace();
     await render();
   } catch (error) {
     if (!ext.init) (ext = (await extLoad)?.default || {}), ext.init?.(appContext);
@@ -1226,6 +1254,28 @@ async function clicked(btn) {
       return pickLanguage(btn);
     case 'set-lang':
       return switchLanguage(btn.dataset.value);
+    case 'premium-dismiss': {
+      localStore(btn.dataset.key, '1');
+      btn.closest('[data-premium-survey]')?.remove();
+      return;
+    }
+    case 'premium-interest': {
+      if (!state.user?.member || globalThis.RarityfolioNative) return;
+      const panel = btn.closest('[data-premium-survey]');
+      if (!panel || panel.hasAttribute('aria-busy')) return;
+      panel.setAttribute('aria-busy','true');
+      try {
+        const choice = btn.dataset.value === 'cancel' ? null : btn.dataset.value;
+        await api('v2/collection/premium-interest', { choice });
+        toast(choice ? t('Zájem zapsán. Nic neplatíš.', 'Interest recorded. No payment.') : t('Zájem odvolán', 'Preference removed'));
+        if (panel.closest('#rf-limit')) panel.closest('dialog').close();
+        else if (panel.hasAttribute('data-compact')) panel.remove();
+        else if (panel.isConnected) await render(true);
+      } finally {
+        panel.removeAttribute('aria-busy');
+      }
+      return;
+    }
     case 'guest':
       localStore('poke-guest', '1');
       return restartAt('#dashboard');
@@ -1371,6 +1421,8 @@ async function clicked(btn) {
         field(t('Název alba', 'Binder name'), input('name', 'text', 'required maxlength="70" autocomplete="off" placeholder="' + t('Např. Scarlet & Violet', 'e.g. Scarlet & Violet') + '"')),
         t('Vytvořit album', 'Create binder'),
       );
+    case 'price-sources':
+      return modal(viewsMod.priceSources?.(state.card) || '', { title: t('Ceny podle zdroje', 'Prices by source') });
     case 'card-actions':
       return cardActions();
     case 'wish-dialog':
@@ -1474,6 +1526,15 @@ async function clicked(btn) {
           field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) + '"')),
         t('Nastavit nové heslo', 'Set new password'),
       );
+    case 'password-open':
+      return formModal(
+        t('Změnit heslo', 'Change password'),
+        'password',
+        field(t('Současné heslo', 'Current password'), input('current', 'password', 'required maxlength="256" autocomplete="current-password"' + (state.user?.givenPassword ? ' value="' + e(state.user.givenPassword) + '"' : ''))) +
+          field(t('Nové heslo', 'New password'), input('password', 'password', 'required minlength="' + MIN_PASSWORD + '" maxlength="256" autocomplete="new-password" placeholder="' + t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) + '"')) +
+          '<p class="fineprint">' + t('Na ostatních zařízeních se pak přihlásíš znovu.', 'You will sign in again on your other devices.') + '</p>',
+        t('Nastavit nové heslo', 'Set new password'),
+      );
     case 'recovery-rotate': {
       if (state.user?.hasRecovery && !(await ask(t('Starý kód přestane platit. Vygenerovat nový?', 'The old code will stop working. Generate a new one?'), t('Vygenerovat', 'Generate')))) return;
       const r = await api('recovery-code', {});
@@ -1485,6 +1546,7 @@ async function clicked(btn) {
       const code = btn.dataset.code || '';
       try {
         await navigator.clipboard.writeText(code);
+        recoveryCodeSaved();
         toast(t('Kód zkopírován', 'Code copied'));
       } catch {
         toast(code);
@@ -1494,7 +1556,7 @@ async function clicked(btn) {
     case 'wish-remove':
     case 'wish-seen':
       await api('wishlist', a === 'wish-remove' ? { action: 'remove', ids: [id] } : { action: 'seen', source: id });
-      state.wishCount = (await api('wish-count')).unread;
+      setCounts(await api('wish-count'));
       syncBadges();
       return render(true);
     case 'del-listing':
@@ -1509,6 +1571,38 @@ async function clicked(btn) {
       return;
   }
 }
+/**
+ * The code of a new account waits in this tab until its owner has seen it. It used to open while the
+ * app was moving to the first screen, and that change of address closed it at once, unread.
+ */
+let recoveryCode = '';
+function keepRecoveryCode(code) {
+  recoveryCode = code;
+  try {
+    sessionStorage.setItem('rf-recovery', code);
+  } catch {
+    /* no storage: kept in memory */
+  }
+}
+/** After a screen is drawn: shows the waiting code, except over the first question ("What do you collect?"). */
+function offerRecoveryCode(name) {
+  if (!state.user?.member || ['c-interests', 'scanner'].includes(name) || $('#dialog').open) return;
+  let code = recoveryCode;
+  try {
+    code ||= sessionStorage.getItem('rf-recovery') || '';
+  } catch {
+    /* no storage */
+  }
+  if (code) showRecoveryCode(code);
+}
+function recoveryCodeSaved() {
+  recoveryCode = '';
+  try {
+    sessionStorage.removeItem('rf-recovery');
+  } catch {
+    /* no storage */
+  }
+}
 function showRecoveryCode(code) {
   modal(
     '<div class="stack">' +
@@ -1521,7 +1615,7 @@ function showRecoveryCode(code) {
       e(code) +
       '</code>' +
       action('recovery-copy', label('check', t('Kopírovat', 'Copy'), 15), 'btn btn-secondary btn-sm', 'data-code="' + e(code) + '"') +
-      '</div><div class="sheet-foot"><button type="button" class="btn btn-primary" data-close>' +
+      '</div><div class="sheet-foot"><button type="button" class="btn btn-primary" data-close data-recovery-saved>' +
       t('Mám uloženo', 'I saved it') +
       '</button></div></div>',
     { title: t('Kód pro obnovu účtu', 'Account recovery code') },
@@ -1560,6 +1654,16 @@ async function cardActions() {
     { title: c.name },
   );
 }
+
+/** The owner of an account whose password was set for them reads it here until they pick their own. */
+const givenPasswordNote = (password) =>
+  '<section class="panel rf-storage" data-given-password><strong>' +
+  t('Tvoje heslo je teď {0}', 'Your password is now {0}', ['<code>' + e(password) + '</code>']) +
+  '</strong><p>' +
+  t('Nastavili jsme ho testerům, sbírka zůstala beze změny. Změň si ho prosím na vlastní.', 'We set it for our testers; your collection has not changed. Please pick one of your own.') +
+  '</p>' +
+  action('password-open', t('Změnit heslo', 'Change password'), 'btn btn-primary btn-sm') +
+  '</section>';
 
 /* ---------------- Forms ---------------- */
 async function submitted(form) {
@@ -1609,7 +1713,7 @@ async function submitted(form) {
     const ids = k === 'wish-card' ? [b.printing] : new FormData(form).getAll('ids');
     if (!ids.length || !ids[0]) return toast(t('Vyber alespoň jeden tisk.', 'Select at least one printing.'));
     await api('wishlist', { action: 'approve', ids, discount: Number(b.discount || 10) });
-    state.wishCount = (await api('wish-count')).unread;
+    setCounts(await api('wish-count'));
     syncBadges();
     close();
     toast(t('Přidáno do wishlistu', 'Added to wishlist'));
@@ -1626,7 +1730,8 @@ async function submitted(form) {
     const qty = Number(b.qty),
       album = Number(b.album),
       printing = b.printing;
-    if (!printing) return toast(t('Vyberte tisk.', 'Choose a printing.'));
+    if (!printing) return packMod?.askPrinting(form);
+    if (!form.elements.qty.reportValidity()) return;
     // One copy can carry the scanned photo and its origin (V2 copy details); the rest are plain.
     const shot = b.photo ? (await scanMods()).flow.scanPhoto(state.scanCard.id) : null;
     // One press of "Add" is one intent (audit D06): a copy created by an earlier, interrupted try of
@@ -1687,6 +1792,8 @@ async function submitted(form) {
     const res = await api(k, checkAuthForm(b, k === 'register'));
     const code = res.recoveryCode;
     delete res.recoveryCode;
+    if (code) keepRecoveryCode(code);
+    else recoveryCodeSaved();
     state.user = res;
     localStore('poke-guest', null);
     // A new account (or first sign-in with an empty collection) starts with the guided onboarding hub.
@@ -1705,9 +1812,9 @@ async function submitted(form) {
     toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
     shellKey = '';
     localStore(obKey, '1');
-    // Before the import guide comes "Co sbíráš?" once (server/interests.mjs), so the app shows only what they collect.
-    await (showWelcome && interests && !interests.done ? nav('c-interests', { welcome: 1 }) : showWelcome ? nav('v2-import', { welcome: 1 }) : nav('dashboard', {}));
-    if (code) showRecoveryCode(code);
+    // Keep the guest’s chosen collection on registration. Never carry it into somebody else’s account.
+    if (showWelcome && interests && !interests.done) await nav('c-interests', { welcome: 1 });
+    else await nav('dashboard', { sp: preferredSpace(k === 'register' ? activeSpace().key : '') });
     return;
   }
   if (k === 'account-delete') {
@@ -1720,6 +1827,12 @@ async function submitted(form) {
       /* no storage: no message */
     }
     return restartAt('#login');
+  }
+  if (k === 'password') {
+    state.user = await api('password', b);
+    close();
+    toast(t('Heslo změněno', 'Password updated'));
+    return render(true);
   }
   if (k === 'reset-password') {
     const res = await api('reset-password', b);
@@ -1750,7 +1863,21 @@ async function submitted(form) {
     return albumDeleted(await api('album-delete', { album: a.id, into: Number(b.into) }), a);
   }
   if (k === 'note') await api('note', { card: b.card || state.card.id, note: b.note });
-  if (k === 'listing') await api('listing', { ...b, qty: Number(b.qty) });
+  if (k === 'listing') {
+    await api('listing', { ...b, qty: Number(b.qty) });
+    // An offer on a private profile is seen by nobody, so the choice comes right here.
+    if (
+      !state.user.visible &&
+      (await ask(
+        t(
+          'Uloženo, ale tvůj profil je soukromý, takže to nikdo neuvidí. Zveřejnit profil? Ostatní uvidí přezdívku, nabídky, hledané karty a vybrané části sbírky.',
+          'Saved, but your profile is private, so nobody will see it. Make your profile public? Others will see your handle, offers, wanted cards and chosen parts of your collection.',
+        ),
+        t('Zveřejnit', 'Make public'),
+      ))
+    )
+      state.user = await api('profile', { lang: state.lang, visible: true });
+  }
   if (k === 'track') await api('watch', { kind: 'printing', target: b.target, on: true });
   if (k === 'grade') {
     let photoData = '',
@@ -1989,6 +2116,11 @@ $('#search').addEventListener('click', (ev) => {
 });
 installSelectPicker();
 $('#dialog').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-recovery-saved]')) {
+    recoveryCodeSaved();
+    close();
+    return;
+  }
   if (ev.target.id === 'dialog') close();
 });
 /* 3D tilt for the large card artwork (pointer devices only). */
@@ -2045,10 +2177,13 @@ boot();
 async function updateWishBadge() {
   if (!state.user || document.hidden || !navigator.onLine) return;
   try {
-    const { unread } = await api('wish-count');
-    if (unread === state.wishCount) return;
-    if (unread > state.wishCount) toast(t('Wishlist má novou nabídku', 'New wishlist deal available'));
-    state.wishCount = unread;
+    const r = await api('wish-count');
+    const { unread } = r;
+    const trades = r.trades || 0;
+    if (unread === state.wishCount && trades === state.tradeCount) return;
+    if (trades > state.tradeCount) toast(t('Máš výměnu, která čeká na tebe', 'A trade is waiting for you'));
+    else if (unread > state.wishCount) toast(t('Wishlist má novou nabídku', 'New wishlist deal available'));
+    setCounts(r);
     syncBadges();
     if (route().name === 'wishlist' && route().q.tab === 'alerts') await render(true);
   } catch {
@@ -2057,5 +2192,7 @@ async function updateWishBadge() {
 }
 setInterval(updateWishBadge, 60000);
 document.addEventListener('visibilitychange', updateWishBadge);
+// A trade was sent or answered here (v2-trades.js): the Market count follows at once.
+window.addEventListener('rf-counts', updateWishBadge);
 
 window.addEventListener('rf-download-failed', () => toast(t('Stažení selhalo', 'Download failed'), { tone: 'warn' }));

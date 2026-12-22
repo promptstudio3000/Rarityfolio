@@ -60,14 +60,21 @@ export function rotateIngestToken() {
 }
 
 /** Safely decorates an external marketplace / e-shop URL with configured affiliate parameters. */
-export function decorateOutboundUrl(rawUrl, { platform = '', shopId = '' } = {}) {
+export function decorateOutboundUrl(rawUrl, options) {
+  return outboundLink(rawUrl, options).url;
+}
+
+/** Only configured partner campaigns qualify. A plain source tag is not a paid placement. */
+export function outboundLink(rawUrl, { platform = '', shopId = '' } = {}) {
+  const ordinary = (url) => ({ url, partner: false });
+  const campaign = (url) => ({ url, partner: true });
   const s = String(rawUrl || '').trim();
-  if (!s || !/^https?:\/\//i.test(s)) return s;
+  if (!s || !/^https?:\/\//i.test(s)) return ordinary(s);
   let u;
   try {
     u = new URL(s);
   } catch {
-    return s;
+    return ordinary(s);
   }
   const cfg = getAffiliateConfig();
   const host = u.hostname.toLowerCase();
@@ -82,46 +89,46 @@ export function decorateOutboundUrl(rawUrl, { platform = '', shopId = '' } = {})
       u.searchParams.set('customid', cfg.ebayCustomId || 'rarityfolio');
       u.searchParams.set('toolid', '10001');
       u.searchParams.set('mkevt', '1');
-      return u.toString();
+      return campaign(u.toString());
     }
-    return s;
+    return ordinary(s);
   }
 
   // 2. TCGplayer (Impact / Partnerize redirect wrapper or UTM attribution).
   if (platform === 'tcgplayer' || host.endsWith('tcgplayer.com')) {
     if (cfg.tcgplayerPrefix && /^https:\/\//i.test(cfg.tcgplayerPrefix)) {
       const sep = cfg.tcgplayerPrefix.includes('?') ? '&' : '?';
-      return cfg.tcgplayerPrefix + sep + 'u=' + encodeURIComponent(u.toString());
+      return campaign(cfg.tcgplayerPrefix + sep + 'u=' + encodeURIComponent(u.toString()));
     }
     if (cfg.utmSource && !u.searchParams.has('utm_source')) {
       u.searchParams.set('utm_source', cfg.utmSource);
       u.searchParams.set('utm_medium', 'referral');
     }
-    return u.toString();
+    return ordinary(u.toString());
   }
 
   // 3. Amazon Associates (JP / DE / US).
   if (cfg.amazonTag && /(^|\.)amazon\./i.test(host)) {
     u.searchParams.set('tag', cfg.amazonTag);
-    return u.toString();
+    return campaign(u.toString());
   }
 
   // 4. Per-shop affiliate params (Dognet, eHub, CJ, Shoptet ref/a_aid) + clean UTM fallback.
   const custom = (shopId && cfg.shopParams[shopId]) || cfg.shopParams[host.replace(/^www\./, '')] || '';
   if (custom) {
     if (/^https:\/\//i.test(custom)) {
-      return custom.replace('{url}', encodeURIComponent(u.toString()));
+      return campaign(custom.replace('{url}', encodeURIComponent(u.toString())));
     }
     for (const [k, v] of new URLSearchParams(custom)) {
       if (k) u.searchParams.set(k, v);
     }
-    return u.toString();
+    return campaign(u.toString());
   }
   if (cfg.utmSource && !u.searchParams.has('utm_source')) {
     u.searchParams.set('utm_source', cfg.utmSource);
     u.searchParams.set('utm_medium', 'market');
   }
-  return u.toString();
+  return ordinary(u.toString());
 }
 
 register({

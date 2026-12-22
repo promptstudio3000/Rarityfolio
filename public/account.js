@@ -57,11 +57,11 @@ export function authView(register) {
   const mode = register ? 'register' : 'login';
   return (
     '<div class="auth"><section class="auth-art night on-dark" aria-hidden="true"><a class="brand" href="#login" tabindex="-1">' + markSvg(homeSpec(), 40) + '<b>Rarity<span>folio</span></b></a><p class="auth-tagline">' +
-    t('Každá karta. Každý tisk. <em>Celá tvoje sbírka.</em>', 'Every card. Every printing. <em>Your whole collection.</em>') +
+    t('Karty, mince, knihy. <em>Všechny tvoje sbírky.</em>', 'Cards, coins, books. <em>All your collections.</em>') +
     '</p><div class="auth-cards">' +
     cards.map((c) => '<img src="' + e(art(c)) + '" alt="">').join('') +
     '</div></section><section class="auth-panel"><div><h1>' +
-    (register ? t('Založ si sbírku', 'Start your collection') : t('Vítej zpátky', 'Welcome back')) +
+    (register ? t('Založ si sbírku', 'Start your collection') : t('Přihlášení', 'Sign in')) +
     '</h1><p style="margin-top:6px;color:var(--text-2)">' +
     (register
       ? t('Uložíme ji k účtu a otevřeš ji na každém zařízení.', 'It is saved to your account and opens on every device.')
@@ -95,18 +95,20 @@ export function authView(register) {
     (register
       ? '<ul class="auth-perks"><li>' +
         icon('check', 16) +
-        t('Karty, které už máš jako host, zůstanou', 'Cards you added as a guest are kept') +
+        t('Při registraci si zachováš sbírky z tohoto zařízení', 'Keep the collections you started as a guest on this device') +
         '</li><li>' +
         icon('check', 16) +
         t('Sbírka je soukromá, výměny zapneš sám', 'Private by default, trading is opt-in') +
-        '</li></ul>' +
-        // App Store guideline 1.2: the Terms (zero tolerance for objectionable content) are accepted here.
-        '<label class="check-row" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="terms" required style="margin-top:4px"><span>' +
+        '</li>' + (state.user?.beta ? '<li>' + icon('check',16) +
+          t('Od začátku máš 50 MB. Po týdnu můžeš pokračovat zdarma. Kvalita fotek se nemění.', '50 MB from day one. Continue free after a week with the same photo quality.') + '</li>' : '') + '</ul>' +
+        // App Store guideline 1.2: creating the account accepts the Terms (zero tolerance for objectionable
+        // content). It is said right above the button, so there is no box to tick.
+        '<input type="hidden" name="terms" value="1"><p class="field-hint">' +
         t(
-          'Souhlasím s <a href="/terms" target="_blank" rel="noopener">podmínkami použití</a> a beru na vědomí <a href="/privacy" target="_blank" rel="noopener">zásady ochrany soukromí</a>. V Marketu platí nulová tolerance k podvodům a nevhodnému obsahu.',
-          'I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. The Market has zero tolerance for scams and objectionable content.',
+          'Vytvořením účtu souhlasíš s <a href="/terms" target="_blank" rel="noopener">podmínkami použití</a> a bereš na vědomí <a href="/privacy" target="_blank" rel="noopener">zásady ochrany soukromí</a>. V Marketu platí nulová tolerance k podvodům a nevhodnému obsahu.',
+          'By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. The Market has zero tolerance for scams and objectionable content.',
         ) +
-        '</span></label>'
+        '</p>'
       : '') +
     '<p class="form-error" role="alert"></p><button class="btn btn-primary btn-lg btn-block">' +
     (register ? t('Vytvořit účet', 'Create account') : t('Přihlásit se', 'Sign in')) +
@@ -122,6 +124,7 @@ export function authView(register) {
     action('guest', label2(t('Pokračovat bez účtu', 'Continue without an account')), 'btn btn-ghost btn-block') +
     '<div style="display:flex;justify-content:center;gap:8px">' +
     action('language', icon('globe', 16) + '<span>' + e(langName(state.lang)) + '</span>' + icon('down', 16), 'btn btn-sm btn-ghost', 'aria-haspopup="dialog" aria-label="' + e(t('Změnit jazyk', 'Change language')) + '"') +
+    '<a class="btn btn-sm btn-ghost" href="/support" target="_blank" rel="noopener">' + t('Podpora', 'Support') + '</a>' +
     '</div></section></div>'
   );
 }

@@ -6,8 +6,9 @@
 // (own listeners), so the shared handlers in app.js stay untouched.
 import {
   state, t, e, f, api, href, anchor, icon, pageHead, empty, field, input, select, toggle, money, date, toast,
-  pager, plural, message, route, tr,
+  pager, plural, message, route, tr, localStore, action, langName, storagePanel,
 } from './ui.js';
+import { homeSpec, markSvg } from './rf-mark.js';
 import { pickSheet } from './picker.js';
 import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle, builtinSpaces, spaceName } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
@@ -234,15 +235,22 @@ const addButton = (state_ = 'owned', cls = 'btn btn-primary') =>
 export async function homeView() {
   const o = await api('v2/collection/overview?sp=' + sp());
   const s = o.space;
-  if (!s.owned && !s.wanted)
+  if (!s.owned && !s.wanted) {
+    const hint = {
+      coins: t('Vyfoť obě strany mince nebo zapiš zemi a rok ražby.', 'Photograph both sides of the coin or enter the country and year.'),
+      lego: t('Zadej číslo setu z krabice nebo návodu. Stav a kompletnost doplníš později.', 'Use the set number on the box or instructions. Add condition and completeness later.'),
+      books: t('Zkus ISBN ze zadní strany knihy. Knihu můžeš přidat i podle názvu.', 'Try the ISBN on the back of your book or enter the title.'),
+      music: t('Začni čárovým kódem na obalu nebo napiš název alba.', 'Start with the barcode on the sleeve or enter the album title.'),
+    }[activeSpace().preset];
     return (
-      pageHead({ title: s.name, sub: e(t('Připraveno k plnění.', 'Ready to fill.')) }) +
+      pageHead({ title: s.name }) +
       '<section class="panel c-first">' + spaceMark(activeSpace(), 64) +
       '<h2>' + e(t('Sbírka je prázdná', 'The collection is empty')) + '</h2><p class="muted">' +
-      e(t('Stačí název. Rok, země, odhad hodnoty a další údaje doplníš kdykoli později.', 'A name is enough. Year, country, estimate and the rest can follow any time.')) +
+      e(hint || t('Stačí název. Rok, země, odhad hodnoty a další údaje doplníš kdykoli později.', 'A name is enough. Year, country, estimate and the rest can follow any time.')) +
       '</p><div class="form-actions">' + addButton() + anchor('c-settings', {}, icon('settings', 18) + '<span>' + t('Upravit pole sbírky', 'Edit fields') + '</span>', 'btn btn-ghost') +
       '</div></section>'
     );
+  }
   const v = o.value;
   const hero =
     '<section class="c-hero"><div class="hero-top">' + spaceMark(activeSpace(), 56) +
@@ -2148,11 +2156,10 @@ export async function settingsView() {
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
     '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání odstraní sbírku i předměty; před ním si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it with its items; download the export first.')) + '</p>' +
     '<p class="fineprint">' + e(t('CSV k předání neobsahuje cenu a datum pořízení, odkud kus je, umístění, poznámku ani soukromá pole.', 'The CSV to share leaves out the purchase price and date, where an item came from, its location, notes and private fields.')) + '</p>' +
-    (storage ? '<p class="fineprint">' + e(t('Fotky všech sbírek zabírají ', 'Photos of all collections take ') + mb(storage.used) + ' ' + t('z', 'of') + ' ' + mb(storage.quota) + '.') + '</p>' : '') +
+    (storage ? storagePanel(storage) : '') +
     '</section>'
   );
 }
-const mb = (n) => new Intl.NumberFormat(undefined, { maximumFractionDigits: n < 1e7 ? 1 : 0 }).format(n / 1048576) + ' MB';
 function palettePicker(value) {
   return (
     '<fieldset class="c-swatches"><legend>' + t('Barva', 'Colour') + '</legend>' +
@@ -2179,51 +2186,57 @@ function markPicker(value, palette) {
  */
 export async function interestsView(q) {
   const [r, mine] = await Promise.all([api('v2/collections?lang=' + state.lang), api('v2/collections/interests')]);
-  const picked = new Set(mine.picked);
   const welcome = !!q.welcome;
+  // The landing page (public/assets/landing/landing.js) hands over what was ticked there.
+  const picked = new Set([...mine.picked, ...(welcome && !mine.done ? String(q.pick || '').split(',').filter(Boolean) : [])]);
   const tile = (key, mark, title, sub) =>
     '<label class="c-kind c-pick" data-pick-text="' + e((title + ' ' + sub).toLowerCase()) + '">' +
     '<input type="checkbox" name="picked" value="' + e(key) + '"' + (picked.has(key) ? ' checked' : '') + '>' +
     mark + '<span class="c-kind-text"><b>' + e(title) + '</b><small>' + e(sub) + '</small></span>' +
     '<span class="c-pick-box" aria-hidden="true">' + icon('check', 16) + '</span></label>';
   const own = (x) => '<span class="space-mark" data-palette="' + e(x.palette) + '" style="--mark:44px">' + icon(x.mark, 24) + '</span>';
-  const games = builtinSpaces().map((s) => tile(s.key, spaceMark(s, 44), spaceName(s), t('Katalog, ceny, skener a Market', 'Catalogue, prices, scanner and Market')));
+  const gameTile = (s) => tile(s.key, spaceMark(s, 44), spaceName(s), t('Katalog, ceny, skener a Market', 'Catalogue, prices, scanner and Market'));
+  // A newcomer sees Pokémon and Magic (Lubos, 2026-12-22); everything else is one tap away under them.
+  const popular = new Set(welcome ? ['pokemon', 'mtg'] : []);
+  const games = builtinSpaces().filter((s) => !popular.has(s.key)).map(gameTile);
+  const highlights = builtinSpaces().filter((s) => popular.has(s.key)).map(gameTile).join('');
+  const more = q.more || [...picked].some((k) => !popular.has(k));
   const coins = r.presets.find((x) => x.kind === 'coins');
   const groups = PRESET_GROUPS.map(([g, title]) => {
-    const list = r.presets.filter((x) => x.kind === 'custom' && x.key !== 'blank' && (x.group || 'other') === g);
+    const list = r.presets.filter((x) => x.kind === 'custom' && x.key !== 'blank' && !popular.has(x.key) && (x.group || 'other') === g);
     return list.length
       ? '<h2 class="c-subhead">' + e(t(...title)) + '</h2><div class="c-kinds">' +
           list.map((x) => tile(x.key, own(x), t(...x.name), x.fields.length ? x.fields.slice(0, 4).map(tr).join(' · ') : '')).join('') + '</div>'
       : '';
   }).join('');
   return (
+    (welcome ? '<div class="c-welcome-head"><strong>' + markSvg(homeSpec(), 34) + 'Rarityfolio</strong>' +
+      action('language', icon('globe', 16) + e(langName(state.lang)), 'btn btn-sm btn-ghost') +
+      (!state.user.member ? anchor('login', {}, t('Přihlásit se', 'Sign in'), 'btn btn-sm btn-secondary') : '') + '</div>' : '') +
     pageHead({
       title: t('Co sbíráš?', 'What do you collect?'),
-      sub: e(t('Zaškrtni všechno, co tě zajímá. Výběr kdykoli změníš, skrytá sbírka si nechá svá data.', 'Tick everything you are into. You can change it any time; a hidden collection keeps its data.')),
+      sub: welcome ? e(t('Vyber si jednu nebo víc sbírek. Kdykoli můžeš přidat další.', 'Choose one or more collections. You can always add more.')) : e(t('Zaškrtni všechno, co tě zajímá. Výběr kdykoli změníš, skrytá sbírka si nechá svá data.', 'Tick everything you are into. You can change it any time; a hidden collection keeps its data.')),
     }) +
     '<form class="c-interests" data-form="c-interests">' +
-    (welcome ? '<input type="hidden" name="welcome" value="1">' : '') +
+    (welcome ? '<input type="hidden" name="welcome" value="1">' +
+      (!state.user.member ? '<p class="c-guest-hint">' + icon('info', 16) + '<span>' +
+        t('Začni zdarma bez účtu. Pro přístup z jiného zařízení si pak tady založ účet.', 'Start free as a guest. Register here later to keep your collections on other devices.') + '</span></p>' : '') : '') +
+    (welcome ? '<div class="c-kinds c-popular">' + highlights + '</div><details class="c-more"' + (more ? ' open' : '') + '><summary>' + icon('plus', 18) + '<span>' + t('Další hry, mince a cokoli jiného', 'More games, coins and anything else') + '</span></summary>' : '') +
     '<input class="input c-pick-search" type="search" data-pick-search placeholder="' + e(t('Hledat, např. LEGO nebo mince', 'Search, e.g. LEGO or coins')) + '" aria-label="' + e(t('Hledat zájem', 'Search interests')) + '">' +
-    '<h2 class="c-subhead">' + t('Karetní hry a mince', 'Card games and coins') + '</h2><div class="c-kinds">' +
+    '<h2 class="c-subhead">' + (welcome ? t('Další hry a mince', 'More games and coins') : t('Karetní hry a mince', 'Card games and coins')) + '</h2><div class="c-kinds">' +
     games.join('') +
     (coins ? tile('coins', own(coins), t('Mince', 'Coins'), t('Světový katalog mincí, rozpoznání z fotky', 'World coin catalogue, photo recognition')) : '') +
     '</div>' + groups +
     '<h2 class="c-subhead">' + t('Něco jiného', 'Something else') + '</h2>' +
     field(t('Vlastní sbírka', 'A collection of your own'), input('custom', 'text', 'maxlength="40" placeholder="' + e(t('Např. Hrnky po babičce', 'e.g. Grandma’s mugs')) + '"'), t('Založí prázdnou sbírku, pole si přidáš sám.', 'Makes an empty collection; you add the fields.')) +
+    (welcome ? '</details>' : '') +
     '<p class="form-error" role="alert"></p>' +
     '<div class="form-actions c-pick-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + (welcome ? t('Pokračovat', 'Continue') : t('Uložit zájmy', 'Save interests')) + '</span></button>' +
-    '<span class="muted" data-pick-count></span></div></form>'
+    '<span class="muted" data-pick-count aria-live="polite">' + (picked.size ? f(picked.size) : '') + '</span>' +
+    (welcome ? (!state.user.member
+      ? action('guest', t('Jen prohlížet', 'Just browse'), 'btn btn-ghost btn-sm')
+      : anchor('dashboard', {}, t('Přeskočit', 'Skip'), 'btn btn-ghost btn-sm')) : '') + '</div></form>'
   );
-}
-/** Where the first picked interest starts: import for card games with one, else its overview. */
-function startOf(first, welcome) {
-  if (!first) return '#dashboard';
-  const s = builtinSpaces().find((x) => x.key === first);
-  if (s) {
-    const sp = s.key === 'pokemon' ? '' : 'sp=' + encodeURIComponent(s.key);
-    return welcome && s.caps.import ? '#v2-import?welcome=1' + (sp ? '&' + sp : '') : '#dashboard' + (sp ? '?' + sp : '');
-  }
-  return '#dashboard?sp=' + encodeURIComponent(first);
 }
 function pickCount(form) {
   const n = form.querySelectorAll('input[name=picked]:checked').length;
@@ -2236,6 +2249,8 @@ document.addEventListener('input', (ev) => {
   const q = box.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const form = box.form;
   for (const el of form.querySelectorAll('.c-pick')) el.hidden = !!q && !el.dataset.pickText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+  const top = form.querySelector('.c-popular');
+  if (top) top.hidden = ![...top.children].some((x) => !x.hidden);
   for (const h of form.querySelectorAll('.c-subhead')) {
     const grid = h.nextElementSibling;
     if (grid?.classList.contains('c-kinds')) h.hidden = grid.hidden = ![...grid.children].some((x) => !x.hidden);
@@ -2358,10 +2373,17 @@ async function save(form) {
   }
   if (k === 'c-interests') {
     const picked = [...form.querySelectorAll('input[name=picked]:checked')].map((x) => x.value);
+    if (!picked.length && !b.custom?.trim()) {
+      form.querySelector('[data-pick-count]').textContent = t('Vyber zájem', 'Pick an interest');
+      throw new Error('pick_one');
+    }
     const res = await api('v2/collections/interests', { picked, custom: b.custom || '', lang: state.lang });
     await loadSpaces();
     toast(b.welcome ? t('Hotovo, můžeme začít', 'Done, let’s start') : t('Zájmy uloženy', 'Interests saved'));
-    location.hash = startOf(res.first, !!b.welcome);
+    if (!state.user.member) localStore('poke-guest', '1');
+    const target = href('dashboard', { sp: !res.first || res.first === 'pokemon' ? '' : res.first });
+    if (b.welcome) location.replace(target);
+    else location.hash = target;
     return;
   }
   if (k === 'c-new') {

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { root } from './db.mjs';
 
-const PAGES = { privacy: 'privacy.cs.md', terms: 'terms.cs.md' };
+const PAGES = { support: 'support.cs.md', privacy: 'privacy.cs.md', terms: 'terms.cs.md' };
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = (s) =>
   esc(s)
@@ -59,7 +59,7 @@ export function markdownToHtml(md) {
 
 /** The page for /privacy or /terms, or null for any other name. */
 export function legalPage(name) {
-  const file = PAGES[name];
+  const file = Object.hasOwn(PAGES, name) && PAGES[name];
   if (!file) return null;
   const md = readFileSync(root + 'data/legal/' + file, 'utf8');
   const title = (/^# (.*)$/m.exec(md)?.[1] || 'Rarityfolio').trim();
@@ -70,7 +70,7 @@ h1{font-size:1.7em;line-height:1.25}h2{font-size:1.2em;margin-top:2em}table{bord
 th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}blockquote{margin:0;padding:8px 14px;background:#f6f5f2;border-left:3px solid #c9c4b8}
 a{color:#4b3fc5}nav{margin-bottom:16px;font-size:.92em}
 @media (prefers-color-scheme:dark){body{background:#151518;color:#eceaf2}th,td{border-color:#3a3a42}blockquote{background:#222228;border-color:#4a4a55}a{color:#a99cff}}
-</style></head><body><nav><a href="/">Rarityfolio</a> · <a href="/privacy">Ochrana soukromí</a> · <a href="/terms">Podmínky použití</a></nav>
-${markdownToHtml(md)}
+</style></head><body><nav><a href="/">Rarityfolio</a> · <a href="/privacy">Ochrana soukromí</a> · <a href="/terms">Podmínky použití</a> · <a href="/support">Podpora / Help</a></nav>
+${markdownToHtml(md).replaceAll('promptstudio3000@gmail.com', '<a href="mailto:promptstudio3000@gmail.com">promptstudio3000@gmail.com</a>')}
 </body></html>`;
 }

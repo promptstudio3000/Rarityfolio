@@ -7,7 +7,7 @@ import { pickSheet } from './picker.js';
 import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
 import { can } from './collections.js';
-import { printPrices, summaryPrice } from './price-view.js';
+import { printPrices, priceTable, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
 import { isYgo, ygoCredit, ygoPrices } from './ygo-detail.js';
@@ -135,6 +135,16 @@ const todayIcon = (name, cls = '') => '<span class="today-ic ' + cls + '">' + ic
 function todayBlock(d, started) {
   const td = d.today || {},
     rows = [];
+  if (td.trades)
+    rows.push(
+      todayRow(
+        'v2-trades',
+        {},
+        todayIcon('trade'),
+        t('Výměny čekají na tebe: {0}', 'Trades waiting for you: {0}', [f(td.trades)]),
+        t('Odpověz na návrh nebo potvrď předání', 'Answer a proposal or confirm a handover'),
+      ),
+    );
   if (td.traders)
     rows.push(
       todayRow(
@@ -357,39 +367,21 @@ export async function home() {
       '<div class="carousel">' +
       recent.map((c, i) => cardTile(c, { index: i })).join('') +
       '</div></section>'
-    : '<section class="section"><div class="panel v2-dash-welcome">' +
-      '<div class="panel-head"><h2>' +
-      icon('sparkles', 18) +
-      e(t('Naplň své portfolio za 2 minuty', 'Build your portfolio in 2 minutes')) +
-      '</h2>' +
-      (can('import') ? anchor('v2-import', { welcome: 1 }, e(t('Otevřít průvodce', 'Open onboarding')), 'btn btn-sm btn-ghost') : '') +
-      '</div><p class="muted">' +
-      e(t('Vyber si nejrychlejší cestu podle toho, jestli už sbírku vedeš jinde nebo máš karty v albu na stole.', 'Choose the fastest path depending on whether you track cards elsewhere or have physical binders on your desk.')) +
-      '</p><div class="v2-onboard-grid">' +
-      // Only where the collection can import (One Piece cannot, the route would bounce to here).
-      (can('import')
-        ? anchor(
-            'v2-import',
-            { welcome: 1 },
-            '<b>' + icon('external', 18) + ' ' + e(t('Import z jiné aplikace / odkazu', 'Import from app / link')) + '</b><small>' + e(t('Google Tabulka na 1 klik, nebo CSV z Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…', '1-click Google Sheets or CSV from Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…')) + '</small>',
-            'v2-onboard-tile',
-          )
-        : '') +
-      (can('scanImage')
-        ? anchor(
-            'scanner',
-            { mode: 'lot', lotMode: 'portfolio' },
-            '<b>' + icon('layers', 18) + ' ' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Rozlož karty na stůl a vyfoť je najednou — rozpoznáme všechny a uložíme do vybraného alba.', 'Spread cards on a table and snap one photo — we identify all of them and save to your binder.')) + '</small>',
-            'v2-onboard-tile',
-          )
-        : '') +
-      anchor(
-        'scanner',
-        {},
-        '<b>' + icon('scan', 18) + ' ' + e(t('Naskenovat kartu / katalog', 'Scan a card / browse')) + '</b><small>' + e(t('Přidej jednotlivé karty fotoaparátem nebo najdi konkrétní edici a tisk v katalogu.', 'Add single cards with the camera or browse exact sets and printings in the catalogue.')) + '</small>',
-        'v2-onboard-tile',
-      ) +
-      '</div></div></section>';
+    : '<section class="section"><div class="panel v2-dash-welcome"><div class="panel-head"><h2>' +
+      t('Přidej první kartu', 'Add your first card') + '</h2>' +
+      anchor('c-interests', {}, t('Co sbírám', 'My interests'), 'btn btn-sm btn-ghost') +
+      '</div><div class="v2-onboard-grid">' +
+      anchor('scanner', {}, '<b>' + icon('scan', 20) + t('Naskenovat kartu', 'Scan a card') + '</b><small>' +
+        t('Vyfoť kartu a před uložením zkontroluj edici a tisk.', 'Take a photo and check the set and printing before saving.') + '</small>', 'v2-onboard-tile is-first') +
+      action('search', '<b>' + icon('search', 20) + t('Vyhledat ručně', 'Search manually') + '</b><small>' +
+        t('Stačí jméno, číslo karty nebo název edice.', 'Enter a card name, number or set.') + '</small>', 'v2-onboard-tile', 'aria-haspopup="dialog"') +
+      (can('import') ? anchor('v2-import', { welcome: 1 }, '<b>' + icon('external', 20) +
+        t('Přenést sbírku', 'Import a collection') + '</b><small>' +
+        t('Zkontroluj náhled z tabulky nebo exportu z jiné aplikace.', 'Preview a spreadsheet or an export from another app.') + '</small>', 'v2-onboard-tile') : '') +
+      '</div>' +
+      (can('scanImage') ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, icon('layers', 16) +
+        t('Naskenovat víc karet najednou', 'Scan multiple cards at once'), 'btn btn-ghost btn-sm rf-lot-link') : '') +
+      '</div></section>';
   const highlights = !gallery.length
     ? ''
     : '<section class="section">' +
@@ -607,6 +599,18 @@ export async function catalogue(name, q) {
   const setData = allSets.filter((x) => !x.hidden);
   // The set picker reuses these counts while this page is open.
   state.setStats = setData;
+  // A direct search, an explicit scope or a filtered deep link always shows its own results.
+  if (params.started && !list.started && !setData.some((x) => x.owned > 0) &&
+      Object.keys(q).every((key) => ['mode', 'sp'].includes(key))) {
+    return '<section class="panel">' + empty(
+      t('Kterou edici chceš dokončit?', 'Which set would you like to complete?'),
+      t('Po přidání první karty tu uvidíš, co ti do její edice chybí.', 'Add a card to see what’s missing from its set.'),
+      '<div class="rf-empty-actions">' +
+      anchor('sets', {}, t('Vybrat edici', 'Choose a set'), 'btn btn-primary') +
+      anchor('scanner', {}, t('Přidat kartu', 'Add a card'), 'btn btn-secondary') +
+      anchor('missing', { ...q, scope: 'all' }, t('Procházet celý katalog', 'Browse all cards'), 'btn btn-ghost') +
+      '</div>', 'cards') + '</section>';
+  }
   const s = allSets.find((x) => x.id === q.set);
   const albumName = state.opts.albums.find((a) => String(a.id) === q.album)?.name;
   let head = '',
@@ -941,6 +945,46 @@ function marketDetail(c) {
     )
     .join('');
 }
+/** Sheet behind the card's price: the same card on every site we have a price from (app.js price-sources). */
+export function priceSources(c) {
+  const rows = priceTable(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
+  if (!rows.length) return '';
+  const prints = new Set(rows.map((r) => r.printingId)).size > 1;
+  return (
+    '<table class="price-table"><thead><tr><th scope="col">' + t('Zdroj', 'Source') + '</th>' +
+    (prints ? '<th scope="col">' + t('Tisk', 'Printing') + '</th>' : '') +
+    '<th scope="col" class="num">' + t('Cena', 'Price') + '</th></tr></thead><tbody>' +
+    rows
+      .map((q) => {
+        const link = q.productUrl || q.source;
+        const main = approx(q.amount, q.currency, { short: true });
+        return (
+          '<tr' + (q.used ? ' class="is-used"' : '') + '><td>' +
+          (link ? '<a target="_blank" rel="noopener noreferrer" href="' + e(link) + '">' + e(q.provider || t('Zdroj', 'Source')) + icon('external', 13) + '</a>' : '<b>' + e(q.provider) + '</b>') +
+          '<small>' + e([q.label, q.conditionLabel, q.dateText].filter(Boolean).join(' · ')) + '</small>' +
+          (q.marketText ? '<small>' + e(t('Zdroj uvádí ', 'The source says ') + q.marketText) + '</small>' : '') +
+          (q.used ? '<span class="mini-chip">' + t('Zobrazená cena', 'Shown price') + '</span>' : '') +
+          '</td>' +
+          (prints ? '<td>' + e(q.printLabel) + '</td>' : '') +
+          '<td class="num"><b>' + e(main) + '</b><small>' + e(q.amountText) + '</small></td></tr>'
+        );
+      })
+      .join('') +
+    '</tbody></table>' +
+    (rows.some((q) => q.marketText)
+      ? '<p class="fineprint">' + t('Cena z TCGplayeru byla víc než dvakrát mimo aktuální nabídky i prodeje na Cardmarketu, proto jsme ji upravili.', 'The TCGplayer price was more than twice off both the current listings and the Cardmarket sales, so we adjusted it.') + '</p>'
+      : '') +
+    (rows.some((q) => q.unsure)
+      ? '<p class="fineprint">' + t('Nejistá cena: karta se skoro neprodává a i nejlevnější nabídka je víc než třikrát dražší. Ber ji s rezervou.', 'Uncertain price: the card hardly sells and even the cheapest listing is more than three times higher. Take it with caution.') + '</p>'
+      : '') +
+    '<p class="fineprint">' +
+    t(
+      'TCGplayer je americký trh, Cardmarket evropský, proto se jejich ceny liší. Cardmarket počítáme z průměru prodejů za 7 a 30 dní, takže pár levných poškozených kusů cenu nesrazí. Nabídky obchodů použijeme jen tehdy, když tržní cena chybí.',
+      'TCGplayer is the US market and Cardmarket the European one, so their prices differ. The Cardmarket price blends the average sales of the last 7 and 30 days, so a few cheap damaged copies do not drag it down. Shop offers are used only when no market price is known.',
+    ) +
+    '</p>'
+  );
+}
 const TABS = ['prices', 'copies', 'about'];
 /** Grading is offered on the page from this price up (USD or EUR; CZK counts 25 to one). */
 const GRADE_FROM = 20;
@@ -1121,13 +1165,16 @@ export async function detail(q) {
   const headline = summaryPrice(c.quotes || [], { lang: state.lang, currency: sourceCurrency() });
   const headlinePrice =
     headline.kind !== 'unavailable'
-      ? '<span class="detail-price" title="' +
+      ? '<button type="button" class="detail-price" data-action="price-sources" aria-haspopup="dialog" title="' +
         e([headline.printLabel, headline.label, headline.amountText].filter(Boolean).join(' · ')) +
         '"><b>' +
         e(headline.amount && headline.currency ? approx(headline.amount, headline.currency, { short: true }) : headline.amountText) +
         '</b><small>' +
-        e(headline.printLabel || headline.label || '') +
-        '</small></span>'
+        e(headline.printLabel || '') +
+        '</small><small class="detail-price-source">' +
+        e([headline.provider, headline.label, headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
+        icon('right', 12) +
+        '</small></button>'
       : '';
   // One way into grading on the page, and only where it can pay off: from a price up, or a top
   // rarity without a known price. Every card still has it in the ⋯ sheet.

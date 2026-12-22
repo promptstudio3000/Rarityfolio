@@ -19,6 +19,9 @@ import {
   activeGame,
 } from './db.mjs';
 import {
+  handleFree,
+  changePassword,
+  forgetGiven,
   current,
   profile,
   guest,
@@ -57,6 +60,7 @@ import { refreshYgoPrices, refreshYgoTcg, ygoEnabled } from './ygo-catalogue.mjs
 import { refreshOpPrices, opEnabled } from './op-catalogue.mjs';
 import { portfolioSummary, portfolioHistory, snapshotAll, refreshPortfolioFx, warmSeries, fxRates, displayCurrency } from './portfolio.mjs';
 import { v2 } from './v2/index.mjs';
+import { tradesWaiting } from './v2/trades.mjs';
 import { snapshotSpaces } from './collections.mjs';
 import { collectorPage } from './v2/profile.mjs';
 import { showcasePage } from './showcase.mjs';
@@ -67,6 +71,7 @@ import { installJournal, journaled, journalApi } from './journal.mjs';
 import { withLanguages } from './jp-catalogue.mjs';
 import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './account.mjs';
 import { legalPage } from './legal.mjs';
+import { landingPage, landingLang, wantsLanding, APP_COOKIE } from './landing.mjs';
 import { screenreview } from './screenreview.mjs';
 import { knownLang } from './langs.mjs';
 import { blockedAsset } from './takedown.mjs';
@@ -171,13 +176,18 @@ async function api(req, res, path, q) {
   const b = post ? await body(req) : {},
     user = current(req),
     u = user?.id || 0;
+  // A queued iOS write belongs to the account that created it, even after cookie expiry.
+  if (post && req.headers['x-rarityfolio-owner'] && (!u || String(u) !== req.headers['x-rarityfolio-owner']))
+    fail('offline_owner_changed', 409);
   if (path.startsWith('v2/')) return v2(req, res, path.slice(3), q, b, user);
   // Which card detector the scanner loads: the one Spacesnaiper published (server/sdk-models.mjs) or the bundled one.
   if (!post && path === 'scan/detector') return currentModel('card-quad-detector');
   if (post && path === 'start') return guest(req, res, b);
   if (post && ['register', 'login'].includes(path))
     return authenticate(req, res, user, b, path === 'register');
+  if (post && path === 'handle') return handleFree(req, b);
   if (post && path === 'reset-password') return resetPassword(req, res, b);
+  if (post && path === 'password') return changePassword(req, res, user, b);
   if (post && path === 'recovery-code') return rotateRecoveryCode(req, user);
   if (post && path === 'logout') {
     // This device's push subscription stops with the session (audit N03); other devices keep theirs.
@@ -194,6 +204,7 @@ async function api(req, res, path, q) {
       if (typeof b.password !== 'string' || !(await verifySecret(b.password, user.password))) fail('bad_credentials', 401);
     } else if (b.confirm !== true) fail('confirm_required');
     const removed = purgeUser(u);
+    forgetGiven(u);
     logout(req, res);
     return { ok: true, removed };
   }
@@ -314,7 +325,7 @@ async function api(req, res, path, q) {
     const d = decide(u, b);
     return d;
   }
-  if (!post && path === 'wish-count') return wishCount(u);
+  if (!post && path === 'wish-count') return { ...wishCount(u), trades: tradesWaiting(u) };
   if (!post && path === 'pack') return packView(u, q.id);
   if (post && path === 'pack') return packAction(u, b);
   if (!post && path === 'unidentified') return unidentified(u, q);
@@ -539,8 +550,20 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('method', 405);
+    // Landing page for browsers that have not opened the app yet, and the way from it into the app.
+    if (uri.pathname === '/app') {
+      res.writeHead(302, { Location: '/', 'Set-Cookie': APP_COOKIE, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (uri.pathname === '/welcome' || (uri.pathname === '/' && wantsLanding(req))) {
+      const html = landingPage(landingLang(req, uri.searchParams), { member: !!current(req)?.password });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache', Vary: 'Cookie, Accept-Language' });
+      res.end(req.method === 'HEAD' ? undefined : html);
+      return;
+    }
     // Privacy Policy and Terms of Use (data/legal, server/legal.mjs).
-    if (/^\/(privacy|terms)\/?$/.test(uri.pathname)) {
+    if (/^\/(privacy|terms|support)\/?$/.test(uri.pathname)) {
       const html = legalPage(uri.pathname.replace(/\//g, ''));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(req.method === 'HEAD' ? undefined : html);
@@ -610,7 +633,12 @@ const server = createServer(async (req, res) => {
       const id = randomUUID();
       console.error(id, e);
       if (!res.headersSent) send(res, 500, { error: 'internal', id });
-    } else if (!res.headersSent) send(res, e.status, { error: e.message });
+    } else {
+      // What a collector tried and the server refused: the action and the reason code, never who or what.
+      if (process.env.NODE_ENV === 'production' && req.method === 'POST' && /^\/api\/[a-z0-9/-]+$/i.test(req.url) && /^[a-z0-9_]+$/.test(e.message))
+        console.log('refused', req.url.slice(5), e.status, e.message);
+      if (!res.headersSent) send(res, e.status, { error: e.message });
+    }
   }
 });
 if (process.env.NODE_ENV === 'production') {

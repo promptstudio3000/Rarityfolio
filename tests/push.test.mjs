@@ -199,3 +199,44 @@ test('a subscription the push service dropped is deleted; test pushes are rate l
   assert.equal(all('SELECT * FROM push_subscriptions').length, 0);
   await assert.rejects(async () => call('POST push-test', u), /push_none/);
 });
+
+test('trades and messages reach the other side once, without the text of the message', async () => {
+  status = 201;
+  run('DELETE FROM push_subscriptions');
+  const sub = (user, name, topics) => call('POST push-subscribe', user, { endpoint: 'https://web.push.apple.com/' + name, keys: phone.sub, topics, lang: 'cs' });
+  sub(u, 'gary');
+  sub(other, 'red', ['trade']);
+  assert.deepEqual(call('GET push', u).devices[0].topics, ['wish', 'trade', 'release'], 'on by default');
+  const pass = async () => {
+    const from = posted.length;
+    await runPush({ send, now: new Date() });
+    return posted.slice(from).map((p, i) => [p.url.split('/').pop(), read(from + i)]).filter(([, m]) => /^(trade|message)-/.test(m.tag)).map(([to, m]) => [to, m.title]);
+  };
+  const id = Number(run('INSERT INTO trade2(a_user,b_user) VALUES(?,?)', u, other).lastInsertRowid);
+  assert.deepEqual(await pass(), [['red', 'Nový návrh výměny']]);
+  assert.match(read(posted.length - 1).body, /^@gary /);
+  assert.equal(read(posted.length - 1).url, '/#v2-trade?id=' + id);
+  assert.deepEqual(await pass(), []);
+  run("UPDATE trade2 SET state='accepted',accepted=CURRENT_TIMESTAMP WHERE id=?", id);
+  assert.deepEqual(await pass(), [['gary', 'Návrh přijat']]);
+  run('UPDATE trade2 SET a_done=CURRENT_TIMESTAMP WHERE id=?', id);
+  assert.deepEqual(await pass(), [['red', 'Potvrď předání']]);
+  // Unread messages: one notification until they are read; the text stays in the app.
+  const msg = (from, to, body) => routes.get('POST messages/start').fn({ u: from, b: { to, body }, q: {}, req });
+  const { thread } = msg(u, 'red', 'Tajné místo předání');
+  msg(u, 'red', 'Ještě jedna');
+  assert.deepEqual(await pass(), [['red', 'Nová zpráva']]);
+  assert.ok(!JSON.stringify(read(posted.length - 1)).includes('Tajné'));
+  msg(u, 'red', 'A další');
+  assert.deepEqual(await pass(), []);
+  routes.get('GET messages/thread').fn({ u: other, b: {}, q: { id: thread }, req });
+  msg(u, 'red', 'Po přečtení');
+  assert.deepEqual(await pass(), [['red', 'Nová zpráva']]);
+  // The topic can be off, and a blocked collector does not ring.
+  call('POST push-topics', u, { endpoint: 'https://web.push.apple.com/gary', topics: ['wish'] });
+  msg(other, 'gary', 'Slyšíš?');
+  assert.deepEqual(await pass(), []);
+  run('INSERT INTO trade2(a_user,b_user) VALUES(?,?)', u, other);
+  run('INSERT INTO user_blocks(blocker,blocked) VALUES(?,?)', other, u);
+  assert.deepEqual(await pass(), []);
+});

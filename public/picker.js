@@ -92,8 +92,9 @@ function place(d, anchor) {
 }
 
 /**
- * Opens the list. options: [{ value, label, sub?, group?, disabled?, lead? }] where `lead` is
- * ready HTML shown before the label (an icon, a colour dot). `pick(option)` runs after the list
+ * Opens the list. options: [{ value, label, sub?, group?, disabled?, lead?, end?, inset? }] where `lead`
+ * is ready HTML shown before the label (an icon, a colour dot), `end` a short text at the end of the
+ * row (a count) and `inset` moves the row under the one before it. `pick(option)` runs after the list
  * closes. A search box appears from thirteen choices up.
  */
 export function pickSheet({ title = '', options = [], value = '', anchor = null, pick = null, search = options.length > 12 }) {
@@ -109,6 +110,7 @@ export function pickSheet({ title = '', options = [], value = '', anchor = null,
         head +
         '<button type="button" role="option" class="picker-row' +
         (on ? ' is-active' : '') +
+        (o.inset ? ' is-inset' : '') +
         '" data-picker-row="' +
         i +
         '" data-find="' +
@@ -124,6 +126,7 @@ export function pickSheet({ title = '', options = [], value = '', anchor = null,
         '</span>' +
         (o.sub ? '<span class="row-sub">' + e(o.sub) + '</span>' : '') +
         '</span>' +
+        (o.end != null ? '<span class="picker-end">' + e(o.end) + '</span>' : '') +
         (on ? icon('check', 18) : '') +
         '</button>'
       );

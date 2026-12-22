@@ -248,10 +248,15 @@ export function syncSpace(q) {
  * A bare start (no hash, or #dashboard without sp) opens the collection used last on this device.
  * Called once on boot, before the first render.
  */
+export function preferredSpace(preferred) {
+  const shown = (s) => s && !order?.hidden?.includes(s.key);
+  const first = shown(spaces.get(preferred)) ? spaces.get(preferred) : spaceList().find(shown);
+  return first && first.key !== 'pokemon' ? first.key : '';
+}
 export function restoreSpace() {
-  const last = localStore(STORE);
+  const last = preferredSpace(localStore(STORE) || 'pokemon');
   const [name = '', qs = ''] = location.hash.slice(1).split('?');
-  if (!last || !spaces.has(last) || (name && name !== 'dashboard') || qs) return;
+  if (!last || (name && name !== 'dashboard') || qs) return;
   history.replaceState(history.state, '', '#dashboard?sp=' + encodeURIComponent(last));
 }
 

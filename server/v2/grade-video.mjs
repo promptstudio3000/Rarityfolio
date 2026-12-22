@@ -6,6 +6,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, statS
 import { dirname, join } from 'node:path';
 import { one, run, fail } from '../db.mjs';
 import { mediaDirs } from '../db-file.mjs';
+import { requireRoom } from '../storage.mjs';
 import { register } from './routes.mjs';
 
 export const VIDEO = { bytes: 20000000, part: 2100000, parts: 12, seconds: 30 };
@@ -99,6 +100,7 @@ export function saveVideo(u, b) {
   // The old clip stays until the new one is on disk and recorded (audit N08): a failed write
   // leaves the previous video playable.
   const old = one('SELECT bytes FROM grade_videos WHERE report_id=?', r.id);
+  requireRoom(u, buf.length - (old ? videoOf(r.id)?.size || 0 : 0));
   const oldPath = old ? filePathFor(refOfBytes(old.bytes)) : null;
   const ext = mime === 'video/webm' ? '.webm' : '.mp4';
   const filename = `report-${r.id}${ext}`;

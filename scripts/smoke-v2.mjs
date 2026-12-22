@@ -31,9 +31,10 @@ check(hs === 200 && health?.edition === 'v2', 'GET /api/v2/health → edition v2
 check(health?.schema === expectSchema, `schema ${health?.schema} = ${expectSchema}`);
 const redirect = await get('/v2/');
 check(redirect.status === 301 && redirect.headers.get('location') === '/', '/v2/ → 301 / (one app)');
-const index = await get('/');
+// / shows the landing page to a visitor without cookies; the app itself is /index.html.
+const index = await get('/index.html');
 const html = await index.text();
-check(index.status === 200 && html.includes('/app.js') && html.includes('/v2.css') && !html.includes('noindex'), '/ serves the one app with the collector modules');
+check(index.status === 200 && html.includes('/app.js') && html.includes('/v2.css') && !html.includes('noindex'), '/index.html serves the one app with the collector modules');
 const sw = await (await get('/sw.js')).text();
 const shell = [.../const shell = \[([\s\S]*?)\];/.exec(sw)?.[1].matchAll(/'([^']+)'/g) || []].map((m) => m[1]);
 check(shell.length > 30 && shell.includes('/v2.js') && sw.includes("addEventListener('push'"), 'app worker precaches the collector modules and handles push');

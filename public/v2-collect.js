@@ -477,8 +477,8 @@ function welcomeView() {
       title: t('Jak chceš naplnit svou sbírku?', 'How do you want to start your collection?'),
       sub: e(
         t(
-          'Vyber nejrychlejší cestu. Všechny importy uvidíš před uložením v náhledu a celý import můžeš kdykoli vrátit v Historii změn.',
-          'Pick the fastest route. Every import shows a preview before saving and can be undone anytime in Change history.',
+          'Před uložením zkontroluj náhled a oprav nejasné položky. Import můžeš vrátit v Historii změn, pokud tomu nebrání pozdější úpravy. Historii uchováváme 365 dní.',
+          'Review the preview and resolve uncertain items before saving. Undo is available in Change history unless later edits conflict. History is kept for 365 days.',
         ),
       ),
       actions: anchor('dashboard', {}, t('Přeskočit na přehled', 'Skip to dashboard'), 'btn btn-ghost'),
@@ -506,8 +506,8 @@ function welcomeView() {
     '</span></div><p class="muted">' +
     e(
       t(
-        'Rozlož víc karet vedle sebe na stůl a vyfoť je najednou — rozpoznáme všechny karty a jedním klikem je přidáš do vybraného alba v portfoliu.',
-        'Lay multiple cards on a table and snap one photo — we detect every card at once and add them to your chosen portfolio binder.',
+        'Rozlož karty vedle sebe s mezerami a vyfoť je najednou. Zkontroluj nalezené karty a vyber, které uložit do alba.',
+        'Lay the cards out with gaps and take a photo. Review the matches and choose which ones to save to your binder.',
       ),
     ) +
     '</p><div class="v2-actions">' +
@@ -516,11 +516,11 @@ function welcomeView() {
     anchor('scanner', { mode: 'live' }, icon('eye', 18) + '<span>' + t('Live skener', 'Live view') + '</span>', 'btn btn-ghost') +
     '</div></section>' +
     '</div>' +
-    '<section class="panel"><div class="panel-head"><h2>' +
-    t('Podporované platformy (návod krok za krokem)', 'Supported platforms (step-by-step guides)') +
-    '</h2></div>' +
+    '<details class="panel"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:650">' + icon('cards', 18) + '<span>' +
+    t('Mám sbírku v jiné aplikaci: návod krok za krokem', 'My collection is in another app: step-by-step guides') +
+    '</span></summary>' +
     sourceList(true) +
-    '</section><section class="panel"><div class="list">' +
+    '</details><section class="panel"><div class="list">' +
     anchor('dashboard', {}, sourceRow('sparkles', t('Začínám od nuly — chci jen procházet katalog', 'Starting from scratch — browse the catalogue'), t('Karty si přidáš postupně nebo si nejdřív prohlédneš ceny a trh.', 'Add cards as you go or explore prices and market first.')), 'row') +
     '</div></section>'
   );

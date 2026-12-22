@@ -11,7 +11,7 @@ const { upsertSet, importRows } = await import('../server/importer.mjs');
 const { listing, propose } = await import('../server/market.mjs');
 const { routes } = await import('../server/v2/routes.mjs');
 await import('../server/v2/index.mjs');
-const { free, reserved } = await import('../server/v2/trades.mjs');
+const { free, reserved, tradesWaiting } = await import('../server/v2/trades.mjs');
 const { trustOf, tradeWarnings } = await import('../server/v2/trust.mjs');
 const { balance } = await import('../public/v2-trade-math.js');
 
@@ -220,4 +220,59 @@ test('handing over part of an offered stack keeps the rest of both listings (M04
   call('POST trade-action', a, { id: t2, action: 'done' });
   call('POST trade-action', b, { id: t2, action: 'done' });
   assert.equal(offer(a, P(6)), 0);
+});
+
+test('a private proposer gets a counter-offer, without showing their private lists', () => {
+  const user = (h, visible) => {
+    const id = Number(run('INSERT INTO users(handle,password,visible) VALUES(?,?,?)', h, 'x', visible).lastInsertRowid);
+    return [id, Number(run("INSERT INTO albums(user_id,name) VALUES(?,'Binder')", id).lastInsertRowid)];
+  };
+  const [shy, shyAlbum] = user('shy', 0),
+    [open, openAlbum] = user('open', 1);
+  changeQuantity(shy, P(1), shyAlbum, 1);
+  changeQuantity(shy, P(2), shyAlbum, 1);
+  changeQuantity(open, P(3), openAlbum, 1);
+  listing(shy, { printing: P(2), kind: 'offer', qty: 1 });
+  listing(open, { printing: P(3), kind: 'offer', qty: 1 });
+  const { id } = call('POST trade', shy, { partner: open, give: [{ printing: P(1), qty: 1 }], want: [{ printing: P(3), qty: 1 }] });
+  assert.equal(tradesWaiting(open), 1);
+  assert.equal(tradesWaiting(shy), 0);
+  const c = call('GET trade-compose', open, {}, { partner: shy, parent: id });
+  assert.deepEqual(c.offers.map((o) => o.printing), [P(1)], 'only the proposed card');
+  assert.deepEqual(c.theirWants, []);
+  const want = (n) => ({ partner: shy, parent: id, give: [{ printing: P(3), qty: 1 }], want: [{ printing: P(n), qty: 1 }], cash: -100 });
+  assert.throws(() => call('POST trade', open, want(2)), /not_offered/);
+  assert.throws(() => call('POST trade', open, { ...want(1), parent: undefined }), /invalid_trade/);
+  const counter = call('POST trade', open, want(1));
+  assert.equal(tradesWaiting(shy), 1);
+  // Accepted: both hand over, and the promised card leaves the Market.
+  const offered = () => call('GET market-offers', ash, {}, { q: 'open' }).people.length;
+  assert.equal(offered(), 1);
+  call('POST trade-action', shy, { id: counter.id, action: 'accept' });
+  assert.equal(offered(), 0);
+  assert.deepEqual([tradesWaiting(open), tradesWaiting(shy)], [1, 1]);
+  call('POST trade-action', shy, { id: counter.id, action: 'done' });
+  assert.deepEqual([tradesWaiting(open), tradesWaiting(shy)], [1, 0]);
+});
+
+test('the same proposal sent twice stays one, and a sale closes proposals it made impossible', () => {
+  const user = (h) => Number(run("INSERT INTO users(handle,password,visible) VALUES(?,'x',1)", h).lastInsertRowid);
+  const [seller, buyer, other] = ['seller2', 'buyer2', 'other2'].map(user);
+  for (const u of [seller, buyer, other]) run("INSERT INTO albums(user_id,name) VALUES(?,'Binder')", u);
+  const album = one('SELECT id FROM albums WHERE user_id=?', seller).id;
+  changeQuantity(seller, P(6), album, 1);
+  listing(seller, { printing: P(6), kind: 'offer', qty: 1 });
+  const offer = { partner: seller, want: [{ printing: P(6), qty: 1 }], give: [], cash: 10 };
+  const first = call('POST trade', buyer, offer);
+  assert.equal(call('POST trade', buyer, { ...offer, note: 'new note' }).id, first.id);
+  assert.equal(one('SELECT note FROM trade2 WHERE id=?', first.id).note, 'new note');
+  const raised = call('POST trade', buyer, { ...offer, cash: 20 });
+  assert.notEqual(raised.id, first.id);
+  const rival = call('POST trade', other, offer);
+  call('POST trade-action', seller, { id: first.id, action: 'accept' });
+  assert.equal(one('SELECT state FROM trade2 WHERE id=?', rival.id).state, 'proposed'); // the deal may still fall through
+  call('POST trade-action', seller, { id: first.id, action: 'done' });
+  call('POST trade-action', buyer, { id: first.id, action: 'done' });
+  assert.equal(one('SELECT state FROM trade2 WHERE id=?', first.id).state, 'completed');
+  for (const id of [raised.id, rival.id]) assert.equal(one('SELECT state FROM trade2 WHERE id=?', id).state, 'cancelled');
 });

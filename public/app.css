@@ -2091,6 +2091,22 @@ main#main {
     color var(--dur-2) var(--ease),
     transform var(--dur-2) var(--spring);
 }
+/* Market in the tab bar carries its count on the icon's corner. */
+.tab {
+  position: relative;
+}
+.tab .badge {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 8px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+.tab .badge[hidden] {
+  display: none;
+}
 .tab.is-active {
   color: var(--accent-text);
 }
@@ -2866,6 +2882,59 @@ a.glass-stat:hover {
   align-items: flex-end;
   gap: 1px;
   font-variant-numeric: tabular-nums;
+}
+.detail-price {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: end;
+  cursor: pointer;
+}
+.detail-price:hover b,
+.detail-price:focus-visible b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.detail-price-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.price-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.price-table th {
+  padding: 0 0 var(--s-2);
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  text-align: start;
+}
+.price-table td {
+  padding: 10px var(--s-2) 10px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.price-table .num {
+  padding-right: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-table td a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: var(--fw-bold);
+}
+.price-table small {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
 }
 .detail-price b {
   font-size: var(--fs-xl);
@@ -6060,6 +6129,13 @@ fieldset.field legend {
 .scan-prints legend {
   margin-bottom: 8px;
 }
+.scan-prints.is-missing .choice span {
+  border-color: var(--danger);
+}
+.scan-prints.is-missing #scan-print-hint {
+  color: var(--danger);
+  font-weight: var(--fw-semibold);
+}
 .scan-add-row {
   display: flex;
   gap: var(--s-2);
@@ -7669,6 +7745,7 @@ button.nav-label:hover {
   }
   .detail .detail-price {
     align-items: flex-start;
+    text-align: start;
   }
   .detail .own-summary {
     gap: var(--s-2);
@@ -7797,6 +7874,15 @@ label:has(select:not([data-native])) {
   flex: none;
   margin-left: auto;
   color: var(--accent-text);
+}
+.picker-end {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.picker-row.is-inset {
+  padding-left: 40px;
 }
 .picker-row:disabled {
   opacity: 0.45;

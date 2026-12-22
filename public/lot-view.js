@@ -15,6 +15,7 @@ import { publicUrl,
 } from './ui.js';
 // Report / block (App Store 1.2); v2.js loads v2-safety.js on this screen so its actions are wired.
 import { safetyMenu } from './v2-safety.js';
+import { writeButton } from './messages.js';
 
 const fmtCzk = (v) => v == null ? '—' : money(v, 'CZK', 10000);
 
@@ -127,9 +128,13 @@ export async function lotView(q) {
     t('Kopírovat odkaz', 'Copy link') +
     '</span></button>' +
     (lot.seller ? anchor('collector', { handle: lot.seller }, icon('user', 15) + '<span>@' + e(lot.seller) + '</span>', 'btn btn-glass btn-sm') : '') +
+    (lot.mine ? '' : writeButton(lot.seller, lot.title, 'btn btn-glass btn-sm')) +
     anchor('scanner', { mode: 'lot' }, icon('scan', 15) + '<span>' + t('Vytvořit vlastní nabídku', 'Create your own listing') + '</span>', 'btn btn-glass btn-sm') +
     (lot.mine ? '' : safetyMenu({ handle: lot.seller, kind: 'lot', ref: lot.slug, cls: 'btn btn-glass btn-sm' })) +
     '</div></section>' +
+    (lot.mine && !lot.seller
+      ? '<div class="notice">' + icon('eyeoff', 18) + '<span>' + e(t('Tvůj profil je soukromý, takže ti zájemci nemůžou napsat.', 'Your profile is private, so interested collectors cannot write to you.')) + '</span>' + anchor('profile', {}, t('Zveřejnit', 'Make public'), 'btn btn-sm btn-primary') + '</div>'
+      : '') +
     (lot.photoUrl
       ? '<section class="panel" style="padding:10px"><div class="lot-photo-stage"><img src="' +
         e(lot.photoUrl) +

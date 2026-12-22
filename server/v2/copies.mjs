@@ -2,6 +2,7 @@
 // origin, note, photo) on top of V1 holdings. holdings.qty remains the count of copies;
 // copies without a row here are "copies without details".
 import { one, all, run, transaction, str, int, fail, albumFor, changeQuantity, gameVisible } from '../db.mjs';
+import { requireRoom } from '../storage.mjs';
 import { register } from './routes.mjs';
 import { traitIndex, speciesList, cardTraits } from './traits.mjs';
 
@@ -174,6 +175,8 @@ function savePhoto(u, b) {
     png = buf.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
     webp = buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP';
   const mime = jpg ? 'image/jpeg' : png ? 'image/png' : webp ? 'image/webp' : fail('invalid_image');
+  const previous = one('SELECT length(bytes) size FROM copy_photos WHERE copy_id=?',c.id)?.size || 0;
+  requireRoom(u, buf.length - previous);
   run(
     'INSERT INTO copy_photos VALUES(?,?,?) ON CONFLICT(copy_id) DO UPDATE SET mime=excluded.mime,bytes=excluded.bytes',
     c.id,

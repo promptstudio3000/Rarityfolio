@@ -3,6 +3,10 @@ import { tr } from './ui.js';
 const strings = {
   cs: {
     market: 'Tržní cena',
+    week: 'Průměr za 7 dní',
+    average: 'Vážený průměr 7 a 30 dní',
+    corrected: 'Upraveno podle dalších zdrojů',
+    unsure: 'Nejistá cena',
     trend: 'Cenový trend',
     reference: 'Orientační cena',
     ask: 'Nabídka prodejce',
@@ -21,6 +25,10 @@ const strings = {
   },
   en: {
     market: 'Market price',
+    week: '7-day average',
+    average: 'Weighted 7 and 30-day average',
+    corrected: 'Adjusted to other sources',
+    unsure: 'Uncertain price',
     trend: 'Price trend',
     reference: 'Reference price',
     ask: 'Seller offer',
@@ -56,19 +64,19 @@ function locals(lang) {
 }
 function display(row, lang, now) {
   const [locale, l] = locals(lang);
-  const label = l[row.kind] || l.reference;
+  const label = (row.market > 0 && l.corrected) || (row.unsure && l.unsure) || l[row.kind] || l.reference;
   const date = new Date(row.observed);
-  const money = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: row.currency,
-    currencyDisplay: 'code',
-  }).format(row.amount);
+  const format = new Intl.NumberFormat(locale, { style: 'currency', currency: row.currency, currencyDisplay: 'code' });
+  const money = format.format(row.amount);
   return {
     kind: row.kind,
     label,
     amount: row.amount,
     currency: row.currency,
     amountText: money,
+    // What the site itself says when the shown amount was corrected (server/price-check.mjs).
+    marketText: row.market > 0 ? format.format(row.market) : '',
+    unsure: !!row.unsure,
     // The AI matcher only chose which product it is; the amount is the provider's own figure.
     provider: [row.provider || row.seller || '', row.matched === 'ai' ? l.aiMatch : row.matched === 'user' ? l.userMatch : ''].filter(Boolean).join(' · '),
     condition: row.condition || '',
@@ -121,7 +129,9 @@ export function printPrices(printings, { lang = 'cs', printingId, now = new Date
 export function tilePrice(printings, { lang = 'cs', printingId, currency, now = new Date() } = {}) {
   const [, l] = locals(lang);
   const candidates = printPrices(printings, { lang, printingId, now });
-  for (const type of ['offers', 'references']) {
+  // The usual market price leads, as in the collection value; a shop's asking price (often the
+  // cheapest, played copy) stands in only for a card no market prices.
+  for (const type of ['references', 'offers']) {
     for (const preferred of currency ? [currency, null] : [null]) {
       for (const p of candidates) {
         const filtered = p[type].filter((q) => !preferred || q.currency === preferred);
@@ -192,12 +202,38 @@ export function comparableAsks(printings, options = {}) {
   return groups;
 }
 
+/** The one price a card shows: the usual market price, else what shops ask for an undamaged copy. */
 export function summaryPrice(rows, opts) {
+  const usual = tilePrice(rows, opts);
+  if (usual.kind !== 'ask') return usual;
+  const mint = (g) => /^(?:near )?mint[+-]?$/i.test(g.condition);
   const groups = comparableAsks(rows, opts).sort(
-    (a, b) => (b.currency === opts.currency) - (a.currency === opts.currency) || b.count - a.count,
+    (a, b) => mint(b) - mint(a) || (b.currency === opts.currency) - (a.currency === opts.currency) || b.count - a.count,
   );
-  if (!groups.length) return tilePrice(rows, opts);
+  if (!groups.length) return usual;
   const g = groups[0],
     first = g.offers[0];
   return { ...first, ...g, kind: 'ask', headline: g.label + ' · ' + g.amountText };
+}
+
+/**
+ * Rows of the "prices from the sites" table: every market price and shop offer of every printing,
+ * the shown price's printing first and markets before shops. `used` marks the price the card shows.
+ */
+export function priceTable(printings, options = {}) {
+  const shown = summaryPrice(printings, options);
+  const rows = printPrices(printings, options).flatMap((p) =>
+    [...p.references, ...p.offers].map((q) => ({
+      ...q,
+      printingId: p.printingId,
+      printLabel: p.printLabel,
+      used:
+        p.printingId === shown.printingId && q.kind === shown.kind && q.currency === shown.currency && q.provider === shown.provider &&
+        q.amount === shown.amount,
+    })),
+  );
+  return rows
+    .map((r, i) => [r, i])
+    .sort(([a, i], [b, j]) => (b.printingId === shown.printingId) - (a.printingId === shown.printingId) || i - j)
+    .map(([r]) => r);
 }

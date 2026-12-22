@@ -1,6 +1,9 @@
-// Zprávy (server/messages.mjs): a plain messenger between users, started from a showcase.
+// Zprávy (server/messages.mjs): a plain messenger between users, started from a showcase or
+// between two collectors from the Market.
 // #messages lists the conversations (Profile → Zprávy), #message?id= shows one with a reply box,
-// #message-new?t=<showcase token> writes to a showcase's owner. Text only: nothing is linked.
+// #message-new?t=<showcase token> writes to a showcase's owner, #message-new?to=<handle> to a
+// collector (about=<card> starts the text). Text only: nothing is linked.
+import { pushOffer } from './v2-calendar.js';
 import { state, t, e, api, href, anchor, action, icon, pageHead, empty, date, toast, message } from './ui.js';
 
 const ERRORS = {
@@ -8,6 +11,8 @@ const ERRORS = {
   blocked: ['Této osobě teď nemůžeš psát.', 'You cannot write to this person.'],
   too_many_messages: ['Poslal jsi hodně zpráv. Zkus to za chvíli.', 'You sent many messages. Try again a bit later.'],
   owner_busy: ['Majitel sbírky dnes dostal hodně zpráv od návštěvníků bez účtu. Přihlas se, nebo to zkus zítra.', 'The collection owner got many messages from visitors without an account today. Sign in or try again tomorrow.'],
+  member_required: ['Pro psaní sběratelům si založ účet.', 'Create an account to write to collectors.'],
+  collector_not_found: ['Tomuhle sběrateli napsat nejde. Možná má soukromý profil.', 'You cannot write to this collector. Their profile may be private.'],
   message_empty: ['Napiš zprávu.', 'Write a message.'],
 };
 const errorText = (err) => (ERRORS[err?.message] ? t(...ERRORS[err.message]) : message(err));
@@ -18,6 +23,11 @@ const fail = (form, err) => {
 };
 const when = (iso) => (iso ? date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z')) : '');
 const who = (w) => (w.owner ? w.label + ' · ' + t('majitel sbírky', 'collection owner') : w.label);
+/** "Napsat" at an offer, a profile or a trade; nothing for the demo collector, who does not read. */
+export const writeButton = (handle, about = '', cls = 'btn btn-sm btn-secondary') =>
+  !handle || handle === 'demo-trader' || String(handle).toLowerCase() === String(state.user?.handle || '').toLowerCase()
+    ? ''
+    : anchor(state.user?.member ? 'message-new' : 'register', state.user?.member ? { to: handle, about: about || undefined } : {}, icon('chat', 16) + '<span>' + t('Napsat', 'Message') + '</span>', cls);
 const text = (s) => e(s).replace(/\n/g, '<br>');
 
 /** #messages */
@@ -26,13 +36,13 @@ export async function messagesView(q = {}) {
   const row = (x) =>
     anchor('message', { id: x.id },
       '<span class="row-icon">' + icon(x.with.external ? 'user' : 'chat', 18) + '</span><span class="row-main"><span class="row-title">' + (x.unread ? '<b class="msg-dot" aria-label="' + e(t('Nepřečteno', 'Unread')) + '"></b>' : '') + e(who(x.with)) + '</span>' +
-      '<span class="row-sub">' + (x.role === 'owner' ? e(x.collection) + ' · ' : '') + (x.last ? (x.last.mine ? t('Ty: ', 'You: ') : '') + e(x.last.text || t('Zpráva odstraněna', 'Message removed')) : '') + '</span></span>' +
+      '<span class="row-sub">' + (x.role === 'owner' && x.collection ? e(x.collection) + ' · ' : '') + (x.last ? (x.last.mine ? t('Ty: ', 'You: ') : '') + e(x.last.text || t('Zpráva odstraněna', 'Message removed')) : '') + '</span></span>' +
       '<span class="row-end muted">' + when(x.last_at) + (x.closed ? ' ' + icon('lock', 14) : '') + '</span>', 'row' + (x.unread ? ' is-unread' : ''));
   return (
-    pageHead({ title: t('Zprávy', 'Messages'), sub: e(t('Zprávy od lidí, kteří viděli tvou výlohu, a tvoje zprávy majitelům výloh.', 'Messages from people who saw your showcase, and yours to showcase owners.')), back: ['profile', {}, t('Profil', 'Profile')] }) +
+    pageHead({ title: t('Zprávy', 'Messages'), sub: e(t('Domluva se sběrateli z Marketu a zprávy k výlohám.', 'Talks with collectors from the Market and messages about showcases.')), back: ['profile', {}, t('Profil', 'Profile')] }) +
     (r.threads.length
       ? '<section class="panel"><div class="list">' + r.threads.map(row).join('') + '</div></section>'
-      : empty(t('Zatím žádné zprávy', 'No messages yet'), t('Napsat můžeš majiteli z jeho výlohy. Když sdílíš svou výlohu, zprávy od ostatních přijdou sem.', 'You can write to an owner from their showcase. When you share your showcase, messages from others arrive here.'), '', 'chat')) +
+      : empty(t('Zatím žádné zprávy', 'No messages yet'), t('Tlačítko Napsat najdeš u nabídek v Marketu, na profilu sběratele i ve výloze. Odpovědi přijdou sem.', 'Use the Message button at offers in the Market, on a collector’s profile or in a showcase. Replies arrive here.'), anchor('trade', {}, t('Otevřít Market', 'Open the Market'), 'btn btn-primary'), 'chat')) +
     (r.page > 1 ? anchor('messages', {...q,page:r.page-1}, t('Novější', 'Newer'), 'btn btn-ghost') : '') +
     (r.more ? anchor('messages', {...q,page:r.page+1}, t('Starší', 'Older'), 'btn btn-ghost') : '') +
     '<p class="fineprint">' + e(t('Zprávy jsou jen text. Nikdy neposílej hesla, čísla karet ani adresu, dokud si nejste jistí. Nevhodnou zprávu nahlas.', 'Messages are text only. Never send passwords, card numbers or your address until you are sure. Report anything inappropriate.')) + '</p>'
@@ -51,7 +61,7 @@ export async function messageView(q) {
   // The owner sees a member visitor's handle; a guest has no account, so the form offers to close
   // the conversation instead of a block. A visitor sees only the showcase, never the owner's handle.
   const reportWho =
-    r.role === 'owner' ? (r.with.member ? ' data-handle="' + e(String(r.with.label).replace(/^@/, '')) + '"' : ' data-guest="1"') : '';
+    r.role === 'owner' || r.with.market ? (r.with.member ? ' data-handle="' + e(String(r.with.label).replace(/^@/, '')) + '"' : ' data-guest="1"') : '';
   const report = (m) =>
     state.user?.member && !m.mine && !m.removed
       ? action('safety-report-open', icon('info', 14), 'icon-btn sm ghost', 'data-kind="message" data-ref="' + m.id + '"' + reportWho + ' aria-label="' + e(t('Nahlásit zprávu', 'Report message')) + '"')
@@ -60,9 +70,11 @@ export async function messageView(q) {
     '<div class="msg' + (m.mine ? ' is-mine' : '') + '"><div class="msg-bubble">' +
     (m.removed ? '<i class="muted">' + t('Zprávu odstranil moderátor.', 'A moderator removed this message.') + '</i>' : text(m.text)) +
     '</div><div class="msg-meta">' + when(m.created) + report(m) + '</div></div>';
+  const handle = r.with.market ? String(r.with.label).replace(/^@/, '') : '';
   return (
-    pageHead({ title: who(r.with), sub: r.role === 'owner' ? e(t('Výloha', 'Showcase') + ': ' + r.collection) : '', back: ['messages', {}, t('Zprávy', 'Messages')] }) +
+    pageHead({ title: who(r.with), actions: handle ? anchor('collector', { handle }, icon('user', 16) + '<span>' + t('Nabídky a profil', 'Offers and profile') + '</span>', 'btn btn-sm btn-secondary') : '', sub: r.role === 'owner' && r.collection ? e(t('Výloha', 'Showcase') + ': ' + r.collection) : '', back: ['messages', {}, t('Zprávy', 'Messages')] }) +
     (r.role === 'owner' && r.with.external ? '<p class="fineprint msg-note">' + icon('info', 14) + ' ' + t('Píše host bez účtu. Neznáme jeho jméno ani kontakt; odpověď uvidí jen ve stejném prohlížeči.', 'A guest without an account is writing. We do not know their name or contact; they see your reply only in the same browser.') + '</p>' : '') +
+    (await pushOffer()) +
     '<section class="msg-list">' + r.messages.map(bubble).join('') + '</section>' +
     (r.closed
       ? '<p class="muted msg-closed">' + icon('lock', 14) + ' ' + (r.closed_by_me ? t('Konverzaci jsi uzavřel. Další zprávy nepřijdou.', 'You closed this conversation. No more messages will arrive.') : t('Konverzace je uzavřená.', 'This conversation is closed.')) + '</p>'
@@ -74,8 +86,32 @@ export async function messageView(q) {
   );
 }
 
+/** #message-new?to=<handle> */
+async function writeToCollector(q) {
+  if (!state.user?.member)
+    return empty(t('Pro psaní sběratelům si založ účet', 'Create an account to write to collectors'), '', anchor('register', {}, t('Založit účet', 'Create account'), 'btn btn-primary'), 'chat');
+  let d;
+  try {
+    d = await api('v2/messages/with?handle=' + encodeURIComponent(q.to));
+  } catch (error) {
+    if (![403, 404, 400].includes(error.status)) throw error;
+    return empty(errorText(error), '', anchor('trade', {}, t('Otevřít Market', 'Open the Market'), 'btn btn-primary'), 'chat');
+  }
+  // An ongoing conversation opens as it is, unless there is a card to ask about.
+  if (d.thread && !q.about) return (location.replace(href('message', { id: d.thread })), '');
+  const start = q.about ? t('Ahoj, zajímá mě tvoje karta {0}.', 'Hi, I am interested in your card {0}.', [String(q.about).slice(0, 120)]) + ' ' : '';
+  return (
+    pageHead({ title: t('Napsat @', 'Message @') + d.handle, back: ['collector', { handle: d.handle }, '@' + d.handle] }) +
+    '<form class="panel form-grid" data-form="msg-start"><input type="hidden" name="to" value="' + e(d.handle) + '">' +
+    '<label class="field"><span class="field-label">' + t('Zpráva', 'Message') + '</span><textarea class="input msg-text" name="body" rows="5" maxlength="2000" required>' + e(start) + '</textarea></label>' +
+    '<p class="fineprint">' + e(t('@{0} uvidí tvou přezdívku. Odpověď najdeš v Profil → Zprávy.', '@{0} will see your handle. You will find the reply in Profile → Messages.', [d.handle])) + '</p>' +
+    '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Odeslat', 'Send') + '</span></button></div></form>'
+  );
+}
+
 /** #message-new?t=<showcase token> */
 export async function messageNewView(q) {
+  if (q.to) return writeToCollector(q);
   let d;
   try {
     d = await api('v2/showcase?t=' + encodeURIComponent(q.t || '') + '&page=1&nocount=1');
@@ -96,10 +132,11 @@ export async function messageNewView(q) {
 
 // The report button opens the shared safety form, also when Messages is the first screen loaded.
 export { safetyActions, safetyForms } from './v2-safety.js';
+export { pushActions } from './v2-calendar.js';
 export const messagesForms = {
   'msg-start': async (b, form) => {
     try {
-      const r = await api('v2/messages/start', { showcase: b.showcase, body: b.body });
+      const r = await api('v2/messages/start', { showcase: b.showcase, to: b.to, body: b.body });
       toast(t('Zpráva odeslána', 'Message sent'));
       location.hash = href('message', { id: r.thread });
     } catch (err) {
@@ -129,7 +166,7 @@ export async function messagesRow() {
   return (
     '<section class="panel msg-entry"><div class="list">' +
     anchor('messages', {}, '<span class="row-icon">' + icon('chat', 18) + '</span><span class="row-main"><span class="row-title">' + t('Zprávy', 'Messages') + '</span><span class="row-sub">' +
-      (n ? t('Nepřečtené konverzace: ', 'Unread conversations: ') + n : t('Zprávy k výlohám sbírek', 'Messages about collection showcases')) + '</span></span>' +
+      (n ? t('Nepřečtené konverzace: ', 'Unread conversations: ') + n : t('Domluva se sběrateli', 'Talks with collectors')) + '</span></span>' +
       (n ? '<span class="pill msg-count">' + n + '</span>' : '') + icon('right', 18), 'row') +
     '</div></section>'
   );
