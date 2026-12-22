@@ -1,6 +1,4 @@
 {
-"Adjusted to other sources":"Ajusté selon d’autres sources",
-"Card games and coins":"Jeux de cartes et pièces",
 " % chance of a 10":" % de chance d’un 10",
 " (PSA_TOKEN on the server)":" (PSA_TOKEN sur le serveur)",
 " (centering)":" (centrage)",
@@ -2793,6 +2791,7 @@
 "Template fields in the showcase":"Champs du modèle dans la vitrine",
 "Terms of Use":"Conditions d’utilisation",
 "Test on a photo from device":"Tester sur une photo de l’appareil",
+"Testers: if we set up your account, the password is {0}. Please change it after signing in.":"Testeurs : si nous avons créé votre compte, le mot de passe est {0}. Changez-le après vous être connecté.",
 "Text":"Texte",
 "Text read":"Texte lu",
 "Text to the note":"Texte dans la note",
