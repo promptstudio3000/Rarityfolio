@@ -1,4 +1,4 @@
-// Market by place (migration 15): places, nearness, offers filtered from the world to the city.
+// Market by place (migration 15): places, nearness, offers filtered by continent and country.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -69,8 +69,6 @@ test('nearness compares cities without case and accents, inside the same country
   assert.equal(geo.nearness(a, { continent: 'AS' }), 'world');
   assert.equal(geo.nearness(a, null), 'world');
   assert.equal(geo.cityKey('  Ústí nad   Labem '), 'usti nad labem');
-  assert.deepEqual(geo.scopesOf(a), ['world', 'continent', 'country', 'area', 'city']);
-  assert.deepEqual(geo.scopesOf({ continent: 'AS' }), ['world', 'continent']);
 });
 
 test('settings refuse unknown countries and regions', () => {
@@ -83,42 +81,58 @@ test('settings refuse unknown countries and regions', () => {
   call('POST trade-settings', me, { place: { country: 'CZ', area: 'JHM', city: 'Brno' }, meetup: true, post: true });
 });
 
-test('offers narrow from the world to the city; private profiles never appear', () => {
-  const handles = (scope, q = '') => call('GET market-offers', me, {}, { scope, q }).people.map((p) => p.trader.handle);
-  assert.deepEqual(handles('world'), ['brno', 'praha', 'wien', 'tokyo']);
-  assert.deepEqual(handles('continent'), ['brno', 'praha', 'wien']);
-  assert.deepEqual(handles('country'), ['brno', 'praha']);
-  assert.deepEqual(handles('area'), ['brno']);
-  assert.deepEqual(handles('city'), ['brno']);
-  const d = call('GET market-offers', me, {}, { scope: 'city' });
-  assert.deepEqual(d.counts, { world: 4, continent: 3, country: 2, area: 1, city: 1 });
+test('the place filter knows the world, continents and countries', () => {
+  assert.deepEqual(['', 'c:eu', 'CZ', 'C:XX', 'XX', undefined].map(geo.cleanWhere), ['', 'C:EU', 'CZ', '', '', '']);
+  const brno = { continent: 'EU', country: 'CZ', city: 'Brno' };
+  assert.deepEqual(['', 'C:EU', 'CZ', 'C:AS', 'AT'].map((w) => geo.inWhere(w, brno)), [true, true, true, false, false]);
+  // Someone without a place is only in the whole world.
+  assert.deepEqual(['', 'C:EU', 'CZ'].map((w) => geo.inWhere(w, null)), [true, false, false]);
+  assert.equal(geo.flagOf('CZ'), '🇨🇿');
+  assert.equal(geo.flagOf(null), '');
+});
+
+test('offers: the whole world first, then a continent or a country; private profiles never appear', () => {
+  const handles = (where, q = '') => call('GET market-offers', me, {}, { where, q }).people.map((p) => p.trader.handle);
+  // Nearest first.
+  assert.deepEqual(handles(undefined), ['brno', 'praha', 'wien', 'tokyo']);
+  assert.deepEqual(handles('C:EU'), ['brno', 'praha', 'wien']);
+  assert.deepEqual(handles('CZ'), ['brno', 'praha']);
+  assert.deepEqual(handles('AT'), ['wien']);
+  const d = call('GET market-offers', me, {}, { where: 'CZ' });
+  assert.equal(d.where, 'CZ');
+  // The choices do not shrink with the chosen place, only with the search.
+  assert.deepEqual(d.places, {
+    total: 4,
+    continents: [
+      { code: 'EU', n: 3, countries: [{ code: 'CZ', n: 2 }, { code: 'AT', n: 1 }] },
+      { code: 'AS', n: 1, countries: [] },
+    ],
+  });
   assert.equal(d.people[0].near, 'city');
   assert.equal(d.people[0].trader.place.city, 'brno');
   assert.equal(d.people[0].offers[0].name, 'Pikachu 1');
-  assert.deepEqual(handles('world', 'pikachu'), ['brno']);
-  assert.deepEqual(handles('world', 'GEO').length, 4);
+  assert.deepEqual(handles('', 'pikachu'), ['brno']);
+  assert.equal(call('GET market-offers', me, {}, { q: 'pikachu' }).places.total, 1);
+  assert.deepEqual(handles('', 'GEO').length, 4);
 });
 
-test('matches can be limited to the neighbourhood', () => {
+test('matches come from the whole world, nearest first', () => {
   run('INSERT INTO wish_items(user_id,printing_id) VALUES(?,?)', me, P(1));
   run('INSERT INTO wish_items(user_id,printing_id) VALUES(?,?)', me, P(3));
-  const who = (scope) => call('GET trade-matches', me, {}, { scope }).map((m) => m.partner.handle + ':' + m.near);
-  assert.deepEqual(who('world'), ['brno:city', 'wien:continent']);
-  assert.deepEqual(who('country'), ['brno:city']);
-  assert.deepEqual(who(undefined), ['brno:city', 'wien:continent']);
+  assert.deepEqual(call('GET trade-matches', me).map((m) => m.partner.handle + ':' + m.near), ['brno:city', 'wien:continent']);
 });
 
-test('a collector without a place sees every offer, whatever circle the page asks for', () => {
+test('a collector without a place sees every offer and can still pick a country', () => {
   const lost = Number(run("INSERT INTO users(handle,password,visible) VALUES('lost','x',1)").lastInsertRowid);
-  const d = call('GET market-offers', lost, {}, { scope: 'country' });
-  assert.equal(d.scope, 'world');
-  assert.deepEqual(d.people.map((p) => p.trader.handle).sort(), ['brno', 'praha', 'tokyo', 'wien']);
+  const handles = (where) => call('GET market-offers', lost, {}, { where }).people.map((p) => p.trader.handle).sort();
+  assert.deepEqual(handles(''), ['brno', 'praha', 'tokyo', 'wien']);
+  assert.deepEqual(handles('AT'), ['wien']);
   run('INSERT INTO wish_items(user_id,printing_id) VALUES(?,?)', lost, P(1));
-  assert.deepEqual(call('GET trade-matches', lost, {}, { scope: 'country' }).map((m) => m.partner.handle), ['brno']);
+  assert.deepEqual(call('GET trade-matches', lost).map((m) => m.partner.handle), ['brno']);
 });
 
 test('offers are found by the collector’s handle too', () => {
-  const found = (q) => call('GET market-offers', me, {}, { scope: 'world', q }).people.map((p) => p.trader.handle);
+  const found = (q) => call('GET market-offers', me, {}, { q }).people.map((p) => p.trader.handle);
   assert.deepEqual(found('wien'), ['wien']);
   assert.deepEqual(found('@Praha'), ['praha']);
 });

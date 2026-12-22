@@ -7821,6 +7821,15 @@ label:has(select:not([data-native])) {
   margin-left: auto;
   color: var(--accent-text);
 }
+.picker-end {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.picker-row.is-inset {
+  padding-left: 40px;
+}
 .picker-row:disabled {
   opacity: 0.45;
   cursor: default;
