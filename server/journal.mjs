@@ -518,7 +518,7 @@ function describeAll(u, actions) {
         items.push({ t: 'item', op: !before ? 'add' : !after || (after.removed && !before.removed) ? 'remove' : 'edit', name: (after || before).title });
       else if (tbl === 'wish_items') items.push({ t: 'wish', op: !before ? 'add' : !after ? 'remove' : 'edit', card: print(r.printing_id) });
       else if (tbl === 'listings')
-        items.push({ t: 'listing', kind: r.kind, card: print(r.printing_id), before: before?.qty || 0, after: after?.qty || 0, sleeved: after?.sleeved || 0, sealed: after?.sealed || 0 });
+        items.push({ t: 'listing', kind: r.kind, card: print(r.printing_id), before: before?.qty || 0, after: after?.qty || 0 });
     }
     const assigned = entries.filter((x) => x.tbl === 'external_allocations' && !x.before).length;
     if (assigned && !items.length) items.push({ t: 'assign', n: assigned });

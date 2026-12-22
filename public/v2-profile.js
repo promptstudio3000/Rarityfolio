@@ -1,6 +1,6 @@
 // Public collector profile (#collector?handle=…, shared as /u/<handle>) and its settings panel
 // in Profile. Server: server/v2/profile.mjs. #v2-trader?handle=… opens the same page.
-import { publicUrl, state, t, e, f, icon, api, action, anchor, href, label, toggle, field, empty, toast, money, photo, art, date, tier, plural, cardsWord, message, modal, packText } from './ui.js';
+import { publicUrl, state, t, e, f, icon, api, action, anchor, href, label, toggle, field, empty, toast, money, photo, art, date, tier, plural, cardsWord, message, modal } from './ui.js';
 import { REGION } from './v2-trades.js';
 // Report / block (App Store 1.2); v2.js wires the re-exported actions with this module.
 import { safetyMenu, blockedNotice } from './v2-safety.js';
@@ -170,7 +170,6 @@ function tile(i, n, flag) {
     '">' +
     e(variantOf(i)) +
     '</span>' +
-    (packText(i) ? '<span class="cp-variant">' + e(packText(i)) + '</span>' : '') +
     (i.value != null ? '<span class="tile-price">' + e(czk(i.value)) + '</span>' : '') +
     '</div></a></article>'
   );

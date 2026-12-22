@@ -23,22 +23,17 @@ export function parsePlace(b) {
   }
 }
 
-/** Packaging marks of an offer (columns of listings) the Market can filter by. */
-export const PACKS = new Set(['sleeved', 'sealed']);
-
 /** Public offers of other collectors (cards of the active game) grouped by owner, nearest first, with counts per scope. */
 function offers(u, q) {
   const me = placeOf(u);
   // Without an own place nobody can be "in my country": a narrower circle would hide everyone.
   const scope = me && SCOPES.includes(q.scope) ? q.scope : 'world';
   const term = String(q.q || '').trim().slice(0, 60);
-  const pack = PACKS.has(q.pack) ? q.pack : '';
   const rows = all(
-    `SELECT l.user_id,l.printing_id printing,l.qty,l.sleeved,l.sealed,p.variant,p.edition,c.id card_id,c.name,c.number,c.image,s.code,s.name set_name
+    `SELECT l.user_id,l.printing_id printing,l.qty,p.variant,p.edition,c.id card_id,c.name,c.number,c.image,s.code,s.name set_name
      FROM listings l JOIN users x ON x.id=l.user_id JOIN printings p ON p.id=l.printing_id
      JOIN illustrated_cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id
      WHERE l.kind='offer' AND x.visible=1 AND x.password IS NOT NULL AND l.user_id<>? AND lang_hidden(l.printing_id)=0
-       ${pack ? `AND l.${pack}=1` : ''}
        AND (?='' OR instr(lower(c.name),lower(?))>0 OR lower(s.code)=lower(?) OR instr(lower(x.handle),lower(?))>0)
      ORDER BY l.user_id LIMIT 2000`,
     u,
@@ -68,7 +63,7 @@ function offers(u, q) {
   }
   const rank = (n) => SCOPES.indexOf(n);
   people.sort((a, b) => rank(b.near) - rank(a.near) || (b.trader?.trades || 0) - (a.trader?.trades || 0) || b.total - a.total);
-  return { me, scope, q: term, pack, counts, people: people.slice(0, 60) };
+  return { me, scope, q: term, counts, people: people.slice(0, 60) };
 }
 
 register({

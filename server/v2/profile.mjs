@@ -173,7 +173,7 @@ function showcaseOf(user) {
 
 /** Public offers (only what can still be traded) and wants, marked for the viewer. */
 function listingsOf(owner, viewer) {
-  const theirs = (kind) => all('SELECT printing_id printing,qty,sleeved,sealed FROM listings WHERE user_id=? AND kind=? LIMIT ?', owner, kind, LISTED);
+  const theirs = (kind) => all('SELECT printing_id printing,qty FROM listings WHERE user_id=? AND kind=? LIMIT ?', owner, kind, LISTED);
   const looks = viewer && viewer !== owner;
   const myWants = looks
     ? new Set(

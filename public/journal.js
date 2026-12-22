@@ -18,7 +18,6 @@ import {
   photo,
   money,
   date,
-  packText,
 } from './ui.js';
 
 const cut = (s, n = 60) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
@@ -113,7 +112,7 @@ function line(i) {
     case 'wish':
       return 'Wishlist: ' + { add: t('přidáno ', 'added '), remove: t('odebráno ', 'removed '), edit: t('upraveno ', 'edited ') }[i.op] + cardRef(i.card);
     case 'listing':
-      return (i.kind === 'want' ? t('Hledám', 'Wanted') : t('Nabídka k výměně', 'Offered for trade')) + ': ' + cardRef(i.card) + ' <span class="journal-was">' + f(i.before) + ' → ' + f(i.after) + (packText(i) ? ' · ' + e(packText(i)) : '') + '</span>';
+      return (i.kind === 'want' ? t('Hledám', 'Wanted') : t('Nabídka k výměně', 'Offered for trade')) + ': ' + cardRef(i.card) + ' <span class="journal-was">' + f(i.before) + ' → ' + f(i.after) + '</span>';
     case 'assign':
       return t('Přiřazeno z importu: ', 'Assigned from import: ') + f(i.n);
     case 'space':

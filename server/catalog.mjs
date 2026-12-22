@@ -439,12 +439,6 @@ export function cardDetail(user, id) {
       id,
     ),
     note: one('SELECT note FROM notes WHERE user_id=? AND card_id=?', user, id)?.note || '',
-    // The user's own offers and requests, to edit them in the listing dialog.
-    listings: all(
-      'SELECT l.printing_id,l.kind,l.qty,l.sleeved,l.sealed FROM listings l JOIN printings p ON p.id=l.printing_id WHERE l.user_id=? AND p.card_id=?',
-      user,
-      id,
-    ),
     prices: all(
       'SELECT v.* FROM prices v JOIN printings p ON p.id=v.printing_id WHERE p.card_id=? ORDER BY observed DESC LIMIT 100',
       id,

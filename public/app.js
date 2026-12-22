@@ -29,7 +29,6 @@ import {
   label,
   select,
   field,
-  toggle,
   input,
   empty,
   modal,
@@ -1032,25 +1031,6 @@ function formModal(title, form, content, submit, extra = '') {
     { title },
   );
 }
-/** The listing dialog shows what is already listed, so saving again does not lose the marks. */
-function listingForm() {
-  const form = document.querySelector('#dialog form[data-form="listing"]');
-  const mine = state.card.listings || [];
-  const fill = () => {
-    const kind = form.elements.kind.value;
-    const l = mine.find((x) => x.printing_id === form.elements.printing.value && x.kind === kind);
-    form.elements.qty.value = l?.qty || 1;
-    for (const k of ['sleeved', 'sealed']) form.elements[k].checked = !!l?.[k];
-    form.querySelector('.list-pack').hidden = kind !== 'offer';
-  };
-  if (mine.length) {
-    const first = mine.find((x) => x.kind === 'offer') || mine[0];
-    form.elements.printing.value = first.printing_id;
-    form.elements.kind.value = first.kind;
-  }
-  form.addEventListener('change', (ev) => ['printing', 'kind'].includes(ev.target.name) && fill());
-  fill();
-}
 /* ---------------- Binders ---------------- */
 let albumRows = [];
 const albumCount = (n) => (n ? f(n) + ' ' + cardsWord(n) : t('Prázdné', 'Empty'));
@@ -1459,7 +1439,7 @@ async function clicked(btn) {
         location.hash = 'register';
         return;
       }
-      formModal(
+      return formModal(
         t('Nabídnout nebo hledat', 'Offer or request'),
         'listing',
         field(t('Tisk', 'Printing'), select('printing', optPrint(), '')) +
@@ -1468,15 +1448,9 @@ async function clicked(btn) {
             .map((k, i) => '<label class="choice" style="flex:1"><input type="radio" name="kind" value="' + k + '"' + (i ? '' : ' checked') + '><span style="width:100%;justify-content:center">' + (k === 'offer' ? t('Nabízím', 'Offering') : t('Hledám', 'Looking for')) + '</span></label>')
             .join('') +
           '</div>' +
-          field(t('Počet kusů', 'Copies'), input('qty', 'number', 'min="1" max="9999" value="1" required inputmode="numeric"')) +
-          '<div class="list-pack">' +
-          toggle('sleeved', t('Sleeved', 'Sleeved'), false, t('Karta je v ochranném obalu.', 'The card is kept in a protective sleeve.')) +
-          toggle('sealed', t('Zabalená', 'Sealed'), false, t('Karta je ještě v původním neotevřeném balení.', 'The card is still in its original unopened packaging.')) +
-          '</div>',
+          field(t('Počet kusů', 'Copies'), input('qty', 'number', 'min="1" max="9999" value="1" required inputmode="numeric"')),
         t('Uložit', 'Save'),
       );
-      listingForm();
-      return;
     case 'grade-dialog':
       if (!optPrint(true).length)
         return toast(t('Nejdřív přidej kus do sbírky.', 'Add a copy to your collection first.'));
@@ -1821,7 +1795,7 @@ async function submitted(form) {
   }
   if (k === 'note') await api('note', { card: b.card || state.card.id, note: b.note });
   if (k === 'listing') {
-    await api('listing', { ...b, qty: Number(b.qty), sleeved: !!b.sleeved, sealed: !!b.sealed });
+    await api('listing', { ...b, qty: Number(b.qty) });
     // An offer on a private profile is seen by nobody, so the choice comes right here.
     if (
       !state.user.visible &&

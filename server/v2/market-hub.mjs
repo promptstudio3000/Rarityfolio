@@ -11,7 +11,7 @@ import { ebayEnabled } from '../ebay.mjs';
 import { convert } from './value.mjs';
 import { decorateOutboundUrl, outboundLink, getIngestToken } from '../affiliate.mjs';
 import { hiddenFor } from './safety.mjs';
-import { placeOf, PACKS } from './market-geo.mjs';
+import { placeOf } from './market-geo.mjs';
 import { free } from './trades.mjs';
 import { COUNTRIES } from '../../public/v2-geo.js';
 import { bazaarLinks, ebaySite, cardmarketLang, countryFromLang, BAZAARS } from '../bazaars.mjs';
@@ -58,7 +58,6 @@ function marketHub(q, viewer = 0) {
   const cont = String(q.continent || '').toUpperCase();
   const channel = ['all', 'shops', 'p2p'].includes(String(q.channel || 'all')) ? String(q.channel || 'all') : 'all';
   const condFilter = VALID_CONDS.has(String(q.condition || '').toUpperCase()) ? String(q.condition).toUpperCase() : '';
-  const pack = PACKS.has(q.pack) ? q.pack : '';
   const sort = ['deal', 'price_asc', 'price_desc', 'newest'].includes(String(q.sort || '')) ? String(q.sort) : 'deal';
   const minCzk = Number(q.minCzk) > 0 ? Math.round(Number(q.minCzk)) : 0;
   const maxCzk = Number(q.maxCzk) > 0 ? Math.round(Number(q.maxCzk)) : 0;
@@ -94,7 +93,7 @@ function marketHub(q, viewer = 0) {
     channel === 'shops'
       ? []
       : all(
-          `SELECT l.user_id, l.printing_id, l.qty, l.sleeved, l.sealed, u.handle,
+          `SELECT l.user_id, l.printing_id, l.qty, u.handle,
                   r.continent continent,
                   r.country country,
                   p.variant, p.edition,
@@ -183,8 +182,6 @@ function marketHub(q, viewer = 0) {
       // the market estimate of the printing, shown as such.
       condition: null,
       qty: o.qty,
-      sleeved: o.sleeved,
-      sealed: o.sealed,
       amount: null,
       currency: null,
       czk: null,
@@ -197,8 +194,6 @@ function marketHub(q, viewer = 0) {
   const filterFn = (o) => {
     if (cont && cont !== 'ALL' && o.continent !== cont) return false;
     if (condFilter && String(o.condition || '').toUpperCase() !== condFilter) return false;
-    // Shops do not say how a card is packed, so this filter leaves only collectors' offers.
-    if (pack && !o[pack]) return false;
     if (minCzk && (o.czk == null || o.czk < minCzk)) return false;
     if (maxCzk && (o.czk == null || o.czk > maxCzk)) return false;
     return true;
