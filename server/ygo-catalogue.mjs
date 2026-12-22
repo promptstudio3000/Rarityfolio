@@ -21,6 +21,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, one, all, run, transaction, gameOf, root } from './db.mjs';
 import { env } from './env.mjs';
+import { pick, PRICE_METHOD } from './cardmarket-guide.mjs';
 
 export const GAME = 'ygo';
 export const PREFIX = 'ygo-';
@@ -151,13 +152,14 @@ export function loadYgoCatalogue(raw) {
   });
 }
 
-const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency=? AND source LIKE ? ORDER BY observed DESC,id DESC LIMIT 1`;
+const LATEST = `SELECT amount,source FROM prices WHERE printing_id=? AND currency=? AND source LIKE ? ORDER BY observed DESC,id DESC LIMIT 1`;
 /** rows: { printing_id, amount, source, seller }; currency EUR (Cardmarket) or USD (TCGplayer). */
 function writePrices(created, rows, currency = 'EUR') {
   let saved = 0;
   const feed = currency === 'EUR' ? GUIDE_URL + '%' : TCG + '%';
   for (const p of rows) {
-    if (!(p.amount > 0) || one(LATEST, p.printing_id, currency, feed)?.amount === p.amount) continue;
+    const last = one(LATEST, p.printing_id, currency, feed);
+    if (!(p.amount > 0) || (last?.amount === p.amount && last.source === p.source)) continue;
     run(
       `INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,?,?,?,?)
        ON CONFLICT DO UPDATE SET amount=excluded.amount,seller=excluded.seller`,
@@ -225,12 +227,11 @@ export function saveYgoPrices(snapshot) {
     let saved = writePrices(created, cmRows());
     if (Array.isArray(snapshot.tcg) && snapshot.tcgCreated) saved += saveTcg(snapshot.tcgCreated, snapshot.tcg);
     const pruned = pruneYgoPrices();
-    run("INSERT INTO meta VALUES('ygo-prices-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
+    run(`INSERT INTO meta VALUES('ygo-prices-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, created);
     return { observed: created, saved, pruned };
   });
 }
 
-const round = (n) => Math.round(n * 100) / 100;
 /** The raw Cardmarket guide → the compact snapshot, limited to `wanted` product ids when given. */
 export function compactYgoGuide(guide, wanted = null) {
   const at = Date.parse(String(guide?.createdAt || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
@@ -238,11 +239,8 @@ export function compactYgoGuide(guide, wanted = null) {
   const prices = [];
   for (const g of guide.priceGuides) {
     if (!Number.isInteger(g.idProduct) || (wanted && !wanted.has(g.idProduct))) continue;
-    for (const m of ['trend', 'avg30', 'avg7', 'avg'])
-      if (Number.isFinite(g[m]) && g[m] > 0) {
-        prices.push([g.idProduct, m, round(g[m])]);
-        break;
-      }
+    const [metric, amount] = pick(g);
+    if (amount) prices.push([g.idProduct, metric, amount]);
   }
   const created = new Date(at).toISOString();
   return { version: 'cm3-' + created, created, source: GUIDE_URL, prices };
@@ -252,7 +250,7 @@ export function compactYgoGuide(guide, wanted = null) {
 export async function refreshYgoPrices({ fetchImpl = fetch } = {}) {
   ensureTables();
   if (!one('SELECT 1 FROM ygo_prints LIMIT 1')) return { skipped: 'no-catalogue' };
-  const modified = one("SELECT value FROM meta WHERE key='ygo-prices-modified'")?.value;
+  const modified = one(`SELECT value FROM meta WHERE key='ygo-prices-modified-${PRICE_METHOD}'`)?.value;
   const res = await fetchImpl(GUIDE_URL, {
     headers: { 'User-Agent': 'Rarityfolio/1.0', Accept: 'application/json', ...(modified ? { 'If-Modified-Since': modified } : {}) },
     signal: AbortSignal.timeout(120000),
@@ -264,8 +262,8 @@ export async function refreshYgoPrices({ fetchImpl = fetch } = {}) {
   const lastModified = res.headers.get('last-modified');
   // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
   const mark = () =>
-    lastModified && run("INSERT INTO meta VALUES('ygo-prices-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
-  if (one("SELECT value FROM meta WHERE key='ygo-prices-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
+    lastModified && run(`INSERT INTO meta VALUES('ygo-prices-modified-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, lastModified);
+  if (one(`SELECT value FROM meta WHERE key='ygo-prices-live-${PRICE_METHOD}'`)?.value === snapshot.created) return mark(), { skipped: 'current' };
   const out = saveYgoPrices(snapshot);
   mark();
   return out;

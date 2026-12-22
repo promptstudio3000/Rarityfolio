@@ -17,6 +17,8 @@
 export const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
 export const SINGLES_URL = CM + 'productList/products_singles_18.json';
 export const NONSINGLES_URL = CM + 'productList/products_nonsingles_18.json';
+import { pick } from './cardmarket-guide.mjs';
+
 export const GUIDE_URL = CM + 'priceGuide/price_guide_18.json';
 
 /** The code at the end of a product name: "Uta ( ST11-001)" → ["ST11", "001"]. */
@@ -169,7 +171,6 @@ export function buildOpCatalogue(singles, nonsingles = []) {
   return { sets: [...sets.values()].sort((a, b) => (order(a) < order(b) ? -1 : 1)), cards: out, stats };
 }
 
-const round = (n) => Math.round(n * 100) / 100;
 /** The raw guide → { created, prices: [[idProduct, metric, amount]] } for the wanted products. */
 export function compactOpGuide(guide, wanted = null) {
   const at = Date.parse(String(guide?.createdAt || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
@@ -177,11 +178,8 @@ export function compactOpGuide(guide, wanted = null) {
   const prices = [];
   for (const g of guide.priceGuides) {
     if (!Number.isInteger(g.idProduct) || (wanted && !wanted.has(g.idProduct))) continue;
-    for (const m of ['trend', 'avg30', 'avg7', 'avg'])
-      if (Number.isFinite(g[m]) && g[m] > 0) {
-        prices.push([g.idProduct, m, round(g[m])]);
-        break;
-      }
+    const [metric, amount] = pick(g);
+    if (amount) prices.push([g.idProduct, metric, amount]);
   }
   const created = new Date(at).toISOString();
   return { version: 'cm18-' + created, created, source: GUIDE_URL, prices };

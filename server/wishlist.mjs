@@ -132,7 +132,7 @@ export function evaluateWishes(pid, user, now = new Date()) {
         const refs = prices.references
           .filter(
             (r) =>
-              ['market', 'trend'].includes(r.kind) &&
+              ['market', 'week', 'average', 'trend'].includes(r.kind) &&
               Date.parse(r.observed) <= +now &&
               +now - Date.parse(r.observed) <= 30 * 86400000,
           )

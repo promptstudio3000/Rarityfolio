@@ -83,7 +83,7 @@ export function mtgPrices(c) {
     '<div class="mtg-prices">' +
     rows.join('') +
     '</div><p class="fineprint" style="margin:4px 0 12px">' +
-    t('Cardmarket, denní ceník (trend v EUR). Cena je za produkt, stejná pro všechny jazyky.', 'Cardmarket daily price guide (EUR trend). The price is per product, the same for every language.') +
+    t('Cardmarket, průměr prodejů za 7 a 30 dní v EUR. Cena je za produkt, stejná pro všechny jazyky.', 'Cardmarket, average sales of the last 7 and 30 days in EUR. The price is per product, the same for every language.') +
     (m.cardmarket ? ' <a href="' + e(m.cardmarket) + '" target="_blank" rel="noopener noreferrer">' + t('Otevřít na Cardmarketu', 'Open on Cardmarket') + '</a>' : '') +
     '</p>'
   );

@@ -13,7 +13,7 @@ const { db, run, one, all } = await import('../server/db.mjs');
 const { upsertSet, importRows } = await import('../server/importer.mjs');
 const cm = await import('../server/cardmarket.mjs');
 const { pricesForCards } = await import('../server/market-data.mjs');
-const { printPrices } = await import('../public/price-view.js');
+const { printPrices, summaryPrice, priceTable } = await import('../public/price-view.js');
 
 const src = 'https://example.test/cm';
 upsertSet({ id: 'cm', code: 'CM', name: 'Cardmarket set', series: 'Test', released: '2026-01-01', source: src });
@@ -75,7 +75,7 @@ const guide = (createdAt, trend = 2.5) => ({
   version: 1,
   createdAt,
   priceGuides: [
-    { idProduct: 101, trend, avg30: 9, 'trend-holo': 4.444, 'avg-holo': 1 },
+    { idProduct: 101, low: 0.02, trend: 1, avg7: trend - 1, avg30: trend + 1, 'trend-holo': 4.444, 'avg-holo': 1 },
     { idProduct: 102, trend: 3 },
     { idProduct: 103, trend: null, avg30: 12.345, avg: 1 },
     { idProduct: 104, trend: 50 },
@@ -87,10 +87,10 @@ const guide = (createdAt, trend = 2.5) => ({
   ],
 });
 
-test('the snapshot keeps mapped products, trend first, averages as fallback, reverse from the -holo columns', () => {
+test('the snapshot keeps mapped products, week and month blended, the trend as fallback, reverse from the -holo columns', () => {
   const s = cm.compactGuide(guide('2026-11-22T02:43:59+0100'), cm.mappedProducts(mapping));
   assert.equal(s.created, '2026-11-22T01:43:59.000Z');
-  assert.deepEqual(s.prices.find((r) => r[0] === 101), [101, 'trend', 2.5, 'trend', 4.44]);
+  assert.deepEqual(s.prices.find((r) => r[0] === 101), [101, 'week', 2.5, 'trend', 4.44]);
   assert.deepEqual(s.prices.find((r) => r[0] === 103), [103, 'avg30', 12.35, null, null]);
   assert.ok(!s.prices.some((r) => r[0] === 999));
   assert.ok(cm.compactGuide(guide('2026-11-22T02:43:59+0100')).prices.some((r) => r[0] === 999));
@@ -117,7 +117,7 @@ test('prices go only to an unambiguous printing', () => {
   assert.equal(cm.saveCardmarket(s, cm.loadMapping(), { onlyChanged: true }), 0);
 });
 
-test('the price view labels Cardmarket trend, AI matches and keeps TCGplayer first', () => {
+test('the price view labels the Cardmarket average, AI matches and keeps TCGplayer first', () => {
   run(
     "INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES('cm-1:N',3.1,'USD','2026-11-20T20:06:00.000Z','https://tcgcsv.com/tcgplayer/3/1/prices','https://www.tcgplayer.com/product/1')",
   );
@@ -125,7 +125,7 @@ test('the price view labels Cardmarket trend, AI matches and keeps TCGplayer fir
   const normal = quotes.get('cm-1').find((p) => p.id === 'cm-1:N');
   assert.deepEqual(normal.references.map((r) => [r.provider, r.kind, r.currency]), [
     ['TCGplayer', 'market', 'USD'],
-    ['Cardmarket', 'trend', 'EUR'],
+    ['Cardmarket', 'average', 'EUR'],
   ]);
   assert.equal(quotes.get('cm-3')[0].references[0].kind, 'reference');
   const ai = quotes.get('cm-4')[0].references[0];
@@ -231,4 +231,37 @@ test('Cardmarket copies from TCGdex give way to the price guide', async () => {
   );
   const refs = pricesForCards(db, ['cm-4']).get('cm-4')[0].references;
   assert.deepEqual(refs.map((r) => [r.provider, r.amount]), [['Cardmarket', 50]]);
+});
+
+test('a week of cheap damaged sales moves the price only half way, the lowest offer never counts', () => {
+  assert.deepEqual(cm.pick({ low: 1, trend: 12, avg7: 10, avg30: 30, avg: 5 }), ['week', 20]);
+  assert.deepEqual(cm.pick({ low: 1, trend: 12, avg7: 0, avg30: 30 }), ['avg30', 30]);
+  assert.deepEqual(cm.pick({ low: 1, trend: 12, avg7: null, avg30: null, avg: 5 }), ['trend', 12]);
+  assert.deepEqual(cm.pick({ low: 1 }), [null, null]);
+});
+
+test('a row saved by the older trend formula gives way to the average: one Cardmarket price per printing', () => {
+  const url = cm.GUIDE_URL;
+  run("DELETE FROM prices WHERE printing_id='cm-1:N' AND currency='EUR'");
+  const add = (amount, day, tag) =>
+    run('INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,?,?,?,?)', 'cm-1:N', amount, 'EUR', day, url + tag, cm.productUrl(101));
+  add(1, '2026-11-22T01:00:00.000Z', '#trend');
+  add(2, '2026-11-22T01:00:00.000Z', '#week');
+  const eur = pricesForCards(db, ['cm-1']).get('cm-1').find((p) => p.id === 'cm-1:N').references.filter((r) => r.currency === 'EUR');
+  assert.deepEqual(eur.map((r) => [r.kind, r.amount]), [['average', 2]]);
+});
+
+test('the shown price is the market price, not the cheapest shop offer, and the table marks it', () => {
+  const at = '2026-12-20T00:00:00.000Z';
+  const ask = (amount, condition, sku) => ({ kind: 'ask', seller: 'Shop', sku, condition, amount, currency: 'CZK', observed: at, product_url: 'https://shop.example/' + sku, source: 'https://shop.example/' + sku });
+  const market = { kind: 'week', provider: 'TCGplayer', amount: 20, currency: 'USD', observed: at, source: 'https://tcgcsv.com/tcgplayer/3/1/prices#avg7', product_url: 'https://www.tcgplayer.com/product/1' };
+  const offers = [ask(50, 'Damaged', 'a'), ask(60, 'Damaged', 'b'), ask(400, 'Near Mint', 'c')];
+  const print = (references) => [{ id: 'p', variant: 'Holo', edition: '', lang: 'en', references, offers }];
+  const opts = { lang: 'cs', currency: 'CZK', now: new Date(at) };
+  const shown = summaryPrice(print([market]), opts);
+  assert.deepEqual([shown.provider, shown.label, shown.amount], ['TCGplayer', 'Průměr za 7 dní', 20]);
+  const table = priceTable(print([market]), opts);
+  assert.deepEqual(table.map((r) => [r.provider, r.amount, r.used]), [['TCGplayer', 20, true], ['Shop', 50, false], ['Shop', 60, false], ['Shop', 400, false]]);
+  // No market prices the card: the undamaged copy speaks for it, not the two damaged ones.
+  assert.equal(summaryPrice(print([]), opts).amount, 400);
 });

@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, one, all, run, transaction, gameOf } from './db.mjs';
 import { env } from './env.mjs';
+import { PRICE_METHOD } from './cardmarket-guide.mjs';
 import { buildOpCatalogue, compactOpGuide, GUIDE_URL, SINGLES_URL, NONSINGLES_URL } from './op-build.mjs';
 import { loadOpTraits, CARD_LIST_URL } from './op-traits.mjs';
 
@@ -149,11 +150,12 @@ export function loadOpCatalogue(raw) {
   return counts;
 }
 
-const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE '${GUIDE_URL}%' ORDER BY observed DESC,id DESC LIMIT 1`;
+const LATEST = `SELECT amount,source FROM prices WHERE printing_id=? AND currency='EUR' AND source LIKE '${GUIDE_URL}%' ORDER BY observed DESC,id DESC LIMIT 1`;
 function writePrices(created, rows) {
   let saved = 0;
   for (const p of rows) {
-    if (!(p.amount > 0) || one(LATEST, p.printing_id)?.amount === p.amount) continue;
+    const last = one(LATEST, p.printing_id);
+    if (!(p.amount > 0) || (last?.amount === p.amount && last.source === GUIDE_URL + '#' + p.metric)) continue;
     run(
       `INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,'EUR',?,?,?)
        ON CONFLICT DO UPDATE SET amount=excluded.amount,seller=excluded.seller`,
@@ -196,7 +198,7 @@ export function saveOpPrices(snapshot) {
       JOIN op_guide g ON g.product_id=o.cardmarket_id`);
     const saved = writePrices(created, rows);
     const pruned = pruneOpPrices();
-    run("INSERT INTO meta VALUES('op-prices-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", created);
+    run(`INSERT INTO meta VALUES('op-prices-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, created);
     return { observed: created, saved, pruned };
   });
 }
@@ -238,11 +240,11 @@ export async function refreshOpPrices({ fetchImpl = fetch } = {}) {
   } catch (e) {
     out.catalogue = { failed: e.message };
   }
-  const guide = await download(GUIDE_URL, 'op-prices-modified', fetchImpl);
+  const guide = await download(GUIDE_URL, `op-prices-modified-${PRICE_METHOD}`, fetchImpl);
   if (!guide) return { ...out, prices: 'not-modified' };
   const snapshot = compactOpGuide(guide.body);
   // If-Modified-Since only after the prices are saved (audit M06).
-  if (meta('op-prices-live') === snapshot.created) return guide.done(), { ...out, prices: 'current' };
+  if (meta(`op-prices-live-${PRICE_METHOD}`) === snapshot.created) return guide.done(), { ...out, prices: 'current' };
   const saved = saveOpPrices(snapshot);
   guide.done();
   return { ...out, ...saved };

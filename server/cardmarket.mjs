@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { db, all, one, run, transaction, root, str, fail } from './db.mjs';
 import { readData } from './importer.mjs';
 
-import { GUIDE_URL, productUrl, compactGuide } from './cardmarket-guide.mjs';
+import { GUIDE_URL, PRICE_METHOD, productUrl, compactGuide } from './cardmarket-guide.mjs';
 export * from './cardmarket-guide.mjs';
 const dataDir = () => env('DATA') || join(root, 'data');
 const GUIDE_ROWS = "source LIKE 'https://downloads.s3.cardmarket.com/%'";
@@ -101,11 +101,12 @@ export function cardmarketRows(snapshot, cards, only = null) {
   return rows;
 }
 
-// The fragment names the column and who linked the product (the AI matcher or a member), so the
+// The fragment names the formula ("week", pick() in cardmarket-guide.mjs) or the single column used,
+// and who linked the product (the AI matcher or a member), so the
 // detail can say so (server/market-data.mjs reads it back).
 export const sourceFor = (metric, via) =>
   GUIDE_URL + '#' + metric + (via === 'ai' ? '&match=ai' : via === 'user' ? '&match=user' : '');
-const LATEST = `SELECT amount FROM prices WHERE printing_id=? AND currency='EUR' AND ${GUIDE_ROWS} ORDER BY observed DESC,id DESC LIMIT 1`;
+const LATEST = `SELECT amount,source FROM prices WHERE printing_id=? AND currency='EUR' AND ${GUIDE_ROWS} ORDER BY observed DESC,id DESC LIMIT 1`;
 
 /**
  * Writes the snapshot into prices for the matched (and member-confirmed) cards. onlyChanged skips
@@ -116,7 +117,8 @@ export function saveCardmarket(snapshot, mapping, { onlyChanged = false, only = 
   for (const r of cardmarketRows(snapshot, effectiveCards(mapping), only)) {
     const printing = printingFor(r.card_id, r.part);
     if (!printing) continue;
-    if (onlyChanged && one(LATEST, printing)?.amount === r.amount) continue;
+    const last = onlyChanged && one(LATEST, printing);
+    if (last?.amount === r.amount && last.source === sourceFor(r.metric, r.via)) continue;
     run(
       'INSERT INTO prices(printing_id,amount,currency,observed,source,seller) VALUES(?,?,?,?,?,?) ON CONFLICT DO UPDATE SET amount=excluded.amount,seller=excluded.seller',
       printing,
@@ -147,7 +149,7 @@ export function storeGuide(snapshot) {
 export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
   const mapping = loadMapping();
   if (!mapping) return { skipped: 'no-mapping' };
-  const modified = one("SELECT value FROM meta WHERE key='cardmarket-modified'")?.value;
+  const modified = one(`SELECT value FROM meta WHERE key='cardmarket-modified-${PRICE_METHOD}'`)?.value;
   const res = await fetchImpl(GUIDE_URL, {
     headers: {
       'User-Agent': 'Rarityfolio/1.0',
@@ -162,8 +164,8 @@ export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
   const lastModified = res.headers.get('last-modified');
   // If-Modified-Since only after the prices are saved (audit M06): a failed save is fetched again.
   const mark = () =>
-    lastModified && run("INSERT INTO meta VALUES('cardmarket-modified',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", lastModified);
-  if (one("SELECT value FROM meta WHERE key='cardmarket-live'")?.value === snapshot.created) return mark(), { skipped: 'current' };
+    lastModified && run(`INSERT INTO meta VALUES('cardmarket-modified-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, lastModified);
+  if (one(`SELECT value FROM meta WHERE key='cardmarket-live-${PRICE_METHOD}'`)?.value === snapshot.created) return mark(), { skipped: 'current' };
   const saved = transaction(() => {
     storeGuide(snapshot);
     const n = saveCardmarket(snapshot, mapping, { onlyChanged: true });
@@ -175,7 +177,7 @@ export async function refreshCardmarket({ fetchImpl = fetch } = {}) {
       new Date(Date.now() - 45 * 86400000).toISOString(),
     );
     run(
-      "INSERT INTO meta VALUES('cardmarket-live',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      `INSERT INTO meta VALUES('cardmarket-live-${PRICE_METHOD}',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
       snapshot.created,
     );
     return n;

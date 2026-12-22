@@ -30,6 +30,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 
 import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pick } from '../server/cardmarket-guide.mjs';
 
 const arg = (name, dflt) => {
   const i = process.argv.indexOf('--' + name);
@@ -62,13 +63,6 @@ export const rarityCode = (rarity, code) =>
     .toUpperCase();
 
 const round = (n) => Math.round(n * 100) / 100;
-export function pick(row) {
-  for (const m of ['trend', 'avg30', 'avg7', 'avg']) {
-    const v = row[m];
-    if (Number.isFinite(v) && v > 0) return [m, round(v)];
-  }
-  return [null, null];
-}
 
 export const TCG = 'https://tcgcsv.com/tcgplayer/2/';
 export const EDITIONS = ['Unlimited', '1st Edition', 'Limited', 'Normal'];
