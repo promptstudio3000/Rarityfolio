@@ -2186,26 +2186,22 @@ function markPicker(value, palette) {
  */
 export async function interestsView(q) {
   const [r, mine] = await Promise.all([api('v2/collections?lang=' + state.lang), api('v2/collections/interests')]);
-  const picked = new Set(mine.picked);
   const welcome = !!q.welcome;
+  // The landing page (public/assets/landing/landing.js) hands over what was ticked there.
+  const picked = new Set([...mine.picked, ...(welcome && !mine.done ? String(q.pick || '').split(',').filter(Boolean) : [])]);
   const tile = (key, mark, title, sub) =>
     '<label class="c-kind c-pick" data-pick-text="' + e((title + ' ' + sub).toLowerCase()) + '">' +
     '<input type="checkbox" name="picked" value="' + e(key) + '"' + (picked.has(key) ? ' checked' : '') + '>' +
     mark + '<span class="c-kind-text"><b>' + e(title) + '</b><small>' + e(sub) + '</small></span>' +
     '<span class="c-pick-box" aria-hidden="true">' + icon('check', 16) + '</span></label>';
   const own = (x) => '<span class="space-mark" data-palette="' + e(x.palette) + '" style="--mark:44px">' + icon(x.mark, 24) + '</span>';
-  const popular = new Set(welcome ? ['pokemon', 'coins', 'lego', 'books'] : []);
-  const games = builtinSpaces().filter((s) => !popular.has(s.key)).map((s) => tile(s.key, spaceMark(s, 44), spaceName(s), t('Katalog, ceny, skener a Market', 'Catalogue, prices, scanner and Market')));
+  const gameTile = (s) => tile(s.key, spaceMark(s, 44), spaceName(s), t('Katalog, ceny, skener a Market', 'Catalogue, prices, scanner and Market'));
+  // A newcomer sees Pokémon and Magic (Lubos, 2026-12-22); everything else is one tap away under them.
+  const popular = new Set(welcome ? ['pokemon', 'mtg'] : []);
+  const games = builtinSpaces().filter((s) => !popular.has(s.key)).map(gameTile);
+  const highlights = builtinSpaces().filter((s) => popular.has(s.key)).map(gameTile).join('');
+  const more = q.more || [...picked].some((k) => !popular.has(k));
   const coins = r.presets.find((x) => x.kind === 'coins');
-  const highlights = welcome ? [
-    tile('pokemon', spaceMark(builtinSpaces().find((s) => s.key === 'pokemon'), 44), 'Pokémon', t('Sken karet a edice', 'Scan cards and track sets')),
-    ...['coins','lego','books'].map((key) => {
-      const x = r.presets.find((p) => p.key === key);
-      if (!x) return '';
-      return tile(key, own(x), t(...x.name), key === 'coins' ? t('Určení z fotky', 'Identify from a photo')
-        : key === 'lego' ? t('Podle čísla setu', 'Look up a set number') : t('Načtení ISBN', 'Scan an ISBN'));
-    }),
-  ].join('') : '';
   const groups = PRESET_GROUPS.map(([g, title]) => {
     const list = r.presets.filter((x) => x.kind === 'custom' && x.key !== 'blank' && !popular.has(x.key) && (x.group || 'other') === g);
     return list.length
@@ -2225,14 +2221,15 @@ export async function interestsView(q) {
     (welcome ? '<input type="hidden" name="welcome" value="1">' +
       (!state.user.member ? '<p class="c-guest-hint">' + icon('info', 16) + '<span>' +
         t('Začni zdarma bez účtu. Pro přístup z jiného zařízení si pak tady založ účet.', 'Start free as a guest. Register here later to keep your collections on other devices.') + '</span></p>' : '') : '') +
+    (welcome ? '<div class="c-kinds c-popular">' + highlights + '</div><details class="c-more"' + (more ? ' open' : '') + '><summary>' + icon('plus', 18) + '<span>' + t('Další hry, mince a cokoli jiného', 'More games, coins and anything else') + '</span></summary>' : '') +
     '<input class="input c-pick-search" type="search" data-pick-search placeholder="' + e(t('Hledat, např. LEGO nebo mince', 'Search, e.g. LEGO or coins')) + '" aria-label="' + e(t('Hledat zájem', 'Search interests')) + '">' +
-    (welcome ? '<div class="c-kinds c-popular">' + highlights + '</div>' : '') +
-    '<h2 class="c-subhead">' + (welcome ? t('Další karetní hry', 'More card games') : t('Karetní hry a mince', 'Card games and coins')) + '</h2><div class="c-kinds">' +
+    '<h2 class="c-subhead">' + (welcome ? t('Další hry a mince', 'More games and coins') : t('Karetní hry a mince', 'Card games and coins')) + '</h2><div class="c-kinds">' +
     games.join('') +
-    (coins && !welcome ? tile('coins', own(coins), t('Mince', 'Coins'), t('Světový katalog mincí, rozpoznání z fotky', 'World coin catalogue, photo recognition')) : '') +
+    (coins ? tile('coins', own(coins), t('Mince', 'Coins'), t('Světový katalog mincí, rozpoznání z fotky', 'World coin catalogue, photo recognition')) : '') +
     '</div>' + groups +
     '<h2 class="c-subhead">' + t('Něco jiného', 'Something else') + '</h2>' +
     field(t('Vlastní sbírka', 'A collection of your own'), input('custom', 'text', 'maxlength="40" placeholder="' + e(t('Např. Hrnky po babičce', 'e.g. Grandma’s mugs')) + '"'), t('Založí prázdnou sbírku, pole si přidáš sám.', 'Makes an empty collection; you add the fields.')) +
+    (welcome ? '</details>' : '') +
     '<p class="form-error" role="alert"></p>' +
     '<div class="form-actions c-pick-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + (welcome ? t('Pokračovat', 'Continue') : t('Uložit zájmy', 'Save interests')) + '</span></button>' +
     '<span class="muted" data-pick-count aria-live="polite">' + (picked.size ? f(picked.size) : '') + '</span>' +

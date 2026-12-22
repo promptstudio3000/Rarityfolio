@@ -711,7 +711,7 @@ body.interest-welcome .workspace { margin-left:0 }
 .c-welcome-head strong { margin-right:auto; font-size:var(--fs-lg); letter-spacing:-.03em }
 .c-guest-hint { color:var(--text-2); margin:0 0 18px; font-size:var(--fs-sm) }
 .c-guest-hint svg { flex:none }
-.c-interests .c-popular { margin-top:var(--s-4); grid-template-columns:repeat(4,minmax(0,1fr)) }
+.c-interests .c-popular { margin-top:var(--s-4); grid-template-columns:repeat(2,minmax(0,1fr)) }
 .c-popular .c-kind { display:grid; align-content:start; justify-items:start; gap:10px; padding:16px; background:linear-gradient(125deg,var(--surface),var(--accent-soft,var(--surface-2))) }
 .c-popular .c-pick-box { top:15px; translate:none }
 .c-popular .c-kind-text { overflow-wrap:anywhere; gap:4px }
@@ -771,6 +771,29 @@ body.interest-welcome .workspace { margin-left:0 }
 .c-pick[hidden],
 .c-interests [hidden] {
   display: none;
+}
+.c-more {
+  margin-top: var(--s-4);
+}
+.c-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: fit-content;
+  min-height: var(--h-md);
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  list-style: none;
+}
+.c-more > summary::-webkit-details-marker {
+  display: none;
+}
+.c-more > summary .i {
+  transition: rotate var(--dur-2) var(--ease);
+}
+.c-more[open] > summary .i {
+  rotate: 45deg;
 }
 .c-pick-actions {
   position: sticky;
