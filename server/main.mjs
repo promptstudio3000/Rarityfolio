@@ -613,7 +613,12 @@ const server = createServer(async (req, res) => {
       const id = randomUUID();
       console.error(id, e);
       if (!res.headersSent) send(res, 500, { error: 'internal', id });
-    } else if (!res.headersSent) send(res, e.status, { error: e.message });
+    } else {
+      // What a collector tried and the server refused: the action and the reason code, never who or what.
+      if (process.env.NODE_ENV === 'production' && req.method === 'POST' && /^\/api\/[a-z0-9/-]+$/i.test(req.url) && /^[a-z0-9_]+$/.test(e.message))
+        console.log('refused', req.url.slice(5), e.status, e.message);
+      if (!res.headersSent) send(res, e.status, { error: e.message });
+    }
   }
 });
 if (process.env.NODE_ENV === 'production') {
