@@ -90,9 +90,23 @@ export function scanAddSummary(form = document.querySelector('[data-form=scan-ad
   if (!out) return;
   const album = form.elements.album?.selectedOptions?.[0]?.textContent || '';
   const qty = Number(form.elements.qty?.value) || 1;
+  if (!form.elements.printing?.value) {
+    out.textContent = t('Nejdřív vyber tisk', 'Choose the printing first');
+    return;
+  }
+  form.querySelector('.scan-prints')?.classList.remove('is-missing');
   const origin = form.elements.origin?.selectedOptions?.[0];
   out.textContent =
     t('do alba ', 'to ') + album + ' · ' + f(qty) + '×' + (origin?.value ? ' · ' + origin.textContent.replace(/\s*\(.*\)$/, '') : '');
+}
+
+/** "Add" without a printing: point at the choice (the browser's own bubble is easy to miss). */
+export function askPrinting(form) {
+  const box = form.querySelector('.scan-prints');
+  box.classList.add('is-missing');
+  form.querySelector('#scan-print-hint').textContent = t('Karta má víc tisků. Klepni na ten, který máš, a pak ji přidej.', 'This card has several printings. Tap the one you have, then add it.');
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  box.querySelector('input[name=printing]')?.focus({ preventScroll: true });
 }
 
 /** A short note over the result that can be closed. */
@@ -196,7 +210,7 @@ function result(card, q) {
         '</figcaption></figure>'
       : catalogueArt) +
     '</div>' +
-    '<form data-form="scan-add" class="form-grid scan-form" data-key="' +
+    '<form data-form="scan-add" novalidate class="form-grid scan-form" data-key="' +
     crypto.randomUUID() +
     '"><div class="scan-id"><span class="eyebrow">' +
     (unsure ? t('Nejspíš tahle karta', 'Most likely this card') : t('Nalezená karta', 'Identified card')) +
@@ -228,7 +242,11 @@ function result(card, q) {
       )
       .join('') +
     '</div><p class="fineprint" id="scan-print-hint" aria-live="polite">' +
-    (shot?.printing && shot.printing === chosen && card.printings.length > 1 ? t('Tisk určila AI podle fotky. Zkontroluj ho.', 'The AI picked the printing from the photo. Please check it.') : '') +
+    (shot?.printing && shot.printing === chosen && card.printings.length > 1
+      ? t('Tisk určila AI podle fotky. Zkontroluj ho.', 'The AI picked the printing from the photo. Please check it.')
+      : chosen
+        ? ''
+        : t('Karta má víc tisků. Klepni na ten, který máš, a pak ji přidej.', 'This card has several printings. Tap the one you have, then add it.')) +
     '</p></fieldset>' +
     '<div class="scan-add-row"><button class="btn btn-primary btn-lg scan-add-btn">' +
     icon('plus', 20) +
