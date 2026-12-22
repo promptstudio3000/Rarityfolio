@@ -16,6 +16,26 @@ const dump = (db) =>
   JSON.stringify(db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all());
 const version = (db) => db.prepare('PRAGMA user_version').get().user_version;
 
+test('upgrading a v37 installation preserves the old media layout and starts no trials on its own', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(schema);
+    migrate(db, migrations.filter(m => m.v <= 37));
+    db.exec("INSERT INTO users(handle,password) VALUES('Returning','x'),('Premium','x')");
+    db.exec("INSERT INTO user_plans(user_id,plan,source) VALUES(2,'premium','admin')");
+    const mediaSchema = () => db.prepare("SELECT sql FROM sqlite_master WHERE name IN ('lot_shares','grade_videos') ORDER BY name").all();
+    const original = mediaSchema();
+    const beta = migrations.filter(m => m.v <= 39);
+    assert.equal(migrate(db,beta),39);
+    assert.equal(migrate(db,beta),39);
+    assert.deepEqual(mediaSchema(),original);
+    assert.equal(db.prepare('SELECT count(*) n FROM users WHERE plus_trial_at IS NULL AND premium_interest IS NULL AND premium_interest_at IS NULL').get().n,2);
+    assert.equal(db.prepare("SELECT count(*) n FROM user_plans WHERE user_id=2 AND source='admin' AND plan='premium'").get().n,1);
+    db.exec("INSERT INTO lot_shares VALUES('compat',1,'Lot','sell','CZK',100,NULL,'','[]',NULL,0,CURRENT_TIMESTAMP)");
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  } finally { db.close(); }
+});
+
 test('migrations apply once and are idempotent on a V1 database', () => {
   const db = fresh();
   // Data written by V1 before the upgrade stays valid.

@@ -1,13 +1,12 @@
 # Zásady ochrany osobních údajů – Rarityfolio
 
-> KONCEPT. Před zveřejněním doplnit údaje v hranatých závorkách a nechat zkontrolovat. Text popisuje stav kódu
-> k 29. 11. 2026 s vypnutým escrow (viz plan-kodu.md).
+> KONCEPT. Před zveřejněním doplnit údaje v hranatých závorkách a nechat zkontrolovat. Ověřit se skutečnou konfigurací produkčního serveru a iOS aplikace.
 
 Účinnost od: [datum vydání]
 
 ## 1. Kdo údaje zpracovává
 
-Správcem je Promptstudio3000 s.r.o., [IČO, adresa] („my“). Kontakt pro otázky k ochraně údajů: [e-mail podpory].
+Správcem je [skutečný provozovatel bety, adresa, případně IČO] („my“). Kontakt pro otázky k ochraně údajů: promptstudio3000@gmail.com.
 
 ## 2. Jaké údaje zpracováváme a proč
 
@@ -16,6 +15,10 @@ Správcem je Promptstudio3000 s.r.o., [IČO, adresa] („my“). Kontakt pro ot�
 | Přezdívka, heslo (uložené jen jako hash), jazyk, datum registrace | Vedení účtu a přihlášení | plnění smlouvy |
 | Přihlašovací relace (token v cookie) | Udržení přihlášení | plnění smlouvy |
 | Sbírka: karty, kusy, alba, poznámky, cíle, wishlist, hlídané ceny, otevřená balení, hodnota sbírky v čase | Hlavní funkce aplikace | plnění smlouvy |
+| Vlastní sbírky, zájmy, předměty, fotografie a přílohy | Evidence předmětů a export | plnění smlouvy |
+| Tarif, využité místo a začátek prvního týdne | Správa úložiště a zobrazení nabídky | plnění smlouvy |
+| Dobrovolná volba měsíční nebo roční varianty Premium a čas volby | Vyhodnocení zájmu v betě podle souhrnných počtů | [ověřit právní základ průzkumu] |
+| Zprávy mezi uživateli a jejich účast v konverzacích | Komunikace mezi sběrateli | plnění smlouvy |
 | Fotky karet a kusů, které nahraješ (sken, grading, fotky kusů, videa) | Rozpoznání karty, hodnocení stavu, tvoje fotogalerie | plnění smlouvy; u AI zpracování souhlas |
 | Importované soubory a odkazy na profily v jiných aplikacích (např. Collectr) | Převod sbírky | plnění smlouvy |
 | Veřejný profil: bio, rok začátku sbírání, zvýrazněné karty, vystavená alba | Zobrazení profilu ostatním, jen pokud ho zapneš | souhlas (nastavení profilu) |
@@ -26,19 +29,22 @@ Správcem je Promptstudio3000 s.r.o., [IČO, adresa] („my“). Kontakt pro ot�
 | Hlášení obsahu a blokace uživatelů | Bezpečnost Marketu | oprávněný zájem |
 | Technické logy serveru (IP adresa, čas, požadavek) | Provoz a ochrana proti zneužití | oprávněný zájem; mažeme po [30] dnech |
 
+Volbu v průzkumu Premium uchováváme u tvého účtu, dokud ji nezrušíš v profilu nebo nesmažeš účet. Změnou volby se přepíše předchozí odpověď. Nevyžadujeme platební údaje. Volba neznamená souhlas se zasíláním reklamy.
+
 Nepoužíváme reklamní identifikátory, nesledujeme tě napříč aplikacemi ani weby a údaje neprodáváme.
 Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
+
+Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky karet a neodeslané úpravy včetně identifikace účtu. Před změnou účtu zkontroluj, že se úpravy odeslaly. Při vymazání dat aplikace můžeš o neodeslané úpravy přijít.
 
 ## 3. Komu údaje předáváme
 
 - **Ollama (Ollama Inc., USA)**: jen pokud k tomu dáš souhlas, posíláme fotku karty, mince nebo předmětu
   z vlastní sbírky, fotku rostliny, zvířete či houby nebo text importu k rozpoznání a k hodnocení stavu.
-  Přezdívku ani jiné údaje účtu neposíláme. [Doplnit dobu uchování podle
-  podmínek Ollama a mechanismus předání mimo EU.]
-- **Brickognize (USA)**: jen se souhlasem s AI rozpoznáním a jen když v LEGO sbírce zvolíš „Rozpoznat
+  [Podle zásad Ollama](https://ollama.com/privacy) cloud zpracuje obsah pouze po dobu vyřízení požadavku. Provozní metadata mohou být uchována déle. [Ověřit skutečnou konfiguraci a mechanismus předání mimo EU.]
+- **Brickognize**: jen se souhlasem s AI rozpoznáním a jen když v LEGO sbírce zvolíš „Rozpoznat
   kostku / minifigurku“, posíláme tu jednu fotku. [Doplnit provozovatele, podmínky a dobu uchování.]
 - **Pl@ntNet (Cirad, INRAE, Inria, IRD, Francie)**: pokud je na serveru zapnutý, posíláme se souhlasem s AI
-  rozpoznáním fotku rostliny k určení druhu. [Doplnit podmínky a dobu uchování.]
+  rozpoznáním fotku rostliny k určení druhu. [Podmínky API](https://my.plantnet.org/terms_of_use) uvádějí, že obrázek je během identifikace v dočasné paměti. Služba eviduje čas dotazu a případné adresy snímků. [Ověřit uchování metadat.]
 - **Hosting**: [poskytovatel serveru, země] jako zpracovatel.
 - **Apple**: doručení push upozornění (APNs).
 - **Vyhledání podle čárového kódu nebo ISBN** (jen když stiskneš „Doplnit podle…“): kód knihy posíláme do
@@ -55,7 +61,7 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   údaje potřebné k jejímu provedení.
 
 Ceny a katalog stahujeme z veřejných zdrojů (Cardmarket, TCGplayer přes TCGCSV, TCGdex a další). Tvoje údaje
-těmto zdrojům neposíláme. Odkazy na externí obchody otevírají jejich weby, kde platí jejich zásady.
+těmto zdrojům při načítání cen neposíláme. Po otevření odkazu na obchod nebo jeho partnerskou síť platí pravidla daného webu. Odkaz může obsahovat hledaný výraz a označení zdroje návštěvy. U označených partnerských odkazů může nákup vést k provizi.
 
 ## 4. Jak dlouho údaje uchováváme
 
@@ -66,7 +72,7 @@ anonymizujeme (druhé straně zůstane záznam bez tvé přezdívky). Hlášení
 
 Máš právo na přístup, opravu, výmaz, omezení zpracování, přenositelnost a námitku a právo odvolat souhlas.
 V aplikaci můžeš sbírku exportovat (Sbírka → Import a export) a účet smazat (Profil → Nastavení → Smazat účet).
-Ostatní žádosti posílej na [e-mail podpory]. Stížnost můžeš podat u Úřadu pro ochranu osobních údajů (uoou.cz).
+Ostatní žádosti posílej na promptstudio3000@gmail.com. Stížnost můžeš podat u Úřadu pro ochranu osobních údajů (uoou.cz).
 
 ## 6. Děti
 
@@ -75,5 +81,4 @@ Aplikace není určena dětem mladším 13 let. Pokud zjistíme, že účet pat�
 
 ## 7. Změny
 
-O podstatných změnách tě informujeme v aplikaci. Aktuální verze je vždy na
-`https://rarityfolio.promptstudio3000.com/privacy`.
+O podstatných změnách tě informujeme v aplikaci. Aktuální verzi najdeš na [stránce soukromí](/privacy).

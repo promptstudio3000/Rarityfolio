@@ -369,10 +369,14 @@ function bazaarPicker(market) {
   );
 }
 /** One eBay listing from the official API: picture, title, converted price, link back to eBay. */
+const marketRel = (x) => 'noopener noreferrer' + (x.partner ? ' sponsored' : '');
+const commission = (x) => x.partner
+  ? '<small class="rf-partner">' + t('Partnerský odkaz · z nákupu můžeme získat provizi', 'Partner link · we may earn a commission on purchases') + '</small>'
+  : '';
 const ebayItem = (x) =>
   '<a class="v2-mkt-ebay-item" href="' +
   e(x.url) +
-  '" target="_blank" rel="noopener noreferrer"><span class="v2-mkt-hit-img">' +
+  '" target="_blank" rel="' + marketRel(x) + '"><span class="v2-mkt-hit-img">' +
   (x.image ? '<img src="' + e(x.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
   '</span><span><b>' +
   e(x.title) +
@@ -380,7 +384,7 @@ const ebayItem = (x) =>
   (x.amount ? e(approx(x.amount, x.currency)) : '') +
   (x.auction ? ' · ' + e(t('aukce', 'auction')) : '') +
   (x.country ? ' · ' + e(x.country) : '') +
-  '</small></span></a>';
+  '</small>' + commission(x) + '</span></a>';
 function mountShops(main) {
   main.querySelector('[data-bazaar-country]')?.addEventListener('change', (ev) => {
     try {
@@ -444,11 +448,11 @@ async function marketParts(q, withPeople) {
       : '<div class="v2-mkt-links">' +
         '<a class="btn btn-sm btn-secondary" href="' +
         e(p.url) +
-        '" target="_blank" rel="noopener noreferrer">' +
+        '" target="_blank" rel="' + marketRel(p) + '">' +
         e(t('Výpis karet ↗', 'Browse listings ↗')) +
         '</a>' +
         (p.soldUrl
-          ? '<a class="btn btn-sm btn-ghost" href="' + e(p.soldUrl) + '" target="_blank" rel="noopener noreferrer">' + e(t('Prodané ↗', 'Sold ↗')) + '</a>'
+          ? '<a class="btn btn-sm btn-ghost" href="' + e(p.soldUrl) + '" target="_blank" rel="' + marketRel(p) + '">' + e(t('Prodané ↗', 'Sold ↗')) + '</a>'
           : '') +
         (p.live
           ? '<button type="button" class="btn btn-sm btn-primary" data-ebay-live data-q="' + e(q.q || '') + '">' + e(t('Ukázat nabídky tady', 'Show listings here')) + '</button>'
@@ -465,7 +469,7 @@ async function marketParts(q, withPeople) {
       '<div class="v2-mkt-mid">' +
       countHtml +
       '</div>' +
-      actionsHtml +
+      commission(p) + actionsHtml +
       '</article>'
     );
   };
@@ -550,9 +554,9 @@ async function marketParts(q, withPeople) {
       o.channel === 'shop' && o.buyUrl
         ? '<a class="btn btn-sm btn-primary" href="' +
           e(o.buyUrl) +
-          '" target="_blank" rel="noopener noreferrer">' +
+          '" target="_blank" rel="' + marketRel(o) + '">' +
           e(t('Koupit ↗', 'Buy ↗')) +
-          '</a>'
+          '</a>' + commission(o)
         : o.channel === 'p2p' && state.user?.member && o.userId === state.user.id
           ? anchor('card', { id: o.card_id, tab: 'copies' }, e(t('Moje nabídka', 'My offer')), 'btn btn-sm btn-secondary')
           : o.channel === 'p2p' && state.user?.member
@@ -617,11 +621,11 @@ async function marketParts(q, withPeople) {
               (s) =>
                 '<a class="chip v2-shop-pill" href="' +
                 e(s.searchHref || s.site_url) +
-                '" target="_blank" rel="noopener noreferrer">' +
+                '" target="_blank" rel="' + marketRel(s) + '">' +
                 e(s.name) +
                 ' <small>' +
                 e(s.continent + '·' + s.country) +
-                '</small> ↗</a>',
+                '</small> ↗' + commission(s) + '</a>',
             )
             .join('') +
           '</div>'
@@ -719,7 +723,10 @@ async function marketParts(q, withPeople) {
         circle !== 'world'
           ? t('Zkus širší okruh, třeba celou zemi nebo celý svět.', 'Try a wider circle, e.g. the whole country or world.')
           : t('Nabídni svoje karty v detailu karty přes ⋯ → Nabídnout nebo hledat. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page via ⋯ → Offer or request; collectors nearby will see them.'),
-        circle !== 'world' ? anchor('trade', { scope: 'world', q: d.q || undefined }, t('Celý svět', 'Whole world'), 'btn btn-secondary') : '',
+        '<div class="rf-empty-actions">' +
+        (circle !== 'world' ? anchor('trade', { scope: 'world', q: d.q || undefined }, t('Celý svět', 'Whole world'), 'btn btn-secondary') : '') +
+        anchor('v2-shops', { q: d.q || undefined }, t('Prohledat obchody', 'Search shops'), 'btn btn-primary') +
+        anchor('wishlist', {}, t('Hlídám', 'Watching'), 'btn btn-ghost') + '</div>',
         'trade',
       ) +
       '</section>';

@@ -114,6 +114,7 @@ export function liquidityForCards(cardIds) {
     let bestMoves90 = 0;
     let bestChg7 = null;
     let bestChg30 = null;
+    let changeDays = null;
     let latestHistUsd = null;
 
     for (const pts of agg.histByPrint.values()) {
@@ -136,6 +137,8 @@ export function liquidityForCards(cardIds) {
         if (!base30 && pts.length >= 2 && pts[0].day < last.day) base30 = pts[0];
         bestChg7 = base7 ? pctChange(last.amount, base7.amount) : null;
         bestChg30 = base30 ? pctChange(last.amount, base30.amount) : null;
+        // A newly released card may have only a few days of history. Never label that as 30 days.
+        changeDays = base30 ? Math.round((Date.parse(last.day) - Date.parse(base30.day)) / DAY_MS) : null;
       }
     }
 
@@ -168,6 +171,7 @@ export function liquidityForCards(cardIds) {
       moves90: bestMoves90,
       change7: bestChg7,
       change30: bestChg30,
+      changeDays,
       sources,
       freshDays,
       latestUsd: agg.latestUsd ?? latestHistUsd,
