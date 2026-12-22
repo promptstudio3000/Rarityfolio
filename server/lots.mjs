@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { all, one, run, str, int, fail, root } from './db.mjs';
+import { requireRoom } from './storage.mjs';
 import { mediaDirs } from './db-file.mjs';
 import { clientAddress } from './auth.mjs';
 import { fxRates } from './portfolio.mjs';
@@ -149,6 +150,7 @@ export function createLot(req, user, b) {
 
   let photoPath = null;
   if (photo) {
+    requireRoom(user.id, photo.buf.length);
     const file = `${slug}.${photo.ext}`;
     writeFileSync(join(lotDir(), file), photo.buf, { mode: 0o600 });
     photoPath = file;

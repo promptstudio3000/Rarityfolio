@@ -4,6 +4,7 @@ import { publicUrl, state, t, e, f, icon, api, action, anchor, href, label, togg
 import { REGION } from './v2-trades.js';
 // Report / block (App Store 1.2); v2.js wires the re-exported actions with this module.
 import { safetyMenu, blockedNotice } from './v2-safety.js';
+import { writeButton } from './messages.js';
 export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '' : money(n, 'CZK', 0));
@@ -76,7 +77,8 @@ function heroActions(p) {
         'btn btn-primary',
       ),
     );
-  else if (p.public) out.push(anchor('register', {}, label('sparkles', t('Založit účet a měnit', 'Sign up to trade')), 'btn btn-primary'));
+  if (!p.self && p.public && state.user?.member) out.push(writeButton(p.handle, '', 'btn btn-glass'));
+  if (!p.self && p.public && !state.user?.member) out.push(anchor('register', {}, label('sparkles', t('Založit účet a měnit', 'Sign up to trade')), 'btn btn-primary'));
   out.push(shareButton(p));
   if (!p.self) out.push(safetyMenu({ user: p.id, handle: p.handle, cls: 'btn btn-glass' }));
   return '<div class="cp-actions">' + out.join('') + '</div>';

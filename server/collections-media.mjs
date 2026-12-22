@@ -20,7 +20,8 @@ import { one, all, run, str, int, fail, databaseFile } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { ownItem, collectionCsvLines, ownSpace } from './collections.mjs';
 import { mediaDirs } from './db-file.mjs';
-import { quotaOf, planOf, photoSettings } from './plans.mjs';
+import { usedBytes, mediaUsage, requireRoom } from './storage.mjs';
+import { quotaOf, storagePlan, premiumInterest, interestSummary } from './plans.mjs';
 
 export const mediaRoot = () => mediaDirs().media;
 const MAX_PHOTO = 3 * 1024 * 1024;
@@ -126,19 +127,7 @@ function decode(b64, max) {
   return { buf: stripMetadata(buf, mime), mime };
 }
 
-/** Bytes this collector's photos and Spacesnaiper previews take (each file once, also when shared). */
-export function usedBytes(u) {
-  return (
-    one(
-      `SELECT coalesce(sum(bytes),0) n FROM (SELECT DISTINCT p.hash,p.bytes FROM item_photos p
-       JOIN items i ON i.id=p.item_id WHERE i.user_id=?
-       UNION SELECT DISTINCT f.hash,f.bytes FROM item_capture_files f
-       JOIN item_captures c ON c.id=f.capture_id WHERE c.user_id=?)`,
-      u,
-      u,
-    ).n || 0
-  );
-}
+export { usedBytes } from './storage.mjs';
 
 /** POST v2/items/photo {item, photo (base64), thumb (base64), role?} */
 export function addPhoto(u, b) {
@@ -153,7 +142,7 @@ export function addPhoto(u, b) {
   if (same) return { ...same, item: it.id, used: usedBytes(u), quota: quotaOf(u) };
   if (one('SELECT count(*) n FROM item_photos WHERE item_id=?', it.id).n >= MAX_PER_ITEM) fail('too_many_photos', 409);
   const known = one('SELECT 1 FROM item_photos p JOIN items i ON i.id=p.item_id WHERE p.hash=? AND i.user_id=?', hash, u);
-  if (!known && usedBytes(u) + main.buf.length > quotaOf(u)) fail('storage_full', 413);
+  if (!known) requireRoom(u, main.buf.length);
   const file = pathOf(hash, main.mime);
   mkdirSync(dirname(file), { recursive: true });
   if (!existsSync(file)) writeFileSync(file, main.buf);
@@ -296,5 +285,7 @@ register({
       return pipeline(Readable.from(zip64(archiveEntries(u, id, q.private !== '0')), {objectMode:false}), res);
     },
   },
-  'GET collection/storage': { auth: 'user', fn: ({ u }) => ({ used: usedBytes(u), quota: quotaOf(u), plan: planOf(u), photo: photoSettings(u) }) },
+  'GET collection/storage': { auth: 'user', fn: ({ u }) => ({ ...mediaUsage(u), ...storagePlan(u) }) },
+  'POST collection/premium-interest': { auth: 'member', fn: ({ u, b }) => premiumInterest(u, b.choice) },
+  'GET admin/premium-interest': { auth:'admin', fn: interestSummary },
 });

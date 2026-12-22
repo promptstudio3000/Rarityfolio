@@ -1192,6 +1192,22 @@ export const migrations = [
     },
   },
   {
+    v: 38,
+    name: 'plus-trial',
+    up(db) {
+      addUserColumn(db, 'plus_trial_at', 'TEXT');
+    },
+  },
+  {
+    v: 39,
+    name: 'beta-premium-interest',
+    up(db) {
+      // The preference belongs to the account and disappears with it. Never a purchase.
+      addUserColumn(db, 'premium_interest', "TEXT CHECK(premium_interest IN ('monthly','yearly'))");
+      addUserColumn(db, 'premium_interest_at', 'TEXT');
+    },
+  },
+  {
     // How the offered card is kept: in a protective sleeve, or still factory sealed. The change
     // history compares whole rows as JSON, so its stored listings get the new columns too;
     // otherwise changes made before this step could no longer be undone.

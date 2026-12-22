@@ -4,9 +4,13 @@
 // the visitor sees only the collection, never the owner's handle. Blocks and suspensions stop
 // messages, either side can close a conversation (it then takes no more messages), and every
 // message can be reported to the moderators. Tables come from migration 34.
+// Collectors also write to each other from the Market (an offer, a profile, a trade): members only,
+// one conversation per pair whoever wrote first, both sides as @handle. Those threads carry the
+// label 'market' and no space; a thread whose showcase was deleted has no space either, and its
+// owner's handle stays hidden.
 import { one, all, run, str, int, fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
-import { suspended, blockedEither } from './v2/safety.mjs';
+import { suspended, blockedEither, assertCanContact } from './v2/safety.mjs';
 import { showcaseOwner } from './showcase.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
@@ -14,6 +18,7 @@ const PAGE = 50;
 const MESSAGES_PER_HOUR = 30;
 /** New conversations a day: fewer for visitors without an account. */
 const NEW_PER_DAY = { member: 20, guest: 5 };
+const MARKET = 'market';
 /** New conversations from visitors without an account that one owner takes a day, so a leaked showcase link can't flood the inbox. */
 const GUEST_THREADS_PER_OWNER_DAY = 20;
 
@@ -40,7 +45,8 @@ function canWrite(u, t) {
   if (one("SELECT count(*) n FROM dm_messages WHERE sender=? AND created>=datetime('now','-1 hour')", u).n >= MESSAGES_PER_HOUR) fail('too_many_messages', 429);
 }
 /** The other side as this user sees it. */
-function otherOf(u, t) {
+export function otherOf(u, t) {
+  if (t.label === MARKET) return { label: '@' + handleOf(t.owner === u ? t.visitor : t.owner), member: true, market: true };
   if (t.owner === u) return { label: isMember(t.visitor) ? '@' + handleOf(t.visitor) : t.label, member: isMember(t.visitor), external: !isMember(t.visitor) };
   return { label: t.title, member: true, owner: true };
 }
@@ -70,8 +76,7 @@ export function startFromShowcase(u, b) {
     canWrite(u, t);
     if (!t) {
       const member = isMember(u);
-      const limit = member ? NEW_PER_DAY.member : NEW_PER_DAY.guest;
-      if (one("SELECT count(*) n FROM dm_threads WHERE visitor=? AND created>=datetime('now','-1 day')", u).n >= limit) fail('too_many_messages', 429);
+      limitNew(u, member);
       if (
         !member &&
         one(
@@ -86,6 +91,66 @@ export function startFromShowcase(u, b) {
     }
     return { thread: send(u, t, text) };
   });
+}
+function limitNew(u, member) {
+  if (one("SELECT count(*) n FROM dm_threads WHERE visitor=? AND created>=datetime('now','-1 day')", u).n >= (member ? NEW_PER_DAY.member : NEW_PER_DAY.guest)) fail('too_many_messages', 429);
+}
+
+/* ---------- Collector to collector (Market) ---------- */
+const marketThread = (a, b) =>
+  one('SELECT * FROM dm_threads WHERE label=?1 AND space_id IS NULL AND ((owner=?2 AND visitor=?3) OR (owner=?3 AND visitor=?2))', MARKET, a, b);
+/** The collector behind a handle, if this user may write to them: a public profile, a trade between the two, or a conversation they already have. */
+function recipient(u, handle) {
+  const to = one('SELECT id,handle,visible FROM users WHERE handle=? COLLATE NOCASE AND password IS NOT NULL', str(String(handle || '').replace(/^@/, ''), 60));
+  if (!to) fail('collector_not_found', 404);
+  if (to.id === u) fail('invalid_choice');
+  const thread = marketThread(u, to.id);
+  // A private profile answers like a missing one, so handles can't be probed.
+  if (!to.visible && !thread && !one('SELECT 1 FROM trade2 WHERE (a_user=?1 AND b_user=?2) OR (a_user=?2 AND b_user=?1)', u, to.id)) fail('collector_not_found', 404);
+  return { ...to, thread };
+}
+/** GET messages/with?handle= → who the message goes to and the conversation with them, if there is one. */
+export function withCollector(u, q) {
+  const to = recipient(u, q.handle);
+  assertCanContact(u, to.id);
+  return { handle: to.handle, thread: to.thread?.id || null };
+}
+/** POST messages/start {to, body} → writes to a collector; one conversation per pair, whoever started it. */
+export function startWithCollector(u, b) {
+  if (!isMember(u)) fail('member_required', 403);
+  const to = recipient(u, b.to);
+  const text = body(b.body);
+  assertCanContact(u, to.id);
+  return transaction(() => {
+    let t = to.thread;
+    // Whoever closed the conversation may open it again; the other side can't.
+    if (t?.closed && t.closed_by === u) {
+      run('UPDATE dm_threads SET closed=NULL,closed_by=NULL WHERE id=?', t.id);
+      t = { ...t, closed: null, closed_by: null };
+    }
+    canWrite(u, t);
+    if (!t) {
+      limitNew(u, true);
+      // The pair may already hold a conversation whose showcase was deleted (one per direction without
+      // a space): the new one then takes the other direction. Both sides are equal here anyway.
+      const taken = (owner, visitor) => one('SELECT * FROM dm_threads WHERE owner=? AND visitor=? AND space_id IS NULL', owner, visitor);
+      const [owner, visitor] = !taken(to.id, u) ? [to.id, u] : [u, to.id];
+      t = taken(owner, visitor); // both directions taken: go on in the old conversation, as it is
+      if (t) canWrite(u, t);
+      else t = one('SELECT * FROM dm_threads WHERE id=?', Number(run('INSERT INTO dm_threads(owner,visitor,title,label) VALUES(?,?,?,?)', owner, visitor, '', MARKET).lastInsertRowid));
+    }
+    return { thread: send(u, t, text) };
+  });
+}
+/**
+ * Before a deleted collection's conversation loses its space (server/collections.mjs): a Market
+ * conversation of the same pair in the same direction would collide with it, and joining the two
+ * would show the showcase owner's handle. The Market one turns around instead.
+ */
+export function makeRoomForSpaceless(owner, visitor) {
+  const t = one('SELECT * FROM dm_threads WHERE owner=? AND visitor=? AND space_id IS NULL AND label=?', owner, visitor, MARKET);
+  if (!t || one('SELECT 1 FROM dm_threads WHERE owner=? AND visitor=? AND space_id IS NULL', visitor, owner)) return;
+  run('UPDATE dm_threads SET owner=?,visitor=?,owner_read=?,visitor_read=? WHERE id=?', visitor, owner, t.visitor_read, t.owner_read, t.id);
 }
 function send(u, t, text) {
   const id = Number(run('INSERT INTO dm_messages(thread_id,sender,body) VALUES(?,?,?)', t.id, u, text).lastInsertRowid);
@@ -173,7 +238,8 @@ register({
   'GET messages': { auth: 'user', fn: ({ u, q }) => inbox(u, q) },
   'GET messages/unread': { auth: 'none', fn: ({ u }) => unread(u) },
   'GET messages/thread': { auth: 'user', fn: ({ u, q }) => conversation(u, q) },
-  'POST messages/start': { auth: 'user', fn: ({ u, b }) => startFromShowcase(u, b) },
+  'GET messages/with': { auth: 'user', fn: ({ u, q }) => withCollector(u, q) },
+  'POST messages/start': { auth: 'user', fn: ({ u, b }) => (b.to ? startWithCollector(u, b) : startFromShowcase(u, b)) },
   'POST messages/send': { auth: 'user', fn: ({ u, b }) => reply(u, b) },
   'POST messages/close': { auth: 'user', fn: ({ u, b }) => closeThread(u, b) },
 });

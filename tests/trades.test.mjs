@@ -256,3 +256,25 @@ test('a private proposer gets a counter-offer, without showing their private lis
   call('POST trade-action', shy, { id: counter.id, action: 'done' });
   assert.deepEqual([tradesWaiting(open), tradesWaiting(shy)], [1, 0]);
 });
+
+test('the same proposal sent twice stays one, and a sale closes proposals it made impossible', () => {
+  const user = (h) => Number(run("INSERT INTO users(handle,password,visible) VALUES(?,'x',1)", h).lastInsertRowid);
+  const [seller, buyer, other] = ['seller2', 'buyer2', 'other2'].map(user);
+  for (const u of [seller, buyer, other]) run("INSERT INTO albums(user_id,name) VALUES(?,'Binder')", u);
+  const album = one('SELECT id FROM albums WHERE user_id=?', seller).id;
+  changeQuantity(seller, P(6), album, 1);
+  listing(seller, { printing: P(6), kind: 'offer', qty: 1 });
+  const offer = { partner: seller, want: [{ printing: P(6), qty: 1 }], give: [], cash: 10 };
+  const first = call('POST trade', buyer, offer);
+  assert.equal(call('POST trade', buyer, { ...offer, note: 'new note' }).id, first.id);
+  assert.equal(one('SELECT note FROM trade2 WHERE id=?', first.id).note, 'new note');
+  const raised = call('POST trade', buyer, { ...offer, cash: 20 });
+  assert.notEqual(raised.id, first.id);
+  const rival = call('POST trade', other, offer);
+  call('POST trade-action', seller, { id: first.id, action: 'accept' });
+  assert.equal(one('SELECT state FROM trade2 WHERE id=?', rival.id).state, 'proposed'); // the deal may still fall through
+  call('POST trade-action', seller, { id: first.id, action: 'done' });
+  call('POST trade-action', buyer, { id: first.id, action: 'done' });
+  assert.equal(one('SELECT state FROM trade2 WHERE id=?', first.id).state, 'completed');
+  for (const id of [raised.id, rival.id]) assert.equal(one('SELECT state FROM trade2 WHERE id=?', id).state, 'cancelled');
+});

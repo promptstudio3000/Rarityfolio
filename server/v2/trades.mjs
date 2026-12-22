@@ -79,6 +79,20 @@ function parseItems(list) {
 }
 
 /* ---------- Proposing ---------- */
+const itemKey = (give, want) =>
+  [...give.map((i) => ['a', i.printing, i.qty, i.condition || null]), ...want.map((i) => ['b', i.printing, i.qty, i.condition || null])]
+    .map((x) => JSON.stringify(x))
+    .sort()
+    .join();
+/** My open proposal to this collector with exactly these cards and money, if there is one. */
+function sameOpen(u, partner, cash, give, want) {
+  const key = itemKey(give, want);
+  for (const t of all("SELECT id FROM trade2 WHERE a_user=? AND b_user=? AND cash_czk=? AND state='proposed' ORDER BY id DESC", u, partner, cash)) {
+    const rows = itemsOf(t.id).map((i) => ({ ...i, printing: i.printing_id }));
+    if (itemKey(rows.filter((i) => i.side === 'a'), rows.filter((i) => i.side === 'b')) === key) return t.id;
+  }
+  return null;
+}
 export function proposeTrade(u, b) {
   return transaction(() => {
     const partner = trader(int(Number(b.partner), 1, MAX));
@@ -109,6 +123,12 @@ export function proposeTrade(u, b) {
       if (free(partner.id, w.printing) < w.qty) fail('not_enough', 409);
     }
     const note = b.note ? cleanText(str(b.note, 1000, false)) || null : null;
+    // Sending the same proposal again keeps one: the open one is returned, with the newest note.
+    const same = parent ? null : sameOpen(u, partner.id, cash, give, want);
+    if (same) {
+      if (note) run('UPDATE trade2 SET note=?,updated=CURRENT_TIMESTAMP WHERE id=?', note, same);
+      return { id: same };
+    }
     const id = Number(
       run('INSERT INTO trade2(a_user,b_user,cash_czk,note,parent_id) VALUES(?,?,?,?,?)', u, partner.id, cash, note, parent?.id ?? null).lastInsertRowid,
     );
@@ -176,6 +196,20 @@ function complete(t) {
   }
   run("UPDATE trade2 SET state='completed',completed=CURRENT_TIMESTAMP,updated=CURRENT_TIMESTAMP WHERE id=?", t.id);
   markProtectionReleased(t.id);
+  // Other proposals that counted on the cards just handed over can never be accepted: close them.
+  for (const i of itemsOf(t.id)) {
+    const from = i.side === 'a' ? t.a_user : t.b_user;
+    const left = free(from, i.printing_id);
+    run(
+      `UPDATE trade2 SET state='cancelled',closed_by=NULL,updated=CURRENT_TIMESTAMP WHERE state='proposed' AND id IN (
+         SELECT o.id FROM trade2 o JOIN trade2_items x ON x.trade_id=o.id
+         WHERE x.printing_id=? AND x.qty>? AND ((x.side='a' AND o.a_user=?) OR (x.side='b' AND o.b_user=?)))`,
+      i.printing_id,
+      left,
+      from,
+      from,
+    );
+  }
 }
 export function actTrade(u, b) {
   return transaction(() => {

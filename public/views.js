@@ -367,39 +367,21 @@ export async function home() {
       '<div class="carousel">' +
       recent.map((c, i) => cardTile(c, { index: i })).join('') +
       '</div></section>'
-    : '<section class="section"><div class="panel v2-dash-welcome">' +
-      '<div class="panel-head"><h2>' +
-      icon('sparkles', 18) +
-      e(t('Naplň své portfolio za 2 minuty', 'Build your portfolio in 2 minutes')) +
-      '</h2>' +
-      (can('import') ? anchor('v2-import', { welcome: 1 }, e(t('Otevřít průvodce', 'Open onboarding')), 'btn btn-sm btn-ghost') : '') +
-      '</div><p class="muted">' +
-      e(t('Vyber si nejrychlejší cestu podle toho, jestli už sbírku vedeš jinde nebo máš karty v albu na stole.', 'Choose the fastest path depending on whether you track cards elsewhere or have physical binders on your desk.')) +
-      '</p><div class="v2-onboard-grid">' +
-      // Only where the collection can import (One Piece cannot, the route would bounce to here).
-      (can('import')
-        ? anchor(
-            'v2-import',
-            { welcome: 1 },
-            '<b>' + icon('external', 18) + ' ' + e(t('Import z jiné aplikace / odkazu', 'Import from app / link')) + '</b><small>' + e(t('Google Tabulka na 1 klik, nebo CSV z Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…', '1-click Google Sheets or CSV from Collectr, TCGplayer, Cardmarket, PriceCharting, Dex…')) + '</small>',
-            'v2-onboard-tile',
-          )
-        : '') +
-      (can('scanImage')
-        ? anchor(
-            'scanner',
-            { mode: 'lot', lotMode: 'portfolio' },
-            '<b>' + icon('layers', 18) + ' ' + e(t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')) + '</b><small>' + e(t('Rozlož karty na stůl a vyfoť je najednou — rozpoznáme všechny a uložíme do vybraného alba.', 'Spread cards on a table and snap one photo — we identify all of them and save to your binder.')) + '</small>',
-            'v2-onboard-tile',
-          )
-        : '') +
-      anchor(
-        'scanner',
-        {},
-        '<b>' + icon('scan', 18) + ' ' + e(t('Naskenovat kartu / katalog', 'Scan a card / browse')) + '</b><small>' + e(t('Přidej jednotlivé karty fotoaparátem nebo najdi konkrétní edici a tisk v katalogu.', 'Add single cards with the camera or browse exact sets and printings in the catalogue.')) + '</small>',
-        'v2-onboard-tile',
-      ) +
-      '</div></div></section>';
+    : '<section class="section"><div class="panel v2-dash-welcome"><div class="panel-head"><h2>' +
+      t('Přidej první kartu', 'Add your first card') + '</h2>' +
+      anchor('c-interests', {}, t('Co sbírám', 'My interests'), 'btn btn-sm btn-ghost') +
+      '</div><div class="v2-onboard-grid">' +
+      anchor('scanner', {}, '<b>' + icon('scan', 20) + t('Naskenovat kartu', 'Scan a card') + '</b><small>' +
+        t('Vyfoť kartu a před uložením zkontroluj edici a tisk.', 'Take a photo and check the set and printing before saving.') + '</small>', 'v2-onboard-tile is-first') +
+      action('search', '<b>' + icon('search', 20) + t('Vyhledat ručně', 'Search manually') + '</b><small>' +
+        t('Stačí jméno, číslo karty nebo název edice.', 'Enter a card name, number or set.') + '</small>', 'v2-onboard-tile', 'aria-haspopup="dialog"') +
+      (can('import') ? anchor('v2-import', { welcome: 1 }, '<b>' + icon('external', 20) +
+        t('Přenést sbírku', 'Import a collection') + '</b><small>' +
+        t('Zkontroluj náhled z tabulky nebo exportu z jiné aplikace.', 'Preview a spreadsheet or an export from another app.') + '</small>', 'v2-onboard-tile') : '') +
+      '</div>' +
+      (can('scanImage') ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, icon('layers', 16) +
+        t('Naskenovat víc karet najednou', 'Scan multiple cards at once'), 'btn btn-ghost btn-sm rf-lot-link') : '') +
+      '</div></section>';
   const highlights = !gallery.length
     ? ''
     : '<section class="section">' +
@@ -617,6 +599,18 @@ export async function catalogue(name, q) {
   const setData = allSets.filter((x) => !x.hidden);
   // The set picker reuses these counts while this page is open.
   state.setStats = setData;
+  // A direct search, an explicit scope or a filtered deep link always shows its own results.
+  if (params.started && !list.started && !setData.some((x) => x.owned > 0) &&
+      Object.keys(q).every((key) => ['mode', 'sp'].includes(key))) {
+    return '<section class="panel">' + empty(
+      t('Kterou edici chceš dokončit?', 'Which set would you like to complete?'),
+      t('Po přidání první karty tu uvidíš, co ti do její edice chybí.', 'Add a card to see what’s missing from its set.'),
+      '<div class="rf-empty-actions">' +
+      anchor('sets', {}, t('Vybrat edici', 'Choose a set'), 'btn btn-primary') +
+      anchor('scanner', {}, t('Přidat kartu', 'Add a card'), 'btn btn-secondary') +
+      anchor('missing', { ...q, scope: 'all' }, t('Procházet celý katalog', 'Browse all cards'), 'btn btn-ghost') +
+      '</div>', 'cards') + '</section>';
+  }
   const s = allSets.find((x) => x.id === q.set);
   const albumName = state.opts.albums.find((a) => String(a.id) === q.album)?.name;
   let head = '',
@@ -1166,7 +1160,12 @@ export async function detail(q) {
     e(c.name) +
     '</h1>' +
     headlinePrice +
-    '</div><div class="chip-row"><span class="chip">#' +
+    '</div>' + (headlinePrice ? '<p class="fineprint rf-price-source">' +
+      e(headline.count > 1
+        ? t('Průměr nabídek', 'Average asking price') + ' · ' + f(headline.count)
+        : [headline.kind === 'ask' ? t('Nabídka', 'Asking price') : t('Odhad', 'Estimate'), headline.provider, headline.dateText,
+           headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
+      '</p>' : '') + '<div class="chip-row"><span class="chip">#' +
     e(c.number) +
     ' · ' +
     e(c.code) +

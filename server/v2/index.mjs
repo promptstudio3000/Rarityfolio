@@ -3,6 +3,7 @@
 import { env } from '../env.mjs';
 import { readFileSync } from 'node:fs';
 import { one, fail, root } from '../db.mjs';
+import { betaEnabled } from '../plans.mjs';
 import { profile } from '../auth.mjs';
 import { routes, register } from './routes.mjs';
 import './copies.mjs';
@@ -62,6 +63,7 @@ register({
     fn: () => ({
       app: 'Rarityfolio',
       edition: 'v2',
+      beta: betaEnabled(),
       release: release?.id || 'dev',
       schema: Number(one('PRAGMA user_version').user_version),
     }),

@@ -172,6 +172,9 @@ async function api(req, res, path, q) {
   const b = post ? await body(req) : {},
     user = current(req),
     u = user?.id || 0;
+  // A queued iOS write belongs to the account that created it, even after cookie expiry.
+  if (post && req.headers['x-rarityfolio-owner'] && (!u || String(u) !== req.headers['x-rarityfolio-owner']))
+    fail('offline_owner_changed', 409);
   if (path.startsWith('v2/')) return v2(req, res, path.slice(3), q, b, user);
   // Which card detector the scanner loads: the one Spacesnaiper published (server/sdk-models.mjs) or the bundled one.
   if (!post && path === 'scan/detector') return currentModel('card-quad-detector');
@@ -541,7 +544,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('method', 405);
     // Privacy Policy and Terms of Use (data/legal, server/legal.mjs).
-    if (/^\/(privacy|terms)\/?$/.test(uri.pathname)) {
+    if (/^\/(privacy|terms|support)\/?$/.test(uri.pathname)) {
       const html = legalPage(uri.pathname.replace(/\//g, ''));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(req.method === 'HEAD' ? undefined : html);
@@ -611,7 +614,12 @@ const server = createServer(async (req, res) => {
       const id = randomUUID();
       console.error(id, e);
       if (!res.headersSent) send(res, 500, { error: 'internal', id });
-    } else if (!res.headersSent) send(res, e.status, { error: e.message });
+    } else {
+      // What a collector tried and the server refused: the action and the reason code, never who or what.
+      if (process.env.NODE_ENV === 'production' && req.method === 'POST' && /^\/api\/[a-z0-9/-]+$/i.test(req.url) && /^[a-z0-9_]+$/.test(e.message))
+        console.log('refused', req.url.slice(5), e.status, e.message);
+      if (!res.headersSent) send(res, e.status, { error: e.message });
+    }
   }
 });
 if (process.env.NODE_ENV === 'production') {
