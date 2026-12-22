@@ -264,6 +264,8 @@ function tradeQueue(byUser, now) {
     if (t.state === 'declined') add('a', 'declined', ['Návrh odmítnut', '@ tvůj návrh nepřijímá.'], ['Proposal declined', '@ declined your proposal.']);
     if (t.state === 'cancelled' && t.accepted && t.closed_by)
       add(t.closed_by === t.a_user ? 'b' : 'a', 'cancelled', ['Výměna zrušena', '@ domluvenou výměnu ruší.'], ['Trade cancelled', '@ cancelled the agreed trade.']);
+    // Closed by the app: a card went to somebody else in the meantime.
+    if (t.state === 'cancelled' && !t.closed_by) add('a', 'gone', ['Návrh se zavřel', 'Karta z návrhu pro @ už není k dispozici.'], ['Proposal closed', 'A card in your proposal to @ is no longer available.']);
     if (t.state === 'accepted') {
       if (t.a_done && !t.b_done) add('b', 'done', ['Potvrď předání', '@ už předání karet potvrzuje.'], ['Confirm the handover', '@ already confirmed the handover.']);
       else if (t.b_done && !t.a_done) add('a', 'done', ['Potvrď předání', '@ už předání karet potvrzuje.'], ['Confirm the handover', '@ already confirmed the handover.']);

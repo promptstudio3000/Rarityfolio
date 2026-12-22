@@ -1668,7 +1668,8 @@ async function submitted(form) {
     const qty = Number(b.qty),
       album = Number(b.album),
       printing = b.printing;
-    if (!printing) return toast(t('Vyberte tisk.', 'Choose a printing.'));
+    if (!printing) return packMod?.askPrinting(form);
+    if (!form.elements.qty.reportValidity()) return;
     // One copy can carry the scanned photo and its origin (V2 copy details); the rest are plain.
     const shot = b.photo ? (await scanMods()).flow.scanPhoto(state.scanCard.id) : null;
     // One press of "Add" is one intent (audit D06): a copy created by an earlier, interrupted try of
