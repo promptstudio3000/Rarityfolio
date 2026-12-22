@@ -251,7 +251,6 @@ function matchesPanel(list) {
       (m) =>
         '<section class="panel v2-match">' +
         sellerHead(m.partner, {
-          badge: m.both ? '<span class="chip ok">' + t('oboustranná shoda', 'two-way match') + '</span>' : '',
           actions: writeButton(m.partner.handle, '', 'btn btn-sm btn-secondary v2-write') + tradeButton({ partner: m.partner.id }),
         }) +
         '<div class="v2-match-sides"><div><small class="muted">' +
@@ -590,7 +589,7 @@ async function marketParts(q, withPeople) {
     const mine = o.channel === 'p2p' && state.user?.member && o.userId === state.user.id;
     const cta =
       o.channel === 'shop' && o.buyUrl
-        ? '<a class="btn btn-sm btn-primary" href="' +
+        ? '<a class="btn btn-sm btn-soft" href="' +
           e(o.buyUrl) +
           '" target="_blank" rel="' + marketRel(o) + '">' +
           e(t('Koupit ↗', 'Buy ↗')) +
@@ -599,8 +598,8 @@ async function marketParts(q, withPeople) {
           ? anchor('card', { id: o.card_id, tab: 'copies' }, e(t('Moje nabídka', 'My offer')), 'btn btn-sm btn-secondary')
           : o.channel === 'p2p' && state.user?.member && !mine
             ? o.kind === 'sealed'
-              ? writeButton(o.handle, o.name, 'btn btn-sm btn-primary')
-              : anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-primary')
+              ? writeButton(o.handle, o.name, 'btn btn-sm btn-soft')
+              : anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-soft')
             : '<a class="btn btn-sm btn-secondary" href="' + e(offerHref(o)) + '">' + e(t('Detail', 'Detail')) + '</a>';
     return (
       '<article class="v2-shop-card">' +
@@ -612,12 +611,13 @@ async function marketParts(q, withPeople) {
       e(offerHref(o)) +
       '"><b>' +
       e(o.name) +
-      '</b></a>' +
-      cta +
-      '</div><small class="muted">' +
-      (o.kind === 'sealed' ? sealedMark() + ' ' : '') +
+      '</b><small class="muted">' +
       e([o.code, o.number && '#' + o.number, o.condition].filter(Boolean).join(' · ')) +
-      '</small><div class="v2-shop-price">' +
+      '</small>' +
+      (o.kind === 'sealed' ? sealedMark() : '') +
+      '</a>' +
+      cta +
+      '</div><div class="v2-shop-price">' +
       (o.czk || o.amount
         ? '<strong>' + e(o.czk ? czk(o.czk) : money(o.amount, o.currency)) + '</strong>'
         : '<span>' + e(o.channel === 'p2p' ? noPrice(o) : '—') + '</span>') +
@@ -638,7 +638,7 @@ async function marketParts(q, withPeople) {
     ? '<section class="panel v2-mkt-shops">' +
       '<div class="panel-head"><h2>' +
       icon('tag', 18) +
-      e(t('Živé nabídky karet', 'Live card offers')) +
+      e(t('Živé nabídky', 'Live offers')) +
       ' <small class="muted">(' +
       f(hub.total ?? liveList.length) +
       ')</small></h2>' +
@@ -723,7 +723,7 @@ async function marketParts(q, withPeople) {
     '</span><span class="v2-offer-name">' +
     e(o.name) +
     '</span>' +
-    (o.ask_amount != null ? '<b class="v2-offer-price">' + e(money(o.ask_amount, o.ask_currency)) + '</b>' : '<small>' + e(noPrice(o)) + '</small>') +
+    (o.ask_amount != null ? '<b class="v2-offer-price">' + e(money(o.ask_amount, o.ask_currency)) + '</b>' : o.kind === 'sealed' ? '<small>' + e(noPrice(o)) + '</small>' : '') +
     (o.kind === 'sealed' ? sealedMark() : o.condition ? '<small>' + e(o.condition) + '</small>' : '') +
     '</a>';
   const person = (p) => {
