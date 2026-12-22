@@ -13,6 +13,7 @@ import {
 } from './db.mjs';
 import { targetEstimates } from './pack-study.mjs';
 import { hiddenFor, assertCanContact } from './v2/safety.mjs';
+import { saveTerms, sweepTerms, withTerms } from './v2/offer-terms.mjs';
 export function listings(user) {
   const people = all(
     'SELECT id,handle FROM users WHERE visible=1 AND password IS NOT NULL AND id!=? ORDER BY handle',
@@ -41,7 +42,7 @@ export function listings(user) {
   }
   // Blocked (either way) and suspended collectors are left out (server/v2/safety.mjs).
   const hidden = hiddenFor(user);
-  return { people: people.filter((p) => !hidden.has(p.id)), rows: rows.filter((r) => !hidden.has(r.user_id)), trades };
+  return { people: people.filter((p) => !hidden.has(p.id)), rows: rows.filter((r) => !hidden.has(r.user_id)).map((r) => (r.kind === 'offer' ? withTerms([r])[0] : r)), trades };
 }
 // Cards promised in an accepted V2 trade (server/v2/trades.mjs) stay reserved until handover.
 const reservedV2 = (u, p) =>
@@ -61,17 +62,24 @@ export function listing(user, b) {
   if (!['offer', 'want'].includes(kind) || !one('SELECT id FROM printings WHERE id=?', id))
     fail('invalid_listing');
   if (kind === 'offer' && qty > available(user, id)) fail('invalid_quantity');
-  if (!qty)
-    run('DELETE FROM listings WHERE user_id=? AND printing_id=? AND kind=?', user, id, kind);
-  else
-    run(
-      'INSERT INTO listings VALUES(?,?,?,?) ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty',
-      user,
-      id,
-      kind,
-      qty,
-    );
-  return { ok: true };
+  const fresh = !one('SELECT 1 FROM listings WHERE user_id=? AND printing_id=? AND kind=?', user, id, kind);
+  return transaction(() => {
+    if (!qty)
+      run('DELETE FROM listings WHERE user_id=? AND printing_id=? AND kind=?', user, id, kind);
+    else {
+      run(
+        `INSERT INTO listings(user_id,printing_id,kind,qty) VALUES(?,?,?,?)
+         ON CONFLICT(user_id,printing_id,kind) DO UPDATE SET qty=excluded.qty`,
+        user,
+        id,
+        kind,
+        qty,
+      );
+      if (kind === 'offer') saveTerms(user, id, b, fresh);
+    }
+    sweepTerms(user);
+    return { ok: true };
+  });
 }
 export function propose(user, b) {
   const who = int(b.recipient, 1, Number.MAX_SAFE_INTEGER),

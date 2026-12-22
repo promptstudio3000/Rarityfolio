@@ -13,6 +13,7 @@ import { decorateOutboundUrl, outboundLink, getIngestToken } from '../affiliate.
 import { hiddenFor } from './safety.mjs';
 import { placeOf } from './market-geo.mjs';
 import { free } from './trades.mjs';
+import { withTerms, sealedOffers } from './offer-terms.mjs';
 import { COUNTRIES } from '../../public/v2-geo.js';
 import { bazaarLinks, ebaySite, cardmarketLang, countryFromLang, BAZAARS } from '../bazaars.mjs';
 import { searchEbayListings } from '../ebay.mjs';
@@ -159,9 +160,10 @@ function marketHub(q, viewer = 0) {
     };
   });
 
-  const normalizedP2p = rawP2p.map((o) => {
+  const normalizedP2p = withTerms(rawP2p).map((o) => {
     const marketCzk = refMap.get(o.printing_id) ?? null;
     return {
+      kind: 'card',
       channel: 'p2p',
       userId: o.user_id,
       handle: o.handle,
@@ -177,19 +179,51 @@ function marketHub(q, viewer = 0) {
       set_name: o.set_name,
       image: o.image,
       variant: [o.variant, o.edition].filter(Boolean).join(' · '),
-      // A collector's listing has no asking price, condition or (without a profile place) region:
-      // they stay empty instead of looking like the seller's data (audit M05). marketCzk is only
-      // the market estimate of the printing, shown as such.
-      condition: null,
+      // What the collector left out (price, condition, without a profile place the region) stays
+      // empty instead of looking like the seller's data (audit M05). marketCzk is only the market
+      // estimate of the printing, shown as such.
+      condition: o.condition,
+      photo: o.photo,
+      ask_amount: o.ask_amount,
+      ask_currency: o.ask_currency,
+      ask_czk: o.ask_czk,
       qty: o.qty,
-      amount: null,
-      currency: null,
-      czk: null,
+      amount: o.ask_amount,
+      currency: o.ask_currency,
+      czk: o.ask_czk,
       marketCzk,
-      dealPct: null,
+      dealPct: o.ask_czk && marketCzk ? Math.round((o.ask_czk / marketCzk - 1) * 100) : null,
       observed: null,
     };
   });
+
+  // Sealed products of collectors, in the same list as their cards.
+  const sealed = (channel === 'shops' ? [] : sealedOffers(viewer, { term: hasTerm ? term : '', limit: 1000 })).map((o) => ({
+    kind: 'sealed',
+    channel: 'p2p',
+    userId: o.user_id,
+    handle: o.handle,
+    seller: '@' + o.handle,
+    continent: o.place?.continent || null,
+    country: o.place?.country || null,
+    product_id: o.product_id,
+    type: o.type,
+    name: o.name,
+    code: o.code,
+    image: o.image,
+    condition: null,
+    photo: null,
+    ask_amount: o.ask_amount,
+    ask_currency: o.ask_currency,
+    ask_czk: o.ask_czk,
+    qty: o.qty,
+    amount: o.ask_amount,
+    currency: o.ask_currency,
+    czk: o.ask_czk,
+    marketCzk: null,
+    dealPct: null,
+    observed: null,
+  }));
 
   const filterFn = (o) => {
     if (cont && cont !== 'ALL' && o.continent !== cont) return false;
@@ -209,8 +243,8 @@ function marketHub(q, viewer = 0) {
     return da - db || (a.czk ?? 1e12) - (b.czk ?? 1e12);
   };
 
-  const offerId = o => o.channel === 'shop' ? 'shop:'+o.source : 'p2p:'+o.userId+':'+o.printing_id;
-  const matching = [...normalizedShops,...normalizedP2p].filter(filterFn)
+  const offerId = o => o.channel === 'shop' ? 'shop:'+o.source : 'p2p:'+o.userId+':'+(o.printing_id || o.product_id);
+  const matching = [...normalizedShops,...normalizedP2p,...sealed].filter(filterFn)
     .sort((a,b) => sortFn(a,b) || offerId(a).localeCompare(offerId(b),'en'));
   const pageSize = 60;
   const pages = Math.max(1,Math.ceil(matching.length/pageSize));

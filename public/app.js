@@ -82,6 +82,7 @@ const scanMods = () =>
   });
 const historyMod = () => lazyLoad('./history.js').then((m) => (histMod = m));
 const featuresMod = () => lazyLoad('./features.js');
+const offersMod = () => lazyLoad('./offers.js');
 
 import {
   activeSpace, can, syncSpace, restoreSpace, preferredSpace, switcherButton, loadSpaces, spaceSections, spaceViews, misplaced, spaceActiveKey, isOwn,
@@ -1039,6 +1040,25 @@ function formModal(title, form, content, submit, extra = '') {
     { title },
   );
 }
+/** The listing dialog shows what is already listed, so saving again does not lose the price. */
+function listingForm(fillTerms) {
+  const form = document.querySelector('#dialog form[data-form="listing"]');
+  const mine = state.card.listings || [];
+  const fill = () => {
+    const kind = form.elements.kind.value;
+    const l = mine.find((x) => x.printing_id === form.elements.printing.value && x.kind === kind);
+    form.elements.qty.value = l?.qty || 1;
+    form.querySelector('.list-terms').hidden = kind !== 'offer';
+    fillTerms(form, l);
+  };
+  if (mine.length) {
+    const first = mine.find((x) => x.kind === 'offer') || mine[0];
+    form.elements.printing.value = first.printing_id;
+    form.elements.kind.value = first.kind;
+  }
+  form.addEventListener('change', (ev) => ['printing', 'kind'].includes(ev.target.name) && fill());
+  fill();
+}
 /* ---------------- Binders ---------------- */
 let albumRows = [];
 const albumCount = (n) => (n ? f(n) + ' ' + cardsWord(n) : t('Prázdné', 'Empty'));
@@ -1449,7 +1469,8 @@ async function clicked(btn) {
         location.hash = 'register';
         return;
       }
-      return formModal(
+      const offerFields = await offersMod();
+      formModal(
         t('Nabídnout nebo hledat', 'Offer or request'),
         'listing',
         field(t('Tisk', 'Printing'), select('printing', optPrint(), '')) +
@@ -1458,9 +1479,14 @@ async function clicked(btn) {
             .map((k, i) => '<label class="choice" style="flex:1"><input type="radio" name="kind" value="' + k + '"' + (i ? '' : ' checked') + '><span style="width:100%;justify-content:center">' + (k === 'offer' ? t('Nabízím', 'Offering') : t('Hledám', 'Looking for')) + '</span></label>')
             .join('') +
           '</div>' +
-          field(t('Počet kusů', 'Copies'), input('qty', 'number', 'min="1" max="9999" value="1" required inputmode="numeric"')),
+          field(t('Počet kusů', 'Copies'), input('qty', 'number', 'min="1" max="9999" value="1" required inputmode="numeric"')) +
+          '<div class="list-terms">' +
+          offerFields.termFields() +
+          '</div>',
         t('Uložit', 'Save'),
       );
+      listingForm(offerFields.fillTerms);
+      return;
     case 'grade-dialog':
       if (!optPrint(true).length)
         return toast(t('Nejdřív přidej kus do sbírky.', 'Add a copy to your collection first.'));
@@ -1864,19 +1890,10 @@ async function submitted(form) {
   }
   if (k === 'note') await api('note', { card: b.card || state.card.id, note: b.note });
   if (k === 'listing') {
-    await api('listing', { ...b, qty: Number(b.qty) });
-    // An offer on a private profile is seen by nobody, so the choice comes right here.
-    if (
-      !state.user.visible &&
-      (await ask(
-        t(
-          'Uloženo, ale tvůj profil je soukromý, takže to nikdo neuvidí. Zveřejnit profil? Ostatní uvidí přezdívku, nabídky, hledané karty a vybrané části sbírky.',
-          'Saved, but your profile is private, so nobody will see it. Make your profile public? Others will see your handle, offers, wanted cards and chosen parts of your collection.',
-        ),
-        t('Zveřejnit', 'Make public'),
-      ))
-    )
-      state.user = await api('profile', { lang: state.lang, visible: true });
+    const { photo_off, ...listed } = b;
+    const { readTerms, askPublish } = await offersMod();
+    await api('listing', { ...listed, photo: undefined, ...(b.kind === 'offer' ? await readTerms(form) : {}), qty: Number(b.qty) });
+    await askPublish(ask);
   }
   if (k === 'track') await api('watch', { kind: 'printing', target: b.target, on: true });
   if (k === 'grade') {

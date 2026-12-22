@@ -185,6 +185,7 @@ export function sealedList(u, currency = 'CZK') {
       unit: value == null ? null : round(value),
       cost: cost == null ? null : round(cost),
       pl: value == null || cost == null ? null : round((value - cost) * s.qty),
+      offer: one('SELECT qty,price_amount ask_amount,price_currency ask_currency FROM sealed_offers WHERE user_id=? AND product_id=?', u, s.product_id) || null,
       currency,
     };
   });

@@ -228,7 +228,15 @@ a.v2-goal:hover {
     display: none;
   }
 }
+.v2-sealed {
+  flex-wrap: wrap;
+}
+.v2-sealed .row-main {
+  flex: 1 1 180px;
+}
 .v2-sealed .row-end {
+  flex-wrap: wrap;
+  margin-left: auto;
   gap: var(--s-2);
 }
 
@@ -2744,3 +2752,65 @@ details.v2-calc-manual {
 .rf-tcg-progress>.btn{justify-self:start}
 .rf-tcg-pages{display:flex;flex-wrap:wrap;gap:6px}
 .rf-tcg-pages .chip{min-width:44px;min-height:36px;justify-content:center;font-variant-numeric:tabular-nums}
+
+/* Collectors' offers with a price (public/offers.js) */
+.offer-ask {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.offer-row {
+  flex-wrap: wrap;
+}
+.offer-row .row-main {
+  flex: 1 1 150px;
+}
+.offer-ends {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.offer-find {
+  margin: var(--s-3) 0;
+}
+.list-terms {
+  display: grid;
+  gap: var(--s-3);
+}
+.list-terms[hidden] {
+  display: none;
+}
+/* The Offer button in the Market bar; beside the place on a phone it is only the plus. */
+.v2-mkt-bar > .v2-mkt-offer {
+  flex: none;
+  height: 40px;
+}
+@media (max-width: 767px) {
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .v2-mkt-bar:has(.segmented) > .v2-mkt-offer {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) > .v2-mkt-safe {
+    grid-column: 4;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer):has(.v2-mkt-filter-btn) .v2-mkt-search {
+    grid-column: 1 / 4;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) .v2-mkt-filter-btn {
+    grid-column: 4;
+  }
+  .v2-mkt-bar:has(.v2-mkt-where) > .v2-mkt-offer {
+    width: 40px;
+    padding: 0;
+  }
+  .v2-mkt-bar:has(.v2-mkt-where) > .v2-mkt-offer span {
+    display: none;
+  }
+  .v2-mkt-bar:has(.v2-mkt-offer) .v2-mkt-where > .i:last-child {
+    display: none;
+  }
+}

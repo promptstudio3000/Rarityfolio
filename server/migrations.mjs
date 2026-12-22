@@ -1207,6 +1207,42 @@ export const migrations = [
       addUserColumn(db, 'premium_interest_at', 'TEXT');
     },
   },
+  {
+    // What a collector asks for an offered card and for sealed products (server/v2/offer-terms.mjs).
+    // Beside `listings`, not in it: the change history stores whole listing rows.
+    v: 40,
+    name: 'offer-prices',
+    up(db) {
+      db.exec(`
+        CREATE TABLE listing_terms(
+          user_id INTEGER NOT NULL REFERENCES users,
+          printing_id TEXT NOT NULL REFERENCES printings,
+          price_amount REAL CHECK(price_amount IS NULL OR price_amount>0),
+          price_currency TEXT CHECK(price_currency IN ('CZK','EUR','USD')),
+          condition TEXT CHECK(condition IS NULL OR condition IN ('MT','NM','EX','GD','LP','PL','PO')),
+          photo BLOB,
+          mime TEXT,
+          photo_rev INTEGER NOT NULL DEFAULT 0,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id,printing_id),
+          CHECK((price_amount IS NULL)=(price_currency IS NULL)),
+          CHECK((photo IS NULL)=(mime IS NULL))
+        );
+        CREATE TABLE sealed_offers(
+          user_id INTEGER NOT NULL REFERENCES users,
+          product_id TEXT NOT NULL REFERENCES products,
+          qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 9999),
+          price_amount REAL CHECK(price_amount IS NULL OR price_amount>0),
+          price_currency TEXT CHECK(price_currency IN ('CZK','EUR','USD')),
+          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id,product_id),
+          CHECK((price_amount IS NULL)=(price_currency IS NULL))
+        );
+        CREATE INDEX sealed_offers_product ON sealed_offers(product_id);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, list = migrations) {
