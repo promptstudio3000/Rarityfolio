@@ -268,14 +268,17 @@ function result(card, q) {
 
 /**
  * Scanner modes: one card, live table, lot/sale, or grading. Live view and Lot run on the image
- * model, which knows only some games (caps.scanImage).
+ * model, which knows only some games (caps.scanImage); Binder needs caps.scanPages.
  */
 const MODES = () => [
   { value: '', icon: 'scan', label: t('Rozpoznat kartu', 'Identify a card'), short: t('Rozpoznat', 'Identify'), sub: t('Jedna karta před kamerou, výsledek hned', 'One card in front of the camera, the result at once') },
+  ...(can('scanPages')
+    ? [{ value: 'binder', icon: 'layers', label: t('Celý binder', 'Whole binder'), short: 'Binder', sub: t('Foť stránku za stránkou, opravíš to potom', 'Capture page after page, correct it afterwards') }]
+    : []),
   ...(can('scanImage')
     ? [
         { value: 'live', icon: 'eye', label: 'Live view', short: 'Live', sub: t('Karty na stole, ceny přímo v obraze', 'Cards on the table, prices right in the picture') },
-        { value: 'lot', icon: 'layers', label: t('Hromada a prodej', 'Lot & Sale'), short: t('Hromada', 'Lot'), sub: t('Více karet na jedné fotce, součet hodnoty', 'Several cards in one photo, their total value') },
+        { value: 'lot', icon: 'cards', label: t('Hromada a prodej', 'Lot & Sale'), short: t('Hromada', 'Lot'), sub: t('Více karet na jedné fotce, součet hodnoty', 'Several cards in one photo, their total value') },
       ]
     : []),
   { value: 'grade', icon: 'award', label: 'Grading', short: 'Grading', sub: t('Odhad známky z několika fotek', 'A grade estimate from a few photos') },
@@ -323,16 +326,19 @@ export async function scanner(q = {}) {
   }
   const live = q.mode === 'live' && can('scanImage');
   const lot = q.mode === 'lot' && can('scanImage');
-  const mode = live ? 'live' : lot ? 'lot' : q.mode === 'grade' ? 'grade' : '';
+  const binder = q.mode === 'binder' && can('scanPages');
+  const mode = live ? 'live' : lot ? 'lot' : binder ? 'binder' : q.mode === 'grade' ? 'grade' : '';
   const top =
     '<h1 class="sr-only">' +
-    (live ? 'Live view' : lot ? t('Hromada a prodej', 'Lot & Sale') : t('Skener', 'Scanner')) +
+    (live ? 'Live view' : lot ? t('Hromada a prodej', 'Lot & Sale') : binder ? t('Celý binder', 'Whole binder') : t('Skener', 'Scanner')) +
     '</h1><div class="scan-top">' +
     anchor('dashboard', {}, icon('x', 20), 'icon-btn scan-close', 'aria-label="' + e(t('Zavřít skener', 'Close scanner')) + '"') +
     modes(mode) +
     '</div>';
   if (mode === 'grade') return gradeTab(top);
   if (lot) return lotTab(top, q.lotMode);
+  // The camera bar and the review below are filled in by binder-scan.js.
+  if (binder) return '<div class="lot-page"><section class="scan-cam night on-dark lot-cam-wrap">' + top + cameraStage() + '<div class="lot-cam-bar"></div></section><div id="binder-body"></div></div>';
   if (live)
     return (
       '<section class="scan-cam is-live night on-dark">' +

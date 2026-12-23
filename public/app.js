@@ -12,6 +12,12 @@ const startLot = (main, opts) =>
     : import('./lot-scan.js').then(
         (m) => ((lotMod = m), main.isConnected && route().name === 'scanner' && route().q.mode === 'lot' && m.startLot(main, opts)),
       );
+let binderMod = null;
+const stopBinder = () => binderMod?.stopBinder();
+const startBinder = async (main) => {
+  binderMod ||= await import('./binder-scan.js');
+  if (main.isConnected && route().name === 'scanner' && route().q.mode === 'binder') binderMod.startBinder(main);
+};
 let lotViewMod = null;
 const renderLotView = async (q) => ((lotViewMod ||= await import('./lot-view.js')), lotViewMod.lotView(q));
 import {
@@ -588,6 +594,7 @@ async function render(soft = false) {
   camMod?.closeCamera(true);
   stopLive();
   stopLot();
+  stopBinder();
   const version = ++renderVersion;
   const { name, q } = route();
   const u = state.user;
@@ -710,7 +717,9 @@ async function render(soft = false) {
       }
       // Live view and Lot only where the image model knows the game (caps.scanImage, pack.js modes()).
       const imageModes = can('scanImage');
-      if (!q.pick && (q.mode !== 'lot' || !imageModes) && q.mode !== 'grade') camMod.openCamera();
+      const pages = q.mode === 'binder' && can('scanPages');
+      if (!q.pick && (q.mode !== 'lot' || !imageModes) && !pages && q.mode !== 'grade') camMod.openCamera();
+      if (!q.pick && pages) startBinder(main);
       if (!q.pick && q.mode === 'live' && imageModes) startLive(main);
       if (!q.pick && q.mode === 'lot' && imageModes) startLot(main, { mode: q.lotMode });
       if (q.find) main.querySelector('[data-form=scan-text] [name=text]')?.focus();
