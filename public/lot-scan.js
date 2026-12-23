@@ -21,6 +21,7 @@ import { publicUrl,
   liquidityChip,
 } from './ui.js';
 import { openCamera, closeCamera } from './camera.js';
+import { layoutCards } from './card-pages.js';
 import {
   ensureLocalDetector,
   detectOnDevice,
@@ -333,11 +334,16 @@ async function analyzeImageSource(s, srcCanvas) {
   renderWorkbench(s, t('Hledám všechny karty na fotce…', 'Finding all cards on the photo…'));
 
   try {
-    // 1. A still photo of a table has many small cards: the server detector looks at 1280 px and
-    //    finds far more of them than the on-device one at 640 px, and half a second does not matter
-    //    here. On-device detection is the fallback (offline, service away).
+    // 1. The device looks for the cards itself, at 960 px and with the detector fine-tuned for small
+    //    cards: on real binder pages it finds more of them than the server's detector at 1280 px.
+    //    The server is the fallback for a browser that cannot run the model.
     let quads = [];
-    if (navigator.onLine) {
+    if (await ensureLocalDetector()) {
+      const local = await detectOnDevice(srcCanvas, srcCanvas.width, srcCanvas.height, 0.28, 960);
+      quads = (local || []).map((x) => x.corners);
+    }
+    if (!alive()) return;
+    if (!quads.length && navigator.onLine) {
       try {
         const scaled = document.createElement('canvas');
         const k = Math.min(1, 1280 / Math.max(srcCanvas.width, srcCanvas.height));
@@ -351,11 +357,6 @@ async function analyzeImageSource(s, srcCanvas) {
       } catch {
         quads = [];
       }
-    }
-    if (!alive()) return;
-    if (!quads.length && (await ensureLocalDetector())) {
-      const local = await detectOnDevice(srcCanvas, srcCanvas.width, srcCanvas.height, 0.26);
-      if (local?.length) quads = local.map((x) => x.corners);
     }
     if (!alive()) return;
 
@@ -404,14 +405,10 @@ async function analyzeImageSource(s, srcCanvas) {
       }
     } else if (quads.length) {
       // Sort cards naturally in reading order (top-to-bottom rows, left-to-right).
-      const boxes = quads
-        .map((corners) => {
-          const cx = corners.reduce((a, p) => a + p[0], 0) / 4;
-          const cy = corners.reduce((a, p) => a + p[1], 0) / 4;
-          return { corners, x: cx, y: cy };
-        })
-        .sort((a, b) => Math.round(a.y * 5) - Math.round(b.y * 5) || a.x - b.x)
-        .slice(0, 36);
+      const boxes = layoutCards(quads.map((corners) => ({ corners })), srcCanvas.width / srcCanvas.height, { fill: false })
+        .flatMap((p) => p.cells)
+        .map(({ card: { corners } }) => ({ corners, x: corners.reduce((a, p) => a + p[0], 0) / 4, y: corners.reduce((a, p) => a + p[1], 0) / 4 }))
+        .slice(0, 80);
 
       renderWorkbench(s, t('Nalezeno {0} karet — rozpoznávám…', 'Found {0} cards — identifying…', [f(boxes.length)]));
 
@@ -453,7 +450,7 @@ async function analyzeImageSource(s, srcCanvas) {
       );
       if (needNum.length && !modelUnavailable) {
         renderWorkbench(s, t('Ověřuji čísla u {0} dotisků…', 'Checking numbers on {0} reprints…', [f(needNum.length)]));
-        for (const r of needNum.slice(0, 24)) {
+        for (const r of needNum.slice(0, 80)) {
           if (!alive()) return;
           try {
             const refined = await api('scan-match', {
@@ -1039,7 +1036,7 @@ export async function startLot(root, opts = {}) {
         searchTimer = setTimeout(async () => {
           try {
             const res = await api('scan', { text: q });
-            const list = (res.candidates || []).slice(0, 6);
+            const list = (Array.isArray(res) ? res : res.candidates || []).slice(0, 6);
             box.innerHTML = list
               .map(
                 (c) =>

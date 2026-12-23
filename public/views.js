@@ -241,8 +241,11 @@ function addMenu(btn) {
     anchor: btn,
     search: false,
     options: [
+      ...(can('scanPages')
+        ? [{ value: href('scanner', { mode: 'binder' }), label: t('Vyfotit celý binder', 'Capture a whole binder'), sub: t('Stránku za stránkou, nebo z webu', 'Page after page, or from a website'), lead: lead('layers') }]
+        : []),
       ...(can('scanImage')
-        ? [{ value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('layers') }]
+        ? [{ value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('cards') }]
         : []),
       ...(can('import')
         ? [{ value: href('v2-import', {}), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: importSub, lead: lead('upload') }]

@@ -29,9 +29,12 @@ export async function unfinished() {
 export async function startPanel() {
   const resume = await unfinished();
   const ways = [
-    can('scanImage')
-      ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Vyfoť víc karet najednou.', 'Photograph several cards at once.')), 'row')
-      : '',
+    // The binder capture (page after page, or a web page while scrolling) comes before the pile scan.
+    can('scanPages')
+      ? anchor('scanner', { mode: 'binder' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Stránku za stránkou, nebo z webu', 'Page after page, or from a website')), 'row')
+      : can('scanImage')
+        ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Vyfoť víc karet najednou.', 'Photograph several cards at once.')), 'row')
+        : '',
     can('import')
       ? anchor('v2-import', {}, row('grid', t('V jiné aplikaci nebo tabulce', 'In another app or a spreadsheet'), activeGame() === 'pokemon' ? t('TCG Collector, Cardmarket, Excel a další.', 'TCG Collector, Cardmarket, Excel and more.') : t('Soubor z aplikace, Excel nebo Google tabulka.', 'An app’s file, Excel or a Google Sheet.')), 'row')
       : '',
