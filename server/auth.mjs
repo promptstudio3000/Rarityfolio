@@ -56,6 +56,15 @@ export async function givePassword(id, password) {
     saveGiven({ ...given(), [id]: password });
   });
 }
+/**
+ * While testing runs, the sign-in page can tell testers the password they were given (meta
+ * 'login-note-password', switched by scripts/give-password.mjs --login-note). Everybody can read it there.
+ */
+export const setLoginNote = (password) =>
+  password
+    ? run("INSERT INTO meta VALUES('login-note-password',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", password)
+    : run("DELETE FROM meta WHERE key='login-note-password'");
+const loginNote = () => one("SELECT value FROM meta WHERE key='login-note-password'")?.value || '';
 export const profile = (u) => ({
   id: u.id,
   handle: u.handle,
@@ -63,6 +72,7 @@ export const profile = (u) => ({
   beta: betaEnabled(),
   hasRecovery: !!u.recovery_hash,
   // A password somebody else set for this account; shown only to its signed-in owner until they change it.
+  ...(!u.password && loginNote() ? { loginNote: loginNote() } : {}),
   ...(u.password && givenPassword(u.id) ? { givenPassword: givenPassword(u.id) } : {}),
   externalProfile: u.password
     ? one('SELECT provider,url,provider_id FROM external_profiles WHERE user_id=?', u.id) || null

@@ -1,7 +1,8 @@
 // The landing page: what a person sees at / before this browser has ever opened the app.
 //
 // It is one HTML page made on the server (no app code, so it is quick and readable by search
-// engines) with the registration form in its first screen. /welcome always shows it.
+// engines). Its buttons open the registration form in a dialog. /welcome always shows it.
+// The pictures are our own 3D renders and screenshots of the app (scripts/landing-pictures/README.md).
 //
 // Who gets it: a browser with neither a session nor the rf_app cookie, which public/app.js sets on
 // every start. So returning collectors, signed-out ones and the installed app keep opening the app.
@@ -9,16 +10,14 @@
 // keeps the #screen. A first visit to /#card?id=… is sent on by public/assets/landing/landing.js.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { all, root } from './db.mjs';
+import { root } from './db.mjs';
 import { LANGS } from './langs.mjs';
 import { TEXTS } from './landing-texts.mjs';
 import { MIN_PASSWORD } from './auth.mjs';
 import { siteOrigin } from './site.mjs';
-import { homeSpec, markSpec, markSvg } from '../public/rf-mark.js';
-import { PALETTES } from '../public/collections-palettes.js';
+import { homeSpec, markSvg } from '../public/rf-mark.js';
 
 const NAMES = { en: 'English', cs: 'Čeština', de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', pl: 'Polski', ja: '日本語' };
-const LOCALE = { en: 'en-US', cs: 'cs-CZ', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pl: 'pl-PL', ja: 'ja-JP' };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Files in /assets are cached for a day: their content is part of the address, so a release shows at once.
@@ -52,51 +51,49 @@ export function landingLang(req, query) {
   return 'en';
 }
 
-// Catalogue sizes for the page, rounded down to thousands and read once in six hours.
-let counts = null;
-function cardCounts() {
-  if (counts && counts.until > Date.now()) return counts;
-  const rows = all("SELECT game_of(id) game,count(*) n FROM cards GROUP BY 1");
-  counts = { until: Date.now() + 6 * 3600000, ...Object.fromEntries(rows.map((r) => [r.game, Math.floor(r.n / 1000) * 1000])) };
-  return counts;
-}
+const mark = (size) => markSvg(homeSpec(), size);
 
-const card = (file, name) => `<img src="/assets/landing/${file}.webp" alt="${esc(name)}" width="360" height="502" decoding="async">`;
+// Where the things lie in the two first pictures, in % of the picture: [x, y, width, height].
+const THINGS = JSON.parse(readFileSync(root + 'public/assets/landing/things.json', 'utf8'));
 const CARDS = {
   charizard: 'Charizard ex', pikachu: 'Pikachu', lucario: 'Mega Lucario ex', blastoise: 'Blastoise ex', venusaur: 'Venusaur ex',
-  bolt: 'Lightning Bolt', liliana: 'Liliana of the Veil', ragavan: 'Ragavan, Nimble Pilferer',
+  bolt: 'Lightning Bolt', gardevoir: 'Gardevoir ex', liliana: 'Liliana of the Veil', ragavan: 'Ragavan, Nimble Pilferer', 'sv03.5-173': 'Pikachu', 'sv01-245': 'Gardevoir ex',
 };
-const pic = (k) => card(k, CARDS[k]);
+const TEXT_OF = {
+  robot: 'o_robot', mug: 'o_mug', camera: 'o_camera', vinyl: 'o_vinyl', coin: 'o_coin', coin2: 'o_coin2', coin3: 'o_coin3', brick: 'o_brick', brick2: 'o_brick', house: 'o_house',
+  car: 'o_car', ammonite: 'o_shell', book: 'o_book', watch: 'o_watch', handheld: 'o_game', stamp: 'o_stamp', stamp2: 'o_stamp', postcard: 'o_post',
+  marble: 'o_ball', marble2: 'o_ball', marble3: 'o_ball', die: 'o_die', cap: 'o_cap', cap2: 'o_cap',
+};
 
-// Things drawn for this page (a coin, a record, a brick…): our own shapes, no one's design.
-const coin = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="63" r="50" fill="#7a4a06"/><circle cx="60" cy="59" r="50" fill="#e8b23a"/><path d="M60 9a50 50 0 0 1 50 50H60z" fill="#f6d06b"/><circle cx="60" cy="59" r="45" fill="none" stroke="#9c650c" stroke-width="4" stroke-dasharray="1.6 3.3"/><circle cx="60" cy="59" r="38" fill="#d99b22"/><path d="M60 21a38 38 0 0 1 38 38c-20-4-34-18-38-38z" fill="#f0c14e"/><path d="M60 33l17 26-17 26-17-26z" fill="#fff1c2"/><path d="M60 33l17 26H43z" fill="#fffaf0"/><path d="M43 59h34L60 85z" fill="#c98a16"/></svg>`;
-const vinyl = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#0c0815"/><g fill="none" stroke="#3a2f55" stroke-width="1.4"><circle cx="60" cy="60" r="48"/><circle cx="60" cy="60" r="42"/><circle cx="60" cy="60" r="36"/><circle cx="60" cy="60" r="30"/></g><path d="M60 60L30 15A54 54 0 0 1 58 6zM60 60l30 45a54 54 0 0 1-28 9z" fill="#fff" opacity=".13"/><circle cx="60" cy="60" r="21" fill="#ff5d8f"/><path d="M39 60a21 21 0 0 1 42 0z" fill="#ff86ac"/><circle cx="60" cy="60" r="3.6" fill="#f6f3fb"/></svg>`;
-const brick = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M14 58l46 24v30L14 88z" fill="#b31232"/><path d="M60 82l46-24v30l-46 24z" fill="#8a0a24"/><path d="M14 58l46-24 46 24-46 24z" fill="#ec2f50"/>${[[60, 45], [37, 57], [83, 57], [60, 69]].map(([x, y]) => `<path d="M${x - 12} ${y - 9}v9a12 6.4 0 0 0 24 0v-9z" fill="#c41a3b"/><ellipse cx="${x}" cy="${y - 9}" rx="12" ry="6.4" fill="#ff5a76"/>`).join('')}</svg>`;
-const book = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M26 14h62a8 8 0 0 1 8 8v84H34a10 10 0 0 1-10-10V18z" fill="#0e5f66"/><path d="M34 90h62v14H34a7 7 0 0 1 0-14z" fill="#f4ead2"/><path d="M36 14v76" stroke="#0a464c" stroke-width="5"/><path d="M52 32h32v22H52z" fill="#f7c948"/><path d="M52 64h32M52 72h20" stroke="#8fd3d1" stroke-width="4"/></svg>`;
-const figure = `<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="106" rx="34" ry="8" fill="#2b1a52"/><path d="M40 62h40l6 40H34z" fill="#1ea7c9"/><path d="M60 62h20l6 40H60z" fill="#1583a0"/><path d="M36 66l-12 20M84 66l12 20" stroke="#f3c9a5" stroke-width="10" stroke-linecap="round"/><rect x="30" y="12" width="60" height="50" rx="22" fill="#f3c9a5"/><path d="M28 36c0-20 14-28 32-28s32 8 32 28c-12-2-20-8-24-14-8 10-24 14-40 14z" fill="#5a2b16"/><circle cx="47" cy="44" r="4" fill="#1b1030"/><circle cx="73" cy="44" r="4" fill="#1b1030"/></svg>`;
-const watch = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M44 4h32l5 30H39zM39 86h42l-5 30H44z" fill="#6b3a1e"/><rect x="92" y="55" width="9" height="10" rx="2" fill="#aeb4c4"/><circle cx="60" cy="60" r="34" fill="#cfd4e0"/><circle cx="60" cy="60" r="28" fill="#14203f"/><path d="M60 38v4M60 78v4M38 60h4M78 60h4" stroke="#fff" stroke-width="3"/><path d="M60 60V45M60 60l12 7" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+/** The ways of capturing: key, the scene's picture, and whether it knows only Pokémon cards so far. */
+const MODES = [['m5', 'card'], ['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin'], ['m6', 'live', true], ['m7', 'pile', true]];
 
-const mark = (s, size) => markSvg(s ? markSpec(s, PALETTES) : homeSpec(), size);
+/** The collections on the shelf: key, picture, its colour at the bottom edge, and whether its text is white. */
+const SHELF = [['cards', '#6529da', true], ['coins', '#0f7355', true], ['lego', '#3fa6e0'], ['vinyl', '#f07233'], ['books', '#e9cfa6'], ['cars', '#f2b62f'], ['watches', '#a81c38', true], ['own', '#f584a8']];
+const SPIN_FRAMES = 24;
+// The colour of the table in the first picture, which runs on into the page.
+const TABLE = '#fec232';
 
 /** The landing page. `member` is true for someone signed in who opened /welcome. */
 export function landingPage(lang, { member = false } = {}) {
   const x = TEXTS[lang];
   const ORIGIN = siteOrigin();
   const T = (k) => esc(x[k]);
-  const n = cardCounts();
-  const num = (v) => new Intl.NumberFormat(LOCALE[lang], { useGrouping: 'always' }).format(v);
-  const size = (g) => (n[g] ? `<p>${esc(x.cards.replace('{n}', num(n[g]) + '+'))}</p>` : '');
+  const name = (k) => CARDS[k] || x[TEXT_OF[k]] || '';
   const legal = esc(x.legal)
     .replace('{terms}', `<a href="/terms" target="_blank" rel="noopener">${T('terms')}</a>`)
     .replace('{privacy}', `<a href="/privacy" target="_blank" rel="noopener">${T('privacy')}</a>`);
-  const cta = member ? `<a class="btn" href="/app">${T('open')}</a>` : `<a class="btn" href="#lp-join">${T('start')}</a>`;
+  // A headline of two lines; landing.js stretches the letters so that both are equally wide.
+  const fit = (tag, k, attrs = '') => `<${tag} class="fit"${attrs}>${T(k).split('|').map((l) => `<span>${l}</span>`).join(' ')}</${tag}>`;
+  const cta = member ? `<a class="btn" href="/app">${T('open')}</a>` : `<a class="btn" href="/app#register" data-join>${T('start')}</a>`;
   // The texts landing.js needs, as data on the form (the page's CSP has no inline scripts).
-  const say = JSON.stringify(Object.fromEntries(['taken', 'use', 'badName', 'badPass', 'badWord', 'later', 'failed', 'busy', 'show', 'hide', 'found'].map((k) => [k, x[k]])));
-  const pick = (v, label, on) => `<label><input type="checkbox" name="pick" value="${v}"${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+  const say = JSON.stringify(Object.fromEntries(['taken', 'use', 'badName', 'badPass', 'badWord', 'later', 'failed', 'busy', 'show', 'hide'].map((k) => [k, x[k]])));
+  const pick = (v, label) => `<label><input type="checkbox" name="pick" value="${v}"><span>${esc(label)}</span></label>`;
   const form = member
-    ? `<div class="join" id="lp-join">${cta}</div>`
-    : `<form class="join" id="lp-join" novalidate data-min="${MIN_PASSWORD}" data-lang="${lang}" data-say="${esc(say)}">
-      <fieldset class="picks"><legend>${T('pick')}</legend>${pick('pokemon', 'Pokémon', true)}${pick('mtg', 'Magic')}${pick('other', x.other)}</fieldset>
+    ? ''
+    : `<dialog id="lp-join" aria-labelledby="lp-join-h"><form class="join" novalidate data-min="${MIN_PASSWORD}" data-lang="${lang}" data-say="${esc(say)}">
+      <div class="top"><h2 id="lp-join-h">${T('submit')}</h2><button type="button" class="close" aria-label="${T('close')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+      <fieldset class="picks"><legend>${T('pick')}</legend>${pick('pokemon', 'Pokémon')}${pick('mtg', 'Magic')}${pick('coins', x.coins)}${pick('lego', 'LEGO')}${pick('music', x.vinyl)}${pick('books', x.books)}${pick('other', x.other)}</fieldset>
       <div class="fields">
         <p class="f"><label for="lp-handle">${T('handle')}</label><input id="lp-handle" name="handle" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required aria-describedby="lp-handle-note"></p>
         <p class="f"><label for="lp-pass">${T('pass')} <small>${T('passHint')}</small></label><span class="pw"><input id="lp-pass" name="password" type="password" autocomplete="new-password" maxlength="256" required><button type="button" class="eye" aria-pressed="false" aria-label="${T('show')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></p>
@@ -105,14 +102,19 @@ export function landingPage(lang, { member = false } = {}) {
       <button class="btn wide">${T('submit')}</button>
       <p class="fine"><b>${T('noemail')}</b> ${legal}</p>
       <p class="fine"><a href="/app">${T('guest')}</a></p>
-    </form>`;
-  const pockets = [pic('pikachu'), pic('bolt'), coin, vinyl, pic('charizard'), pic('ragavan'), pic('lucario'), brick, pic('liliana')];
-  const names = [CARDS.pikachu, CARDS.bolt, '', '', CARDS.charizard, CARDS.ragavan, CARDS.lucario, '', CARDS.liliana];
-  const things = [
-    [mark({ key: 'ygo', palette: 'indigo' }, 84), 'Yu-Gi-Oh!'], [mark({ key: 'op', palette: 'coral' }, 84), 'One Piece'], [coin, x.coins], [brick, 'LEGO'], [vinyl, x.vinyl],
-    [book, x.books], [figure, x.figures], [watch, x.watches], [mark(null, 84), x.own],
-  ];
-  const sources = ['Collectr', 'TCGplayer', 'PriceCharting', 'Dex', 'TCG Collector', 'Cardmarket', 'Dragon Shield', 'ManaBox', 'Moxfield'];
+    </form></dialog>`;
+  // The scan frame needs every thing's place and name; landing.js reads them from the picture.
+  const things = (set) => esc(JSON.stringify(Object.entries(THINGS[set]).map(([k, box]) => [name(k), ...box])));
+  const scene = ([key, pic, pokemon], i) => {
+    const spin = pic === 'spin';
+    const src = spin ? file('spin-02.webp') : file('scene-' + pic + '.webp');
+    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${k === 'charizard' ? T('r5') : esc(CARDS[k])}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
+    const frames = spin ? ` data-frames="${Array.from({ length: SPIN_FRAMES }, (_, n) => file('spin-' + String(n).padStart(2, '0') + '.webp')).join(' ')}"` : '';
+    return `<figure id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t" data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${x['r' + key[1]] && pic !== 'card' ? `<span class="got">${T('r' + key[1])}</span>` : ''}<figcaption><h3>${T(key)}</h3><p>${T(key + 't')}</p>${pokemon ? `<p class="only">${T('only')}</p>` : ''}${spin ? `<p class="only">${T('drag')}</p>` : ''}</figcaption></figure>`;
+  };
+  const label = { coins: x.coins, lego: 'LEGO', vinyl: x.vinyl, books: x.books, cards: x.cards, cars: x.cars, watches: x.watches, own: x.own };
+  const tile = ([k, colour, light]) => `<button type="button" class="tile${light ? ' light' : ''}" style="--c:${colour}" aria-expanded="false"><img src="${file('tile-' + k + '.webp')}" alt="" width="720" height="720" loading="lazy" fetchpriority="low" decoding="async"><span class="name">${esc(label[k])}</span><span class="what"><span>${T('k_' + k)}</span></span></button>`;
+  const screen = (kind, text) => `<li><div class="phone"><img src="${file(`app-${kind}-${lang}.webp`)}" alt="" width="585" height="1200" loading="lazy" fetchpriority="low" decoding="async"></div><p>${T(text)}</p></li>`;
   const alt = LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}/?lang=${l}">`).join('');
   return `<!doctype html>
 <html lang="${lang}">
@@ -121,43 +123,44 @@ export function landingPage(lang, { member = false } = {}) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${T('title')}</title>
 <meta name="description" content="${T('desc')}">
-<meta name="theme-color" content="#150a30">
+<meta name="theme-color" content="#5a22cf">
 <link rel="canonical" href="${ORIGIN}/${lang === 'en' ? '' : '?lang=' + lang}">${alt}<link rel="alternate" hreflang="x-default" href="${ORIGIN}/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Rarityfolio"><meta property="og:title" content="${T('title')}"><meta property="og:description" content="${T('desc')}"><meta property="og:url" content="${ORIGIN}/"><meta property="og:image" content="${ORIGIN}/assets/landing/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/mark.svg?jiskra=2" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-192.png?jiskra=2"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>${['cs', 'pl'].includes(lang) ? '<link rel="preload" href="/assets/fonts/anybody-latin-ext.woff2" as="font" type="font/woff2" crossorigin>' : ''}<link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/webp" href="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" fetchpriority="high"><link rel="preload" as="image" type="image/webp" href="${file('hero-tall.webp')}" media="not all and (min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="stylesheet" href="${file('landing.css')}">
 <script src="${file('landing.js')}" defer></script>
 </head>
 <body>
-<a class="skip" href="#lp-join">${T('skip')}</a>
-<header><a class="brand" href="/welcome?lang=${lang}">${mark(null, 38)}<b>Rarityfolio</b></a><nav>${member ? '' : `<a href="/app#login">${T('signin')}</a>`}${cta}</nav></header>
+<a class="skip" href="/app#register"${member ? '' : ' data-join'}>${T('skip')}</a>
+<header><a class="brand" href="/welcome?lang=${lang}">${mark(34)}<b>Rarityfolio</b></a><nav>${member ? '' : `<a href="/app#login">${T('signin')}</a>`}</nav></header>
 <main>
 <section class="hero">
-  <div class="say"><h1>${T('h1')}</h1><p class="lead">${T('lead')}</p>${form}</div>
-  <figure class="stage" aria-label="${T('sample')}"><div class="page">${pockets.map((p, i) => `<div class="pocket${/^<img/.test(p) ? '' : ' thing'}" data-name="${esc(names[i])}"><div class="drop">${p}</div></div>`).join('')}<div class="finder" aria-hidden="true"><i></i><span></span></div></div></figure>
+  <div class="table" aria-hidden="true"><div class="plane" data-wide="${things('wide')}" data-tall="${things('tall')}"><picture><source srcset="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" width="2560" height="1080"><img src="${file('hero-tall.webp')}" alt="" width="1170" height="1400" fetchpriority="high"></picture><div class="finder"><i></i><span></span></div></div><p class="tray" data-n="${T('got_n')}" data-all="${T('got_all')}" hidden><span class="thumbs"></span><b></b></p></div>
+  <div class="say">${fit('h1', 'h1')}<div class="row"><p>${T('lead')}</p>${cta}</div></div>
 </section>
 
-<section class="how"><h2>${T('how')}</h2>
-  <div class="steps">
-    <article class="scan"><div class="art"><div class="shot">${pic('blastoise')}<i class="beam"></i><i class="corners"></i></div></div><div><h3>${T('s1')}</h3><p>${T('s1t')}</p></div></article>
-    <article class="worth"><div class="art"><svg viewBox="0 0 320 180" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="M0 138C30 130 44 146 70 128S112 96 138 104s40 22 64 6 34-52 60-50 36-26 58-34v154H0z"/><path class="line" d="M0 138C30 130 44 146 70 128S112 96 138 104s40 22 64 6 34-52 60-50 36-26 58-34"/></svg>${pic('venusaur')}</div><div><h3>${T('s2')}</h3><p>${T('s2t')}</p></div></article>
-    <article class="gaps"><div class="art"><div class="grid">${['pikachu', '', 'charizard', 'blastoise', 'lucario', 'venusaur', '', 'ragavan', 'bolt', 'liliana'].map((k) => (k ? `<span>${card(k, '')}</span>` : '<span class="gap"></span>')).join('')}</div></div><div><h3>${T('s3')}</h3><p>${T('s3t')}</p></div></article>
-    <article class="swap"><div class="art"><div class="a">${pic('ragavan')}</div><svg viewBox="0 0 80 60" aria-hidden="true"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><div class="b">${pic('lucario')}</div></div><div><h3>${T('s4')}</h3><p>${T('s4t')}</p></div></article>
-  </div>
+<section class="snap">${fit('h2', 'snap')}
+  <div class="view">${MODES.map(scene).join('')}<div class="dock"><span class="shot" aria-hidden="true"></span><button type="button" class="shutter" aria-label="${T('shoot')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.3 4.3L18.5 8"/></svg></button><button type="button" class="next" aria-label="${T('next')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+  <div class="wheel" role="tablist">${MODES.map(([k], i) => `<button type="button" role="tab" id="lp-${k}-t" aria-controls="lp-${k}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${T(k)}</button>`).join('')}</div>
 </section>
 
-<section class="bring"><div><h2>${T('imp')}</h2><p>${T('impt')}</p></div><div><p>${T('reads')}</p><ul>${sources.map((s) => `<li>${s}</li>`).join('')}</ul></div></section>
-
-<section class="all"><div class="intro"><h2>${T('all')}</h2><p>${T('allt')}</p></div>
-  <div class="games"><div class="game pk"><div><h3>Pokémon</h3>${size('pokemon')}</div><div class="fan">${pic('lucario')}${pic('charizard')}${pic('pikachu')}</div></div><div class="game mg"><div><h3>Magic: The Gathering</h3>${size('mtg')}</div><div class="fan">${pic('ragavan')}${pic('liliana')}${pic('bolt')}</div></div></div>
-  <ul class="things">${things.map(([svg, name]) => `<li>${svg}<span>${esc(name)}</span></li>`).join('')}</ul>
+<section class="shelf"><div class="intro">${fit('h2', 'shelf')}<p>${T('shelft')}</p></div>
+  <div class="tiles">${[0, 4].map((row) => `<div class="tiles-row">${[0, 2].map((n) => `<div class="pair">${SHELF.slice(row + n, row + n + 2).map(tile).join('')}</div>`).join('')}</div>`).join('')}</div>
 </section>
 
-<section class="phone"><div><h2>${T('phone')}</h2><p>${T('phonet')}</p><button type="button" class="btn" data-install hidden>${T('install')}</button></div><ul><li data-os="ios">${T('ios')}</li><li data-os="android">${T('android')}</li><li data-os="desktop">${T('desktop')}</li></ul></section>
+<section class="look"><div class="intro">${fit('h2', 'look')}<p>${T('lookt')}</p></div>
+  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${screen('card', 'd4')}${screen('lego', 'd1')}${screen('magic', 'd5')}${screen('coin', 'd2')}${screen('record', 'd3')}</ul>
+</section>
 
-<section class="last"><h2>${T('last')}</h2>${cta}<p>${T('priv')}</p></section>
+<section class="swap"><div class="art" aria-hidden="true"><img src="${file('cut-car.webp')}" alt="" width="640" height="420" loading="lazy" fetchpriority="low"><svg viewBox="0 0 80 60"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><img src="${file('cut-robot.webp')}" alt="" width="420" height="640" loading="lazy" fetchpriority="low"></div><div>${fit('h2', 'swap')}<p>${T('swapt')}</p></div></section>
+
+<section class="end"><picture aria-hidden="true"><source srcset="${file('end-wide.webp')}" media="(min-width: 640px)" width="2560" height="1360"><img src="${file('end-tall.webp')}" alt="" width="1170" height="2000" loading="lazy" fetchpriority="low" decoding="async"></picture>
+  <div><h2>${T('pick')}</h2>${cta}</div>
+</section>
 </main>
+${form}
 <footer>
   <nav aria-label="${T('lang')}">${LANGS.map((l) => `<a href="/welcome?lang=${l}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${NAMES[l]}</a>`).join('')}</nav>
   <p>${T('off')}</p>

@@ -73,6 +73,8 @@ const shell = [
   '/v2.js',
   '/v2-copies.js',
   '/v2-collect.js',
+  '/start-view.js',
+  '/tcg-pages.js',
   '/v2-value.js',
   '/v2-dex.js',
   '/v2-calendar.js',

@@ -107,3 +107,15 @@ test('a given password is shown only to its owner until they change it, and the 
   await assert.rejects(authenticate(fakeReq(), fakeRes(), null, { handle: 'GivenTest', password: 'given-fixture' }, false), /bad_credentials/);
   assert.ok(await authenticate(fakeReq(), fakeRes(), null, { handle: 'GivenTest', password: 'my-own-password' }, false));
 });
+
+test('the sign-in note for testers reaches signed-out visitors only while it is switched on', async () => {
+  const { setLoginNote, profile } = await import('../server/auth.mjs');
+  const visitor = () => profile(one('SELECT * FROM users WHERE id=?', g.id));
+  const g = guest(fakeReq(), fakeRes());
+  assert.equal(visitor().loginNote, undefined);
+  setLoginNote('given-fixture');
+  assert.equal(visitor().loginNote, 'given-fixture');
+  assert.equal(profile(one('SELECT * FROM users WHERE handle=?', 'MistyTest')).loginNote, undefined);
+  setLoginNote('');
+  assert.equal(visitor().loginNote, undefined);
+});

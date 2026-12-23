@@ -20,24 +20,26 @@ function settings() {
   }
   return out;
 }
-/** Unfinished binder pages (binder-scan.js) are photos kept only in this browser at this address. */
-function unfinished() {
+/** Whether a store of this browser holds a record with pages in it. */
+function pagesIn(name, table) {
   return new Promise((done) => {
     try {
-      const open = indexedDB.open('rarityfolio-binder', 1);
-      open.onupgradeneeded = () => open.result.createObjectStore('drafts');
+      const open = indexedDB.open(name, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(table);
       open.onerror = open.onblocked = () => done(false);
       open.onsuccess = () => {
         const db = open.result;
-        const n = db.transaction('drafts').objectStore('drafts').count();
-        n.onsuccess = () => (db.close(), done(n.result > 0));
-        n.onerror = () => (db.close(), done(false));
+        const rows = db.transaction(table).objectStore(table).getAll();
+        rows.onsuccess = () => (db.close(), done(rows.result.some((x) => x?.pages?.length)));
+        rows.onerror = () => (db.close(), done(false));
       };
     } catch {
       done(false);
     }
   });
 }
+/** Work kept only in this browser at this address: a binder (binder-scan.js) or saved pages (tcg-pages.js). */
+const unfinished = async () => (await pagesIn('rarityfolio-binder', 'drafts')) || (await pagesIn('rarityfolio-import', 'tcg'));
 /** Opens the new address signed in. A failure leaves the person where they are. */
 async function go(to) {
   const reg = await navigator.serviceWorker?.getRegistration('/').catch(() => null);
@@ -76,7 +78,7 @@ export async function leave(to) {
     return false;
   }
   if (await unfinished()) {
-    bar(to, t('Rarityfolio má novou adresu {0}. Nejdřív tu dokonči rozdělaný binder, jeho fotky jsou jen v tomhle prohlížeči.', 'Rarityfolio has a new address, {0}. Finish the binder you started here first; its photos are only in this browser.', [host(to)]));
+    bar(to, t('Rarityfolio má novou adresu {0}. Nejdřív tu dokonči rozdělaný binder nebo import, je uložený jen v tomhle prohlížeči.', 'Rarityfolio has a new address, {0}. Finish the binder or import you started here first; it is saved only in this browser.', [host(to)]));
     return false;
   }
   try {

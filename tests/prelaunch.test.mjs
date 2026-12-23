@@ -86,7 +86,7 @@ test('the first guest can choose a collection, browse empty states and register 
   assert.match(chooser, /#login/);
   for (const name of ['pokemon','coins','lego','books'])
     assert.equal(chooser.split('value="' + name + '"').length, 2, name);
-  assert.match(await home(), /Přidej první kartu/);
+  assert.match(await home(), /Kde máš karty teď/);
   assert.match(await catalogue('missing', {}), /Kterou edici/);
   assert.doesNotMatch(await catalogue('missing', {scope:'all'}), /Kterou edici/);
   assert.match(await valueView({}), /Kolik stojí/);

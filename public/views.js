@@ -7,6 +7,7 @@ import { pickSheet } from './picker.js';
 import './tile-menu.js';
 import { seriesName, seriesOrder } from './game-filters.js';
 import { can } from './collections.js';
+import { startPanel } from './start-view.js';
 import { printPrices, priceTable, summaryPrice } from './price-view.js';
 import { cardmarketBlock } from './cardmarket-pick.js';
 import { isMtg, mtgCredit, mtgPrices, mtgLangChips, mtgChips, mtgFormats } from './mtg-detail.js';
@@ -247,7 +248,7 @@ function addMenu(btn) {
         ? [{ value: href('scanner', { mode: 'lot', lotMode: 'portfolio' }), label: t('Vyfotit hromadu', 'Scan a pile'), sub: t('Více karet z jedné fotky', 'Several cards from one photo'), lead: lead('cards') }]
         : []),
       ...(can('import')
-        ? [{ value: href('v2-import', { welcome: 1 }), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: importSub, lead: lead('upload') }]
+        ? [{ value: href('v2-import', {}), label: t('Import z odkazu nebo CSV', 'Import from a link or CSV'), sub: importSub, lead: lead('upload') }]
         : []),
       { value: href('cards'), label: t('Najít v katalogu', 'Find in the catalogue'), sub: t('Podle názvu, čísla nebo edice', 'By name, number or set'), lead: lead('search') },
       ...(can('grading')
@@ -371,20 +372,9 @@ export async function home() {
       recent.map((c, i) => cardTile(c, { index: i })).join('') +
       '</div></section>'
     : '<section class="section"><div class="panel v2-dash-welcome"><div class="panel-head"><h2>' +
-      t('Přidej první kartu', 'Add your first card') + '</h2>' +
+      t('Kde máš karty teď?', 'Where are your cards now?') + '</h2>' +
       anchor('c-interests', {}, t('Co sbírám', 'My interests'), 'btn btn-sm btn-ghost') +
-      '</div><div class="v2-onboard-grid">' +
-      anchor('scanner', {}, '<b>' + icon('scan', 20) + t('Naskenovat kartu', 'Scan a card') + '</b><small>' +
-        t('Vyfoť kartu a před uložením zkontroluj edici a tisk.', 'Take a photo and check the set and printing before saving.') + '</small>', 'v2-onboard-tile is-first') +
-      action('search', '<b>' + icon('search', 20) + t('Vyhledat ručně', 'Search manually') + '</b><small>' +
-        t('Stačí jméno, číslo karty nebo název edice.', 'Enter a card name, number or set.') + '</small>', 'v2-onboard-tile', 'aria-haspopup="dialog"') +
-      (can('import') ? anchor('v2-import', { welcome: 1 }, '<b>' + icon('external', 20) +
-        t('Přenést sbírku', 'Import a collection') + '</b><small>' +
-        t('Zkontroluj náhled z tabulky nebo exportu z jiné aplikace.', 'Preview a spreadsheet or an export from another app.') + '</small>', 'v2-onboard-tile') : '') +
-      '</div>' +
-      (can('scanImage') ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, icon('layers', 16) +
-        t('Naskenovat víc karet najednou', 'Scan multiple cards at once'), 'btn btn-ghost btn-sm rf-lot-link') : '') +
-      '</div></section>';
+      '</div>' + (await startPanel()) + '</div></section>';
   const highlights = !gallery.length
     ? ''
     : '<section class="section">' +
