@@ -6,8 +6,8 @@
 // normal app build (ios/www) is restored.
 //
 //   node scripts/screenreview-ios.mjs --login=demo-pokemon:heslo \
-//     --plan=https://rarityfolio.promptstudio3000.com     # screens from the latest web run (token)
-//     --upload=https://rarityfolio.promptstudio3000.com   # RARITYFOLIO_SCREENREVIEW_TOKEN
+//     --plan=https://rarityfolio.com     # screens from the latest web run (token)
+//     --upload=https://rarityfolio.com   # RARITYFOLIO_SCREENREVIEW_TOKEN
 //
 // Options: --api=<server the app talks to> (default production)  --plan=<server URL | path to a web manifest.json>
 //          --devices=ios-phone,ios-tablet  --phone="iPhone 16 Pro"  --tablet="iPad Air 13-inch (M3)"
@@ -28,7 +28,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=').slice(1).join('=') ?? fallback;
 const flag = (name) => process.argv.includes('--' + name);
 const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
-const apiBase = arg('api', process.env.RARITYFOLIO_API_BASE || 'https://rarityfolio.promptstudio3000.com');
+const apiBase = arg('api', process.env.RARITYFOLIO_API_BASE || 'https://rarityfolio.com');
 const token = arg('upload-token', process.env.RARITYFOLIO_SCREENREVIEW_TOKEN || '');
 const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
 const runId = arg('run', stamp + '-ios');

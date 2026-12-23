@@ -32,7 +32,7 @@ Jiný server (třeba Mac v síti při vývoji):
 RARITYFOLIO_API_BASE=http://192.168.1.20:8080 npm run ios:sync
 ```
 
-Výchozí server pro betu je `https://rarityfolio.promptstudio3000.com`. Plain `http` jde jen pro adresy
+Výchozí server pro betu je `https://rarityfolio.com`. Plain `http` jde jen pro adresy
 v lokální síti (Info.plist má `NSAllowsLocalNetworking`, Apple to v obchodě povoluje).
 
 ## Co dělá `rarityfolio-native.js`

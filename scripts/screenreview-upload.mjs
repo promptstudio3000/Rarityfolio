@@ -3,7 +3,7 @@
 // manifest.json and the pictures) to a Rarityfolio server's /screenreview.
 //
 //   RARITYFOLIO_SCREENREVIEW_TOKEN=… node scripts/screenreview-upload.mjs runtime/screenreview/<run> \
-//     --to=https://rarityfolio.promptstudio3000.com
+//     --to=https://rarityfolio.com
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +49,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('Použití: node scripts/screenreview-upload.mjs <složka sady> --to=https://… [--token=…]');
     process.exit(2);
   }
-  const r = await uploadRun(resolve(dir), { to: arg('to', 'https://rarityfolio.promptstudio3000.com'), token: arg('token', process.env.RARITYFOLIO_SCREENREVIEW_TOKEN || '') });
+  const r = await uploadRun(resolve(dir), { to: arg('to', 'https://rarityfolio.com'), token: arg('token', process.env.RARITYFOLIO_SCREENREVIEW_TOKEN || '') });
   console.log('Nahráno', r.count, 'snímků, sada', r.id);
 }

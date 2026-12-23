@@ -65,7 +65,7 @@ function bar(to, text) {
 }
 /** At the earlier address. True when the browser is on its way and the app must not start. */
 export async function leave(to) {
-  // The iOS app only uses the server's API; its next version brings the new address itself.
+  // The iOS app only uses the server's API; the next build brings the new address itself.
   if (globalThis.RarityfolioNative) return false;
   try {
     // A new account whose recovery code nobody has written down yet: that comes first.
