@@ -75,7 +75,7 @@ export function cardmarketBlock(c) {
     return '<div class="cm-pick">' + head + '<p class="fineprint">' + summary + ' ' + out(current.url, t('Otevřít', 'Open')) + '</p></div>';
   return (
     '<div class="cm-pick">' + head + '<details><summary class="fineprint">' + summary + '</summary>' +
-    '<p class="fineprint">' + e(t('Cardmarket vede i tyto produkty se stejným nebo podobným názvem. Když karta odpovídá jinému, potvrď ho.', 'Cardmarket also lists these products with the same or a similar name. If the card is another one, confirm it.')) +
+    '<p class="fineprint">' + e(t('Podobné produkty na Cardmarketu. Když sedí jiný, potvrď ho.', 'Similar products on Cardmarket. If another one fits, confirm it.')) +
     ' ' + out(info.search, t('Hledat na Cardmarketu', 'Search Cardmarket')) + '</p>' +
     list(c, info) + reset + '</details></div>'
   );

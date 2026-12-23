@@ -159,7 +159,7 @@ function productPanel(p) {
     lines +
     related +
     '<p class="fineprint">' +
-    e(t('Obsah podle seznamu výrobce na TCGplayeru, karty propojené s katalogem. Šance z publikovaných studií a z balíčků sběratelů.', 'Contents from the publisher’s list on TCGplayer, cards linked to the catalogue. Odds from published studies and collectors’ packs.')) +
+    e(t('Obsah podle výrobce (TCGplayer), šance ze studií a balíčků sběratelů.', 'Contents from the publisher (TCGplayer), odds from studies and collectors’ packs.')) +
     ' <a href="' +
     e(p.source) +
     '" target="_blank" rel="noopener noreferrer">' +
@@ -284,12 +284,12 @@ export async function packsView(q) {
   return (
     pageHead({
       title: t('Balíčky', 'Pull rates'),
-      hint: ['packs', t('Jak často padají vzácné karty. Počítáme studie i balíčky, které sběratelé zapsali celé.', 'How often rare cards come up, from published studies and fully logged packs.')],
+      hint: ['packs', t('Jak často padají vzácné karty.', 'How often rare cards come up.')],
     }) +
     '<section class="panel"><form data-form="v2-pack-consent" class="switch-form"><label class="switch-row"><span><b>' +
     t('Sdílet moje balíčky do statistik', 'Share my packs in the statistics') +
     '</b><small>' +
-    e(t('Anonymně, jen počty karet podle rarity. Kdykoli vypneš.', 'Anonymous, only counts per rarity. Turn off any time.')) +
+    e(t('Anonymně, jen počty podle rarity.', 'Anonymous, only counts per rarity.')) +
     '</small></span><input type="checkbox" role="switch" class="switch" name="share"' +
     (d.consent ? ' checked' : '') +
     '></label></form></section>' +
@@ -319,7 +319,7 @@ export async function packsView(q) {
         '</div>'
       : '<p class="muted">' + t('Zatím žádná data.', 'No data yet.') + '</p>') +
     '</section><section class="panel"><div class="panel-head"><h2>' +
-    t('Moje otevřené balíčky', 'My opened packs') +
+    t('Moje balíčky', 'My packs') +
     '</h2>' +
     anchor('scanner', {}, icon('scan', 16) + '<span>' + t('Otevřít balíček', 'Open a pack') + '</span>', 'btn btn-sm btn-secondary') +
     '</div>' +

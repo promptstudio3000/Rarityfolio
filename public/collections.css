@@ -3307,3 +3307,41 @@ button.c-add-opt {
     padding-block: 10px;
   }
 }
+
+/* A tile of a collection kind: name and one line of its fields. */
+.c-kinds .c-kind-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel + .c-groups {
+  margin-top: var(--s-4);
+}
+@media (max-width: 767px) {
+  .c-kinds {
+    gap: var(--s-2);
+  }
+  .c-kinds .c-kind {
+    min-height: 64px;
+    padding-block: var(--s-2);
+  }
+}
+
+/* Value, priced and paid share one row on a phone. */
+@media (max-width: 520px) {
+  .c-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+  .c-stats .stat {
+    padding-inline: var(--s-3);
+  }
+  .c-stats .stat-value {
+    font-size: var(--fs-md);
+  }
+}
+@media (max-width: 520px) {
+  .c-hero .stat {
+    padding-inline: var(--s-2);
+  }
+}

@@ -222,7 +222,7 @@ export async function journalView(q) {
   const cardName = q.card ? data.items.flatMap((c) => c.items).find((i) => i.card?.id === q.card)?.card.name : '';
   const head = pageHead({
     title: t('Historie změn', 'Change history'),
-    hint: ['changes', t('Každou úpravu sbírky jde vrátit. Tu poslední vrátí i ⌘Z / Ctrl+Z.', 'Every collection edit can be undone. ⌘Z / Ctrl+Z undoes the latest.')],
+    hint: ['changes', t('Každou úpravu můžeš vrátit.', 'Every edit can be undone.')],
     back: q.card ? ['card', { id: q.card }, cardName || t('Karta', 'Card')] : null,
   });
   const filter = q.card

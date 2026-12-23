@@ -209,17 +209,16 @@ export function price(p, opts = {}) {
   if (!p || p.amount == null || !p.currency) return '<span class="muted">—</span>';
   const stale = p.observed ? Date.now() - Date.parse(p.observed) > 30 * 86400000 : false;
   // A list shows one currency; the source amount and the day of the price wait in the tooltip.
-  // The day is spelled out only when the price is old.
+  // An old price says so, a fresh one outside a list shows its day.
   return (
     '<span class="price"' +
-    (opts.shown ? ' title="' + e(money(p.amount, p.currency) + (p.observed ? ' · ' + date(p.observed.slice(0, 10)) : '')) + '"' : '') +
+    (opts.shown || stale ? ' title="' + e(money(p.amount, p.currency) + (p.observed ? ' · ' + date(p.observed.slice(0, 10)) : '')) + '"' : '') +
     '><b>' +
     e(opts.shown ? approx(p.amount, p.currency, { short: true }) : money(p.amount, p.currency)) +
     '</b>' +
     (p.observed && (stale || !opts.shown)
       ? '<small>' +
-        e(date(p.observed.slice(0, 10))) +
-        (stale ? ' · <span class="stale">' + t('starší cena', 'older price') + '</span>' : '') +
+        (stale ? '<span class="stale">' + t('starší cena', 'older price') + '</span>' : e(date(p.observed.slice(0, 10)))) +
         '</small>'
       : '') +
     '</span>'

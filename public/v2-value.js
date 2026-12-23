@@ -160,12 +160,12 @@ export async function valueView(q) {
     ev?.items?.length
       ? '<section class="panel"><div class="panel-head"><h2>' +
         icon('award', 18) +
-        t('Vyplatí se ogradovat? (Top EV)', 'Worth grading? (Top EV)') +
+        t('Vyplatí se grading', 'Worth grading') +
         '</h2>' +
         anchor('centering', {}, t('AI grading', 'AI grading'), 'btn btn-sm btn-ghost') +
-        '</div><p class="fineprint" style="margin:-4px 0 10px">' +
+        '</div><p class="fineprint v2-under-head">' +
         e(
-          t('Karty ze sbírky s nejvyšším odhadovaným čistým ziskem po odečtení poplatku ({0}). U změřených karet používá AI šanci na PSA 10.', 'Owned cards with the highest estimated net profit after grading fees ({0}). Uses AI PSA 10 odds where measured.', [ev.service ? ev.service.company + ' ' + ev.service.tier + ' ≈ ' + m(ev.service.cost, ev.currency) : '']),
+          t('Odhad zisku po poplatku {0}.', 'Estimated profit after the {0} fee.', [ev.service ? ev.service.company + ' ' + ev.service.tier + ' ≈ ' + m(ev.service.cost, ev.currency) : '']),
         ) +
         '</p><div class="list">' +
         ev.items
@@ -181,18 +181,15 @@ export async function valueView(q) {
                 ' <small class="muted">' +
                 e([x.code, '#' + x.number, x.variant].filter(Boolean).join(' · ')) +
                 '</small></span><span class="row-sub">' +
-                t('Raw ', 'Raw ') +
-                m(x.raw, ev.currency) +
-                ' → PSA 10 ≈ ' +
-                m(x.v10, ev.currency) +
-                ' · ' +
-                (x.measured ? t('AI šance 10: ', 'AI 10 odds: ') : t('Odhad 10: ', 'Est. 10: ')) +
+                'PSA 10: ' +
                 Math.round(x.p10 * 100) +
-                ' %</span></span><span class="row-end"><span class="v2-pl up">+' +
+                ' % · ' +
+                m(x.v10, ev.currency) +
+                '</span></span><span class="row-end"><span class="v2-pl up" title="' +
+                e((x.measured ? t('AI šance 10: ', 'AI 10 odds: ') : t('Odhad 10: ', 'Est. 10: ')) + Math.round(x.p10 * 100) + ' % · ' + m(x.raw, ev.currency) + ' → ' + m(x.v10, ev.currency) + ' · +' + x.roi + ' % ROI') +
+                '">+' +
                 e(m(x.profit, ev.currency)) +
-                '</span><small class="muted">+' +
-                x.roi +
-                ' % ROI</small></span>',
+                '</span></span>',
               'row',
             ),
           )
@@ -202,7 +199,7 @@ export async function valueView(q) {
   return (
     pageHead({
       title: t('Hodnota a zisk', 'Value & profit'),
-      hint: ['value', t('Vývoj tržní hodnoty sbírky a porovnání s nákupními cenami kusů.', 'Collection market value over time and comparison against purchase prices.')],
+      hint: ['value', t('Vývoj hodnoty a porovnání s nákupem.', 'Value over time against what you paid.')],
       actions: segmented(CUR.map((x) => ['v2-value', { currency: x }, x, x === c]), t('Měna', 'Currency')),
     }) +
     (r.fxMissing
@@ -218,7 +215,7 @@ export async function valueView(q) {
           tt.pl == null ? e(t('Zisk zatím nelze určit', 'Profit cannot be determined yet')) : signed(tt.pl, c) + pctOf(tt.plPct),
         )
       : '') +
-    stat('box', t('Neotevřená balení', 'Sealed'), m(r.sealed.value, c)) +
+    stat('box', t('Zabalené', 'Sealed'), m(r.sealed.value, c)) +
     '</div>' +
     chartSection +
     '<p class="fineprint" style="margin:8px 0 14px">' +
@@ -241,7 +238,7 @@ export async function valueView(q) {
       : '<div class="notice" style="margin-bottom:16px">' +
         icon('info', 16) +
         '<span>' +
-        e(t('Zisk uvidíš, až ke kusům zapíšeš nákupní cenu v detailu karty, nebo ji naimportuješ.', 'Profit appears once copies have a purchase price on a card’s page or from an import.')) +
+        e(t('Zisk uvidíš po zadání nákupů.', 'Add purchase prices to see profit.')) +
         '</span>' +
         (can('import') ? anchor('v2-import', {}, t('Import', 'Import'), 'btn btn-sm btn-secondary') : '') +
         '</div>') +
@@ -308,8 +305,8 @@ export async function sealedView(q) {
   return (
     pageHead({
       back: ['v2-value', { currency: c }, t('Hodnota a zisk', 'Value & profit')],
-      title: t('Neotevřená balení', 'Sealed collection'),
-      hint: ['sealed', t('Booster boxy, ETB a kolekce, které máš doma neotevřené.', 'Booster boxes, ETBs and collections you keep sealed.')],
+      title: t('Zabalené', 'Sealed'),
+      hint: ['sealed', t('Boxy a kolekce, které máš zabalené.', 'Boxes and collections you keep sealed.')],
       actions: action('v2-sealed-new', label('plus', t('Přidat balení', 'Add product')), 'btn btn-primary'),
     }) +
     '<section class="panel">' +

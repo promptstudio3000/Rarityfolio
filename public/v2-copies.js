@@ -286,16 +286,16 @@ export async function copiesView() {
   return (
     pageHead({
       title: t('Moje kusy', 'My copies'),
-      hint: ['copies', t('Stav, jazyk, nákupní cena a původ každého kusu. Doplníš je v detailu karty.', 'Condition, language, purchase price and origin of each copy. Add them on a card’s page.')],
+      hint: ['copies', t('Stav, cena a původ každého kusu.', 'Condition, price and origin of each copy.')],
       actions:
-        '<a class="btn btn-secondary" href="/api/v2/export?format=csv" download>' +
+        '<a class="btn btn-sm btn-secondary" href="/api/v2/export?format=csv" download>' +
         icon('download', 18) +
-        '<span>CSV</span></a><a class="btn btn-ghost" href="/api/v2/export?format=json" download>' +
+        '<span>CSV</span></a><a class="btn btn-sm btn-ghost" href="/api/v2/export?format=json" download>' +
         icon('download', 18) +
         '<span>JSON</span></a>',
     }) +
     '<div class="stats v2-stats">' +
-    stat('binder', t('Kusů ve sbírce', 'Copies in collection'), f(s.copies)) +
+    stat('binder', t('Ve sbírce', 'In collection'), f(s.copies)) +
     stat('tag', t('S údaji', 'With details'), f(s.n)) +
     stat('star', t('S nákupní cenou', 'With purchase price'), f(s.priced)) +
     stat('camera', t('S fotkou', 'With a photo'), f(s.photos)) +
@@ -354,9 +354,7 @@ export async function copiesView() {
         )) +
     '</section><p class="fineprint">' +
     e(
-      t(
-        'Export obsahuje každý fyzický kus včetně kusů bez údajů, alba, stav, ceny a certifikáty. Fotografie zůstávají na serveru.',
-        'The export lists every physical copy, including copies without details, binders, condition, prices and certificates. Photos stay on the server.',
+      t('Export má všechny kusy i ceny, bez fotek.', 'The export has every copy and price, no photos.',
       ),
     ) +
     '</p>'

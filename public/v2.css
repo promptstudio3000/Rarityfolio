@@ -90,6 +90,7 @@
 /* P2 · goals and import */
 .v2-goal-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 @media (min-width: 900px) {
@@ -99,6 +100,7 @@
 }
 a.v2-goal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
   color: inherit;
   text-decoration: none;
@@ -3026,4 +3028,55 @@ details.v2-calc-manual {
     width: 44px;
     padding: 0 4px;
   }
+}
+
+.v2-under-head {
+  margin: calc(var(--s-1) * -1) 0 var(--s-2);
+}
+.v2-goal-top > :first-child {
+  min-width: 0;
+}
+.v2-goal-top b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v2-goal-pct {
+  flex: none;
+  white-space: nowrap;
+}
+.panel + .fineprint {
+  margin-top: var(--s-3);
+}
+.fineprint + .panel {
+  margin-top: var(--s-3);
+}
+@media (max-width: 767px) {
+  .gc-start .btn,
+  .c-quick .btn {
+    flex: 1 1 0;
+    padding-inline: var(--s-2);
+  }
+  .tip > span {
+    font-size: var(--fs-xs);
+  }
+}
+
+.tl-era > .eyebrow {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-body .price small {
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.product-body > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

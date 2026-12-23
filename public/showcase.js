@@ -118,7 +118,7 @@ export function showcaseSettings(s, sc) {
   return (
     '<section class="panel" id="c-showcase"><div class="panel-head"><h2>' + t('Výloha', 'Showcase') + '</h2>' +
     (sc.on ? '<span class="chip">' + icon('eye', 14) + ' ' + f(sc.views) + ' ' + t('zobrazení', 'views') + '</span>' : '') + '</div>' +
-    '<p class="fineprint">' + e(t('Ukaž sbírku komukoli přes tajný odkaz. Uvidí jen předměty, které vlastníš, a jen to, co tu vybereš. Cenu pořízení, odkud kus je, umístění, poznámky, soukromá pole ani doklady nikdy neukážeme. Odkaz můžeš kdykoli zrušit.', 'Show the collection to anyone through a secret link. They see only the items you own and only what you pick here. The purchase price, where an item came from, its location, notes, private fields and documents are never shown. You can revoke the link at any time.')) + '</p>' +
+    '<p class="fineprint">' + e(t('Tajný odkaz na předměty, které vlastníš. Nákupy, umístění, poznámky, soukromá pole ani doklady nikdy neukáže.', 'A secret link to items you own. Purchases, location, notes, private fields and documents are never shown.')) + '</p>' +
     (sc.on
       ? '<div class="showcase-link"><input class="input" readonly value="' + e(link) + '" aria-label="' + e(t('Odkaz na výlohu', 'Showcase link')) + '">' +
         '<button type="button" class="btn btn-primary" data-c-action="showcase-copy" data-link="' + e(link) + '">' + icon('upload', 18) + '<span>' + t('Sdílet odkaz', 'Share link') + '</span></button>' +
@@ -133,10 +133,10 @@ export function showcaseSettings(s, sc) {
     '</div><small class="field-hint">' +
     e(sc.scope === 'all'
       ? t('Ukáže všechno, co vlastníš, i předměty přidané později.', 'Shows everything you own, including items you add later.')
-      : t('Ukáže jen předměty, které přidáš do výlohy v jejich detailu. Vybráno: {0}.', 'Shows only the items you add to the showcase on their page. Picked: {0}.', [sc.picked || 0])) +
+      : t('Předměty přidáš v jejich detailu. Vybráno: {0}.', 'Add items on their page. Picked: {0}.', [sc.picked || 0])) +
     '</small></fieldset>' +
     '<label class="field"><span class="field-label">' + t('Úvodní text (nepovinné)', 'Intro (optional)') + '</span><textarea class="input" name="intro" rows="2" maxlength="500">' + e(sc.intro) + '</textarea></label>' +
-    toggle('show_photos', t('Ukázat fotky', 'Show photos'), sc.show_photos, t('Doklady (účtenky, certifikáty) zůstanou skryté.', 'Documents (receipts, certificates) stay hidden.')) +
+    toggle('show_photos', t('Ukázat fotky', 'Show photos'), sc.show_photos, t('Doklady zůstanou skryté.', 'Documents stay hidden.')) +
     toggle('show_value', t('Ukázat odhad hodnoty', 'Show estimated value'), sc.show_value) +
     (fields.length
       ? '<fieldset class="field"><legend class="field-label">' + t('Pole šablony ve výloze', 'Template fields in the showcase') + '</legend>' +

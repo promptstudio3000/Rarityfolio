@@ -433,9 +433,7 @@ function hiddenJapanese(list) {
     '</span></span>' +
     icon('down', 18) +
     '</summary><div><p class="fineprint">' +
-    t(
-      'Japonské karty máš vypnuté: jsou tu pro nahlédnutí, ale nepočítají se do Chybí mi, kompletace edic, hodnoty ani statistik. Obrázky má zhruba polovina z nich.',
-      'Japanese cards are off: they are here to browse but never count in Missing, set completion, value or stats. About half of them have images.',
+    t('Japonské karty jsou vypnuté, do sbírky a hodnoty se nepočítají.', 'Japanese cards are off and do not count in your collection or value.',
     ) +
     ' ' +
     action('set-jp', t('Zapnout japonské karty', 'Turn on Japanese cards'), 'btn btn-ghost btn-sm', 'data-value="on" data-toast="1"') +
@@ -484,7 +482,7 @@ export async function editions(q) {
   return (
     pageHead({
       title: q.lang === 'ja' ? t('Japonské edice', 'Japanese sets') : q.owned ? t('Moje edice', 'My expansions') : t('Edice', 'Expansions'),
-      hint: ['sets', t('Vyber edici a uvidíš, které karty z ní máš a které ti chybí.', 'Pick a set to see which of its cards you own and which are missing.')],
+      hint: ['sets', t('Vyber edici a uvidíš, co ti chybí.', 'Pick a set to see what is missing.')],
       sub: '<span id="set-count">' + f(list.length) + '</span> ' + plural(list.length, ['edice', 'edice', 'edic'], ['expansion', 'expansions']) + ' · ' + f(sets.reduce((n, s) => n + s.owned, 0)) + ' ' + plural(sets.reduce((n, s) => n + s.owned, 0), ['nasbíraná karta', 'nasbírané karty', 'nasbíraných karet'], ['card collected', 'cards collected']),
     }) +
     '<div class="view-switch">' +
@@ -616,7 +614,7 @@ export async function catalogue(name, q) {
       unique = mine.reduce((n, x) => n + x.owned, 0);
     head = pageHead({
       title: albumName || t('Moje sbírka', 'My collection'),
-      hint: ['collection', t('Tvoje karty podle edic. Klepnutím otevřeš detail, „+“ přidá další kus.', 'Your cards by set. Tap a card for details; “+” adds another copy.')],
+      hint: ['collection', t('Klepnutím otevřeš detail, „+“ přidá kus.', 'Tap for details, “+” adds a copy.')],
       sub:
         (albumName ? t('Album', 'Binder') + ' · ' : '') +
         f(copies) +
