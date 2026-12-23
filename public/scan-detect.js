@@ -123,7 +123,8 @@ export function decodeQuadDet(data, h4, w4, nw, nh, aspect, conf = 0.28) {
   }
   hits.sort((a, b) => b[0] - a[0]);
   const kept = [];
-  for (const [score, x, y, idx] of hits.slice(0, 40)) {
+  // Several peaks may belong to one card; an open binder or a web page can show 40 cards and more.
+  for (const [score, x, y, idx] of hits.slice(0, 240)) {
     const cx = (x + 0.5 + data[plane + idx]) * STRIDE;
     const cy = (y + 0.5 + data[2 * plane + idx]) * STRIDE;
     const r2 = Math.max(-4, Math.min(8, data[3 * plane + idx]));

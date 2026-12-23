@@ -61,7 +61,7 @@ function limit(actor, kind, max) {
 
 // How long each kind of call may take. The service gets the same figure (X-Deadline-Ms) and drops
 // a request that waited longer in its queue: nobody reads that answer any more.
-const BUDGET = { '/match': 30000, '/mtg/match': 20000, '/gallery/match': 20000, '/identify': 30000, '/embed-crops': 12000, '/read-number': 15000, '/detect': 6000 };
+const BUDGET = { '/match': 30000, '/mtg/match': 20000, '/gallery/match': 20000, '/identify': 30000, '/embed-crops': 12000, '/mtg/embed-crops': 25000, '/gallery/embed-crops': 25000, '/read-number': 15000, '/detect': 6000 };
 async function call(path, body, headers, fetchImpl, label, contentType = 'application/octet-stream') {
   const budget = BUDGET[path] || 30000;
   let res;
@@ -193,9 +193,46 @@ export function decideMtg(found) {
   return { status: 'none', cards: [], pool: false };
 }
 
+/**
+ * A binder page of a game with a picture layer: straightened crops → one answer per crop, in the
+ * shape of scanCrops. There is no number reading for these games, so a print the picture cannot
+ * settle stays "likely" with its prints as candidates, for the collector to pick from.
+ */
+async function pictureCrops(b, path, headers, resolve, fetchImpl, rateKey, label) {
+  if (!Array.isArray(b.crops) || !b.crops.length || b.crops.length > MAX_QUADS) fail('invalid_image');
+  const crops = b.crops.map((img) => photoOf(img));
+  limit(rateKey, 'match', 600);
+  const started = Date.now();
+  const r = await call(path, JSON.stringify({ crops }), headers, fetchImpl, label, 'application/json');
+  const results = (r.results || []).slice(0, crops.length).map((x) => {
+    const { status, candidates, sim } = resolve(Array.isArray(x?.top) ? x.top.slice(0, 20) : []);
+    return {
+      status: status === 'certain' ? 'certain' : candidates.length ? 'likely' : 'none',
+      card: candidates[0]?.id || null,
+      candidates,
+      sims: [],
+      flipped: false,
+      need_number: false,
+      why: 'picture',
+      read: null,
+      sim,
+      confirmed: false,
+    };
+  });
+  const ms = Date.now() - started;
+  console.log(label + ' ' + JSON.stringify({ n: crops.length, statuses: results.map((x) => x.status), ms }));
+  return { results, via: 'model', number: false, ms };
+}
+
 async function scanMtg(b, fetchImpl, rateKey) {
-  // The live view and lots use the Pokémon detector's paths; Magic has the single-card scan only.
-  if (b.crops !== undefined || b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
+  if (b.crops !== undefined)
+    return pictureCrops(b, '/mtg/embed-crops', {}, (top) => {
+      const found = mtgPrintsOf(top);
+      const d = decideMtg(found);
+      return { status: d.status, candidates: mtgCandidates(d.cards.slice(0, 40)), sim: found[0]?.sim ?? null };
+    }, fetchImpl, rateKey, 'scan-match mtg crops');
+  // The live view uses the Pokémon detector's paths; Magic has the single card and the binder page.
+  if (b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
   const photo = Buffer.from(photoOf(b.image), 'base64');
   limit(rateKey, 'match', 600);
   const started = Date.now();
@@ -250,7 +287,13 @@ export function decideGallery(found, th, named) {
 }
 
 async function scanGallery(game, picture, b, fetchImpl, rateKey) {
-  if (b.crops !== undefined || b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
+  if (b.crops !== undefined)
+    return pictureCrops(b, '/gallery/embed-crops', { 'X-Game': game }, (top) => {
+      const found = picture.of(top);
+      const d = decideGallery(found, GALLERY[game] || GALLERY.op, picture.named);
+      return { status: d.status, candidates: picture.candidates(d.cards.slice(0, 40)), sim: found[0]?.sim ?? null };
+    }, fetchImpl, rateKey, 'scan-match ' + game + ' crops');
+  if (b.quads !== undefined || b.numberOnly) fail('scan_model_unavailable', 503);
   const photo = Buffer.from(photoOf(b.image), 'base64');
   limit(rateKey, 'match', 600);
   const started = Date.now();
@@ -391,7 +434,7 @@ export async function scanFrame(user, b, { fetchImpl = fetch, rateKey = user } =
   const w = r.w || 1,
     h = r.h || 1;
   return {
-    cards: (r.cards || []).slice(0, 30).map((c) => ({ corners: c.quad.map(([x, y]) => [x / w, y / h]), score: c.score })),
+    cards: (r.cards || []).slice(0, 60).map((c) => ({ corners: c.quad.map(([x, y]) => [x / w, y / h]), score: c.score })),
     ms: r.ms ?? null,
   };
 }
