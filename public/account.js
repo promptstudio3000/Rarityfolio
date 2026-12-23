@@ -28,7 +28,7 @@ function passwordField(register) {
     '"' +
     (register ? ' aria-describedby="password-rule"' : '') +
     ' placeholder="' +
-    (register ? t('Alespoň {0} znaků', 'At least {0} characters', [MIN_PASSWORD]) : '••••••••') +
+    (register ? '' : '••••••••') +
     '">' +
     action('toggle-password', icon('eye', 18), 'icon-btn sm reveal', 'aria-label="' + t('Zobrazit heslo', 'Show password') + '" aria-pressed="false"') +
     '</span>' +
@@ -70,11 +70,9 @@ export function authView(register) {
     cards.map((c) => '<img src="' + e(art(c)) + '" alt="">').join('') +
     '</div></section><section class="auth-panel"><div><h1>' +
     (register ? t('Založ si sbírku', 'Start your collection') : t('Přihlášení', 'Sign in')) +
-    '</h1><p style="margin-top:6px;color:var(--text-2)">' +
-    (register
-      ? t('Uložíme ji k účtu a otevřeš ji na každém zařízení.', 'It is saved to your account and opens on every device.')
-      : t('Přihlas se ke své sbírce.', 'Sign in to your collection.')) +
-    '</p></div><nav class="auth-switch" data-mode="' +
+    '</h1>' +
+    (register ? '<p style="margin-top:6px;color:var(--text-2)">' + t('Otevřeš ji na každém zařízení.', 'It opens on every device.') + '</p>' : '') +
+    '</div><nav class="auth-switch" data-mode="' +
     mode +
     '" aria-label="' +
     t('Přístup k účtu', 'Account access') +
@@ -98,7 +96,7 @@ export function authView(register) {
     t('např. AshK', 'e.g. AshK') +
     '"></span>' +
     (register
-      ? '<small class="field-hint">' + t('3–40 znaků bez mezer: písmena, číslice, tečka, pomlčka', '3–40 characters, no spaces: letters, digits, dot, dash') + '</small>'
+      ? '<small class="field-hint">' + t('3–40 znaků bez mezer', '3–40 characters, no spaces') + '</small>'
       : '') +
     '</label>' +
     passwordField(register) +
@@ -125,7 +123,7 @@ export function authView(register) {
     '</button>' +
     (!register
       ? '<div style="text-align:center">' +
-        action('recover-open', t('Zapomenuté heslo? Obnovit kódem', 'Forgot password? Use recovery code'), 'btn btn-ghost btn-sm') +
+        action('recover-open', t('Zapomenuté heslo', 'Forgot password'), 'btn btn-ghost btn-sm') +
         '</div>'
       : '') +
     '</form><div class="auth-divider">' +

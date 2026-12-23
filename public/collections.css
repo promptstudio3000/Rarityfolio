@@ -3289,3 +3289,21 @@ button.c-add-opt {
 .c-add button.row:last-child {
   border-bottom: 0;
 }
+
+/* Interests: one line under the name, lower tiles on a phone. */
+.c-interests .c-kind-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-interests .c-kind-text {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .c-interests .c-kinds:not(.c-popular) {
+    gap: var(--s-2);
+  }
+  .c-interests .c-kinds:not(.c-popular) .c-kind {
+    padding-block: 10px;
+  }
+}

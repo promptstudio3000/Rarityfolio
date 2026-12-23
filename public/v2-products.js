@@ -149,9 +149,8 @@ function productPanel(p) {
   return (
     '<div class="panel-head"><h2>' +
     icon('box', 18) +
-    t('Co je uvnitř a které karty', 'What’s inside and which cards') +
+    t('Co je uvnitř', 'What’s inside') +
     '</h2>' +
-    (p.released ? '<small class="muted">' + t('Vydáno ', 'Released ') + date(p.released) + '</small>' : '') +
     '</div>' +
     packs +
     promos +

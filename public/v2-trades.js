@@ -15,8 +15,6 @@ export { offerActions, offerForms } from './offers.js';
 export { pushActions } from './v2-calendar.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
-/** " (120 Kč)" after a count; nothing when the side has no known value. */
-const valued = (n) => (n ? ' (' + czk(n) + ')' : '');
 const go = (name, q) => {
   const h = href(name, q);
   if (location.hash !== h) location.hash = h;
@@ -42,11 +40,11 @@ export const REGION = () => ({
 });
 const STATE = () => ({
   proposed: ['accent', t('Návrh', 'Proposed')],
-  accepted: ['warn', t('Probíhá předání', 'Handover pending')],
+  accepted: ['warn', t('Předání', 'Handover')],
   completed: ['ok', t('Dokončeno', 'Completed')],
   declined: ['', t('Odmítnuto', 'Declined')],
   cancelled: ['', t('Zrušeno', 'Cancelled')],
-  countered: ['', t('Nahrazeno protinávrhem', 'Countered')],
+  countered: ['', t('Protinávrh', 'Countered')],
 });
 const stateChip = (s) => '<span class="chip ' + (STATE()[s]?.[0] || '') + '">' + e(STATE()[s]?.[1] || s) + '</span>';
 const CONDITIONS = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -70,36 +68,37 @@ const errors = {
 };
 const say = (err) =>
   errors[err?.message] ? t(...errors[err.message]) : ['blocked', 'account_suspended'].includes(err?.message) ? safetyError(err) : t('Akci se nepodařilo dokončit', 'Could not complete the action') + (err?.message ? ' (' + err.message + ')' : '');
-function trustChips(p) {
+/** One quiet line about the partner: rating, trades, place and how they hand cards over. */
+function trustLine(p) {
   if (!p) return '';
-  return (
-    '<span class="v2-tags">' +
-    '<span class="chip">' +
-    icon('trade', 14) +
-    f(p.trades) +
-    ' ' +
-    t('výměn', 'trades') +
-    '</span>' +
-    (p.reviews ? '<span class="chip ' + (p.rating >= 4 ? 'ok' : p.rating < 3 ? 'warn' : '') + '">★ ' + p.rating + ' · ' + f(p.reviews) + '</span>' : '<span class="chip">' + t('bez hodnocení', 'no reviews') + '</span>') +
-    (p.place ? '<span class="chip">' + icon('map', 14) + e(tr(placeLabel(p.place, state.lang))) + '</span>' : p.region ? '<span class="chip">' + icon('map', 14) + e(REGION()[p.region] || p.region) + '</span>' : '') +
-    (p.meetup ? '<span class="chip">' + t('osobně', 'in person') + '</span>' : '') +
-    (p.post ? '<span class="chip">' + t('poštou', 'by post') + '</span>' : '') +
-    '</span>'
-  );
+  const facts = [
+    p.reviews ? '<b>★ ' + f(p.rating) + '</b> (' + f(p.reviews) + ')' : '',
+    p.trades ? f(p.trades) + ' ' + plural(p.trades, ['výměna', 'výměny', 'výměn'], ['trade', 'trades']) : t('zatím bez výměn', 'no trades yet'),
+    e(placeShort(p)),
+    p.meetup && p.post ? t('osobně i poštou', 'in person or by post') : p.meetup ? t('osobně', 'in person') : p.post ? t('poštou', 'by post') : '',
+  ];
+  return '<span class="v2-facts">' + facts.filter(Boolean).join(' · ') + '</span>';
 }
 const variant = (i) => [i.variant, i.edition].filter(Boolean).join(' · ');
 const cardLabel = (o) => o.name + ' (' + [o.code, o.number && '#' + o.number].filter(Boolean).join(' ') + ')';
 const itemRow = (i, end = '') =>
   '<div class="row v2-trade-item"><span class="row-thumb">' +
   photo(i) +
-  '</span><span class="row-main"><span class="row-title">' +
+  '</span><span class="row-main"><span class="row-title" title="' +
+  e(i.name || '') +
+  '">' +
   (i.card_id ? anchor('card', { id: i.card_id }, e(i.name)) : e(i.name || i.printing)) +
-  ' <small class="muted">' +
-  e((i.code || '') + ' ' + (i.number || '')) +
-  '</small></span><span class="row-sub">' +
-  e([variant(i), i.condition].filter(Boolean).join(' · ')) +
-  (i.ask_amount != null ? ' · <b>' + t('cena ', 'price ') + e(askText(i)) + '</b>' : '') +
-  (i.value != null ? ' · ' + (i.ask_amount != null ? t('trh ', 'market ') : '') + czk(i.value) : ' · ' + t('bez ceny', 'no price')) +
+  '</span><span class="row-sub">' +
+  // The price comes before the variant: a long variant name may end with dots, a price must not.
+  [
+    e([i.code, i.number].filter(Boolean).join(' ')),
+    i.ask_amount != null ? '<b>' + t('cena ', 'price ') + e(askText(i)) + '</b>' : '',
+    i.value != null ? (i.ask_amount != null ? t('trh ', 'market ') : '') + czk(i.value) : t('bez ceny', 'no price'),
+    e(variant(i)),
+    e(i.condition || ''),
+  ]
+    .filter(Boolean)
+    .join(' · ') +
   '</span></span><span class="row-end">' +
   end +
   '</span></div>';
@@ -189,28 +188,22 @@ function proposalsPanel(list) {
   const row = (x) =>
     '<a class="row" href="' +
     e(href('v2-trade', { id: x.id })) +
-    '"><span class="row-icon">' +
-    icon('trade', 18) +
-    '</span><span class="row-main"><span class="row-title">@' +
+    '" title="' +
+    e('#' + x.id + ' · ' + date(String(x.updated).slice(0, 10)) + ' · ' + t('dáváš ', 'you give ') + czk(x.giveValue) + ' · ' + t('dostáváš ', 'you get ') + czk(x.getValue)) +
+    '"><span class="row-main"><span class="row-title">@' +
     e(x.partner || '?') +
-    ' · #' +
-    x.id +
     '</span><span class="row-sub">' +
     e(
       t('dáváš ', 'you give ') +
         x.give +
-        valued(x.giveValue) +
         ' · ' +
         t('dostáváš ', 'you get ') +
         x.get +
-        valued(x.getValue) +
-        (x.cash ? ' · ' + t('doplatek ', 'top-up ') + czk(Math.abs(x.cash)) : '') +
-        ' · ' +
-        date(String(x.updated).slice(0, 10)),
+        (x.cash ? ' · ' + t('doplatek ', 'top-up ') + czk(Math.abs(x.cash)) : ''),
     ) +
     '</span></span><span class="row-end">' +
-    (x.waiting ? '<span class="chip accent">' + t('Na tobě', 'Your turn') + '</span>' : '') +
-    stateChip(x.state) +
+    // One chip: whose turn it is matters more than the state.
+    (x.waiting ? '<span class="chip is-turn">' + t('Na tobě', 'Your turn') + '</span>' : stateChip(x.state)) +
     '</span></a>';
   const open = list.filter((x) => ['proposed', 'accepted'].includes(x.state) || (x.state === 'completed' && x.waiting));
   const closed = list.filter((x) => !open.includes(x));
@@ -556,19 +549,8 @@ async function marketParts(q, withPeople) {
     ? '<section class="panel v2-mkt-hub">' +
       '<div class="panel-head"><h2>' +
       icon('globe', 18) +
-      e(t('Tržiště, aukce a bazary', 'Marketplaces, auctions & bazaars')) +
-      '</h2>' +
-      '<span class="v2-tags">' +
-      '<span class="chip">' +
-      f(hub.summary.p2pListings) +
-      ' ' +
-      e(t('P2P nabídek', 'P2P offers')) +
-      '</span>' +
-      '<span class="chip">' +
-      f(hub.summary.shopTotal) +
-      ' ' +
-      e(t('skladem v e-shopech', 'in-stock shop offers')) +
-      '</span></span></div>' +
+      e(t('Tržiště a bazary', 'Marketplaces')) +
+      '</h2></div>' +
       bazaarPicker(hub.market) +
       '<div class="v2-mkt-grid">' +
       hub.platforms.map(platformCard).join('') +
@@ -644,10 +626,10 @@ async function marketParts(q, withPeople) {
       '<div class="panel-head"><h2>' +
       icon('tag', 18) +
       e(t('Živé nabídky', 'Live offers')) +
-      ' <small class="muted">(' +
+      ' <small class="muted">' +
       f(hub.total ?? liveList.length) +
-      ')</small></h2>' +
-      anchor('radar', {}, e(t('Všechny e-shopy', 'All shops')), 'btn btn-sm btn-ghost') +
+      '</small></h2>' +
+      anchor('radar', {}, e(t('E-shopy', 'All shops')), 'btn btn-sm btn-ghost') +
       '</div>' +
       (liveList.length
         ? '<div class="v2-shop-grid">' + liveList.map(offerItemCard).join('') + '</div>'
@@ -1042,8 +1024,11 @@ function composer() {
   fillCash();
   const d = draft;
   const p = d.partner;
-  const wantRows = d.offers
-    .map((o) => itemRow(o, (o.wanted ? '<span class="chip ok">' + t('hledáš', 'wanted') + '</span>' : '') + (d.want.get(o.printing)?.qty ? qtyInput('want|' + o.printing, d.want.get(o.printing).qty, o.qty) : action('v2-trade-add', icon('plus', 16) + '<span>' + t('Přidat', 'Add') + '</span>', 'btn btn-sm btn-soft', 'data-printing="' + e(o.printing) + '" data-from="offers"'))))
+  const rank = (o) => (d.want.get(o.printing)?.qty ? 0 : o.wanted ? 1 : 2);
+  // A long offer starts with what the collector picked or looks for, the rest waits behind a button.
+  const first = d.all ? d.offers : [...d.offers].sort((a, b) => rank(a) - rank(b)).slice(0, OFFERS_FIRST);
+  const wantRows = first
+    .map((o) => itemRow(o, (o.wanted ? '<span class="chip ok">' + t('hledáš', 'wanted') + '</span>' : '') + (d.want.get(o.printing)?.qty ? qtyInput('want|' + o.printing, d.want.get(o.printing).qty, o.qty) : action('v2-trade-add', icon('plus', 18), 'icon-btn soft', 'aria-label="' + e(t('Přidat', 'Add')) + '" title="' + e(t('Přidat', 'Add')) + '" data-printing="' + e(o.printing) + '" data-from="offers"'))))
     .join('');
   const giveRows = [...d.give.values()]
     .map((g) =>
@@ -1062,13 +1047,14 @@ function composer() {
       ),
     )
     .join('');
+  const rest = d.offers.length - first.length;
   const suggestions = d.theirWants.filter((w) => !d.give.has(w.printing));
   return (
     '<form data-form="v2-trade-send" class="v2-compose"><div class="v2-compose-grid"><section class="panel"><div class="panel-head"><h2>' +
     t('Dostaneš od @', 'You get from @') +
     e(p.handle) +
     '</h2></div>' +
-    (wantRows ? '<div class="list">' + wantRows + '</div>' : '<p class="muted">' + e(t('Partner teď nic veřejně nenabízí. Můžeš nabídnout karty za doplatek.', 'The partner offers nothing publicly right now; you can offer cards for a top-up.')) + '</p>') +
+    (wantRows ? '<div class="list">' + wantRows + '</div>' + (rest ? action('v2-trade-all', t('Ukázat všechny ({0})', 'Show all ({0})', [f(d.offers.length)]), 'btn btn-sm btn-secondary btn-block') : '') : '<p class="muted">' + e(t('Partner teď nic veřejně nenabízí. Můžeš nabídnout karty za doplatek.', 'The partner offers nothing publicly right now; you can offer cards for a top-up.')) + '</p>') +
     '</section><section class="panel"><div class="panel-head"><h2>' +
     t('Dáš', 'You give') +
     '</h2></div>' +
@@ -1077,7 +1063,7 @@ function composer() {
       ? '<p class="field-label">' +
         t('@{0} hledá od tebe', '@{0} wants from you', [p.handle]) +
         '</p><div class="list">' +
-        suggestions.map((w) => itemRow(w, action('v2-trade-add', icon('plus', 16) + '<span>' + t('Přidat', 'Add') + '</span>', 'btn btn-sm btn-soft', 'data-printing="' + e(w.printing) + '" data-from="wants"'))).join('') +
+        suggestions.map((w) => itemRow(w, action('v2-trade-add', icon('plus', 18), 'icon-btn soft', 'aria-label="' + e(t('Přidat', 'Add')) + '" title="' + e(t('Přidat', 'Add')) + '" data-printing="' + e(w.printing) + '" data-from="wants"'))).join('') +
         '</div>'
       : '') +
     '</section></div><section class="panel v2-compose-sum"><div class="panel-head"><h2>' +
@@ -1089,10 +1075,10 @@ function composer() {
     '</span><input class="input" type="number" step="1" name="cash" value="' +
     (d.cash || 0) +
     '"><small class="field-hint">' +
-    e(t('kladné = doplácíš ty, záporné = doplácí partner; aplikace peníze nepřevádí, jen zapíše dohodu', 'positive = you pay, negative = the partner pays; the app moves no money, it only records the deal')) +
+    e(t('S mínusem doplácí partner', 'With a minus the partner pays')) +
     '</small></label><label class="field"><span class="field-label">' +
-    t('Zpráva pro partnera', 'Message to the partner') +
-    '</span><textarea class="input" name="note" rows="3" maxlength="1000" placeholder="' +
+    t('Zpráva', 'Message') +
+    '</span><textarea class="input" name="note" rows="2" maxlength="1000" placeholder="' +
     e(t('Např. předání v Brně, stav karet, fotky…', 'E.g. meeting place, card condition, photos…')) +
     '">' +
     e(d.note || '') +
@@ -1101,8 +1087,8 @@ function composer() {
     e((d.modes || []).includes('escrow_near') ? t('Ochrana obchodu / nekustodiální escrow', 'Trade protection / non-custodial escrow') : t('Ochrana obchodu', 'Trade protection')) +
     '</span><div class="v2-prot-options">' +
     [
-      ['direct', t('Osobní předání / bez úschovy', 'In-person / direct'), t('Karty se převedou až po oboustranném potvrzení.', 'Cards move only once both sides confirm.')],
-      ['tracked', t('Ochrana zásilky (kód PK-XXXX)', 'Shipping protection (PK-XXXX)'), t('Kód do videa balení, sledování dopravce, lhůty 5 + 17 dní a spor.', 'Packing code, carrier tracking, 5+17d deadlines & disputes.')],
+      ['direct', t('Přímá výměna', 'Direct trade'), t('Převzetí potvrdíte oba.', 'You both confirm the handover.')],
+      ['tracked', t('Ochrana zásilky', 'Shipping protection'), t('Kód balení, sledování a lhůty.', 'Packing code, tracking and deadlines.')],
       ['escrow_near', t('Nekustodiální escrow · NEAR USDC', 'Non-custodial escrow · NEAR USDC'), t('Smart kontrakt + platba kartou / výplata na IBAN (EU partner). Rarityfolio peníze nedrží. [Sandbox]', 'Smart contract + card on-ramp / IBAN off-ramp (EU partner). Zero custody. [Sandbox]')],
       ['escrow_card', t('Licencovaný fiat escrow (karta)', 'Licensed fiat escrow (card)'), t('Platba kartou CZK/EUR s ochranou kupujícího přes partnera (Trustap rail). Rarityfolio peníze nedrží. [Sandbox]', 'Card payment with buyer protection via licensed partner rail. Zero custody. [Sandbox]')],
     ]
@@ -1129,6 +1115,7 @@ function composer() {
     '</span></button></div></section></form>'
   );
 }
+const OFFERS_FIRST = 12;
 /** What a proposal still needs before it can go out, in words; '' when it is complete (the server checks the same). */
 function missingPart(give, want, cash) {
   const p = '@' + draft.partner.handle;
@@ -1176,7 +1163,7 @@ export async function composeView(q) {
       back: ['v2-trades', {}, t('Výměny', 'Trades')],
       eyebrow: draft.parent ? t('Protinávrh k #', 'Counter-offer to #') + draft.parent : '',
       title: t('Výměna s @', 'Trade with @') + e(draft.partner.handle),
-      sub: trustChips(draft.partner),
+      sub: trustLine(draft.partner),
     }) +
     composer() +
     '<section class="panel"><div class="panel-head"><h2>' +
@@ -1195,7 +1182,7 @@ export async function composeView(q) {
               r,
               draft.give.has(r.printing)
                 ? '<span class="chip ok">' + t('přidáno', 'added') + '</span>'
-                : '<small class="muted">' + t('volné ', 'free ') + r.free + '</small>' + action('v2-trade-add', icon('plus', 16) + '<span>' + t('Přidat', 'Add') + '</span>', 'btn btn-sm btn-soft', 'data-printing="' + e(r.printing) + '" data-from="found"'),
+                : '<small class="muted">' + t('volné ', 'free ') + r.free + '</small>' + action('v2-trade-add', icon('plus', 18), 'icon-btn soft', 'aria-label="' + e(t('Přidat', 'Add')) + '" title="' + e(t('Přidat', 'Add')) + '" data-printing="' + e(r.printing) + '" data-from="found"'),
             ),
           )
           .join('') +
@@ -1237,8 +1224,8 @@ function protectionPanel(d, near = null) {
   const p = d.protection;
   if (!p) return '';
   const modeMeta = {
-    direct: [t('Osobní předání / přímá výměna', 'Direct / in-person'), t('Oboustranné potvrzení převzetí bez úschovy.', 'Mutual confirmation without escrow.')],
-    tracked: [t('Ochrana zásilky (fáze E1)', 'Shipping protection (Phase E1)'), t('Unikátní kód balení, sledování dopravce, lhůty 5 + 17 dní a otevření sporu.', 'Unique packing code, carrier tracking, 5+17d deadlines & dispute lock.')],
+    direct: [t('Přímá výměna', 'Direct trade'), t('Převzetí potvrdíte oba.', 'You both confirm the handover.')],
+    tracked: [t('Ochrana zásilky', 'Shipping protection'), t('Kód balení a sledování zásilky.', 'Packing code and shipment tracking.')],
     escrow_near: [
       t('NEAR Testnet Escrow (živý test)', 'NEAR Testnet Escrow (live test)'),
       t('Nekustodiální smart kontrakt na NEAR (passkey bez seed fráze). V ostrém provozu platba kartou → USDC → výplata na IBAN. Rarityfolio nikdy nedrží peníze.', 'Non-custodial NEAR smart contract (passkey, no seed). In production: card → USDC → IBAN payout. Rarityfolio never holds funds.'),
@@ -1266,7 +1253,7 @@ function protectionPanel(d, near = null) {
     '<li class="' + stepCls(isEscrow ? funded : accepted, isEscrow && d.state === 'accepted' && !funded) + '"><b>2</b><span>' + e(isEscrow ? t('Escrow', 'Escrow') : t('Kód', 'Code')) + '</span></li>' +
     '<li class="' + stepCls(shipped, d.state === 'accepted' && (!isEscrow || funded) && !shipped) + '"><b>3</b><span>' + e(t('Odesláno', 'Shipped')) + '</span></li>' +
     '<li class="' + stepCls(released, d.state === 'accepted' && shipped && !disputed) + '"><b>4</b><span>' + e(disputed ? t('Spor', 'Dispute') : t('Kontrola', 'Inspect')) + '</span></li>' +
-    '<li class="' + stepCls(released, false) + '"><b>5</b><span>' + e(t('Uvolněno', 'Released')) + '</span></li>' +
+    '<li class="' + stepCls(released, false) + '"><b>5</b><span>' + e(t('Hotovo', 'Done')) + '</span></li>' +
     '</ol>';
 
   const disputeReasonLabel = {
@@ -1423,10 +1410,10 @@ function protectionPanel(d, near = null) {
       ? '<form class="v2-prot-form" data-form="v2-trade-ship"><input type="hidden" name="id" value="' +
         d.id +
         '"><p class="field-label">' +
-        e(t('Zadat odeslání zásilky (natoč video balení s kódem {0})', 'Record shipment (film packing with code {0})', [p.tradeCode])) +
+        e(t('Natoč balení s kódem {0}', 'Film the packing with code {0}', [p.tradeCode])) +
         '</p><div class="v2-pair"><label class="field"><span class="field-label">' +
         e(t('Dopravce', 'Carrier')) +
-        '</span><select class="input" name="carrier">' +
+        '</span><span class="select"><select name="carrier">' +
         [
           ['zasilkovna', 'Zásilkovna (Packeta)'],
           ['balikovna', 'Balíkovna / Česká pošta'],
@@ -1437,14 +1424,14 @@ function protectionPanel(d, near = null) {
         ]
           .map(([k, l]) => '<option value="' + k + '">' + e(l) + '</option>')
           .join('') +
-        '</select></label><label class="field"><span class="field-label">' +
-        e(t('Podací / sledovací číslo', 'Tracking number')) +
+        '</select>' + icon('down', 16) + '</span></label><label class="field"><span class="field-label">' +
+        e(t('Číslo zásilky', 'Tracking number')) +
         '</span><input class="input" name="tracking" maxlength="80" placeholder="' +
-        e(t('Např. Z 1234 5678 90', 'E.g. Z 1234 5678 90')) +
+        e('Z 1234 5678 90') +
         '" required></label></div><label class="field"><span class="field-label">' +
-        e(t('Poznámka k balení / odkaz na fotku (nepovinné)', 'Packing note (optional)')) +
+        e(t('Poznámka (nepovinná)', 'Note (optional)')) +
         '</span><input class="input" name="packingNote" maxlength="400" placeholder="' +
-        e(t('Karta v toploaderu, video s kódem {0}', 'Card in toploader, video with code {0}', [p.tradeCode])) +
+        e(t('Třeba karta v toploaderu', 'E.g. card in a toploader')) +
         '"></label><div class="v2-actions"><button class="btn btn-sm btn-secondary" type="submit">' +
         e(t('Zapsat odeslání', 'Save shipment')) +
         '</button></div></form>'
@@ -1462,17 +1449,17 @@ function protectionPanel(d, near = null) {
       '</div></div>'
     : d.state === 'accepted'
       ? '<details class="v2-dispute-box"><summary>' +
-        e(t('Nahlásit problém / Otevřít spor', 'Report an issue / Open dispute')) +
+        e(t('Nahlásit problém', 'Report an issue')) +
         '</summary><form data-form="v2-trade-dispute"><input type="hidden" name="id" value="' +
         d.id +
         '"><label class="field"><span class="field-label">' +
         e(t('Důvod', 'Reason')) +
-        '</span><select class="input" name="reason">' +
+        '</span><span class="select"><select name="reason">' +
         Object.entries(disputeReasonLabel)
           .map(([k, l]) => '<option value="' + k + '">' + e(l) + '</option>')
           .join('') +
-        '</select></label><label class="field"><span class="field-label">' +
-        e(t('Popis problému (uveď kód {0})', 'Describe the issue (include code {0})', [p.tradeCode])) +
+        '</select>' + icon('down', 16) + '</span></label><label class="field"><span class="field-label">' +
+        e(t('Popis problému', 'Describe the issue')) +
         '</span><textarea class="input" name="note" rows="2" maxlength="600" required></textarea></label><div class="v2-actions"><button class="btn btn-sm btn-secondary" type="submit">' +
         e(t('Otevřít spor a pozastavit', 'Open dispute & pause')) +
         '</button></div></form></details>'
@@ -1484,7 +1471,7 @@ function protectionPanel(d, near = null) {
     icon('lock', 18) +
     e(modeMeta[0]) +
     '</h2><span class="v2-tags"><span class="chip accent">' +
-    e(t('Kód balení: ', 'Code: ') + p.tradeCode) +
+    e(t('Kód: ', 'Code: ') + p.tradeCode) +
     '</span>' +
     (p.nonCustodial ? '<span class="chip ok">' + e(t('0 % úschovy u Rarityfolia', 'Non-custodial')) + '</span>' : '') +
     '</span></div>' +
@@ -1522,12 +1509,12 @@ export async function tradeView(q) {
     decline: action('v2-trade-act', t('Odmítnout', 'Decline'), 'btn btn-secondary', 'data-id="' + d.id + '" data-act="decline"'),
     counter: anchor('v2-trade-new', { partner: d.partner.id, parent: d.id }, t('Protinávrh', 'Counter-offer'), 'btn btn-secondary'),
     cancel: action('v2-trade-act', t('Zrušit výměnu', 'Cancel trade'), 'btn btn-ghost', 'data-id="' + d.id + '" data-act="cancel"'),
-    done: action('v2-trade-act', icon('check', 18) + '<span>' + t('Předáno a převzato', 'Handed over & received') + '</span>', 'btn btn-primary', 'data-id="' + d.id + '" data-act="done"'),
+    done: action('v2-trade-act', icon('check', 18) + '<span>' + t('Předáno', 'Handed over') + '</span>', 'btn btn-primary', 'data-id="' + d.id + '" data-act="done"'),
     undo: action('v2-trade-act', t('Vzít potvrzení zpět', 'Withdraw confirmation'), 'btn btn-ghost', 'data-id="' + d.id + '" data-act="undo"'),
   };
   const status = {
     proposed: d.me === 'b' ? t('@{0} ti navrhuje výměnu. Přijetím se karty obou stran rezervují.', '@{0} proposes a trade. Accepting reserves both sides’ cards.', [d.partner.handle]) : t('Čeká se na odpověď @{0}.', 'Waiting for @{0}.', [d.partner.handle]),
-    accepted: t('Karty jsou rezervované. Až si je předáte a zkontrolujete, potvrďte to oba – teprve pak se přesunou mezi sbírkami.', 'Cards are reserved. Once you have exchanged and checked them, both confirm; only then do they move between collections.'),
+    accepted: t('Karty jsou rezervované. Po předání to oba potvrďte, pak se přesunou.', 'Cards are reserved. Both confirm after the handover, then they move.'),
     completed: t('Výměna je dokončená a karty jsou převedené.', 'The trade is complete and the cards have moved.'),
     declined: t('Návrh byl odmítnut.', 'The proposal was declined.'),
     cancelled: t('Výměna byla zrušena, nic se nepřesunulo.', 'The trade was cancelled; nothing moved.'),
@@ -1536,9 +1523,9 @@ export async function tradeView(q) {
   return (
     pageHead({
       back: ['v2-trades', {}, t('Výměny', 'Trades')],
-      eyebrow: '#' + d.id + ' · ' + date(String(d.created).slice(0, 10)),
+      eyebrow: stateChip(d.state) + '<span>#' + d.id + ' · ' + date(String(d.created).slice(0, 10)) + '</span>',
       title: t('Výměna s @', 'Trade with @') + e(d.partner.handle),
-      sub: stateChip(d.state) + ' ' + trustChips(d.partner),
+      sub: trustLine(d.partner),
       actions:
         writeButton(d.partner.handle, '', 'btn btn-secondary') +
         anchor('collector', { handle: d.partner.handle }, t('Profil', 'Profile'), 'btn btn-secondary') +
@@ -1562,7 +1549,7 @@ export async function tradeView(q) {
         icon('info', 18) +
         t('Na co si dát pozor', 'Things to check') +
         '</h2>' +
-        anchor('v2-fakes', {}, t('Průvodce bezpečnou výměnou', 'Safe trading guide'), 'btn btn-sm btn-ghost') +
+        anchor('v2-fakes', {}, t('Průvodce', 'Guide'), 'btn btn-sm btn-ghost') +
         '</div><ul class="v2-warn">' +
         d.warnings.map((w) => '<li>' + e(warningText(w)) + '</li>').join('') +
         '</ul></section>'
@@ -1571,11 +1558,11 @@ export async function tradeView(q) {
     side(t('Dáváš', 'You give'), d.give, d.balance.give) +
     side(t('Dostáváš', 'You get'), d.get, d.balance.get) +
     '</div><section class="panel"><div class="v2-trade-sum"><div><small>' +
-    t('Dáváš celkem', 'You give in total') +
+    t('Dáváš', 'You give') +
     '</small><b>' +
     czk(d.balance.out) +
     '</b></div><div><small>' +
-    t('Dostáváš celkem', 'You get in total') +
+    t('Dostáváš', 'You get') +
     '</small><b>' +
     czk(d.balance.in) +
     '</b></div><div><small>' +
@@ -1702,6 +1689,11 @@ export const tradeActions = {
     }
     const src = (btn.dataset.from === 'wants' ? draft.theirWants : found).find((x) => x.printing === btn.dataset.printing);
     if (src && !draft.give.has(src.printing)) draft.give.set(src.printing, { ...src, qty: 1, condition: null });
+    app.render(true);
+  },
+  'v2-trade-all': (btn, app) => {
+    syncDraft(document.querySelector('form[data-form="v2-trade-send"]'));
+    draft.all = true;
     app.render(true);
   },
   'v2-trade-even': () => {

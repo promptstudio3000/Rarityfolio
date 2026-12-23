@@ -74,7 +74,7 @@ function panel(card, data, cur, ebay) {
     '</span><span class="vg-cta-main"><b>' +
     e(list.length ? t('Ohodnotit znovu', 'Grade it again') : t('Ohodnotit kartu', 'Grade this card')) +
     '</b><small>' +
-    e(t('Fotky + krátké video, odhad PSA a cena ve slabu', 'Photos + a short video, PSA estimate and slab value')) +
+    e(t('Odhad PSA a cena ve slabu', 'PSA estimate and slab value')) +
     '</small></span>' +
     icon('right', 18) +
     '</a>' +

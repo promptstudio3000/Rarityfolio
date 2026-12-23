@@ -160,9 +160,6 @@ a.v2-goal:hover {
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.v2-import-row .row-title {
-  white-space: normal;
-}
 .v2-fix {
   display: flex;
   flex-wrap: wrap;
@@ -698,10 +695,6 @@ a.v2-goal:hover {
 }
 .v2-trade-item {
   min-height: 56px;
-}
-.v2-trade-item .row-title,
-.v2-trade-item .row-sub {
-  white-space: normal;
 }
 .v2-qty {
   width: 68px;
@@ -1951,6 +1944,12 @@ small.v2-offer-sealed {
   background: var(--surface-2, rgba(127, 127, 127, 0.1));
   font-size: 12px;
 }
+.v2-stepper li span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .v2-stepper li.is-done {
   color: var(--text-1);
 }
@@ -2812,5 +2811,219 @@ details.v2-calc-manual {
   }
   .v2-mkt-bar:has(.v2-mkt-offer) .v2-mkt-where > .i:last-child {
     display: none;
+  }
+}
+
+/* ---------- Compact pass (2026-12-23): one line per row, one row of buttons, even gaps ---------- */
+/* Import: apps as single lines, a low place for the file. */
+.v2-sources .row {
+  min-height: 48px;
+  padding-block: 6px;
+}
+.v2-sources .row-end {
+  font-size: var(--fs-sm);
+}
+.v2-drop {
+  padding-block: var(--s-5);
+}
+.v2-import-start {
+  gap: var(--s-4);
+}
+.v2-cols {
+  margin-top: var(--s-3);
+}
+.v2-cols summary {
+  cursor: pointer;
+}
+.rf-start .row {
+  min-height: 60px;
+}
+.rf-start .row-sub {
+  white-space: nowrap;
+}
+/* The seller's photo: a button in the app's language with the picked file's name. */
+.photo-pick {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  cursor: pointer;
+}
+.photo-pick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.photo-pick:focus-within {
+  box-shadow: var(--focus-ring);
+}
+/* Trades: facts as one quiet line, the state beside the number. */
+.v2-facts {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.page-title .eyebrow:has(.chip) {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+.page-title .eyebrow .chip {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.chip.is-turn {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.icon-btn.soft {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.v2-trade-item .icon-btn.soft {
+  width: 40px;
+  height: 40px;
+}
+.v2-trade-status {
+  display: grid;
+  gap: var(--s-3);
+}
+.v2-trade-status > * {
+  margin: 0;
+}
+.v2-prot-form {
+  display: grid;
+  gap: var(--s-3);
+}
+.v2-prot-form > * {
+  margin: 0;
+}
+.panel + .v2-compose-grid,
+.v2-compose-grid + .panel {
+  margin-top: var(--s-4);
+}
+.v2-compose-grid > .panel + .panel {
+  margin-top: 0;
+}
+.panel-head > .btn,
+.panel-head > .chip,
+.panel-head > .v2-tags {
+  flex: none;
+}
+.panel-head h2 {
+  min-width: 0;
+}
+/* Offers of a card or product: the actions stay in the row. */
+.offer-row {
+  flex-wrap: nowrap;
+}
+.offer-row .row-main {
+  flex: 1 1 0;
+}
+@media (max-width: 767px) {
+  /* A small action stays beside the page title. */
+  .page-title {
+    flex-basis: 150px;
+  }
+  .page-head-row {
+    align-items: center;
+  }
+  /* A row of buttons fills the width; when it breaks, every line still ends at the edge. */
+  .panel :is(.form-actions, .v2-actions) > .btn {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .cp-actions > .btn:not(.icon-btn, .safety-more) {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .v2-trade-sum {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+  .v2-trade-sum > div {
+    padding: 10px;
+  }
+  .v2-trade-sum b {
+    overflow: hidden;
+    font-size: var(--fs-md);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Market bar: place and Offer beside the segment, the guide joins the search row. */
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) > .v2-mkt-safe {
+    grid-row: 2;
+    grid-column: 3;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) .v2-mkt-search,
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer):has(.v2-mkt-filter-btn) .v2-mkt-search {
+    grid-column: 1 / 3;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer):has(.v2-mkt-filter-btn) .v2-mkt-search {
+    margin-right: 48px;
+  }
+  .v2-mkt-bar:has(.segmented):has(.v2-mkt-offer) .v2-mkt-filter-btn {
+    grid-column: 2;
+    justify-self: end;
+  }
+  /* Watching: the name keeps its room, the price sits over the state. */
+  .wish-row .row-end:has(.chip) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: end;
+    gap: 2px 4px;
+  }
+  .wish-row .row-end .price {
+    grid-area: 1 / 1;
+  }
+  .wish-row .row-end .chip {
+    grid-area: 2 / 1;
+  }
+  .wish-row .row-end .icon-btn {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .wish-row .price small {
+    display: none;
+  }
+  /* Three small numbers in a row, the last two share the next one. */
+  .cp-stats {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .cp-stats > * {
+    flex: 1 1 30%;
+    padding: 10px 12px;
+  }
+  .cp-who h1 {
+    overflow: hidden;
+    font-size: var(--fs-xl);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.bp-start .btn {
+  flex: 1;
+}
+
+/* Condition and quantity of an offered card: narrow on a phone, so the name keeps its line. */
+@media (max-width: 767px) {
+  .v2-trade-item .row-end {
+    gap: var(--s-1);
+  }
+  .v2-trade-item .v2-cond {
+    width: 56px;
+  }
+  .v2-trade-item .v2-qty {
+    width: 44px;
+    padding: 0 4px;
   }
 }

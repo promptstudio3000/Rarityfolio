@@ -21,7 +21,14 @@ const fail = (form, err) => {
   if (out) out.textContent = errorText(err);
   else throw err;
 };
-const when = (iso) => (iso ? date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z')) : '');
+/** Today only the time, otherwise the day (the list) or the day and the time (a conversation). */
+const when = (iso, full = false) => {
+  if (!iso) return '';
+  const at = iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z');
+  const d = new Date(at);
+  const time = new Intl.DateTimeFormat(state.lang, { hour: 'numeric', minute: '2-digit' }).format(d);
+  return d.toDateString() === new Date().toDateString() ? time : full ? date(at) + ' ' + time : date(at);
+};
 const who = (w) => (w.owner ? w.label + ' · ' + t('majitel sbírky', 'collection owner') : w.label);
 /** "Napsat" at an offer, a profile or a trade; nothing for the demo collector, who does not read. */
 export const writeButton = (handle, about = '', cls = 'btn btn-sm btn-secondary') =>
@@ -39,13 +46,13 @@ export async function messagesView(q = {}) {
       '<span class="row-sub">' + (x.role === 'owner' && x.collection ? e(x.collection) + ' · ' : '') + (x.last ? (x.last.mine ? t('Ty: ', 'You: ') : '') + e(x.last.text || t('Zpráva odstraněna', 'Message removed')) : '') + '</span></span>' +
       '<span class="row-end muted">' + when(x.last_at) + (x.closed ? ' ' + icon('lock', 14) : '') + '</span>', 'row' + (x.unread ? ' is-unread' : ''));
   return (
-    pageHead({ title: t('Zprávy', 'Messages'), sub: e(t('Domluva se sběrateli z Marketu a zprávy k výlohám.', 'Talks with collectors from the Market and messages about showcases.')), back: ['profile', {}, t('Profil', 'Profile')] }) +
+    pageHead({ title: t('Zprávy', 'Messages'), back: ['profile', {}, t('Profil', 'Profile')] }) +
     (r.threads.length
       ? '<section class="panel"><div class="list">' + r.threads.map(row).join('') + '</div></section>'
       : empty(t('Zatím žádné zprávy', 'No messages yet'), t('Tlačítko Napsat najdeš u nabídek v Marketu, na profilu sběratele i ve výloze. Odpovědi přijdou sem.', 'Use the Message button at offers in the Market, on a collector’s profile or in a showcase. Replies arrive here.'), anchor('trade', {}, t('Otevřít Market', 'Open the Market'), 'btn btn-primary'), 'chat')) +
     (r.page > 1 ? anchor('messages', {...q,page:r.page-1}, t('Novější', 'Newer'), 'btn btn-ghost') : '') +
     (r.more ? anchor('messages', {...q,page:r.page+1}, t('Starší', 'Older'), 'btn btn-ghost') : '') +
-    '<p class="fineprint">' + e(t('Zprávy jsou jen text. Nikdy neposílej hesla, čísla karet ani adresu, dokud si nejste jistí. Nevhodnou zprávu nahlas.', 'Messages are text only. Never send passwords, card numbers or your address until you are sure. Report anything inappropriate.')) + '</p>'
+    '<p class="fineprint msg-safe">' + e(t('Neposílej hesla ani čísla karet. Nevhodnou zprávu nahlas.', 'Never send passwords or card numbers. Report anything inappropriate.')) + '</p>'
   );
 }
 
@@ -69,20 +76,21 @@ export async function messageView(q) {
   const bubble = (m) =>
     '<div class="msg' + (m.mine ? ' is-mine' : '') + '"><div class="msg-bubble">' +
     (m.removed ? '<i class="muted">' + t('Zprávu odstranil moderátor.', 'A moderator removed this message.') + '</i>' : text(m.text)) +
-    '</div><div class="msg-meta">' + when(m.created) + report(m) + '</div></div>';
+    '</div><div class="msg-meta">' + when(m.created, true) + report(m) + '</div></div>';
   const handle = r.with.market ? String(r.with.label).replace(/^@/, '') : '';
   return (
-    pageHead({ title: who(r.with), actions: handle ? anchor('collector', { handle }, icon('user', 16) + '<span>' + t('Nabídky a profil', 'Offers and profile') + '</span>', 'btn btn-sm btn-secondary') : '', sub: r.role === 'owner' && r.collection ? e(t('Výloha', 'Showcase') + ': ' + r.collection) : '', back: ['messages', {}, t('Zprávy', 'Messages')] }) +
+    pageHead({ title: who(r.with), actions:
+      (handle ? anchor('collector', { handle }, t('Profil', 'Profile'), 'btn btn-sm btn-secondary') : '') +
+      (r.closed ? '' : action('msg-close', icon('lock', 18), 'icon-btn outlined sm', 'data-thread="' + r.id + '" title="' + e(t('Uzavřít konverzaci', 'Close conversation')) + '" aria-label="' + e(t('Uzavřít konverzaci', 'Close conversation')) + '"')), sub: r.role === 'owner' && r.collection ? e(t('Výloha', 'Showcase') + ': ' + r.collection) : '', back: ['messages', {}, t('Zprávy', 'Messages')] }) +
     (r.role === 'owner' && r.with.external ? '<p class="fineprint msg-note">' + icon('info', 14) + ' ' + t('Píše host bez účtu. Neznáme jeho jméno ani kontakt; odpověď uvidí jen ve stejném prohlížeči.', 'A guest without an account is writing. We do not know their name or contact; they see your reply only in the same browser.') + '</p>' : '') +
     (await pushOffer()) +
     '<section class="msg-list">' + r.messages.map(bubble).join('') + '</section>' +
     (r.closed
       ? '<p class="muted msg-closed">' + icon('lock', 14) + ' ' + (r.closed_by_me ? t('Konverzaci jsi uzavřel. Další zprávy nepřijdou.', 'You closed this conversation. No more messages will arrive.') : t('Konverzace je uzavřená.', 'This conversation is closed.')) + '</p>'
-      : '<form class="panel form-grid" data-form="msg-send"><input type="hidden" name="thread" value="' + r.id + '">' +
-        '<label class="field"><span class="field-label">' + t('Odpověď', 'Reply') + '</span><textarea class="input msg-text" name="body" rows="3" maxlength="2000" required></textarea></label>' +
-        '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Odeslat', 'Send') + '</span></button>' +
-        action('msg-close', icon('lock', 18) + '<span>' + t('Uzavřít konverzaci', 'Close conversation') + '</span>', 'btn btn-ghost', 'data-thread="' + r.id + '"') +
-        '</div></form>')
+      : '<form class="msg-compose" data-form="msg-send"><input type="hidden" name="thread" value="' + r.id + '">' +
+        '<textarea class="input" name="body" rows="1" maxlength="2000" required placeholder="' + e(t('Odpověď', 'Reply')) + '" aria-label="' + e(t('Odpověď', 'Reply')) + '"></textarea>' +
+        '<button class="btn btn-primary" type="submit" aria-label="' + e(t('Odeslat', 'Send')) + '" title="' + e(t('Odeslat', 'Send')) + '">' + icon('send', 20) + '</button>' +
+        '<p class="form-error" role="alert"></p></form>')
   );
 }
 

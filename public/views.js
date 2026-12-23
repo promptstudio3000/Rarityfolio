@@ -972,8 +972,8 @@ export function priceSources(c) {
       : '') +
     '<p class="fineprint">' +
     t(
-      'TCGplayer je americký trh, Cardmarket evropský, proto se jejich ceny liší. Cardmarket počítáme z průměru prodejů za 7 a 30 dní, takže pár levných poškozených kusů cenu nesrazí. Nabídky obchodů použijeme jen tehdy, když tržní cena chybí.',
-      'TCGplayer is the US market and Cardmarket the European one, so their prices differ. The Cardmarket price blends the average sales of the last 7 and 30 days, so a few cheap damaged copies do not drag it down. Shop offers are used only when no market price is known.',
+      'TCGplayer je americký trh, Cardmarket evropský (průměr prodejů za 7 a 30 dní).',
+      'TCGplayer is the US market, Cardmarket the European one (average sales of 7 and 30 days).',
     ) +
     '</p>'
   );
@@ -1049,10 +1049,8 @@ function continentalShopsBlock(c) {
   ];
   return (
     '<div class="shop-region-wrap" data-shop-region><div class="panel-head" style="margin:18px 0 10px"><h3>' +
-    t('Obchody podle kontinentu', 'Shops by continent') +
-    '</h3><span class="muted" style="font-size:var(--fs-xs)">' +
-    e(t('EU · Amerika · Asie', 'EU · Americas · Asia')) +
-    '</span></div><div class="chip-row" style="margin-bottom:10px">' +
+    t('Obchody', 'Shops') +
+    '</h3></div><div class="chip-row" style="margin-bottom:10px">' +
     pills
       .map(
         ([id, lbl]) =>
@@ -1069,8 +1067,8 @@ function continentalShopsBlock(c) {
     '</div><p class="fineprint" style="margin-top:8px">' +
     e(
       t(
-        'Rozděleno podle kontinentů (stát a měna jsou uvedeny u každého obchodu pro budoucí jemnější filtr). Kliknutí otevře vyhledávání přesně této karty.',
-        'Grouped by continent first (country and currency are shown on each shop for finer filtering later). Tapping opens search for this exact card.',
+        'Obchod se otevře rovnou na této kartě.',
+        'Each shop opens right at this card.',
       ),
     ) +
     '</p></div>'
@@ -1159,13 +1157,13 @@ export async function detail(q) {
   const headlinePrice =
     headline.kind !== 'unavailable'
       ? '<button type="button" class="detail-price" data-action="price-sources" aria-haspopup="dialog" title="' +
-        e([headline.printLabel, headline.label, headline.amountText].filter(Boolean).join(' · ')) +
+        e([headline.printLabel, headline.label, headline.amountText, headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
         '"><b>' +
         e(headline.amount && headline.currency ? approx(headline.amount, headline.currency, { short: true }) : headline.amountText) +
         '</b><small>' +
         e(headline.printLabel || '') +
         '</small><small class="detail-price-source">' +
-        e([headline.provider, headline.label, headline.stale ? t('Starší než 30 dní', 'Over 30 days old') : ''].filter(Boolean).join(' · ')) +
+        e([headline.provider, headline.stale ? t('starší cena', 'older price') : headline.label].filter(Boolean).join(' · ')) +
         icon('right', 12) +
         '</small></button>'
       : '';

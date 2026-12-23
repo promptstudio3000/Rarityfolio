@@ -33,12 +33,12 @@ export async function startPanel() {
     can('scanPages')
       ? anchor('scanner', { mode: 'binder' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Stránku za stránkou, nebo z webu', 'Page after page, or from a website')), 'row')
       : can('scanImage')
-        ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Vyfoť víc karet najednou.', 'Photograph several cards at once.')), 'row')
+        ? anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, row('layers', t('V albu nebo v krabici', 'In a binder or a box'), t('Víc karet na jedné fotce', 'Several cards in one photo')), 'row')
         : '',
     can('import')
-      ? anchor('v2-import', {}, row('grid', t('V jiné aplikaci nebo tabulce', 'In another app or a spreadsheet'), activeGame() === 'pokemon' ? t('TCG Collector, Cardmarket, Excel a další.', 'TCG Collector, Cardmarket, Excel and more.') : t('Soubor z aplikace, Excel nebo Google tabulka.', 'An app’s file, Excel or a Google Sheet.')), 'row')
+      ? anchor('v2-import', {}, row('grid', t('V jiné aplikaci nebo tabulce', 'In another app or a spreadsheet'), activeGame() === 'pokemon' ? t('TCG Collector, Excel a další', 'TCG Collector, Excel and more') : t('Soubor z aplikace nebo Excel', 'An app’s file or Excel')), 'row')
       : '',
-    anchor('sets', {}, row('search', t('Vyberu je ze seznamu', 'I’ll pick them from a list'), t('Otevři edici a přidej karty, které máš.', 'Open a set and add the cards you have.')), 'row'),
+    anchor('sets', {}, row('search', t('Vyberu je ze seznamu', 'I’ll pick them from a list'), t('Otevři edici a přidej karty', 'Open a set and add cards')), 'row'),
   ];
   return (
     '<div class="rf-start"><div class="list">' +
