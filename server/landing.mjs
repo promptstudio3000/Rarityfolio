@@ -66,10 +66,10 @@ const TEXT_OF = {
 };
 
 /** The ways of capturing: key, the scene's picture, and whether it knows only Pokémon cards so far. */
-const MODES = [['m5', 'card'], ['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin'], ['m6', 'live', true], ['m7', 'pile', true]];
+const MODES = [['m5', 'card'], ['m7', 'pile', true], ['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin']];
 
-/** The collections on the shelf: key, picture, its colour at the bottom edge, and whether its text is white. */
-const SHELF = [['cards', '#6529da', true], ['coins', '#0f7355', true], ['lego', '#3fa6e0'], ['vinyl', '#f07233'], ['books', '#e9cfa6'], ['cars', '#f2b62f'], ['watches', '#a81c38', true], ['own', '#f584a8']];
+/** The collections on the shelf: picture, name and the colour behind it. */
+const SHELF = [['cards', 'cards', '#6529da'], ['coins', 'coins', '#0f7355'], ['lego', 'LEGO', '#3fa6e0'], ['vinyl', 'vinyl', '#f07233'], ['cars', 'cars', '#f2b62f'], ['own', 'own', '#f584a8']];
 const SPIN_FRAMES = 24;
 // The colour of the table in the first picture, which runs on into the page.
 const TABLE = '#fec232';
@@ -77,13 +77,13 @@ const TABLE = '#fec232';
 /** The landing page. `member` is true for someone signed in who opened /welcome. */
 export function landingPage(lang, { member = false } = {}) {
   const x = TEXTS[lang];
-  const T = (k) => esc(x[k]);
+  // Czech and Polish leave no one-letter word at the end of a line.
+  const T = (k) => (['cs', 'pl'].includes(lang) ? esc(x[k]).replace(/(?<= )([aikosuvwz]) /gi, '$1\u00a0') : esc(x[k]));
   const name = (k) => CARDS[k] || x[TEXT_OF[k]] || '';
   const legal = esc(x.legal)
     .replace('{terms}', `<a href="/terms" target="_blank" rel="noopener">${T('terms')}</a>`)
     .replace('{privacy}', `<a href="/privacy" target="_blank" rel="noopener">${T('privacy')}</a>`);
-  // A headline of two lines; landing.js stretches the letters so that both are equally wide.
-  const fit = (tag, k, attrs = '') => `<${tag} class="fit"${attrs}>${T(k).split('|').map((l) => `<span>${l}</span>`).join(' ')}</${tag}>`;
+  const lines = (k) => T(k).split('|').map((l) => `<span>${l}</span>`).join(' ');
   const cta = member ? `<a class="btn" href="/app">${T('open')}</a>` : `<a class="btn" href="/app#register" data-join>${T('start')}</a>`;
   // The texts landing.js needs, as data on the form (the page's CSP has no inline scripts).
   const say = JSON.stringify(Object.fromEntries(['taken', 'use', 'badName', 'badPass', 'badWord', 'later', 'failed', 'busy', 'show', 'hide'].map((k) => [k, x[k]])));
@@ -104,16 +104,17 @@ export function landingPage(lang, { member = false } = {}) {
     </form></dialog>`;
   // The scan frame needs every thing's place and name; landing.js reads them from the picture.
   const things = (set) => esc(JSON.stringify(Object.entries(THINGS[set]).map(([k, box]) => [name(k), ...box])));
-  const scene = ([key, pic, pokemon], i) => {
+  const scene = ([key, pic], i) => {
     const spin = pic === 'spin';
     const src = spin ? file('spin-02.webp') : file('scene-' + pic + '.webp');
-    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${k === 'charizard' ? T('r5') : esc(CARDS[k])}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
+    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${k === 'charizard' ? T('r5') : esc(CARDS[k])}</b>` : ''}</i>`).join('');
     const frames = spin ? ` data-frames="${Array.from({ length: SPIN_FRAMES }, (_, n) => file('spin-' + String(n).padStart(2, '0') + '.webp')).join(' ')}"` : '';
-    return `<figure id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t" data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${x['r' + key[1]] && pic !== 'card' ? `<span class="got">${T('r' + key[1])}</span>` : ''}<figcaption><h3>${T(key)}</h3><p>${T(key + 't')}</p>${pokemon ? `<p class="only">${T('only')}</p>` : ''}${spin ? `<p class="only">${T('drag')}</p>` : ''}</figcaption></figure>`;
+    const got = { m2: 'r2', m7: 'r7' }[key];
+    return `<figure data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${got ? `<span class="got">${T(got)}</span>` : ''}</figure>`;
   };
-  const label = { coins: x.coins, lego: 'LEGO', vinyl: x.vinyl, books: x.books, cards: x.cards, cars: x.cars, watches: x.watches, own: x.own };
-  const tile = ([k, colour, light]) => `<button type="button" class="tile${light ? ' light' : ''}" style="--c:${colour}" aria-expanded="false"><img src="${file('tile-' + k + '.webp')}" alt="" width="720" height="720" loading="lazy" fetchpriority="low" decoding="async"><span class="name">${esc(label[k])}</span><span class="what"><span>${T('k_' + k)}</span></span></button>`;
-  const screen = (kind, text) => `<li><div class="phone"><img src="${file(`app-${kind}-${lang}.webp`)}" alt="" width="585" height="1200" loading="lazy" fetchpriority="low" decoding="async"></div><p>${T(text)}</p></li>`;
+  const about = ([key, , pokemon], i) => `<p id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t"${i ? '' : ' class="on"'}>${T(key + 't')}${pokemon ? ` ${T('only')}.` : ''}</p>`;
+  const tile = ([pic, label, colour]) => `<li style="--c:${colour}"><img src="${file('tile-' + pic + '.webp')}" alt="" width="720" height="720" loading="lazy" fetchpriority="low" decoding="async"><b>${esc(x[label] || label)}</b></li>`;
+  const screen = (kind) => `<li class="phone"><img src="${file(`app-${kind}-${lang}.webp`)}" alt="" width="585" height="1200" loading="lazy" fetchpriority="low" decoding="async"></li>`;
   const alt = LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}/?lang=${l}">`).join('');
   return `<!doctype html>
 <html lang="${lang}">
@@ -136,24 +137,24 @@ export function landingPage(lang, { member = false } = {}) {
 <header><a class="brand" href="/welcome?lang=${lang}">${mark(34)}<b>Rarityfolio</b></a><nav>${member ? '' : `<a href="/app#login">${T('signin')}</a>`}</nav></header>
 <main>
 <section class="hero">
-  <div class="table" aria-hidden="true"><div class="plane" data-wide="${things('wide')}" data-tall="${things('tall')}"><picture><source srcset="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" width="2560" height="1080"><img src="${file('hero-tall.webp')}" alt="" width="1170" height="1400" fetchpriority="high"></picture><div class="finder"><i></i><span></span></div></div><p class="tray" data-n="${T('got_n')}" data-all="${T('got_all')}" hidden><span class="thumbs"></span><b></b></p></div>
-  <div class="say">${fit('h1', 'h1')}<div class="row"><p>${T('lead')}</p>${cta}</div></div>
+  <div class="table" aria-hidden="true"><div class="plane" data-wide="${things('wide')}" data-tall="${things('tall')}"><picture><source srcset="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" width="2560" height="1080"><img src="${file('hero-tall.webp')}" alt="" width="1170" height="1400" fetchpriority="high"></picture><div class="finder"><i></i><span></span></div></div></div>
+  <div class="say"><h1 class="fit">${lines('h1')}</h1><div class="row"><p>${T('lead')}</p>${cta}</div></div>
 </section>
 
-<section class="snap">${fit('h2', 'snap')}
-  <div class="view">${MODES.map(scene).join('')}<div class="dock"><span class="shot" aria-hidden="true"></span><button type="button" class="shutter" aria-label="${T('shoot')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.3 4.3L18.5 8"/></svg></button><button type="button" class="next" aria-label="${T('next')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+<section class="snap"><h2>${lines('snap')}</h2>
+  <div class="about">${MODES.map(about).join('')}</div>
+  <div class="view" aria-hidden="true">${MODES.map(scene).join('')}</div>
   <div class="wheel" role="tablist">${MODES.map(([k], i) => `<button type="button" role="tab" id="lp-${k}-t" aria-controls="lp-${k}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${T(k)}</button>`).join('')}</div>
+  <button type="button" class="shutter" aria-label="${T('shoot')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.3 4.3L18.5 8"/></svg></button>
 </section>
 
-<section class="shelf"><div class="intro">${fit('h2', 'shelf')}<p>${T('shelft')}</p></div>
-  <div class="tiles">${[0, 4].map((row) => `<div class="tiles-row">${[0, 2].map((n) => `<div class="pair">${SHELF.slice(row + n, row + n + 2).map(tile).join('')}</div>`).join('')}</div>`).join('')}</div>
+<section class="shelf"><div class="intro"><h2>${lines('shelf')}</h2><p>${T('shelft')}</p></div>
+  <ul class="tiles">${SHELF.map(tile).join('')}</ul>
 </section>
 
-<section class="look"><div class="intro">${fit('h2', 'look')}<p>${T('lookt')}</p></div>
-  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${screen('card', 'd4')}${screen('lego', 'd1')}${screen('magic', 'd5')}${screen('coin', 'd2')}${screen('record', 'd3')}</ul>
+<section class="look"><div class="intro"><h2>${lines('look')}</h2><p>${T('lookt')}</p></div>
+  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${['card', 'lego', 'magic'].map(screen).join('')}</ul>
 </section>
-
-<section class="swap"><div class="art" aria-hidden="true"><img src="${file('cut-car.webp')}" alt="" width="640" height="420" loading="lazy" fetchpriority="low"><svg viewBox="0 0 80 60"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><img src="${file('cut-robot.webp')}" alt="" width="420" height="640" loading="lazy" fetchpriority="low"></div><div>${fit('h2', 'swap')}<p>${T('swapt')}</p></div></section>
 
 <section class="end"><picture aria-hidden="true"><source srcset="${file('end-wide.webp')}" media="(min-width: 640px)" width="2560" height="1360"><img src="${file('end-tall.webp')}" alt="" width="1170" height="2000" loading="lazy" fetchpriority="low" decoding="async"></picture>
   <div><h2>${T('pick')}</h2>${cta}</div>
@@ -161,10 +162,8 @@ export function landingPage(lang, { member = false } = {}) {
 </main>
 ${form}
 <footer>
-  <nav aria-label="${T('lang')}">${LANGS.map((l) => `<a href="/welcome?lang=${l}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${NAMES[l]}</a>`).join('')}</nav>
-  <p>${T('off')}</p>
-  <p>${T('data')} <a href="https://tcgdex.dev" rel="noopener">TCGdex</a>, <a href="https://cardcorpus.com" rel="noopener">CardCorpus</a>, <a href="https://scryfall.com" rel="noopener">Scryfall</a>.</p>
-  <p><a href="/terms">${T('terms')}</a><a href="/privacy">${T('privacy')}</a><a href="/support">${T('help')}</a></p>
+  <div><details><summary aria-label="${T('lang')}: ${NAMES[lang]}">${NAMES[lang]}</summary><nav aria-label="${T('lang')}">${LANGS.filter((l) => l !== lang).map((l) => `<a href="/welcome?lang=${l}" hreflang="${l}" lang="${l}">${NAMES[l]}</a>`).join('')}</nav></details><a href="/terms">${T('terms')}</a><a href="/privacy">${T('privacy')}</a><a href="/support">${T('help')}</a></div>
+  <p>${T('off')} ${T('data')} <a href="https://tcgdex.dev" rel="noopener">TCGdex</a>, <a href="https://cardcorpus.com" rel="noopener">CardCorpus</a>, <a href="https://scryfall.com" rel="noopener">Scryfall</a>.</p>
 </footer>
 </body></html>`;
 }
