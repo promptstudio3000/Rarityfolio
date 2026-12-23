@@ -1,5 +1,5 @@
 // P5 · collector calendar (releases, prereleases, products) and notifications on this device.
-import { localStore, state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn, csOrEn, tr } from './ui.js';
+import { localStore, state, t, e, f, icon, api, action, anchor, pageHead, empty, segmented, toast, modal, toggle, plural, jpOn, csOrEn, tr, date } from './ui.js';
 
 const kindName = (k) =>
   ({
@@ -236,8 +236,8 @@ export async function calendarView(q) {
   return (
     pageHead({
       title: t('Kalendář sběratele', 'Collector calendar'),
-      hint: ['calendar', t('Kdy vycházejí nové edice a produkty. Termíny si můžeš přidat do svého kalendáře.', 'When new sets and products come out. You can add the dates to your own calendar.')],
-      actions: action('v2-cal-subscribe', icon('download', 18) + '<span>' + t('Přidat do kalendáře', 'Add to calendar') + '</span>', 'btn btn-secondary', 'data-region="' + region + '" data-all="' + (everything ? 1 : 0) + '"'),
+      hint: ['calendar', t('Kdy vycházejí nové edice a produkty.', 'When new sets and products come out.')],
+      actions: action('v2-cal-subscribe', icon('download', 18) + '<span class="not-phone">' + t('Přidat do kalendáře', 'Add to calendar') + '</span>', 'btn btn-secondary', 'aria-label="' + e(t('Přidat do kalendáře', 'Add to calendar')) + '" title="' + e(t('Přidat do kalendáře', 'Add to calendar')) + '" data-region="' + region + '" data-all="' + (everything ? 1 : 0) + '"'),
     }) +
     (next
       ? '<section class="panel v2-cal-next"><span class="v2-cal-count"><b>' +
@@ -272,7 +272,7 @@ export async function calendarView(q) {
           : '')
       : empty(t('Nic v kalendáři', 'Nothing in the calendar'), jpOn() ? t('Zkus jiný region.', 'Try another region.') : '', '', 'clock')) +
     '<p class="fineprint v2-note">' +
-    e(t('Kalendář aktualizován ', 'Calendar updated ') + (cal.updated ? shortDate(cal.updated) + '. ' : '') + t('Termíny se mohou změnit, rozhoduje oznámení vydavatele.', 'Dates may change; the publisher’s announcement prevails.')) +
+    e(t('Termíny se mohou změnit.', 'Dates may change.') + (cal.updated ? ' ' + t('Aktualizováno', 'Updated') + ' ' + date(cal.updated) : '')) +
     '</p>'
   );
 }

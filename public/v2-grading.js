@@ -175,7 +175,7 @@ function psaPanel(psa, look, q) {
     e(
       psa.available
         ? t('Dnes ti zbývá {0} z {1} ověření. Už ověřené certifikáty se limitu nepočítají.', '{0} of {1} lookups left today. Certificates looked up before don’t count.', [psa.quota.left, psa.limits.user])
-        : t('Ověření přímo v aplikaci teď není zapnuté. Číslo ověř na psacard.com a certifikát ulož ručně v detailu karty (⋯ → Přidat certifikát).', 'Lookup inside the app is not switched on. Verify the number on psacard.com and save the certificate by hand on the card page (⋯ → Add certificate).'),
+        : t('Ověřený certifikát ulož v detailu karty.', 'Save a verified certificate on the card page.'),
     ) +
     '</p>' +
     certResult(look) +
@@ -303,7 +303,7 @@ function calcPanel(q, ebayStatus) {
         ebayCompsStrip(card, ebay)
       : // Without a card the form is all typing: it waits folded under the list of cards worth sending.
         '<p class="fineprint">' +
-        e(t('Vyber kartu ze seznamu výše nebo z jejího detailu (⋯ → Grading) a tržní cena se doplní sama.', 'Pick a card from the list above or from its page (⋯ → Grading) and the market price fills in by itself.')) +
+        e(t('U karty ze seznamu se cena doplní sama.', 'Pick a card above and its price fills in.')) +
         '</p><details class="disclosure v2-calc-manual"' + (q.raw ? ' open' : '') + '><summary>' + icon('edit', 16) + '<span>' + t('Spočítat ručně', 'Work it out by hand') + '</span>' + icon('down', 18) + '</summary><div>') +
     '<form data-form="v2-calc" class="v2-calc-form">' +
     (card
@@ -465,7 +465,7 @@ function worthPanel(cards, grades) {
     icon('sparkles', 18) +
     t('Co se vyplatí poslat', 'Worth sending') +
     '</h2></div><p class="fineprint">' +
-    e(t('Tvoje nejcennější karty bez certifikátu. Klepnutím spočítáš, jestli se u nich grading vyplatí.', 'Your most valuable cards without a certificate. Tap one to work out whether grading pays off.')) +
+    e(t('Nejcennější karty bez certifikátu.', 'Your most valuable cards without a certificate.')) +
     '</p><div class="list">' +
     rows
       .map((c) =>
@@ -513,7 +513,7 @@ function gradesPanel(grades) {
           )
           .join('') +
         '</div>'
-      : '<p class="muted">' + e(t('Zatím žádné. Ověř certifikát PSA výše, nebo ho ulož v detailu karty.', 'None yet. Look up a PSA certificate above or save one on a card page.')) + '</p>')
+      : '<p class="muted">' + e(t('Zatím žádné.', 'None yet.')) + '</p>')
   );
 }
 
@@ -532,7 +532,7 @@ export async function gradingView(q) {
   return (
     pageHead({
       title: t('Grading', 'Grading'),
-      hint: ['grading', t('Ohodnoť stav karty, ověř certifikát PSA a spočítej, jestli se ti grading vyplatí.', 'Grade a card’s condition, look up a PSA certificate and work out whether grading pays off.')],
+      hint: ['grading', t('Stav karty a jestli se grading vyplatí.', 'A card’s condition and if grading pays off.')],
       // Insurance inventory: binders, copies, notes, certificates with photos and prices (JSON).
       // On a phone only the icon: the page starts with grading, not with an export.
       actions: action('export', icon('download', 18) + '<span class="not-phone">' + t('Export inventáře', 'Export inventory') + '</span>', 'btn btn-secondary', 'aria-label="' + e(t('Export inventáře', 'Export inventory')) + '" title="' + e(t('JSON pro pojištění: alba, kusy, poznámky, certifikáty s fotkami a ceny', 'JSON for insurance: binders, copies, notes, certificates with photos and prices')) + '"'),

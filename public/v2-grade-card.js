@@ -93,9 +93,7 @@ function panel(card, data, cur, ebay) {
     e(
       g10
         ? t('Odhad Rarityfolia, ne certifikát. Ceny PSA slabů pocházejí z oficiálního eBay Browse API.', 'A Rarityfolio estimate, not a certificate. PSA slab medians come from the official eBay Browse API.')
-        : t(
-            'Odhad Rarityfolia, ne certifikát. Ceny ve slabu jsou hrubý odhad z ceny bez gradingu. Oficiální známku dá jen grading firma.',
-            'A Rarityfolio estimate, not a certificate. Slab values are rough estimates from the raw price. Only a grading company gives an official grade.',
+        : t('Hrubý odhad, ne certifikát.', 'A rough estimate, not a certificate.',
           ),
     ) +
     '</p>'

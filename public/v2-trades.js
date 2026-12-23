@@ -1611,7 +1611,7 @@ export function fakesView() {
     pageHead({
       back: ['v2-trades', {}, t('Výměny', 'Trades')],
       title: t('Padělky a bezpečná výměna', 'Fakes and safe trading'),
-      hint: ['fakes', t('Krátký kontrolní seznam před každou výměnou nebo nákupem.', 'A short checklist before every trade or purchase.')],
+      hint: ['fakes', t('Projdi si před výměnou nebo nákupem.', 'Read before a trade or a purchase.')],
     }) +
     block('eye', t('Jak poznat padělek', 'Spotting a fake'), [
       t('Porovnej kartu s fotkou v katalogu: barvu a odstín zadní strany, ostrost tisku, rozložení textu.', 'Compare the card with the catalogue photo: back colour and shade, print sharpness, text layout.'),

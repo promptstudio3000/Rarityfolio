@@ -88,7 +88,8 @@ function goalCard(g) {
     '<span class="v2-goal-top"><span><b>' +
       e(goalName(g.name)) +
       '</b><small>' +
-      e([MODE()[g.mode][0], g.set?.code, g.album].filter(Boolean).join(' · ')) +
+      // The mode is usually in the name already.
+      e([goalName(g.name).includes(' · ') ? '' : MODE()[g.mode][0], g.set?.code, g.album].filter(Boolean).join(' · ')) +
       '</small></span><span class="v2-goal-pct">' +
       pct(g.owned, g.total) +
       '</span></span>' +
@@ -135,7 +136,7 @@ export async function goalsView() {
   return (
     pageHead({
       title: t('Cíle sbírky', 'Collection goals'),
-      hint: ['goals', t('Vyber edici a co z ní chceš mít. Uvidíš, kolik ti zbývá.', 'Pick a set and what you want from it. You will see how much is left.')],
+      hint: ['goals', t('Vyber edici a uvidíš, kolik zbývá.', 'Pick a set and see what is left.')],
       actions: goals.length ? action('v2-goal-new', label('plus', t('Nový cíl', 'New goal')), 'btn btn-primary') : '',
     }) +
     (goals.length

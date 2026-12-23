@@ -229,7 +229,7 @@ function row(it) {
   );
 }
 const addButton = (state_ = 'owned', cls = 'btn btn-primary') =>
-  anchor(state_ === 'wanted' ? 'c-edit' : 'c-add', state_ === 'wanted' ? { state: 'wanted' } : {}, icon('plus', 18) + '<span>' + (state_ === 'wanted' ? t('Přidat hledaný', 'Add wanted') : t('Přidat do sbírky', 'Add to collection')) + '</span>', cls);
+  anchor(state_ === 'wanted' ? 'c-edit' : 'c-add', state_ === 'wanted' ? { state: 'wanted' } : {}, icon('plus', 18) + '<span>' + (state_ === 'wanted' ? t('Hledaný', 'Wanted') : t('Přidat', 'Add')) + '</span>', cls);
 
 /* ---------------- Overview ---------------- */
 export async function homeView() {
@@ -257,13 +257,13 @@ export async function homeView() {
     '<div><span class="hero-greet">' + e(t('Moje sbírka', 'My collection')) + '</span><h1>' + e(s.name) + '</h1><p>' +
     e(count(s.pieces)) + (s.wanted ? ' · ' + e(t('hledám ', 'wanted ') + f(s.wanted)) : '') +
     '</p></div></div><div class="stats">' +
-    statBox(v.priced ? money(v.amount, v.currency, 100) : '—', t('Odhad hodnoty', 'Estimated value'), ['c-value', {}]) +
+    statBox(v.priced ? money(v.amount, v.currency, 100) : '—', t('Hodnota', 'Value'), ['c-value', {}]) +
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
     statBox(f(o.unidentified), t('Neurčeno', 'Unidentified'), ['c-items', { ident: 'unknown' }]) +
     '</div></section>';
   const quick =
     '<div class="c-quick">' + addButton() + addButton('wanted', 'btn btn-ghost') +
-    anchor('c-items', {}, icon('grid', 18) + '<span>' + t('Celá sbírka', 'Whole collection') + '</span>', 'btn btn-ghost') + '</div>';
+    anchor('c-items', {}, icon('grid', 18) + '<span>' + t('Vše', 'All') + '</span>', 'btn btn-ghost') + '</div>';
   const newest = o.newest.length
     ? '<section class="panel"><div class="panel-head"><h2>' + t('Nejnovější', 'Newest') + '</h2>' +
       anchor('c-items', {}, t('Vše', 'All'), 'btn btn-sm btn-ghost') + '</div><div class="card-grid c-grid">' + o.newest.map(tile).join('') + '</div></section>'
@@ -817,7 +817,7 @@ export async function addView() {
     '<input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-c-add-model hidden></label>';
   const rows = coins
     ? [
-        file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Líc, případně i rub. Najde ji v katalogu a doplní údaje.', 'Obverse, optionally the reverse. It is found in the catalogue and the details filled in.'), 'multiple'),
+        file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Najde ji v katalogu a doplní údaje.', 'Finds it in the catalogue and fills in the details.'), 'multiple'),
         link({ via: 'find' }, 'search', t('Najít v katalogu', 'Find in the catalogue'), t('Podle nominálu, roku a země.', 'By face value, year and country.')),
       ]
     : isNature
@@ -988,7 +988,7 @@ export async function editView(q) {
     '<input type="file" accept="image/*" data-c-photo="" data-role="' + role + '" aria-label="' + e(caption) + '" hidden></label><figcaption>' + e(caption) + '</figcaption></figure>';
   const photoDrop = () =>
     '<div class="c-form-photo"><label class="c-drop c-photo-btn">' + icon('camera', 24) + '<b>' + t('Vyfotit nebo přidat fotky', 'Take or add photos') + '</b>' +
-    '<small class="muted">' + t('První fotka bude titulní. Další můžeš přidat i později.', 'The first photo becomes the cover. More can follow later.') + '</small>' +
+    '<small class="muted">' + t('První bude titulní.', 'The first one becomes the cover.') + '</small>' +
     '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label><div class="c-picked" aria-live="polite"></div></div>';
   return (
     pageHead({
@@ -1055,7 +1055,7 @@ function labelReader(fields, preset = '', aiOn = true) {
       ? t('Vyfoť krabici nebo štítek. Číslo setu a počet dílků se přečtou v zařízení.', 'Photograph the box or label. The set number and piece count are read on the device.')
       : preset === 'books'
         ? t('Vyfoť obálku nebo tiráž. ISBN, název a rok se přečtou v zařízení.', 'Photograph the cover or copyright page. The ISBN, title and year are read on the device.')
-        : t('Vyfoť štítek, etiketu nebo předmět. Text se přečte v zařízení a AI doplní zbytek, jen když o to požádáš.', 'Photograph a label or the item. The text is read on the device, and AI fills in the rest only when you ask.');
+        : t('Text se čte v zařízení, AI jen na požádání.', 'Read on your device, AI only when you ask.');
   return (
     '<div class="c-label" data-c-label data-fields="' + e(JSON.stringify(spec)) + '">' +
     '<div class="c-label-btns">' +
@@ -1377,7 +1377,7 @@ function coinFinder(it, fresh = false) {
     // A new coin is read from the photos taken above; an existing one from photos picked here.
     (fresh
       ? '<button type="button" class="btn btn-ghost" data-c-coin-scan-go disabled>' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotek ✦', 'Recognise from the photos ✦') + '</span></button>' +
-        '<small class="muted">' + t('Nejdřív vyfoť líc, případně i rub. Rozptýlené světlo, ne blesk.', 'Take the obverse first, optionally the reverse. Diffuse light, no flash.') + '</small>'
+        '<small class="muted">' + t('Nejdřív vyfoť líc, bez blesku.', 'Photograph the obverse first, no flash.') + '</small>'
       : '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Rozpoznat z fotky ✦', 'Recognise from a photo ✦') + '</span>' +
         '<input type="file" accept="image/*" multiple data-c-coin-scan hidden></label>' +
         '<small class="muted">' + t('Líc, případně i rub (2 fotky). Rozptýlené světlo, ne blesk.', 'Obverse, optionally reverse (2 photos). Diffuse light, no flash.') + '</small>') +
@@ -2066,7 +2066,7 @@ function historyChart(v, cur) {
       '</section>'
     );
   if (!v.items || v.unconverted || !state.user?.member) return '';
-  return '<p class="fineprint">' + e(t('Hodnota se ukládá každý den k tvému účtu. Graf vývoje se ukáže od druhého dne.', 'The value is saved to your account every day. The chart appears from the second day.')) + '</p>';
+  return '<p class="fineprint">' + e(t('Graf vývoje se ukáže od druhého dne.', 'The chart appears from the second day.')) + '</p>';
 }
 export async function valueView(q) {
   const cur = CURRENCIES.includes(q.currency) ? q.currency : 'CZK';
@@ -2075,13 +2075,12 @@ export async function valueView(q) {
   return (
     pageHead({
       title: t('Hodnota', 'Value'),
-      sub: e(t('Součet odhadů za kus × počet kusů.', 'Sum of estimates per piece × pieces.')),
       actions: '<nav class="segmented">' + CURRENCIES.map((c) => anchor('c-value', { currency: c }, c, c === cur ? 'is-active' : '')).join('') + '</nav>',
     }) +
     '<div class="stats c-stats">' +
-    statBox(money(v.amount, cur, 100), t('Odhad hodnoty', 'Estimated value'), ['c-items', { sort: 'value' }]) +
+    statBox(money(v.amount, cur, 100), t('Hodnota', 'Value'), ['c-items', { sort: 'value' }]) +
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
-    statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Pořizovací cena', 'Paid'), ['c-items', {}]) +
+    statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Nákup', 'Paid'), ['c-items', {}]) +
     '</div>' +
     historyChart(v, cur) +
     (missing
@@ -2133,7 +2132,7 @@ export async function settingsView() {
     input('noun1', 'text', 'value="' + e(noun[0]) + '" placeholder="předmět" maxlength="30"') + input('noun2', 'text', 'value="' + e(noun[1]) + '" placeholder="předměty" maxlength="30"') + input('noun5', 'text', 'value="' + e(noun[2]) + '" placeholder="předmětů" maxlength="30"') +
     '</div></fieldset><p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + '</span></button></div></form>' +
     '<section class="panel"><div class="panel-head"><h2>' + t('Pole šablony', 'Template fields') + '</h2></div><p class="fineprint">' +
-    e(t('Společná pole (název, rok, země, stav, hodnota, pořízení, umístění, poznámka) má každá sbírka. Tady přidáš vlastní. Typ pole s daty už změnit nejde, popisek ano.', 'Every collection has the common fields (title, year, country, condition, value, acquisition, location, note). Add your own here. A field holding data keeps its type; its label can change.')) +
+    e(t('Vlastní pole navíc k názvu, roku, stavu a dalším společným.', 'Your own fields on top of the common ones such as title, year and condition.')) +
     '</p><div class="list">' +
     d.fields.map((x) =>
       '<div class="row"><span class="row-main"><span class="row-title">' + e(x.label) + (x.unit ? ' <small class="muted">' + e(x.unit) + '</small>' : '') + (x.private ? ' <small class="muted">' + icon('lock', 12) + ' ' + t('soukromé', 'private') + '</small>' : '') + '</span><span class="row-sub">' + e(types.find(([k]) => k === x.type)[1] + (x.options ? ': ' + x.options.map((o) => optionText(x, o)).join(', ') : '')) + '</span></span>' +
@@ -2144,7 +2143,7 @@ export async function settingsView() {
     '</div><form class="form-grid c-field-form" data-form="c-field">' +
     '<div class="c-pair">' + field(t('Nové pole', 'New field'), input('label', 'text', 'maxlength="40" required placeholder="' + e(t('Např. Výrobce', 'e.g. Maker')) + '"')) + field(t('Typ', 'Type'), select('type', types, 'text', '', t('Typ', 'Type'), 'data-c-type')) + '</div>' +
     '<div class="c-pair">' + field(t('Jednotka', 'Unit'), input('unit', 'text', 'maxlength="12" placeholder="mm, g, cm…"'), t('U rozměrů mm, cm, m nebo in', 'For dimensions mm, cm, m or in')) + field(t('Možnosti (u výběru)', 'Options (choice)'), input('options', 'text', 'placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')) + '</div>' +
-    '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé pole (např. sériové číslo): v detailu skryté, CSV k předání ho vynechá', 'Private field (e.g. a serial number): hidden in the detail, left out of the CSV to share') + '</label>' +
+    '<label class="c-check"><input type="checkbox" name="private" value="1"> ' + t('Soukromé: v detailu skryté, v CSV k předání chybí', 'Private: hidden in the detail, left out of the CSV to share') + '</label>' +
     '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-ghost" type="submit">' + icon('plus', 18) + '<span>' + t('Přidat pole', 'Add field') + '</span></button></div></form></section>' +
     (sc && state.user?.member ? show.showcaseSettings(s, sc) : '') +
     '<section class="panel"><div class="panel-head"><h2>' + t('Export a správa', 'Export and management') + '</h2></div><div class="form-actions">' +
@@ -2154,8 +2153,8 @@ export async function settingsView() {
     '<a class="btn btn-ghost" href="/api/v2/collection/export-zip?sp=' + s.id + '&private=0" download>' + icon('download', 18) + '<span>' + t('ZIP k předání bez dokumentů', 'ZIP to share without documents') + '</span></a>' +
     '<button type="button" class="btn btn-ghost" data-c-action="space-hide">' + icon('eyeoff', 18) + '<span>' + t('Skrýt sbírku', 'Hide collection') + '</span></button>' +
     '<button type="button" class="btn btn-ghost c-danger" data-c-action="space-delete" data-name="' + e(s.name) + '">' + icon('trash', 18) + '<span>' + t('Smazat sbírku', 'Delete collection') + '</span></button>' +
-    '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání odstraní sbírku i předměty; před ním si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it with its items; download the export first.')) + '</p>' +
-    '<p class="fineprint">' + e(t('CSV k předání neobsahuje cenu a datum pořízení, odkud kus je, umístění, poznámku ani soukromá pole.', 'The CSV to share leaves out the purchase price and date, where an item came from, its location, notes and private fields.')) + '</p>' +
+    '</div><p class="fineprint">' + e(t('Skrytá sbírka zmizí z přepínače, data zůstanou. Smazání je odstraní, předtím si stáhni export.', 'A hidden collection leaves the switcher and keeps its data. Deleting removes it, so download the export first.')) + '</p>' +
+    '<p class="fineprint">' + e(t('CSV k předání je bez nákupů, umístění, poznámek a soukromých polí.', 'The CSV to share leaves out purchases, location, notes and private fields.')) + '</p>' +
     (storage ? storagePanel(storage) : '') +
     '</section>'
   );
@@ -2270,9 +2269,9 @@ export async function newView(q) {
       pageHead({ title: t('Nová sbírka', 'New collection'), sub: e(t('Vyber, co sbíráš. Všechno půjde později změnit.', 'Pick what you collect. Everything can be changed later.')) }) +
       '<div class="c-kinds">' +
       (presets.find((x) => x.kind === 'coins')
-        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('Světový katalog mincí (přes 140 000 typů z 240 zemí) s Numista N#, pamětní 2 € a ČNB, rozpoznání z fotky.', 'World coin catalogue (over 140,000 types from 240 countries) with Numista N#, €2 and ČNB commemoratives, photo recognition.'), 'gold')
+        ? kindTile('coins', 'coin', t('Mince', 'Coins'), t('140 000 typů z 240 zemí, rozpoznání z fotky', '140,000 types from 240 countries, photo recognition'), 'gold')
         : kindTile(null, 'award', t('Mince', 'Coins'), t('Připravujeme.', 'Coming soon.'), 'gold')) +
-      kindTile(null, 'image', t('Známky', 'Stamps'), t('Katalogová čísla, zoubkování, razítka. Připravujeme.', 'Catalogue numbers, perforation, postmarks. Coming soon.'), 'post') +
+      kindTile(null, 'image', t('Známky', 'Stamps'), t('Připravujeme.', 'Coming soon.'), 'post') +
       '</div>' +
       PRESET_GROUPS.map(([g, title]) => {
         const list = presets.filter((x) => x.kind === 'custom' && (x.group || 'other') === g);

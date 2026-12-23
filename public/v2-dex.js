@@ -42,7 +42,7 @@ export async function dexView(q) {
   return (
     pageHead({
       title: 'Pokédex',
-      hint: ['dex', t('Sbírej aspoň jednu kartu od každého Pokémona. U chybějících vidíš tu nejlevnější.', 'Collect at least one card of every Pokémon. Missing ones show the cheapest card.')],
+      hint: ['dex', t('Jedna karta od každého Pokémona.', 'One card of every Pokémon.')],
       actions: anchor('v2-binder', { source: 'dex' }, icon('grid', 18) + '<span>' + t('Plán binderu', 'Binder plan') + '</span>', 'btn btn-secondary'),
     }) +
     '<section class="panel v2-dex-head"><div class="v2-goal-top"><span><b>' +
@@ -115,7 +115,7 @@ export async function artistsView(q) {
   return (
     pageHead({
       title: t('Ilustrátoři', 'Illustrators'),
-      hint: ['artists', t('Sbírej podle ilustrátora. Uvidíš, kolik karet od každého máš.', 'Collect by illustrator and see how many cards of each you own.')],
+      hint: ['artists', t('Kolik karet od koho máš.', 'How many cards of each you own.')],
     }) +
     '<form data-form="v2-artist-search" class="v2-search"><input class="input" name="q" type="search" placeholder="' +
     e(t('Hledat ilustrátora', 'Search illustrators')) +

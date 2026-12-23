@@ -2211,9 +2211,9 @@ export async function centeringPanel() {
     centeringIcon(18) +
     t('AI grading', 'AI grading') +
     '</h2></div><p class="muted">' +
-    e(t('Pár fotek s průvodcem a uvidíš odhad známky PSA, stav rohů, hran a povrchu a kolik by karta stála ve slabu.', 'A few guided photos and you see the likely PSA grade, the state of corners, edges and surface, and what the card could be worth in a slab.')) +
+    e(t('Odhad známky PSA a ceny z fotek.', 'The likely PSA grade and price from photos.')) +
     '</p><div class="gc-save-row gc-start">' +
-    anchor('centering', {}, icon('camera', 18) + '<span>' + t('Ohodnotit kartu', 'Grade a card') + '</span>', 'btn btn-primary') +
+    anchor('centering', {}, icon('camera', 18) + '<span>' + t('Ohodnotit', 'Grade a card') + '</span>', 'btn btn-primary') +
     anchor('grade-batch', {}, icon('layers', 18) + '<span>' + t('Více karet', 'Several cards') + '</span>', 'btn btn-secondary') +
     '</div>' +
     (rows.length
