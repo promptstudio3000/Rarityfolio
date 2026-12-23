@@ -24,7 +24,7 @@ const fold = (s) =>
  */
 export function parseVariant(text) {
   const v = fold(text).replace(/[()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
-  const out = { variant: null, finish: null, first: false, shadowless: false, unlimited: false, unknown: false };
+  const out = { variant: null, finish: null, first: false, shadowless: false, unlimited: false, unknown: false, ball: null };
   if (!v) return out;
   out.first = /\b1st\b|\bfirst ed/.test(v);
   out.shadowless = /shadowless/.test(v);
@@ -53,6 +53,9 @@ export function parseVariant(text) {
     if (re.test(v)) {
       out.variant = variant;
       out.unknown = variant == null;
+      // "Friend Ball Reverse Holo" is the catalogue's Reverse with the edition "friendball".
+      const ball = variant == null && /^([a-z]+)\s*ball\b.*reverse/.exec(v);
+      if (ball) out.ball = ball[1] + 'ball';
       return out;
     }
   if (out.first) out.variant = '1st Edition';

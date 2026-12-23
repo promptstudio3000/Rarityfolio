@@ -24,6 +24,9 @@ import {
   pct,
   date,
 } from './ui.js';
+import { activeGame } from './game-filters.js';
+import { startPanel } from './start-view.js';
+import { readTcgPage, addTcgPage, tcgSummary, tcgCsv, tcgProfile, tcgPageUrl, loadTcg, saveTcg, clearTcg } from './tcg-pages.js';
 
 const MODE = () => ({
   base: [t('Základní set', 'Base set'), t('Karty do tištěného počtu, bez tajných rarit', 'Cards up to the printed count, no secret rares')],
@@ -50,6 +53,13 @@ const errors = {
   host_not_allowed: ['Odkaz vede mimo Google tabulky.', 'The link leads outside Google Sheets.'],
   too_large: ['Soubor je příliš velký.', 'The file is too large.'],
   bad_file: ['Soubor se nepodařilo přečíst. Ulož ho jako CSV a zkus to znovu.', 'The file could not be read. Save it as CSV and try again.'],
+  tcg_format: ['Tohle není uložená stránka se seznamem karet. Otevři ji tlačítkem v průvodci a ulož jako „Webová stránka, pouze HTML“.', 'This is not a saved card list page. Open it with the button in the guide and save it as “Webpage, HTML Only”.'],
+  tcg_region: ['Umíme jen mezinárodní karty (International).', 'Only international cards are supported.'],
+  tcg_filtered: ['Na stránce je zapnutý filtr. Otevři ji tlačítkem v průvodci a ulož znovu.', 'The page has a filter on. Open it with the button in the guide and save it again.'],
+  tcg_owner: ['Ze stránky nejde poznat, čí je to sbírka. Otevři ji tlačítkem v průvodci a ulož znovu.', 'The page does not say whose collection it is. Open it with the button in the guide and save it again.'],
+  tcg_other_profile: ['Stránka patří jinému profilu než ty ostatní.', 'The page belongs to a different profile than the others.'],
+  tcg_changed: ['Sbírka se mezi ukládáním změnila. Začni znovu a ulož všechny strany najednou.', 'The collection changed while you were saving. Start over and save all the pages in one go.'],
+  tcg_link: ['V odkazu chybí číslo profilu (viewUser=…).', 'The link has no profile number (viewUser=…).'],
   import_closed: ['Import už byl dokončen nebo zrušen.', 'This import is already finished or cancelled.'],
   album_exists: ['Album s tímto názvem už máš.', 'You already have that binder.'],
 };
@@ -370,19 +380,26 @@ const SOURCES = () => [
   },
 ];
 const exportNote = (s) =>
-  s.export === 'free'
+  s.id === 'tcgcollector'
+    ? t('Zdarma uložením stránek, nebo CSV z Premium', 'Free by saving pages, or CSV with Premium')
+    : s.export === 'free'
     ? t('Export zdarma', 'Free export')
     : s.export === 'paid'
       ? t('Export v ', 'Export in ') + s.plan
       : t('Bez exportu: žádost o data nebo skener', 'No export: data request or scanner');
 const sourceRow = (ic, title, sub) =>
   '<span class="row-icon">' + icon(ic, 20) + '</span><span class="row-main"><span class="row-title">' + e(title) + '</span><span class="row-sub">' + e(sub) + '</span></span>' + icon('right', 18);
-const sourceList = (welcome) =>
+const sourceRank = (s) => (s.id === 'tcgcollector' ? 0 : { free: 1, paid: 2, none: 3 }[s.export]);
+const sourceList = () =>
   '<div class="list">' +
   SOURCES()
-    .map((s) => anchor('v2-import', { service: s.id, welcome: welcome ? 1 : '' }, sourceRow(s.id === 'sheet' ? 'grid' : 'cards', s.name, exportNote(s)), 'row'))
+    // TCG Collector lists only Pokémon. The free ways come first.
+    .filter((s) => s.id !== 'tcgcollector' || activeGame() === 'pokemon')
+    .sort((a, b) => sourceRank(a) - sourceRank(b))
+    .map((s) => anchor('v2-import', { service: s.id }, sourceRow(s.id === 'sheet' ? 'grid' : 'cards', s.name, exportNote(s)), 'row'))
     .join('') +
-  anchor('v2-import', { service: 'certs', welcome: welcome ? 1 : '' }, sourceRow('award', t('Certifikáty PSA a CGC', 'PSA and CGC certificates'), t('Slaby podle čísla certifikátu', 'Slabs by certificate number')), 'row') +
+  anchor('v2-import', { service: 'ai' }, sourceRow('sparkles', t('Mám to jinak', 'I have it in another form'), t('Snímky obrazovky, PDF nebo fotka sešitu', 'Screenshots, a PDF or a photo of a notebook')), 'row') +
+  anchor('v2-import', { service: 'certs' }, sourceRow('award', t('Certifikáty PSA a CGC', 'PSA and CGC certificates'), t('Slaby podle čísla certifikátu', 'Slabs by certificate number')), 'row') +
   '</div>';
 // One place for the file: tap to choose or drop it there; the upload starts at once (nothing is
 // saved before the review that follows).
@@ -400,7 +417,7 @@ const uploadForm = () =>
   '</small><span class="v2-drop-picked" aria-live="polite"></span>' +
   '<input type="file" name="file" aria-label="' +
   e(t('Soubor se sbírkou', 'Collection file')) +
-  '" accept=".csv,.tsv,.txt,.zip,.xlsx,text/csv,text/plain,application/zip" multiple hidden></label>' +
+  '" accept=".csv,.tsv,.txt,.zip,.xlsx,.html,.htm,text/csv,text/plain,text/html,application/zip" multiple hidden></label>' +
   '<p class="form-error" role="alert"></p></form>';
 const shotsForm = (ai) =>
   ai?.enabled
@@ -455,11 +472,10 @@ export function detectPlatformFromUrl(raw) {
   return null;
 }
 
-const urlForm = (welcome = false) =>
+const urlForm = () =>
   '<form data-form="v2-import-url" class="form-grid">' +
-  (welcome ? '<input type="hidden" name="welcome" value="1">' : '') +
   field(
-    welcome ? t('Vlož odkaz na sbírku', 'Paste a link to the collection') : t('Nebo vlož odkaz na sbírku', 'Or paste a link to the collection'),
+    t('Nebo vlož odkaz na sbírku', 'Or paste a link to the collection'),
     '<span class="v2-copyline">' +
       input('url', 'url', 'placeholder="https://docs.google.com/spreadsheets/d/…" inputmode="url" required aria-label="' + e(t('Odkaz na sbírku', 'Collection link')) + '"') +
       '<button class="btn btn-secondary">' +
@@ -470,62 +486,175 @@ const urlForm = (welcome = false) =>
     t('Veřejnou Google Tabulku načteme hned. U Collectr, TCG Collector, PriceCharting, Cardmarket a dalších poznáme službu a navedeme tě krok za krokem.', 'A public Google Sheet imports at once. For Collectr, TCG Collector, PriceCharting, Cardmarket and others we recognise the app and guide you step by step.'),
   ) +
   '<p class="form-error" role="alert"></p></form>';
-function welcomeView() {
+async function welcomeView() {
   return (
     pageHead({
-      eyebrow: e(t('Vítej v Rarityfoliu', 'Welcome to Rarityfolio')),
-      title: t('Jak chceš naplnit svou sbírku?', 'How do you want to start your collection?'),
-      sub: e(
-        t(
-          'Před uložením zkontroluj náhled a oprav nejasné položky. Import můžeš vrátit v Historii změn, pokud tomu nebrání pozdější úpravy. Historii uchováváme 365 dní.',
-          'Review the preview and resolve uncertain items before saving. Undo is available in Change history unless later edits conflict. History is kept for 365 days.',
-        ),
-      ),
+      title: t('Kde máš karty teď?', 'Where are your cards now?'),
+      sub: e(t('Vyber jednu cestu. Ostatní najdeš kdykoli v Importu.', 'Choose one way. The others stay in Import.')),
       actions: anchor('dashboard', {}, t('Přeskočit na přehled', 'Skip to dashboard'), 'btn btn-ghost'),
     }) +
-    '<div class="v2-onboard-grid">' +
-    '<section class="panel v2-onboard-card"><div class="panel-head"><h2>' +
-    icon('external', 18) +
-    t('1. Mám odkaz na sbírku', '1. Paste a link') +
-    '</h2><span class="chip ok">' +
-    t('Nejrychlejší', 'Fastest') +
-    '</span></div>' +
-    urlForm(true) +
-    '</section>' +
-    '<section class="panel v2-onboard-card"><div class="panel-head"><h2>' +
-    icon('upload', 18) +
-    t('2. Mám CSV / Excel / ZIP', '2. Upload CSV / Excel') +
-    '</h2></div>' +
-    uploadForm() +
-    '</section>' +
-    '<section class="panel v2-onboard-card"><div class="panel-head"><h2>' +
-    icon('layers', 18) +
-    t('3. Mám fyzické karty na stole', '3. Physical cards on table') +
-    '</h2><span class="chip accent">' +
-    t('Hromada do portfolia', 'Bulk photo scan') +
-    '</span></div><p class="muted">' +
-    e(
-      t(
-        'Rozlož karty vedle sebe s mezerami a vyfoť je najednou. Zkontroluj nalezené karty a vyber, které uložit do alba.',
-        'Lay the cards out with gaps and take a photo. Review the matches and choose which ones to save to your binder.',
-      ),
-    ) +
-    '</p><div class="v2-actions">' +
-    anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, icon('layers', 18) + '<span>' + t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio') + '</span>', 'btn btn-primary') +
-    anchor('scanner', {}, icon('scan', 18) + '<span>' + t('Skenovat kartu po kartě', 'Scan one by one') + '</span>', 'btn btn-secondary') +
-    anchor('scanner', { mode: 'live' }, icon('eye', 18) + '<span>' + t('Live skener', 'Live view') + '</span>', 'btn btn-ghost') +
-    '</div></section>' +
-    '</div>' +
-    '<details class="panel"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:650">' + icon('cards', 18) + '<span>' +
-    t('Mám sbírku v jiné aplikaci: návod krok za krokem', 'My collection is in another app: step-by-step guides') +
-    '</span></summary>' +
-    sourceList(true) +
-    '</details><section class="panel"><div class="list">' +
-    anchor('dashboard', {}, sourceRow('sparkles', t('Začínám od nuly — chci jen procházet katalog', 'Starting from scratch — browse the catalogue'), t('Karty si přidáš postupně nebo si nejdřív prohlédneš ceny a trh.', 'Add cards as you go or explore prices and market first.')), 'row') +
-    '</div></section>'
+    '<section class="panel">' +
+    (await startPanel()) +
+    '</section>'
   );
 }
+/* ---------- TCG Collector: pages saved by hand ---------- */
+// A phone browser cannot save a page as HTML, so it gets the link for a computer instead.
+const onPhone = () => !!globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+let tcgProblems = [];
+async function tcgView(q) {
+  const user = state.user?.id;
+  let work = await loadTcg(user);
+  // A profile link pasted on the Import screen; pages already read keep their own profile.
+  const pasted = tcgProfile(q.profile);
+  if (pasted && !work.pages.length && work.profile !== pasted) {
+    work = { ...work, profile: pasted };
+    await saveTcg(user, work);
+  }
+  const s = tcgSummary(work.pages);
+  const profile = work.pages[0]?.owner || work.profile;
+  const next = s.count ? s.missing[0] : 1;
+  const steps =
+    '<ol class="rf-tcg-steps"><li><b>' +
+    t('Vlož odkaz na svůj profil', 'Paste the link to your profile') +
+    '</b>' +
+    (profile
+      ? '<p class="muted">' + t('Profil {0}', 'Profile {0}', [profile]) + ' ' + action('v2-tcg-reset', t('Začít znovu', 'Start over'), 'v2-linkbtn') + '</p>'
+      : '<form data-form="v2-tcg-profile" class="form-grid"><span class="v2-copyline">' +
+        input('url', 'text', 'inputmode="url" required placeholder="https://www.tcgcollector.com/dashboard/intl?viewUser=…" aria-label="' + e(t('Odkaz na profil', 'Profile link')) + '"') +
+        '<button class="btn btn-primary">' + t('Pokračovat', 'Continue') + '</button></span><p class="form-error" role="alert"></p></form>') +
+    '</li><li><b>' +
+    t('Otevři stranu a ulož ji', 'Open a page and save it') +
+    '</b><p class="muted">' +
+    e(t('Na otevřené straně stiskni Cmd + S na Macu nebo Ctrl + S ve Windows. Formát zvol „Webová stránka, pouze HTML“.', 'On the open page press Cmd + S on a Mac or Ctrl + S on Windows. Choose the format “Webpage, HTML Only”.')) +
+    '</p>' +
+    (profile && next
+      ? '<a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="' + e(tcgPageUrl(profile, next)) + '">' + label('external', t('Otevřít stranu {0}', 'Open page {0}', [f(next)])) + '</a>'
+      : '') +
+    '</li><li><b>' +
+    t('Nahraj uložené strany', 'Upload the saved pages') +
+    '</b><form data-form="v2-tcg-pages"><label class="v2-drop" data-v2-drop>' +
+    icon('upload', 26) +
+    '<b>' +
+    t('Přetáhni soubory sem, nebo klepni a vyber', 'Drop the files here, or tap to choose') +
+    '</b><small class="muted">' +
+    t('Klidně všechny najednou, na pořadí nezáleží. Projde i ZIP a CSV z Premium.', 'All at once is fine, in any order. A ZIP or the Premium CSV works too.') +
+    '</small><span class="v2-drop-picked" aria-live="polite"></span><input type="file" name="file" aria-label="' +
+    e(t('Uložené strany', 'Saved pages')) +
+    '" accept=".html,.htm,.zip,.csv,text/html,application/zip,text/csv" multiple hidden></label><p class="form-error" role="alert"></p></form></li></ol>';
+  const problems = tcgProblems.length
+    ? '<div class="notice" role="alert">' + icon('info', 18) + '<span>' + tcgProblems.map((p) => '<b>' + e(p.file) + '</b>: ' + e(say(new Error(p.code)))).join('<br>') + '</span></div>'
+    : '';
+  tcgProblems = [];
+  const progress = s.count
+    ? '<section class="panel rf-tcg-progress" aria-live="polite"><h2>' +
+      (s.complete ? t('Máš všechno', 'You have everything') : t('{0} z {1} stran', '{0} of {1} pages', [f(s.have.size), f(s.count)])) +
+      '</h2><p class="muted">' +
+      t('{0} z {1} karet, {2} kusů', '{0} of {1} cards, {2} copies', [f(s.cards), f(s.total), f(s.copies)]) +
+      '</p><div class="rf-tcg-pages">' +
+      Array.from({ length: s.count }, (_, i) => i + 1)
+        .map((n) =>
+          s.have.has(n)
+            ? '<span class="chip ok" aria-label="' + e(t('Strana {0}, nahraná', 'Page {0}, uploaded', [n])) + '">' + n + ' ✓</span>'
+            : '<a class="chip" target="_blank" rel="noopener noreferrer" href="' + e(tcgPageUrl(profile, n)) + '" aria-label="' + e(t('Strana {0} chybí, otevřít', 'Page {0} is missing, open it', [n])) + '">' + n + '</a>',
+        )
+        .join('') +
+      '</div>' +
+      (!s.complete && !s.missing.length ? '<p>' + e(say(new Error('tcg_changed'))) + '</p>' : '') +
+      '<div class="form-actions">' +
+      (s.complete
+        ? action('v2-tcg-review', t('Zkontrolovat karty', 'Review the cards'), 'btn btn-primary')
+        : action('v2-tcg-review', t('Pokračovat jen s {0} kartami', 'Continue with only {0} cards', [f(s.cards)]), 'btn btn-secondary')) +
+      '</div></section>'
+    : '';
+  const phone = onPhone();
+  const guide = '<section class="panel">' + steps + '<p class="fineprint">' + e(t('Soubory čte jen tvůj prohlížeč. Do Rarityfolia se pošle pouze seznam karet.', 'Only your browser reads the files. Rarityfolio receives just the list of cards.')) + '</p></section>';
+  return (
+    pageHead({
+      back: ['v2-import', {}, t('Kde sbírku vedeš', 'Where you keep it')],
+      eyebrow: 'TCG Collector',
+      title: t('Ulož stránky své sbírky', 'Save the pages of your collection'),
+      sub: e(t('Zdarma, na počítači. Do sbírky se nic nezapíše, dokud to nepotvrdíš.', 'Free, on a computer. Nothing is added until you confirm.')),
+    }) +
+    problems +
+    (phone
+      ? '<section class="panel rf-tcg-progress"><p>' + e(t('Jsi na telefonu. Stránky jdou uložit jen na počítači, otevři tam tento odkaz.', 'You are on a phone. Pages can only be saved on a computer, so open this link there.')) + '</p>' +
+        action('v2-tcg-link', t('Zkopírovat odkaz pro počítač', 'Copy the link for a computer'), 'btn btn-primary') + '</section>' + progress +
+        '<details class="panel"><summary>' + t('Soubory už mám tady', 'I already have the files here') + '</summary>' + guide + '</details>'
+      : progress + guide) +
+    '<section class="panel rf-tcg-progress"><h2>' + t('Nechce se ti ukládat?', 'Prefer not to save pages?') + '</h2><p class="muted">' +
+    e(t('TCG Collector ti musí na žádost zdarma poslat tvoje data. Má na to měsíc.', 'TCG Collector has to send you your data free of charge on request. It has a month to do so.')) +
+    '</p>' + action('v2-import-gdpr', label('note', t('Žádost o data', 'Data request')), 'btn btn-secondary', 'data-service="TCG Collector"') + '</section>'
+  );
+}
+/** Reads saved pages one by one, so the screen keeps moving, and remembers them in this browser. */
+async function takePages(files, progress = () => {}) {
+  const user = state.user?.id;
+  let work = await loadTcg(user);
+  const problems = [];
+  for (const [i, file] of files.entries()) {
+    progress(t('Čtu stranu {0} z {1}…', 'Reading page {0} of {1}…', [i + 1, files.length]));
+    await new Promise((r) => setTimeout(r));
+    try {
+      const pages = addTcgPage(work.pages, readTcgPage(file.text));
+      work = { profile: pages[0].owner, pages };
+    } catch (err) {
+      problems.push({ file: file.name, code: err.message });
+    }
+  }
+  tcgProblems = problems;
+  if (!(await saveTcg(user, work))) toast(t('Prohlížeč neuloží rozdělanou práci. Dokonči to, než stránku zavřeš.', 'This browser cannot keep unfinished work. Finish before you close the page.'));
+}
+/* ---------- A list prepared by the collector's own AI ---------- */
+const GAMES = { mtg: 'Magic: The Gathering', ygo: 'Yu-Gi-Oh!', op: 'One Piece' };
+// The AI only converts files the person already has. It must not browse or sign in anywhere.
+const aiPrompt = () =>
+  [
+    t('Z přiložených souborů sestav CSV s mou sbírkou karet {0}.', 'Turn the attached files into a CSV of my {0} card collection.', [GAMES[activeGame()] || 'Pokémon']),
+    '',
+    t('Hlavička:', 'Header:'),
+    'Name,Set,Set Code,Card Number,Variant,Language,Condition,Quantity',
+    '',
+    t('Pravidla:', 'Rules:'),
+    '1. ' + t('Jeden řádek je jedna karta ve stejné variantě, jazyce a stavu. Stejné kusy sečti do Quantity.', 'One row is one card in the same variant, language and condition. Add identical copies up in Quantity.'),
+    '2. ' + t('Piš jen to, co v souborech opravdu je. Co nejde přečíst, nech prázdné a nedoplňuj podle paměti.', 'Write only what the files really contain. Leave unreadable values empty and do not fill them in from memory.'),
+    '3. ' + t('Card Number opiš celé, například 001/165.', 'Copy the whole Card Number, for example 001/165.'),
+    '4. ' + t('Variant piš jako Normal, Reverse Holo nebo Holo. Jiný název opiš přesně.', 'Write Variant as Normal, Reverse Holo or Holo. Copy any other name exactly.'),
+    '5. ' + t('Condition piš jako NM, LP, MP, HP nebo DMG.', 'Write Condition as NM, LP, MP, HP or DMG.'),
+    '6. ' + t('Nic nevynechávej. Nad 300 řádků rozděl výsledek do více souborů se stejnou hlavičkou.', 'Leave nothing out. Above 300 rows, split the result into several files with the same header.'),
+    '7. ' + t('Pracuj jen s přiloženými soubory. Nic nestahuj z webu a nikam se nepřihlašuj.', 'Work only with the attached files. Download nothing from the web and sign in nowhere.'),
+    '',
+    t('Nakonec napiš počet řádků, počet kusů a místa, která nešla přečíst.', 'Finally state the number of rows, the number of copies and the places you could not read.'),
+  ].join('\n');
+const aiView = () =>
+  pageHead({
+    back: ['v2-import', {}, t('Kde sbírku vedeš', 'Where you keep it')],
+    title: t('Seznam připraví tvoje AI', 'Let your own AI prepare the list'),
+    sub: e(t('Hodí se na snímky obrazovky, PDF, fotku sešitu nebo tabulku v jiném tvaru.', 'Good for screenshots, a PDF, a photo of a notebook or an unusual spreadsheet.')),
+  }) +
+  '<section class="panel form-grid"><h2>' +
+  t('1. Přilož své soubory a vlož tento text', '1. Attach your files and paste this text') +
+  '</h2><textarea class="input" id="v2-ai-text" rows="12" readonly aria-label="' + e(t('Text pro AI', 'Text for the AI')) + '">' +
+  e(aiPrompt()) +
+  '</textarea><div>' +
+  action('v2-copy-ai', label('check', t('Zkopírovat text', 'Copy text')), 'btn btn-primary') +
+  '</div></section><section class="panel"><h2>' +
+  t('2. Nahraj sem CSV, které ti vrátí', '2. Upload the CSV it gives you') +
+  '</h2>' +
+  uploadForm() +
+  '</section>';
+async function copyText(text, fallback) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t('Zkopírováno', 'Copied'));
+  } catch {
+    document.getElementById(fallback)?.select();
+    toast(t('Označeno, zkopíruj ho ručně', 'Selected, copy it by hand'));
+  }
+}
 async function guideView(q) {
+  if (q.service === 'tcgcollector' && activeGame() === 'pokemon') return tcgView(q);
+  if (q.service === 'ai') return aiView();
   const certs = q.service === 'certs';
   const s = certs ? { id: 'certs', name: t('Certifikáty PSA a CGC', 'PSA and CGC certificates'), export: 'none', steps: [] } : SOURCES().find((x) => x.id === q.service);
   if (!s) return welcomeView();
@@ -574,7 +703,7 @@ async function guideView(q) {
     : '';
   return (
     pageHead({
-      back: ['v2-import', q.welcome ? { welcome: 1 } : {}, t('Odkud převádíš', 'Choose a source')],
+      back: ['v2-import', {}, t('Odkud převádíš', 'Choose a source')],
       eyebrow: e(t('Převod sbírky', 'Moving your collection')),
       title: e(s.name),
       sub: e(intro),
@@ -622,7 +751,7 @@ export async function importView(q) {
     '<section class="panel"><div class="panel-head"><h2>' +
     t('Převod z jiné aplikace', 'Moving from another app') +
     '</h2></div>' +
-    sourceList(false) +
+    sourceList() +
     '</section>' +
     '<section class="panel"><div class="panel-head"><h2>' +
     t('Poslední importy', 'Recent imports') +
@@ -899,7 +1028,8 @@ async function xlsxText(entries) {
     })
     .join('\n');
 }
-/** Every table in the picked files as { name, text }. */
+const isPage = (name) => /\.html?$/i.test(name);
+/** Every table in the picked files as { name, text }; saved web pages carry `page: true`. */
 async function readTables(files) {
   const out = [];
   for (const file of files) {
@@ -910,8 +1040,9 @@ async function readTables(files) {
       else
         for (const [name, read] of entries)
           if (/\.(csv|tsv|txt)$/i.test(name) && !name.startsWith('__MACOSX')) out.push({ name: name.split('/').pop(), text: new TextDecoder().decode(await read()) });
+          else if (isPage(name) && !name.startsWith('__MACOSX')) out.push({ name: name.split('/').pop(), text: new TextDecoder().decode(await read()), page: true });
           else if (/\.xlsx$/i.test(name)) out.push({ name: name.split('/').pop(), text: await xlsxText(await unzip((await read()).slice().buffer)) });
-    } else out.push({ name: file.name, text: await file.text() });
+    } else out.push({ name: file.name, text: await file.text(), page: isPage(file.name) });
   }
   return out.filter((x) => x.text.trim());
 }
@@ -920,8 +1051,7 @@ const headerOf = (text) => {
   return /^sep=.\s*$/i.test(lines[0]) ? lines[0] + '\n' + lines[1] : lines[0];
 };
 /** Uploads every table; tables with the same header go into one import, one binder per file. */
-async function uploadAll(files) {
-  const tables = await readTables(files);
+async function uploadTables(tables) {
   if (!tables.length) throw new Error('empty_csv');
   const groups = new Map();
   for (const tbl of tables) {
@@ -995,16 +1125,27 @@ export const collectActions = {
         '</div>',
       { title: t('Žádost o přenos dat', 'Data portability request'), wide: true },
     ),
-  'v2-copy-gdpr': async () => {
-    const text = document.getElementById('v2-gdpr-text')?.value || '';
+  'v2-copy-ai': () => copyText(document.getElementById('v2-ai-text')?.value || '', 'v2-ai-text'),
+  'v2-tcg-link': () => copyText(location.origin + '/#v2-import?service=tcgcollector'),
+  'v2-tcg-reset': async (btn, app) => {
+    const work = await loadTcg(state.user?.id);
+    if (work.pages.length && !(await app.ask(t('Zahodit nahrané strany a začít znovu?', 'Discard the uploaded pages and start over?'), t('Začít znovu', 'Start over'), true))) return;
+    await clearTcg(state.user?.id);
+    if (!go('v2-import', { service: 'tcgcollector' })) await app.refresh();
+  },
+  'v2-tcg-review': async (btn) => {
+    btn.disabled = true;
     try {
-      await navigator.clipboard.writeText(text);
-      toast(t('Zkopírováno', 'Copied'));
-    } catch {
-      document.getElementById('v2-gdpr-text')?.select();
-      toast(t('Označeno, zkopíruj ho ručně', 'Selected, copy it by hand'));
+      const work = await loadTcg(state.user?.id);
+      const id = await upload({ name: 'TCG Collector', text: tcgCsv(work.pages) });
+      await clearTcg(state.user?.id);
+      go('v2-import', { id });
+    } catch (err) {
+      btn.disabled = false;
+      toast(say(err), { tone: 'error' });
     }
   },
+  'v2-copy-gdpr': () => copyText(document.getElementById('v2-gdpr-text')?.value || '', 'v2-gdpr-text'),
   'v2-import-auto': async (btn, app) => {
     const r = await api('v2/import-auto', { id: Number(btn.dataset.id) });
     const remaining = r.left ? t(', bez návrhu zůstává {0}', ', {0} left without a suggestion', [r.left]) : '';
@@ -1038,16 +1179,30 @@ export const collectForms = {
       fail(form, err);
     }
   },
-  'v2-import': async (b, form) => {
+  'v2-tcg-pages': (b, form, app) => collectForms['v2-import'](b, form, app),
+  'v2-import': async (b, form, app) => {
     try {
       const picked = [...(form.querySelector('input[type="file"]')?.files || [])];
       if (!picked.length || !picked.some((x) => x.size)) throw new Error('empty_csv');
-      const ids = await uploadAll(picked);
+      const tables = await readTables(picked);
+      const pages = tables.filter((x) => x.page);
+      if (pages.length) {
+        await takePages(pages, (text) => (form.querySelector('.v2-drop-picked').textContent = text));
+        if (!go('v2-import', { service: 'tcgcollector' })) await app.refresh();
+        return;
+      }
+      const ids = await uploadTables(tables);
       if (ids.length > 1) toast(t('Vytvořeno {0} importů', '{0} imports created', [f(ids.length)]));
       go('v2-import', ids.length === 1 ? { id: ids[0] } : {});
     } catch (err) {
       fail(form, err);
     }
+  },
+  'v2-tcg-profile': async (b, form, app) => {
+    const profile = tcgProfile(b.url);
+    if (!profile) return fail(form, new Error('tcg_link'));
+    await saveTcg(state.user?.id, { profile, pages: [] });
+    await app.refresh();
   },
   'v2-import-shots': async (b, form) => {
     const files = [...(form.querySelector('input[type="file"]')?.files || [])].filter((x) => x.type.startsWith('image/'));
@@ -1074,7 +1229,7 @@ export const collectForms = {
       const detected = detectPlatformFromUrl(b.url);
       if (detected && !detected.direct) {
         toast(t('Poznána platforma {0} — otevírám postup krok za krokem', 'Recognised {0} — opening step-by-step guide', [detected.label]));
-        go('v2-import', { service: detected.id, welcome: b.welcome ? 1 : undefined, fromLink: 1 });
+        go('v2-import', { service: detected.id, fromLink: 1, profile: (detected.id === 'tcgcollector' && tcgProfile(b.url)) || undefined });
         return;
       }
       const v = await api('v2/import-url', { url: b.url });
@@ -1126,9 +1281,9 @@ document.addEventListener('drop', (ev) => {
 });
 export function collectChange(el, app) {
   // The upload area needs no button: a chosen file goes straight to matching.
-  if (el.matches?.('form[data-form="v2-import"] input[type="file"]')) {
+  if (el.matches?.('form[data-form="v2-import"] input[type="file"], form[data-form="v2-tcg-pages"] input[type="file"]')) {
     const out = el.closest('[data-v2-drop]')?.querySelector('.v2-drop-picked');
-    if (out) out.textContent = [...el.files].map((x) => x.name).join(', ');
+    if (out) out.textContent = el.files.length > 3 ? t('Vybráno souborů: {0}', 'Files chosen: {0}', [f(el.files.length)]) : [...el.files].map((x) => x.name).join(', ');
     if (el.files.length) el.form.requestSubmit();
     return true;
   }
