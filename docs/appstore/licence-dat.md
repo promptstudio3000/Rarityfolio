@@ -53,7 +53,7 @@ Zdroj: https://ygoprodeck.com/api-guide/
 ### Vlastní sbírky – knihy, hudba, 3D
 - **Open Library** (ISBN): data volně k užití, API bez klíče; žádají User-Agent a nízkou frekvenci dotazů.
 - **MusicBrainz** (čárový kód nosiče): základní data CC0. Limit 1 dotaz/s na IP, User-Agent s kontaktem
-  (`Rarityfolio/1.0 ( https://rarityfolio.promptstudio3000.com )`). Obaly z **Cover Art Archive** mají licenci
+  (`Rarityfolio/1.0 ( https://rarityfolio.com )`). Obaly z **Cover Art Archive** mají licenci
   podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.
 - **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
 - **Tithies card-scanner** (obrazové rozpoznání Magic, `deploy/scan-service/mtg_print.py`):

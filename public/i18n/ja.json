@@ -4088,5 +4088,17 @@
 "Ústí Region":"ウースチー州",
 "“or” means one of them":"「または」はいずれか1つ",
 "” in cards":"」をカードで探す",
-"€2 commemoratives":"2ユーロ記念硬貨"
+"€2 commemoratives":"2ユーロ記念硬貨",
+"New address":"新しいアドレス",
+"Open the new address":"新しいアドレスを開く",
+"Rarityfolio has a new address, {0}. Open it and add the app to your home screen from there. This one keeps working for now.":"Rarityfolioのアドレスが{0}に変わりました。新しいアドレスを開き、そこからホーム画面にアプリを追加してください。こちらも当面は使えます。",
+"Rarityfolio has a new address, {0}. Finish the binder or import you started here first; it is saved only in this browser.":"Rarityfolioのアドレスが{0}に変わりました。このブラウザにしか保存されていないため、先にここで始めたbinderまたはインポートを完了してください。",
+"Collection without an account":"アカウントなしのコレクション",
+"Continue as {0}?":"{0}として続けますか？",
+"Another collection is open here now: {0}.":"ここでは別のコレクションが開かれています：{0}。",
+"The sign-in is taken over from the earlier address.":"以前のアドレスからログインを引き継ぎます。",
+"Stay with this one":"このまま使う",
+"You are at the new address. Turn notifications on again in the Calendar.":"新しいアドレスです。カレンダーで通知をもう一度オンにしてください。",
+"You are at the new address, rarityfolio.com":"新しいアドレス rarityfolio.com です",
+"Later":"あとで"
 }

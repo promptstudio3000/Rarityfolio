@@ -4,7 +4,7 @@ Pracovní složka vlákna „Připravit aplikaci na App Store“. Celkový plán
 [Collector3000 · plán vydání v App Store](https://claude.ai/artifact/1UC136RdodaR2SSPtsB1KG). Tady jsou podklady,
 které patří k repozitáři.
 
-Název: **Rarityfolio**, v obchodě „Rarityfolio: Collector Scanner“. Doména `rarityfolio.promptstudio3000.com`.
+Název: **Rarityfolio**, v obchodě „Rarityfolio: Collector Scanner“. Doména `rarityfolio.com`.
 
 | Soubor | Obsah | Stav |
 |---|---|---|

@@ -12,7 +12,7 @@ export { tidyRelease, formatOf } from '../public/music-release.js';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
-const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 ( https://rarityfolio.promptstudio3000.com )', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 ( https://rarityfolio.com )', Accept: 'application/json' };
 
 function cached(code) {
   const r = one("SELECT data,fetched FROM catalog_refs WHERE source='musicbrainz' AND external_id=?", code);

@@ -23,7 +23,7 @@ je stará Pokelandia, zůstává beze změny a do ní se nepíše.
 
 | Vlákno | Vlastní (smí měnit volně) | Sdílené (měnit jen nutné minimum, v PR to zmínit) |
 |---|---|---|
-| Přejmenování | názvy, `package.json` name, texty, `deploy/` (doména `rarityfolio.promptstudio3000.com`) | vše, ale jen záměny názvů |
+| Přejmenování | názvy, `package.json` name, texty, `deploy/` (doména `rarityfolio.com`) | vše, ale jen záměny názvů |
 | F1 přepínač a vlastní sbírka | nové `server/collections*.mjs`, `public/collections*.js`, migrace **21** | `public/app.js` (`navSections`), `ui.js`, `tokens.css`, `app.css`, `sw.js` |
 | Magic H0+H1 | nové `server/mtg*.mjs`, `scripts/mtg-*.mjs`, `data/mtg*` (bez migrace) | `server/catalog.mjs`, `server/cardmarket.mjs`, `server/migrations.mjs` |
 | Market a navigace | `public/v2-trades.js`, Market části `views.js`, `v2.css` | `app.js`, `index.html`, `app.css` |

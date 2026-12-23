@@ -14,10 +14,10 @@ import { root } from './db.mjs';
 import { LANGS } from './langs.mjs';
 import { TEXTS } from './landing-texts.mjs';
 import { MIN_PASSWORD } from './auth.mjs';
+import { siteOrigin } from './site.mjs';
 import { homeSpec, markSvg } from '../public/rf-mark.js';
 
 const NAMES = { en: 'English', cs: 'Čeština', de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', pl: 'Polski', ja: '日本語' };
-const ORIGIN = 'https://rarityfolio.promptstudio3000.com';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Files in /assets are cached for a day: their content is part of the address, so a release shows at once.
@@ -77,6 +77,7 @@ const TABLE = '#fec232';
 /** The landing page. `member` is true for someone signed in who opened /welcome. */
 export function landingPage(lang, { member = false } = {}) {
   const x = TEXTS[lang];
+  const ORIGIN = siteOrigin();
   // Czech and Polish leave no one-letter word at the end of a line.
   const T = (k) => (['cs', 'pl'].includes(lang) ? esc(x[k]).replace(/(?<= )([aikosuvwz]) /gi, '$1\u00a0') : esc(x[k]));
   const name = (k) => CARDS[k] || x[TEXT_OF[k]] || '';

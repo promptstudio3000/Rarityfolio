@@ -4125,5 +4125,17 @@
 "Ústí Region":"Kraj usteński",
 "“or” means one of them":"„lub” oznacza jedną z nich",
 "” in cards":"” w kartach",
-"€2 commemoratives":"Okolicznościowe 2 €"
+"€2 commemoratives":"Okolicznościowe 2 €",
+"New address":"Nowy adres",
+"Open the new address":"Otwórz nowy adres",
+"Rarityfolio has a new address, {0}. Open it and add the app to your home screen from there. This one keeps working for now.":"Rarityfolio ma nowy adres: {0}. Otwórz go i dodaj stamtąd aplikację do ekranu głównego. Ta na razie nadal działa.",
+"Rarityfolio has a new address, {0}. Finish the binder or import you started here first; it is saved only in this browser.":"Rarityfolio ma nowy adres: {0}. Najpierw dokończ rozpoczęty tu binder lub import, jest zapisany tylko w tej przeglądarce.",
+"Collection without an account":"Kolekcja bez konta",
+"Continue as {0}?":"Kontynuować jako {0}?",
+"Another collection is open here now: {0}.":"Tutaj jest teraz otwarta inna kolekcja: {0}.",
+"The sign-in is taken over from the earlier address.":"Logowanie zostanie przeniesione ze starego adresu.",
+"Stay with this one":"Zostań przy tej",
+"You are at the new address. Turn notifications on again in the Calendar.":"Jesteś pod nowym adresem. Włącz ponownie powiadomienia w Kalendarzu.",
+"You are at the new address, rarityfolio.com":"Jesteś pod nowym adresem rarityfolio.com",
+"Later":"Później"
 }

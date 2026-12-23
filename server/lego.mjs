@@ -12,7 +12,7 @@ const REBRICKABLE = 'https://rebrickable.com/api/v3/lego';
 const BRICKOGNIZE = 'https://api.brickognize.com/predict/';
 const KEEP_DAYS = 90;
 const MISS_DAYS = 1;
-const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.promptstudio3000.com)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.com)', Accept: 'application/json' };
 const rebrickableKey = () => process.env.REBRICKABLE_API_KEY || '';
 
 export function normalizeLegoSet(raw) {

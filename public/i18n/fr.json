@@ -4088,5 +4088,17 @@
 "Ústí Region":"Région d’Ústí",
 "“or” means one of them":"« ou » signifie l’une d’elles",
 "” in cards":"» dans les cartes",
-"€2 commemoratives":"2 € commémoratives"
+"€2 commemoratives":"2 € commémoratives",
+"New address":"Nouvelle adresse",
+"Open the new address":"Ouvrir la nouvelle adresse",
+"Rarityfolio has a new address, {0}. Open it and add the app to your home screen from there. This one keeps working for now.":"Rarityfolio a une nouvelle adresse : {0}. Ouvrez-la et ajoutez l’application à l’écran d’accueil depuis celle-ci. L’ancienne fonctionne encore pour le moment.",
+"Rarityfolio has a new address, {0}. Finish the binder or import you started here first; it is saved only in this browser.":"Rarityfolio a une nouvelle adresse : {0}. Terminez d’abord le binder ou l’import commencé ici, il n’est enregistré que dans ce navigateur.",
+"Collection without an account":"Collection sans compte",
+"Continue as {0}?":"Continuer en tant que {0} ?",
+"Another collection is open here now: {0}.":"Une autre collection est ouverte ici : {0}.",
+"The sign-in is taken over from the earlier address.":"La connexion est reprise depuis l’ancienne adresse.",
+"Stay with this one":"Rester sur celle-ci",
+"You are at the new address. Turn notifications on again in the Calendar.":"Vous êtes à la nouvelle adresse. Réactivez les notifications dans le Calendrier.",
+"You are at the new address, rarityfolio.com":"Vous êtes à la nouvelle adresse, rarityfolio.com",
+"Later":"Plus tard"
 }

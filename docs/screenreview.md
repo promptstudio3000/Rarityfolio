@@ -1,6 +1,6 @@
 # Screenreview
 
-Mini-aplikace na `/screenreview` (např. `https://rarityfolio.promptstudio3000.com/screenreview`) pro
+Mini-aplikace na `/screenreview` (např. `https://rarityfolio.com/screenreview`) pro
 procházení posledních snímků aplikace a psaní komentářů, které pak vlákna opraví.
 
 - **Snímky** podle sbírky (Pokémon, Magic, Yu-Gi-Oh!, One Piece, Mince, vlastní sbírka, Společné), obrazovky a
@@ -33,8 +33,8 @@ databáze (na serveru `/var/lib/rarityfolio/screenreview`): `runs/<sada>/manifes
 ```sh
 export RARITYFOLIO_SCREENREVIEW_TOKEN=…        # stejný jako na serveru
 node scripts/screenreview-capture.mjs \
-  --base=https://rarityfolio.promptstudio3000.com --login=<demo účet>:<heslo> \
-  --upload=https://rarityfolio.promptstudio3000.com --label="po PR #44"
+  --base=https://rarityfolio.com --login=<demo účet>:<heslo> \
+  --upload=https://rarityfolio.com --label="po PR #44"
 ```
 
 - Obrazovky se nepíšou ručně: skript projde boční menu každé sbírky na desktopu, takže nové obrazovky
@@ -55,7 +55,7 @@ Potřeba Xcode (`xcode-select` nastavený), `npm install` (Capacitor) a token.
 
 ```sh
 node scripts/screenreview-ios.mjs --login=<demo účet>:<heslo> \
-  --plan=https://rarityfolio.promptstudio3000.com --upload=https://rarityfolio.promptstudio3000.com
+  --plan=https://rarityfolio.com --upload=https://rarityfolio.com
 ```
 
 Skript postaví zkušební kopii aplikace s průvodcem `screenreview/ios-tour.js`, nainstaluje ji do
@@ -72,7 +72,7 @@ Bez Macu jde průvodce vyzkoušet v Chromiu: `--simulate=http://localhost:4340`.
 - Po opravě: `POST /screenreview/api/comments/<id>` s `{"status":"fixed","note":"PR #…","author":"vlákno X"}`.
 
 ```sh
-curl -s -H "Authorization: Bearer $RARITYFOLIO_SCREENREVIEW_TOKEN" https://rarityfolio.promptstudio3000.com/screenreview/api/export
+curl -s -H "Authorization: Bearer $RARITYFOLIO_SCREENREVIEW_TOKEN" https://rarityfolio.com/screenreview/api/export
 ```
 
 ## API (pro skripty)

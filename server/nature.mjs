@@ -27,7 +27,7 @@ const GBIF_API = 'https://api.gbif.org/v1/species/search';
 const PLANTNET_API = 'https://my-api.plantnet.org/v2/identify/all';
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
-const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.promptstudio3000.com)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.com)', Accept: 'application/json' };
 const scanService = () => (env('SCAN_SERVICE') || 'http://127.0.0.1:4389').replace(/\/+$/, '');
 const plantnetKey = () => process.env.PLANTNET_API_KEY || '';
 const plantnetDailyCap = () => Number(env('PLANTNET_DAILY') || 450);

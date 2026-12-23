@@ -320,7 +320,11 @@ export const pushActions = {
       const here = sub && devices.find((d) => d.endpoint === sub.endpoint);
       const topics = here ? [...here.topics, 'trade'] : ['trade', 'wish', 'release'];
       sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      await api('v2/push-subscribe', { ...sub.toJSON(), topics, lang: csOrEn() });
+      // After the move to a new address this subscription replaces the earlier address's one, so
+      // nothing arrives twice (public/move.js).
+      const renew = localStore('rf-push-old') || undefined;
+      await api('v2/push-subscribe', { ...sub.toJSON(), topics, lang: csOrEn(), renew });
+      if (renew) localStore('rf-push-old', null);
       toast(t('Upozornění jsou zapnutá', 'Notifications are on'));
     } catch (err) {
       toast(say(err));

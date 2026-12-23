@@ -5,8 +5,8 @@
 // --upload, sends the run to the server.
 //
 //   node scripts/screenreview-capture.mjs --base=http://localhost:4340 --login=demo-pokemon:heslo
-//   node scripts/screenreview-capture.mjs --base=https://rarityfolio.promptstudio3000.com --token=<poke_session> \
-//     --upload=https://rarityfolio.promptstudio3000.com          # token from RARITYFOLIO_SCREENREVIEW_TOKEN
+//   node scripts/screenreview-capture.mjs --base=https://rarityfolio.com --token=<poke_session> \
+//     --upload=https://rarityfolio.com          # token from RARITYFOLIO_SCREENREVIEW_TOKEN
 //
 // Options: --devices=desktop,tablet,mobile  --collections=pokemon,mtg,ygo,op,coins,custom,common
 //          --dark=key|all|none (default key: dark only for the main screens)  --match=<substring of screen>

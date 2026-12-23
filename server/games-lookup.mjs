@@ -9,7 +9,7 @@ import { lookupLimit } from './lookup-quota.mjs';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
-const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.promptstudio3000.com)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.com)', Accept: 'application/json' };
 
 let igdbToken = { token: '', exp: 0 };
 

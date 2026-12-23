@@ -57,7 +57,7 @@ async function askOpenRouter(system, prompt, images, { fetchImpl = fetch, timeou
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
-      'HTTP-Referer': 'https://rarityfolio.promptstudio3000.com',
+      'HTTP-Referer': 'https://rarityfolio.com',
       'X-Title': 'Rarityfolio',
     },
     body: JSON.stringify({
