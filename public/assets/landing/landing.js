@@ -124,6 +124,7 @@
 
   /* ---------------- Headlines ---------------- */
   // Both lines of a headline get the same width: the letters stretch, the size stays.
+  const MOST = 118; // wider letters look like another typeface
   const heads = [...document.querySelectorAll('.fit')];
   const fitting = !document.documentElement.lang.startsWith('ja');
   const fit = (h) => {
@@ -133,15 +134,15 @@
     h.style.fontSize = '';
     lines.forEach((l) => (l.style.cssText = 'transition:none;max-width:none'));
     const at = (w) => lines.map((l) => ((l.style.fontStretch = w + '%'), l)).map((l) => l.getBoundingClientRect().width);
-    const [narrow, middle, wide] = [at(50), at(100), at(150)];
+    const [narrow, middle, wide] = [at(50), at(100), at(MOST)];
     // Too long even when narrow: a smaller size. Never wider than the widest letters allow.
     const scale = Math.min(1, room / (Math.max(...narrow) * 1.06));
     if (scale < 1) h.style.fontSize = parseFloat(box.fontSize) * scale + 'px';
     const goal = Math.min(room, ...wide.map((w) => w * scale)) / scale;
     const target = Math.max(goal, ...narrow);
     lines.forEach((l, i) => {
-      const w = target < middle[i] ? 50 + (50 * (target - narrow[i])) / (middle[i] - narrow[i]) : 100 + (50 * (target - middle[i])) / (wide[i] - middle[i]);
-      l.style.cssText = '--w:' + (Math.max(50, Math.min(150, w)) - 0.3).toFixed(1) + '%';
+      const w = target < middle[i] ? 50 + (50 * (target - narrow[i])) / (middle[i] - narrow[i]) : 100 + ((MOST - 100) * (target - middle[i])) / (wide[i] - middle[i]);
+      l.style.cssText = '--w:' + (Math.max(50, Math.min(MOST, w)) - 0.3).toFixed(1) + '%;white-space:nowrap';
     });
   };
   if (fitting)
@@ -164,25 +165,11 @@
       });
     }, () => {});
 
-  /* ---------------- The shelf ---------------- */
-  const tiles = [...document.querySelectorAll('.tile')];
-  const openTile = (tile) => tiles.forEach((x) => x.setAttribute('aria-expanded', String(x === tile)));
-  const hovers = matchMedia('(hover: hover)').matches;
-  for (const x of tiles) {
-    x.addEventListener('click', () => openTile(!hovers && x.getAttribute('aria-expanded') === 'true' ? null : x));
-    if (hovers) x.addEventListener('pointerenter', () => openTile(x));
-  }
-  if (!calm)
-    new IntersectionObserver(([x], io) => {
-      if (!x.isIntersecting) return;
-      io.disconnect();
-      if (!tiles.some((t) => t.getAttribute('aria-expanded') === 'true')) openTile(tiles[0]);
-    }, { threshold: 0.4 }).observe($('.tiles'));
-
   /* ---------------- The camera ---------------- */
   const snap = $('.snap');
   const tabs = [...snap.querySelectorAll('[role=tab]')];
   const scenes = [...snap.querySelectorAll('figure')];
+  const abouts = [...snap.querySelectorAll('.about p')];
   let at = 0;
   let touched = false;
   let timer;
@@ -217,16 +204,10 @@
     scene.classList.remove('hit');
     snap.classList.remove('flash');
     void snap.offsetWidth;
-    if (scene.dataset.mode !== 'live' && scene.dataset.mode !== 'spin') snap.classList.add('flash');
+    if (scene.dataset.mode !== 'spin') snap.classList.add('flash');
     scene.classList.add('hit');
     snap.classList.remove('aim');
     snap.classList.add('done');
-    // The picture just taken lands in the corner, as in any camera.
-    const shot = $('.shot', snap);
-    shot.classList.remove('new');
-    void shot.offsetWidth;
-    shot.style.backgroundImage = 'url("' + $('img', scene).currentSrc + '")';
-    shot.classList.add('new');
   };
   const show = (i) => {
     at = i;
@@ -236,6 +217,7 @@
       t.tabIndex = n === i ? 0 : -1;
       scenes[n].classList.toggle('on', n === i);
       scenes[n].classList.remove('hit');
+      abouts[n].classList.toggle('on', n === i);
     });
     const wheel = tabs[i].parentElement;
     if (wheel.scrollWidth > wheel.clientWidth) wheel.scrollTo({ left: tabs[i].offsetLeft - (wheel.clientWidth - tabs[i].offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
@@ -266,10 +248,6 @@
     clearTimeout(timer);
     shoot();
   });
-  $('.next', snap).addEventListener('click', () => {
-    touched = true;
-    show((at + 1) % tabs.length);
-  });
   let from = null;
   spin.addEventListener('pointerdown', (ev) => {
     touched = true;
@@ -298,14 +276,6 @@
   const sets = [JSON.parse(plane.dataset.wide), JSON.parse(plane.dataset.tall)];
   const wide = matchMedia('(min-aspect-ratio: 1/1)');
   const table = plane.parentElement;
-  // At least a good part of the thing can be seen and tapped.
-  const within = ([, l, t, w, h]) => {
-    const p = plane.getBoundingClientRect();
-    const box = table.getBoundingClientRect();
-    const x = p.left + (p.width * (l + w / 2)) / 100;
-    const y = p.top + (p.height * (t + h / 2)) / 100;
-    return x > box.left && x < box.right && y < box.bottom - 10 && !!document.elementFromPoint(x, Math.max(y, 0))?.closest('.table');
-  };
   const visible = ([, l, t, w, h]) => {
     const p = plane.getBoundingClientRect();
     const box = table.getBoundingClientRect();
@@ -336,60 +306,13 @@
     const hits = sets[wide.matches ? 0 : 1].filter(([, l, t, w, h]) => x > l && x < l + w && y > t && y < t + h).sort((a, b) => a[3] * a[4] - b[3] * b[4]);
     return hits[0];
   };
-  table.addEventListener('pointermove', (ev) => {
+  for (const kind of ['pointermove', 'click']) table.addEventListener(kind, (ev) => {
     const thing = under(ev);
     if (!thing) return;
     own = Date.now();
     look(thing);
   });
 
-  // A tap collects the thing: a cut-out of the picture goes to the tray. Same names count once.
-  const tray = $('.tray');
-  const got = new Set();
-  const COLOURS = ['#6a2ee3', '#ff6f9f', '#ffffff', '#19b5c8', '#e8402f'];
-  const burst = (x, y, n) => {
-    if (calm) return;
-    for (let i = 0; i < n; i++) {
-      const bit = document.createElement('i');
-      const angle = (i / n) * 6.283;
-      const far = 50 + (i % 3) * 26;
-      bit.className = 'bit';
-      bit.style.cssText = `left:${x}%;top:${y}%;background:${COLOURS[i % 5]};--x:${Math.cos(angle) * far}px;--y:${Math.sin(angle) * far}px`;
-      bit.addEventListener('animationend', () => bit.remove());
-      plane.append(bit);
-    }
-  };
-  const count = () => {
-    const all = new Set(sets[wide.matches ? 0 : 1].filter(within).map((x) => x[0]));
-    for (const name of got) all.add(name);
-    const done = got.size >= all.size;
-    tray.classList.toggle('done', done);
-    if (got.size) $('b', tray).textContent = done ? tray.dataset.all : tray.dataset.n.replace('{0}', got.size).replace('{1}', all.size);
-    return done;
-  };
-  table.addEventListener('click', (ev) => {
-    const thing = under(ev);
-    if (!thing) return;
-    own = Date.now();
-    look(thing);
-    const [name, l, t, w, h] = thing;
-    if (got.has(name)) return;
-    tray.hidden = false;
-    got.add(name);
-    const tick = document.createElement('i');
-    tick.className = 'found';
-    tick.style.cssText = `left:${Math.min(l + w * 0.84, 97)}%;top:${t + h * 0.8}%`;
-    plane.append(tick);
-    const p = plane.getBoundingClientRect();
-    const zoom = 40 / Math.max((p.width * w) / 100, (p.height * h) / 100);
-    const cut = document.createElement('i');
-    cut.style.cssText = `background-image:url("${$('img', plane).currentSrc}");background-size:${p.width * zoom}px ${p.height * zoom}px;background-position:${20 - (p.width * zoom * (l + w / 2)) / 100}px ${20 - (p.height * zoom * (t + h / 2)) / 100}px`;
-    const thumbs = $('.thumbs', tray);
-    thumbs.append(cut);
-    while (thumbs.children.length > (innerWidth < 600 ? 4 : 9)) thumbs.firstChild.remove();
-    burst(l + w / 2, t + h / 2, count() ? 40 : 12);
-  });
-  wide.addEventListener('change', () => plane.querySelectorAll('.found').forEach((x) => x.remove()));
   if (calm) return;
   let i = 0;
   const hop = () => {
@@ -401,5 +324,4 @@
     hop();
     setInterval(hop, 2600);
   }, 1500);
-  new IntersectionObserver(([x]) => x.target.classList.toggle('on', x.isIntersecting)).observe($('.swap .art'));
 })();
