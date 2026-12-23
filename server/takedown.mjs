@@ -25,6 +25,12 @@ const refresh = () => {
 /** Whether the static server must refuse this path (a picture that was taken down, or its thumbnail). */
 export function blockedAsset(path) {
   if (!path.startsWith('/assets/card-fronts/')) return false;
+  // Sealed products: sealed/<set>/… for Pokémon, sealed/ygo/<set code>.jpg for Yu-Gi-Oh! sets.
+  const sealed = /^\/assets\/card-fronts\/sealed\/([^/]+)\/([^/.]+)/.exec(path);
+  if (sealed) {
+    const [game, set] = sealed[1] === 'ygo' ? ['ygo', 'ygo-' + sealed[2]] : ['pokemon', sealed[1]];
+    return !!one("SELECT 1 FROM image_takedowns WHERE (scope='game' AND target=?) OR (scope='set' AND target=?)", game, set);
+  }
   if (!blocked) refresh();
   return blocked.has(path.replace(/\.thumb(\.\w+)$/, '$1'));
 }

@@ -9,6 +9,7 @@ import { applyCollectorCatalogue } from './collector-catalog.mjs';
 import { loadMapping, saveCardmarket, storeGuide } from './cardmarket.mjs';
 import { loadJpCatalogue, mergeJpHoldings, JP_LOADER } from './jp-catalogue.mjs';
 import { loadMtgCatalogue, saveMtgPrices, mtgEnabled, MTG_LOADER } from './mtg-catalogue.mjs';
+import { sealedVersion, withSealedImages } from './sealed-images.mjs';
 import { loadYgoCatalogue, saveYgoPrices, ygoEnabled, ygoLoaderVersion } from './ygo-catalogue.mjs';
 import { loadOpCatalogue, saveOpPrices, opEnabled, opLoaderVersion } from './op-catalogue.mjs';
 export function priceRow(p) {
@@ -160,7 +161,7 @@ export function seed() {
             ...d.products,
             ...(originProducts?.products || []),
             ...(sealedProducts?.products || []).filter((p) => !curated.has(p.id)),
-          ])
+          ].map((p) => withSealedImages(p)))
             run(
               'INSERT INTO products VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,set_id=excluded.set_id,image=excluded.image,released=excluded.released,source=excluded.source,details=excluded.details',
               p.id,
@@ -241,6 +242,8 @@ export function seed() {
     } else if (name === 'cardmarket') {
       version = [version, loadMapping()?.version, versionOf('catalog'), versionOf('collector')].join('@');
     } else if (name === 'products' && (originProducts || sealedProducts)) {
+      const pictures = sealedVersion();
+      if (pictures) version += '@' + pictures;
       if (originProducts) version += '@' + originProducts.version;
       if (sealedProducts) version += '@' + sealedProducts.version;
     } else if (name === 'jp-catalog') {
