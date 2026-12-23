@@ -1,4 +1,5 @@
 // P3 · value and profit of the collection, sealed products.
+import { sealedOfferButton } from './offers.js';
 import {
   state,
   t,
@@ -299,6 +300,7 @@ export async function sealedView(q) {
     ) +
     '</span></span><span class="row-end">' +
     (s.pl != null ? signed(s.pl, c) : '') +
+    sealedOfferButton(s) +
     (s.qty ? action('v2-sealed-open', t('Otevřeno', 'Opened'), 'btn btn-sm btn-ghost', 'data-id="' + s.id + '" title="' + e(t('Odečte jeden kus', 'Counts one down')) + '"') : '') +
     iconAction('v2-sealed-edit', 'note', t('Upravit', 'Edit'), 'sm', 'data-id="' + s.id + '"') +
     '</span></div>';
@@ -343,6 +345,7 @@ async function sealedForm(s = null) {
   );
 }
 
+export { offerActions, offerForms } from './offers.js';
 export const valueActions = {
   'v2-sealed-new': () => sealedForm(),
   'v2-sealed-edit': (btn) => sealedForm((state.v2sealed || []).find((s) => String(s.id) === btn.dataset.id)),

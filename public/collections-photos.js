@@ -56,6 +56,15 @@ const base64 = (blob) =>
     r.readAsDataURL(blob);
   });
 
+/** One photo as base64, at most `max` px and `bytes` large (an offer's photo, offers.js). */
+export async function photoBase64(file, max, bytes) {
+  const src = await bitmap(file);
+  for (const [size, quality] of [[max, 0.82], [max, 0.65], [max * 0.7, 0.65], [max * 0.5, 0.6]]) {
+    const blob = await encode(src, size, quality);
+    if (blob.size <= bytes) return base64(blob);
+  }
+  throw new Error('too_large');
+}
 /** Shrinks, re-encodes and uploads one photo to an item. */
 export async function uploadPhoto(item, file, role = 'front') {
   if (!file.type.startsWith('image/')) throw new Error('invalid_image');

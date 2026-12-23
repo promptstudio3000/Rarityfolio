@@ -21,6 +21,7 @@ export function mediaUsage(u) {
       UNION SELECT f.hash,f.bytes FROM item_capture_files f JOIN item_captures c ON c.id=f.capture_id WHERE c.user_id=?)`,
     u, u).n;
   const cards = one('SELECT coalesce(sum(length(p.bytes)),0) n FROM copy_photos p JOIN copies c ON c.id=p.copy_id WHERE c.user_id=?',u).n;
+  const offers = one('SELECT coalesce(sum(length(photo)),0) n FROM listing_terms WHERE user_id=?',u).n;
   let grading = one('SELECT coalesce(sum(length(p.bytes)),0) n FROM grade_photos p JOIN grade_reports r ON r.id=p.report_id WHERE r.user_id=?',u).n;
   // File sizes stay correct across replacements, restores and rollbacks to earlier servers.
   // Grade videos may be legacy BLOBs or pointers. Never load a full clip to count it.
@@ -31,7 +32,7 @@ export function mediaUsage(u) {
     grading += v.ref?.startsWith('file:') ? originalSize(dirs['grade-videos'],v.ref.slice(5)) : v.size;
   for (const l of all('SELECT photo_path FROM lot_shares WHERE user_id=? AND photo_path IS NOT NULL',u))
     lots += originalSize(dirs.lots,l.photo_path);
-  return { used: personal + cards + grading + lots, breakdown:{ personal, cards, grading, lots } };
+  return { used: personal + cards + offers + grading + lots, breakdown:{ personal, cards: cards + offers, grading, lots } };
 }
 export const usedBytes = (u) => mediaUsage(u).used;
 

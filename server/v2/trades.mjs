@@ -12,6 +12,7 @@ import { nearness, SCOPES } from '../../public/v2-geo.js';
 import { placeOf, parsePlace } from './market-geo.mjs';
 import { initProtection, getProtection, markProtectionReleased, activeModes } from './trade-escrow.mjs';
 import { hiddenFor, assertCanContact, blockedBy } from './safety.mjs';
+import { withTerms } from './offer-terms.mjs';
 import { cleanText } from '../text-filter.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
@@ -408,7 +409,7 @@ function compose(u, q) {
   const myWants = new Set(
     [...all('SELECT printing_id FROM wish_items WHERE user_id=?', u), ...all("SELECT printing_id FROM listings WHERE user_id=? AND kind='want'", u)].map((r) => r.printing_id),
   );
-  const offers = withInfo(listed('offer'))
+  const offers = withInfo(withTerms(listed('offer'), partner.id))
     .map((o) => ({ ...o, qty: Math.min(o.qty, free(partner.id, o.printing)), value: refValue(o.printing), wanted: myWants.has(o.printing) }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => b.wanted - a.wanted || (b.value || 0) - (a.value || 0));
@@ -436,22 +437,29 @@ function compose(u, q) {
 }
 
 /** My cards that can still be traded, by name, number or set code. */
-function searchMine(u, q) {
+function searchMine(u, q, printing = '') {
   const term = String(q || '').trim();
-  if (term.length < 2) return [];
+  if (term.length < 2 && !printing) return [];
   return withInfo(
     all(
       `SELECT h.printing_id printing,sum(h.qty) qty FROM holdings h JOIN printings p ON p.id=h.printing_id JOIN cards c ON c.id=p.card_id JOIN sets s ON s.id=c.set_id
-       WHERE h.user_id=? AND (instr(lower(c.name),lower(?))>0 OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(s.code)=lower(?))
+       WHERE h.user_id=? AND (?<>'' AND h.printing_id=? OR ?='' AND (instr(lower(c.name),lower(?))>0 OR ltrim(c.number,'0')=ltrim(?,'0') OR lower(s.code)=lower(?)))
        GROUP BY h.printing_id ORDER BY c.name LIMIT 40`,
       u,
+      printing,
+      printing,
+      printing,
       term,
       term,
       term,
     ),
   )
     .map((r) => ({ ...r, free: free(u, r.printing), value: refValue(r.printing) }))
-    .filter((r) => r.free > 0);
+    .filter((r) => r.free > 0)
+    .map((r) => {
+      const l = one("SELECT printing_id printing,qty FROM listings WHERE user_id=? AND printing_id=? AND kind='offer'", u, r.printing);
+      return { ...r, offer: l ? withTerms([l], u)[0] : null };
+    });
 }
 
 /* ---------- Settings, profile, showcase ---------- */
@@ -523,7 +531,7 @@ function profilePublic(u, handle) {
   });
   const listed = (kind) =>
     withInfo(all('SELECT printing_id printing,qty FROM listings WHERE user_id=? AND kind=? ORDER BY printing_id LIMIT 200', t.id, kind)).map((x) => ({ ...x, value: refValue(x.printing) }));
-  return { trader: trustOf(t.id), self: t.id === u, offers: listed('offer'), wants: listed('want'), showcase, reviews: reviewsOf(t.id) };
+  return { trader: trustOf(t.id), self: t.id === u, offers: withTerms(listed('offer'), t.id), wants: listed('want'), showcase, reviews: reviewsOf(t.id) };
 }
 
 register({
@@ -534,7 +542,7 @@ register({
   'POST trade-review': { auth: 'member', fn: ({ u, b }) => reviewTrade(u, b) },
   'GET trade-matches': { auth: 'member', fn: ({ u }) => matches(u) },
   'GET trade-compose': { auth: 'member', fn: ({ u, q }) => compose(u, q) },
-  'GET trade-mine': { auth: 'member', fn: ({ u, q }) => searchMine(u, q.q) },
+  'GET trade-mine': { auth: 'member', fn: ({ u, q }) => searchMine(u, q.q, q.printing ? str(q.printing, 500) : '') },
   'GET trade-settings': { auth: 'user', fn: ({ u }) => settings(u) },
   'POST trade-settings': { auth: 'member', fn: ({ u, b }) => saveSettings(u, b) },
   'GET trader': { auth: 'user', fn: ({ u, q }) => profilePublic(u, q.handle) },

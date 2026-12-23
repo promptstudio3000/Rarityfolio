@@ -10,6 +10,8 @@ import { safetyMenu, safetyError } from './v2-safety.js';
 export { safetyActions, safetyForms } from './v2-safety.js';
 import { writeButton } from './messages.js';
 import { pushOffer } from './v2-calendar.js';
+import { askText, noPrice, sealedMark, offerNewButton, mySealed, mySealedPanel } from './offers.js';
+export { offerActions, offerForms } from './offers.js';
 export { pushActions } from './v2-calendar.js';
 
 const czk = (n) => (n == null ? '—' : money(n, 'CZK', 1000));
@@ -96,7 +98,8 @@ const itemRow = (i, end = '') =>
   e((i.code || '') + ' ' + (i.number || '')) +
   '</small></span><span class="row-sub">' +
   e([variant(i), i.condition].filter(Boolean).join(' · ')) +
-  (i.value != null ? ' · ' + czk(i.value) : ' · ' + t('bez ceny', 'no price')) +
+  (i.ask_amount != null ? ' · <b>' + t('cena ', 'price ') + e(askText(i)) + '</b>' : '') +
+  (i.value != null ? ' · ' + (i.ask_amount != null ? t('trh ', 'market ') : '') + czk(i.value) : ' · ' + t('bez ceny', 'no price')) +
   '</span></span><span class="row-end">' +
   end +
   '</span></div>';
@@ -120,11 +123,12 @@ function memberGate() {
 const OFFER_TABS = ['offers', 'mine', 'people', 'settings'];
 const TRADE_TABS = ['proposals', 'matches'];
 /** The bar of a Market tab: one row on a computer, two on a phone (v2.css .v2-mkt-bar). */
-const marketBar = ({ seg = '', search = '', place = '', filter = '' } = {}) =>
+const marketBar = ({ seg = '', search = '', place = '', filter = '', offer = '' } = {}) =>
   '<header class="v2-mkt-bar"><h1>Market</h1>' +
   seg +
   search +
   place +
+  offer +
   filter +
   anchor('v2-fakes', {}, icon('shield', 18), 'icon-btn outlined v2-mkt-safe', 'aria-label="' + e(t('Padělky a bezpečí', 'Fakes & safety')) + '" title="' + e(t('Padělky a bezpečí', 'Fakes & safety')) + '"') +
   '</header>';
@@ -166,20 +170,20 @@ export async function tradesView(q, name = 'trade') {
   }
   const tab = OFFER_TABS.includes(q.tab) ? q.tab : 'offers';
   if (tab === 'settings') return marketBar() + privateNote() + (await settingsPanel());
-  const v1 = await tradePanels();
+  const [v1, sealed] = await Promise.all([tradePanels(), state.user?.member ? mySealed() : []]);
   const seg = segmented(
     [
       ['trade', {}, t('Všechny', 'All'), tab === 'offers'],
-      ['trade', { tab: 'mine' }, t('Moje', 'Mine'), tab === 'mine', v1.mine.length],
+      ['trade', { tab: 'mine' }, t('Moje', 'Mine'), tab === 'mine', v1.mine.length + sealed.length || undefined],
     ],
     t('Nabídky', 'Offers'),
   );
   // Browsing offers needs no account: the sign-up note belongs to own listings and collectors.
   if (tab === 'offers') {
     const { bar, body } = await offersPanel(q);
-    return marketBar({ seg, ...bar }) + privateNote() + body;
+    return marketBar({ seg, offer: offerNewButton(), ...bar }) + privateNote() + body;
   }
-  return marketBar({ seg }) + privateNote() + memberGate() + '<section class="panel">' + v1.body[tab] + '</section>';
+  return marketBar({ seg, offer: offerNewButton() }) + privateNote() + memberGate() + '<section class="panel">' + v1.body[tab] + '</section>' + (tab === 'mine' ? mySealedPanel(sealed) : '');
 }
 function proposalsPanel(list) {
   const row = (x) =>
@@ -576,6 +580,7 @@ async function marketParts(q, withPeople) {
   // 2. Unified sortable & filterable live offers (e-shops + P2P) + continental shop directory.
   const liveList = hub?.offers || hub?.shopOffers || [];
   const offerItemCard = (o) => {
+    const link = o.kind === 'sealed' ? href('products', { id: o.product_id }) : href('card', { id: o.card_id });
     const dealChip =
       o.dealPct != null && o.channel === 'shop'
         ? '<span class="chip ' +
@@ -599,7 +604,7 @@ async function marketParts(q, withPeople) {
           : o.channel === 'p2p' && state.user?.member && !mine
             ? o.kind === 'sealed'
               ? writeButton(o.handle, o.name, 'btn btn-sm btn-soft')
-              : anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(t('Výměna', 'Trade')), 'btn btn-sm btn-soft')
+              : anchor('v2-trade-new', { partner: o.userId, want: o.printing_id }, e(o.ask_amount != null ? t('Koupit', 'Buy') : t('Výměna', 'Trade')), 'btn btn-sm btn-soft')
             : '<a class="btn btn-sm btn-secondary" href="' + e(offerHref(o)) + '">' + e(t('Detail', 'Detail')) + '</a>';
     return (
       '<article class="v2-shop-card">' +
@@ -629,7 +634,7 @@ async function marketParts(q, withPeople) {
       (o.channel === 'shop' && o.buyUrl ? commission(o) : '') +
       (o.photo ? photoMark() : '') +
       (o.channel === 'p2p' && !mine && o.kind !== 'sealed' && state.user?.member ? writeButton(o.handle, cardLabel(o), 'icon-btn ghost sm v2-write') : '') +
-      (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, kind: 'offer', ref: o.printing_id, cls: 'icon-btn ghost sm' }) : '') +
+      (o.channel === 'p2p' ? safetyMenu({ user: o.userId, handle: o.handle, ...(o.kind === 'sealed' ? {} : { kind: 'offer', ref: o.printing_id }), cls: 'icon-btn ghost sm' }) : '') +
       '</div></div></article>'
     );
   };
@@ -785,8 +790,6 @@ async function marketParts(q, withPeople) {
     people: none + d.people.map(person).join(''),
   };
 }
-const noPrice = (o) => (o.kind === 'sealed' ? t('Cena dohodou', 'Price on request') : t('K výměně', 'For trade'));
-const sealedMark = () => '<small class="v2-offer-sealed">' + icon('box', 12) + e(t('Zabalené', 'Sealed')) + '</small>';
 /** Nabídky: the parts of its bar, then collectors' offers and public lots. */
 async function offersPanel(q) {
   const { d, where, kind, people, lotsHtml } = await marketParts(q, true);
@@ -995,7 +998,9 @@ function syncDraft(form) {
     if (kind === 'give' && draft.give.has(printing)) draft.give.get(printing).qty = Number(el.value) || 0;
     if (kind === 'cond' && draft.give.has(printing)) draft.give.get(printing).condition = el.value || null;
   }
-  draft.cash = Math.round(Number(form.elements.cash?.value) || 0);
+  const cash = Math.round(Number(form.elements.cash?.value) || 0);
+  if (cash !== draft.cash) draft.cashSet = true; // typed by hand: asking prices no longer fill it in
+  draft.cash = cash;
   draft.note = form.elements.note?.value || '';
   if (form.elements.protection?.value) draft.protection = form.elements.protection.value;
 }
@@ -1027,7 +1032,14 @@ function summary() {
     (b.unpriced ? '<p class="fineprint">' + e(t('{0} ks bez tržní ceny, hodnotu ověř sám.', '{0} pcs without a market price; check their value yourself.', [b.unpriced])) + '</p>' : '')
   );
 }
+/** Buying for the asking price: with nothing given in return, the top-up is what the seller asks. */
+function fillCash() {
+  if (draft.cashSet || draft.parent) return;
+  const give = [...draft.give.values()].some((i) => i.qty > 0);
+  draft.cash = give ? 0 : [...draft.want.values()].reduce((n, i) => n + (i.ask_czk || 0) * (i.qty || 0), 0);
+}
 function composer() {
+  fillCash();
   const d = draft;
   const p = d.partner;
   const wantRows = d.offers
@@ -1200,6 +1212,8 @@ export function mountTrades(name, main) {
   if (!form) return;
   form.addEventListener('input', () => {
     syncDraft(form);
+    fillCash();
+    if (document.activeElement !== form.elements.cash) form.elements.cash.value = draft.cash;
     const live = form.querySelector('.v2-sum-live');
     if (live) live.innerHTML = summary();
   });
@@ -1696,6 +1710,7 @@ export const tradeActions = {
     const give = [...draft.give.values()].filter((i) => i.qty > 0),
       get = [...draft.want.values()].filter((i) => i.qty > 0);
     draft.cash = balance({ give, get, mine: 'a' }).even;
+    draft.cashSet = true;
     form.elements.cash.value = draft.cash;
     form.querySelector('.v2-sum-live').innerHTML = summary();
   },

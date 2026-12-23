@@ -5,6 +5,7 @@ import { REGION } from './v2-trades.js';
 // Report / block (App Store 1.2); v2.js wires the re-exported actions with this module.
 import { safetyMenu, blockedNotice } from './v2-safety.js';
 import { writeButton } from './messages.js';
+import { askText, sealedPanel } from './offers.js';
 export { safetyActions, safetyForms } from './v2-safety.js';
 
 const czk = (n) => (n == null ? '' : money(n, 'CZK', 0));
@@ -170,7 +171,12 @@ function tile(i, n, flag) {
     '">' +
     e(variantOf(i)) +
     '</span>' +
-    (i.value != null ? '<span class="tile-price">' + e(czk(i.value)) + '</span>' : '') +
+    (i.condition ? '<span class="cp-variant">' + e(i.condition) + '</span>' : '') +
+    (i.ask_amount != null
+      ? '<span class="tile-price">' + e(askText(i)) + '</span>'
+      : i.value != null
+        ? '<span class="cp-variant">' + e(t('Trh ≈ ', 'Market ≈ ') + czk(i.value)) + '</span>'
+        : '') +
     '</div></a></article>'
   );
 }
@@ -198,7 +204,7 @@ function listPanel(p, kind) {
 }
 /** The owner without any listing gets one hint instead of two empty sections. */
 function listingsHint(p) {
-  if (!p.self || p.offers.length || p.wants.length) return '';
+  if (!p.self || p.offers.length || p.wants.length || p.sealed?.length) return '';
   return (
     '<section class="panel">' +
     empty(
@@ -353,6 +359,7 @@ export async function collectorView(q) {
     matchPanel(p) +
     topPanel(p) +
     listPanel(p, 'offers') +
+    sealedPanel(p) +
     listPanel(p, 'wants') +
     listingsHint(p) +
     binders(p.showcase) +

@@ -149,6 +149,7 @@ export default {
     if (name === 'card') {
       load('./v2-copies.js').then((m) => main.isConnected && m.mountCopies(main)).catch(console.error);
       load('./v2-grade-card.js').then((m) => main.isConnected && m.mountGradeCard(main)).catch(console.error);
+      load('./offers.js').then((m) => main.isConnected && m.mountCardOffers(main)).catch(console.error);
     }
     if (name === 'v2-grading' || name === 'grades')
       load('./v2-grading.js').then((m) => main.isConnected && m.mountGrading(main)).catch(console.error);
@@ -162,6 +163,7 @@ export default {
     if (name === 'messages' || name === 'message' || name === 'profile') load('./messages.js').then((m) => m.checkUnread()).catch(() => {});
     if (name === 'forum-thread')
       Promise.all([load('./v2-safety.js'), load('./forum.js')]).then(([, m]) => main.isConnected && m.mountForum(main)).catch(console.error);
+    if (name === 'products' && route().q.id) load('./offers.js').then((m) => main.isConnected && m.mountProductOffers(main, route().q.id)).catch(console.error);
     if (name === 'products')
       load('./v2-products.js').then((m) => main.isConnected && m.mountProduct(main, route().q)).catch(console.error);
     if (name === 'centering') {
