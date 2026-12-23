@@ -179,20 +179,6 @@
       if (!tiles.some((t) => t.getAttribute('aria-expanded') === 'true')) openTile(tiles[0]);
     }, { threshold: 0.4 }).observe($('.tiles'));
 
-  /* ---------------- Install ---------------- */
-  const os = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
-  $('[data-os="' + os + '"]').classList.add('mine');
-  $('.install').classList.add('known');
-  const install = $('[data-install]');
-  addEventListener('beforeinstallprompt', (ev) => {
-    ev.preventDefault();
-    install.hidden = false;
-    install.onclick = async () => {
-      await ev.prompt();
-      install.hidden = true;
-    };
-  });
-
   /* ---------------- The camera ---------------- */
   const snap = $('.snap');
   const tabs = [...snap.querySelectorAll('[role=tab]')];
@@ -233,6 +219,14 @@
     void snap.offsetWidth;
     if (scene.dataset.mode !== 'live' && scene.dataset.mode !== 'spin') snap.classList.add('flash');
     scene.classList.add('hit');
+    snap.classList.remove('aim');
+    snap.classList.add('done');
+    // The picture just taken lands in the corner, as in any camera.
+    const shot = $('.shot', snap);
+    shot.classList.remove('new');
+    void shot.offsetWidth;
+    shot.style.backgroundImage = 'url("' + $('img', scene).currentSrc + '")';
+    shot.classList.add('new');
   };
   const show = (i) => {
     at = i;
@@ -246,6 +240,9 @@
     const wheel = tabs[i].parentElement;
     if (wheel.scrollWidth > wheel.clientWidth) wheel.scrollTo({ left: tabs[i].offsetLeft - (wheel.clientWidth - tabs[i].offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
     spinning(scenes[i].dataset.mode === 'spin');
+    snap.classList.remove('done', 'aim');
+    void snap.offsetWidth;
+    snap.classList.add('aim');
     timer = setTimeout(() => {
       shoot();
       if (!touched && !calm) timer = setTimeout(() => show((at + 1) % tabs.length), 3600);
@@ -268,6 +265,10 @@
     touched = true;
     clearTimeout(timer);
     shoot();
+  });
+  $('.next', snap).addEventListener('click', () => {
+    touched = true;
+    show((at + 1) % tabs.length);
   });
   let from = null;
   spin.addEventListener('pointerdown', (ev) => {
@@ -373,6 +374,7 @@
     look(thing);
     const [name, l, t, w, h] = thing;
     if (got.has(name)) return;
+    tray.hidden = false;
     got.add(name);
     const tick = document.createElement('i');
     tick.className = 'found';
@@ -387,7 +389,6 @@
     while (thumbs.children.length > (innerWidth < 600 ? 4 : 9)) thumbs.firstChild.remove();
     burst(l + w / 2, t + h / 2, count() ? 40 : 12);
   });
-  setTimeout(() => (tray.hidden = false), 2600);
   wide.addEventListener('change', () => plane.querySelectorAll('.found').forEach((x) => x.remove()));
   if (calm) return;
   let i = 0;
