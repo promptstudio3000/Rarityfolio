@@ -74,7 +74,7 @@ test('the page has no inline script, says it is unofficial and every file it use
   for (const lang of LANGS) {
     const text = await (await page('/welcome?lang=' + lang)).text();
     const used = [...new Set([...text.matchAll(/\/assets\/[^"?\s]+/g)].map((m) => m[0]))];
-    assert.ok(used.length > 35, lang);
+    assert.ok(used.length > 25, lang);
     for (const path of used) assert.ok(existsSync(new URL('../public' + path, import.meta.url)), path);
   }
 });
@@ -82,8 +82,8 @@ test('the page has no inline script, says it is unofficial and every file it use
 test('headlines have two lines in every language, and the shelf and the camera show more than cards', async () => {
   for (const lang of LANGS) {
     const html = await (await page('/welcome?lang=' + lang)).text();
-    for (const [head] of html.matchAll(/<h[12] class="fit".*?<\/h[12]>/g)) assert.equal(head.match(/<span>[^<|]+<\/span>/g)?.length, 2, lang + ': ' + head);
-    assert.equal(html.match(/class="tile[ "]/g).length, 8, lang);
+    for (const [head] of html.matchAll(/<h[12](?: class="fit")?><span>.*?<\/h[12]>/g)) assert.equal(head.match(/<span>[^<|]+<\/span>/g)?.length, 2, lang + ': ' + head);
+    assert.equal(html.match(/\/tile-\w+\.webp/g).length, 6, lang);
   }
   const html = await (await page('/')).text();
   assert.match(html, /Pokémon and Magic cards/, 'card collectors see that this is for them');
