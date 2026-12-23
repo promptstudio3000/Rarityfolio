@@ -182,7 +182,9 @@ const SERIES_PREFIX = /^(scarletandviolet|scarletviolet|swordandshield|swordshie
 /** Set name key without TCGplayer-style prefixes such as "SWSH05:" or "SV:". */
 export function setKey(value) {
   const raw = norm(value).replace(/^(swsh|sv|sm|me|xy|bw|dp)[0-9.]*[a-z]?\s*[:\-–—]\s*/, '');
-  return nameKey(raw).replace(/(baseset|set)$/, '');
+  const k = nameKey(raw);
+  // "Base Set" is a set of its own and would lose its whole name.
+  return k === 'baseset' ? 'base' : k.replace(/(baseset|set)$/, '');
 }
 
 /** The card's name or its German, French, Spanish, Italian or Portuguese name fits ("Évoli", "Nachtara-ex"). */
@@ -208,8 +210,11 @@ function catalogue() {
     add('id:' + s.id.toLowerCase(), s.id);
     add('code:' + s.code.toLowerCase(), s.id);
     const k = setKey(s.name);
-    add('name:' + k, s.id);
-    add('name:' + k.replace(SERIES_PREFIX, ''), s.id);
+    // "Mega Evolution" and "Sun & Moon" are nothing but a series name: without it no key is left,
+    // and an empty key would join every such set into one.
+    if (k) add('name:' + k, s.id);
+    const short = k.replace(SERIES_PREFIX, '');
+    if (short) add('name:' + short, s.id);
   }
   // Promo sets under their marketplace names.
   for (const [alias, id] of [
@@ -260,8 +265,9 @@ function findSets(cat, r) {
     const code = /^(swsh|sv|sm|me)0*(\d+(?:\.\d+)?)\s*:/i.exec(String(r.set).trim());
     const k = setKey(r.set);
     if (!hits.size) {
-      take('name:' + k);
-      take('name:' + k.replace(SERIES_PREFIX, ''));
+      if (k) take('name:' + k);
+      const short = k.replace(SERIES_PREFIX, '');
+      if (short) take('name:' + short);
     }
     if (!hits.size && code) for (const id of [code[1].toLowerCase() + code[2], code[1].toLowerCase() + code[2].padStart(2, '0')]) take('id:' + id);
   }
@@ -389,6 +395,11 @@ function byTags(list, want, words) {
 }
 function decide(cat, card, want, how, words) {
   const list = cat.printings.get(card.id) || [];
+  // A ball pattern is that one printing or a question, never the plain Reverse.
+  if (want.ball) {
+    const exact = list.filter((p) => p.variant === 'Reverse' && editionTags(p).includes(want.ball));
+    return exact.length === 1 ? { status: 'matched', reason: how, printing: exact[0].id } : { status: 'ambiguous', reason: 'variant', candidates: list.map((p) => p.id) };
+  }
   // "(Pokemon Center Exclusive)", "(City Championships)", "[2nd Place]": stamped printings.
   const tagged = byTags(list, want, words);
   if (tagged) return { status: 'matched', reason: 'tags', printing: tagged.id };
