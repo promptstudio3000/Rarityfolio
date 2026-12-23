@@ -104,6 +104,8 @@ test('GET market-hub aggregates marketplace counts, direct links, e-shop stock a
   assert.equal(allHub.shopOffers.length, 1);
   assert.equal(allHub.shopOffers[0].seller, 'Cardpeak');
   assert.equal(allHub.lots.length, 1);
+  assert.deepEqual(call('GET market-offers', ash, {}, { lots: '1' }).lots, allHub.lots);
+  assert.equal(call('GET market-offers', ash, {}, {}).lots, undefined);
   assert.equal(allHub.lots[0].slug, 'demo-top-hromada');
   assert.ok(allHub.lots[0].preview[0].image);
 

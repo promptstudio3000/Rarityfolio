@@ -126,3 +126,39 @@ test('the recovery code is kept until its owner confirms it (it used to close un
   assert.match(app, /offerRecoveryCode\(name\)/);
   assert.match(readFileSync(new URL('../public/assets/landing/landing.js', import.meta.url), 'utf8'), /rf-recovery/);
 });
+
+test('all nine capture previews have keyboard targets and only the opening scene gets a source on load', async () => {
+  for (const lang of LANGS) {
+    const html = await (await page('/welcome?lang=' + lang)).text();
+    const snap = html.split('<section class="snap"')[1].split('</section>')[0];
+    const tabs = [...snap.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
+    assert.equal(tabs.length, 9);
+    for (const [, id, target] of tabs)
+      assert.ok(snap.includes('id="' + target + '" role="tabpanel" tabindex="0" aria-labelledby="' + id + '"'));
+    assert.equal((snap.match(/<img src=/g) || []).length, 1);
+    assert.equal((snap.match(/<img data-src=/g) || []).length, 8);
+    assert.equal(snap.match(/data-frames="([^"]+)"/)[1].split(' ').length, 24);
+    for (const mode of ['live', 'binder', 'grade', 'spin']) assert.ok(snap.includes('data-mode="' + mode + '"'));
+    assert.match(html, /href="\/app#trade"/);
+    assert.match(html, /data-signin/);
+    assert.match(html, /href="\/app#login\?recover=1"/);
+    assert.doesNotMatch(html, /hero-wide\.webp|anybody-latin|loginNote/);
+  }
+});
+
+test('a returning collector can sign in directly on the landing page without first creating a guest', async () => {
+  const post = (path, body, cookie = '') => fetch(base + '/api/' + path, { method:'POST', headers: { 'content-type':'application/json', cookie }, body: JSON.stringify(body) });
+  const session = r => r.headers.get('set-cookie').split(';')[0];
+  const credentials = { handle:'LandingReturn', password:'private-fixture-921' };
+  const visitor = await post('start', { lang:'cs' });
+  assert.equal((await post('register', { ...credentials, terms:true }, session(visitor))).status, 200);
+  const login = await post('login', credentials);
+  assert.equal(login.status, 200);
+  const user = await login.json();
+  assert.equal(user.member, true);
+  assert.equal(user.lang, 'cs');
+  assert.equal(user.recoveryCode, undefined);
+  const html = await (await page('/welcome?lang=cs', {cookie: session(login)})).text();
+  assert.doesNotMatch(html, /data-signin|data-join|name="password"/);
+  assert.match(html, /Otevřít mou sbírku/);
+});

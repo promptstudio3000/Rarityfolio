@@ -102,7 +102,7 @@ const itemRow = (i, end = '') =>
   '</span></span><span class="row-end">' +
   end +
   '</span></div>';
-function memberGate() {
+function memberGate(next) {
   if (state.user?.member) return '';
   return (
     '<div class="notice">' +
@@ -110,7 +110,7 @@ function memberGate() {
     '<span>' +
     e(t('Výměny jsou pro registrované sběratele. Účet založíš zdarma, sbírka zůstane.', 'Trading is for registered collectors. Sign up for free; your collection stays.')) +
     '</span>' +
-    anchor('register', {}, t('Založit účet', 'Sign up'), 'btn btn-sm btn-primary') +
+    anchor('register', { next }, t('Založit účet', 'Sign up'), 'btn btn-sm btn-primary') +
     '</div>'
   );
 }
@@ -165,11 +165,22 @@ export async function tradesView(q, name = 'trade') {
           ? '<section class="panel"><div class="panel-head"><h2>' + icon('trade', 18) + t('Starší návrhy 1 za 1', 'Earlier one-for-one proposals') + '</h2></div>' + v1.legacy + '</section>'
           : '');
     }
-    return marketBar({ seg, place }) + memberGate() + privateNote() + (await pushOffer()) + body;
+    return marketBar({ seg, place }) + memberGate(tab) + privateNote() + (await pushOffer()) + body;
   }
   const tab = OFFER_TABS.includes(q.tab) ? q.tab : 'offers';
   if (tab === 'settings') return marketBar() + privateNote() + (await settingsPanel());
-  const [v1, sealed] = await Promise.all([tradePanels(), state.user?.member ? mySealed() : []]);
+  // Start the feed and personal counts together. Guests need only the feed.
+  const [v1, sealed, feed] = await Promise.all([
+    tab === 'mine' || state.user?.member ? tradePanels().catch(err => {
+      if (tab === 'mine') throw err;
+      return { mine: [] };
+    }) : { mine: [] },
+    state.user?.member ? mySealed().catch(err => {
+      if (tab === 'mine') throw err;
+      return [];
+    }) : [],
+    tab === 'offers' ? offersPanel(q) : null,
+  ]);
   const seg = segmented(
     [
       ['trade', {}, t('Všechny', 'All'), tab === 'offers'],
@@ -179,10 +190,10 @@ export async function tradesView(q, name = 'trade') {
   );
   // Browsing offers needs no account: the sign-up note belongs to own listings and collectors.
   if (tab === 'offers') {
-    const { bar, body } = await offersPanel(q);
+    const { bar, body } = feed;
     return marketBar({ seg, offer: offerNewButton(), ...bar }) + privateNote() + body;
   }
-  return marketBar({ seg, offer: offerNewButton() }) + privateNote() + memberGate() + '<section class="panel">' + v1.body[tab] + '</section>' + (tab === 'mine' ? mySealedPanel(sealed) : '');
+  return marketBar({ seg, offer: offerNewButton() }) + privateNote() + memberGate('mine') + '<section class="panel">' + v1.body[tab] + '</section>' + (tab === 'mine' ? mySealedPanel(sealed) : '');
 }
 function proposalsPanel(list) {
   const row = (x) =>
@@ -306,7 +317,7 @@ function placeShort(p) {
   return [flagOf(p.place.country), tr(levelName(p.place, level, state.lang))].filter(Boolean).join(' ');
 }
 const tradeButton = (q) =>
-  anchor(state.user?.member ? 'v2-trade-new' : 'register', state.user?.member ? q : {}, icon('trade', 16) + '<span>' + t('Výměna', 'Trade') + '</span>', 'btn btn-sm btn-primary');
+  anchor(state.user?.member ? 'v2-trade-new' : 'register', state.user?.member ? q : { next: 'swap', ...q }, icon('trade', 16) + '<span>' + t('Výměna', 'Trade') + '</span>', 'btn btn-sm btn-primary');
 /** A collector in the Market: the name with the main buttons, and one quiet line of facts under it. */
 function sellerHead(p, { badge = '', actions = '' } = {}) {
   const facts = [
@@ -331,7 +342,9 @@ function sellerHead(p, { badge = '', actions = '' } = {}) {
 /** What an offer can be: a single card, or a sealed product such as a booster. */
 const KINDS = () => ({ card: t('Karty', 'Cards'), sealed: t('Zabalené', 'Sealed') });
 const photoMark = () => '<span class="v2-offer-photo" title="' + e(t('Vlastní fotka prodejce', 'Seller’s own photo')) + '">' + icon('camera', 12) + '</span>';
-const offerHref = (o) => (o.kind === 'sealed' ? href('products', { id: o.product_id }) : href('card', { id: o.card_id }));
+const offerHref = (o, seller) => o.kind === 'sealed'
+  ? href('products', { id: o.product_id })
+  : href('card', { id: o.card_id, seller, want: seller ? o.printing : undefined });
 const offerName = (o) => (o.kind === 'sealed' ? o.name : cardLabel(o));
 const filterButton = (act, count) =>
   action(act, icon('sliders', 18) + (count ? '<b class="badge">' + f(count) + '</b>' : ''), 'icon-btn outlined v2-mkt-filter-btn', 'aria-haspopup="dialog" aria-label="' + e(t('Filtry', 'Filters') + (count ? ' (' + count + ')' : '')) + '"');
@@ -449,8 +462,8 @@ async function marketParts(q, withPeople) {
   const { cont, channel, sort, cond, maxCzk } = shopFilters(q);
 
   const [d, hub] = await Promise.all([
-    withPeople ? api('v2/market-offers?' + new URLSearchParams({ q: q.q || '', ...(where ? { where } : {}), ...(kind ? { kind } : {}) })) : { q: q.q || '', people: [] },
-    api(
+    withPeople ? api('v2/market-offers?' + new URLSearchParams({ q: q.q || '', lots: '1', ...(where ? { where } : {}), ...(kind ? { kind } : {}) })) : { q: q.q || '', people: [] },
+    withPeople ? null : api(
       'v2/market-hub?' +
         new URLSearchParams({
           q: q.q || '',
@@ -661,14 +674,15 @@ async function marketParts(q, withPeople) {
 
   // 3. Public collector lots (`/lot/<slug>`).
   const modeLabel = (m) => ({ sell: t('Prodej', 'For sale'), trade: t('Výměna', 'For trade'), buyback: t('Výkup', 'Buyback') }[m] || m);
-  const lotsHtml = hub?.lots?.length
+  const lots = d.lots || hub?.lots || [];
+  const lotsHtml = lots.length
     ? '<section class="panel v2-mkt-lots">' +
       '<div class="panel-head"><h2>' +
       icon('layers', 18) +
       e(t('Veřejné balíky a hromady od sběratelů', 'Public collector lots & bundles')) +
       '</h2></div>' +
       '<div class="v2-lot-grid">' +
-      hub.lots
+      lots
         .map(
           (l) =>
             '<a class="v2-lot-card" href="/lot/' +
@@ -698,21 +712,23 @@ async function marketParts(q, withPeople) {
 
   // 4. P2P collector listings (with highlighted `@demo-trader` sandbox badge).
   // The asking price, the condition and the seller's photo are optional; without them the tile keeps its shape.
-  const tile = (o) =>
-    '<a class="v2-offer" href="' +
-    e(offerHref(o)) +
+  const tile = (o, solo, seller) => {
+    const printing = solo && o.kind !== 'sealed' ? [o.code, o.number && '#' + o.number, o.variant, o.edition].filter(Boolean).join(' · ') : '';
+    return '<a class="v2-offer" href="' +
+    e(offerHref(o, seller)) +
     '" title="' +
     e(offerName(o)) +
     '"><span class="v2-offer-art">' +
-    photo(o) +
+    photo(o, false, '') +
     (o.qty > 1 ? '<b class="v2-offer-qty">' + f(o.qty) + '×</b>' : '') +
     (o.photo ? photoMark() : '') +
-    '</span><span class="v2-offer-name">' +
-    e(o.name) +
-    '</span>' +
-    (o.ask_amount != null ? '<b class="v2-offer-price">' + e(money(o.ask_amount, o.ask_currency)) + '</b>' : o.kind === 'sealed' ? '<small>' + e(noPrice(o)) + '</small>' : '') +
+    '</span>' + (solo ? '<span class="v2-offer-copy">' : '') +
+    '<span class="v2-offer-name">' + e(o.name) + '</span>' +
+    (printing ? '<small>' + e(printing) + '</small>' : '') +
+    (o.ask_amount != null ? '<b class="v2-offer-price">' + e(money(o.ask_amount, o.ask_currency)) + '</b>' : '<small class="v2-offer-terms">' + e(noPrice(o)) + '</small>') +
     (o.kind === 'sealed' ? sealedMark() : o.condition ? '<small>' + e(o.condition) + '</small>' : '') +
-    '</a>';
+    (solo ? '</span>' : '') + '</a>';
+  };
   const person = (p) => {
     const isDemo = p.trader.handle === 'demo-trader';
     const only = p.total === 1 ? p.offers[0] : null;
@@ -738,8 +754,8 @@ async function marketParts(q, withPeople) {
           ) +
           '</p>'
         : '') +
-      '<div class="v2-offers">' +
-      p.offers.map(tile).join('') +
+      '<div class="v2-offers' + (only ? ' v2-one-offer' : '') + '">' +
+      p.offers.map(o => tile(o, !!only, p.trader.id)).join('') +
       (p.total > p.offers.length
         ? anchor('collector', { handle: p.trader.handle }, '<span class="v2-offer-art">+' + f(p.total - p.offers.length) + '</span><span class="v2-offer-name">' + t('Všechny', 'All') + '</span>', 'v2-offer v2-offer-more')
         : '') +
@@ -755,7 +771,8 @@ async function marketParts(q, withPeople) {
           ? t('Zkus celý svět nebo zruš filtr.', 'Try the whole world or remove the filter.')
           : t('Nabídni svoje karty v detailu karty přes ⋯ → Nabídnout nebo hledat. Uvidí je sběratelé z okolí.', 'Offer your cards on a card page via ⋯ → Offer or request; collectors nearby will see them.'),
         '<div class="rf-empty-actions">' +
-        (where || kind ? anchor('trade', { q: d.q || undefined }, t('Celý svět', 'Whole world'), 'btn btn-secondary') : '') +
+        (where ? anchor('trade', { q: d.q || undefined, kind: kind || undefined }, t('Celý svět', 'Whole world'), 'btn btn-secondary') : '') +
+        (kind ? anchor('trade', { q: d.q || undefined, where: where || undefined }, t('Zrušit filtr ', 'Remove filter ') + e(KINDS()[kind]), 'btn btn-secondary') : '') +
         anchor('v2-shops', { q: d.q || undefined }, t('Prohledat obchody', 'Search shops'), 'btn btn-primary') +
         anchor('wishlist', {}, t('Hlídám', 'Watching'), 'btn btn-ghost') + '</div>',
         'trade',
@@ -796,7 +813,7 @@ async function offersPanel(q) {
       // Nothing to filter until somebody offers a sealed product.
       filter: d.kinds?.sealed || kind ? filterButton('v2-offer-kind', kind ? 1 : 0) : '',
     },
-    body: filterChips('trade', base, kind ? [['kind', KINDS()[kind]]] : []) + people + lotsHtml,
+    body: filterChips('trade', base, [d.q && ['q', d.q], kind && ['kind', KINDS()[kind]]].filter(Boolean)) + people + lotsHtml,
   };
 }
 const SHOP_LABELS = () => ({
@@ -1193,6 +1210,18 @@ export async function composeView(q) {
 }
 export function mountTrades(name, main) {
   if (name === 'trade' || name === 'v2-trades') mountPlace(main);
+  // Resume only the picker, never publish or send anything on the user's behalf.
+  if (name === 'trade' && state.user?.member && new URLSearchParams(location.hash.split('?')[1]).get('compose') === '1') {
+    const offer = main.querySelector('[data-action="offer-new"]');
+    const open = () => {
+      if (!offer?.isConnected || !location.hash.startsWith('#trade?')) return;
+      history.replaceState(history.state, '', href('trade'));
+      offer.click();
+    };
+    const dialog = document.querySelector('#dialog');
+    if (dialog?.open) dialog.addEventListener('close', open, { once: true });
+    else open();
+  }
   if (name === 'v2-shops') mountShops(main);
   if (name !== 'v2-trade-new') return;
   const form = main.querySelector('form[data-form="v2-trade-send"]');

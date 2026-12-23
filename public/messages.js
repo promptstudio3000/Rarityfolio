@@ -34,7 +34,7 @@ const who = (w) => (w.owner ? w.label + ' · ' + t('majitel sbírky', 'collectio
 export const writeButton = (handle, about = '', cls = 'btn btn-sm btn-secondary') =>
   !handle || handle === 'demo-trader' || String(handle).toLowerCase() === String(state.user?.handle || '').toLowerCase()
     ? ''
-    : anchor(state.user?.member ? 'message-new' : 'register', state.user?.member ? { to: handle, about: about || undefined } : {}, icon('chat', 16) + '<span>' + t('Napsat', 'Message') + '</span>', cls);
+    : anchor(state.user?.member ? 'message-new' : 'register', { next: state.user?.member ? undefined : 'message', to: handle, about: about || undefined }, icon('chat', 16) + '<span>' + t('Napsat', 'Message') + '</span>', cls);
 const text = (s) => e(s).replace(/\n/g, '<br>');
 
 /** #messages */
@@ -97,7 +97,7 @@ export async function messageView(q) {
 /** #message-new?to=<handle> */
 async function writeToCollector(q) {
   if (!state.user?.member)
-    return empty(t('Pro psaní sběratelům si založ účet', 'Create an account to write to collectors'), '', anchor('register', {}, t('Založit účet', 'Create account'), 'btn btn-primary'), 'chat');
+    return empty(t('Pro psaní sběratelům si založ účet', 'Create an account to write to collectors'), '', anchor('register', { next: 'message', to: q.to, about: q.about }, t('Založit účet', 'Create account'), 'btn btn-primary'), 'chat');
   let d;
   try {
     d = await api('v2/messages/with?handle=' + encodeURIComponent(q.to));

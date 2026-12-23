@@ -11,7 +11,7 @@ import { ebayEnabled } from '../ebay.mjs';
 import { convert } from './value.mjs';
 import { decorateOutboundUrl, outboundLink, getIngestToken } from '../affiliate.mjs';
 import { hiddenFor } from './safety.mjs';
-import { placeOf } from './market-geo.mjs';
+import { placeOf, publicLots } from './market-geo.mjs';
 import { free } from './trades.mjs';
 import { withTerms, sealedOffers } from './offer-terms.mjs';
 import { COUNTRIES } from '../../public/v2-geo.js';
@@ -382,43 +382,7 @@ function marketHub(q, viewer = 0) {
   };
 
   // 4. Public collector sale/trade lots from lot_shares (enriched with card thumbnails).
-  const rawLots = all(
-    `SELECT l.slug, l.user_id, l.title, l.mode, l.currency, l.pct, l.asking, l.items, l.views, l.created, u.handle
-     FROM lot_shares l JOIN users u ON u.id=l.user_id
-     WHERE l.user_id NOT IN (SELECT value FROM json_each(?)) ORDER BY l.created DESC,l.slug LIMIT 8`, JSON.stringify([...hidden]),
-  );
-  const parsedLots = rawLots.map((l) => {
-    let items = [];
-    try {
-      items = JSON.parse(l.items || '[]');
-    } catch {}
-    return { ...l, parsedItems: items };
-  });
-  const lotCardIds = [...new Set(parsedLots.flatMap((l) => l.parsedItems.slice(0, 4).map((x) => x.card_id).filter(Boolean)))];
-  const lotImgMap = lotCardIds.length
-    ? new Map(
-        all(
-          'SELECT id, image FROM illustrated_cards WHERE id IN (SELECT value FROM json_each(?))',
-          JSON.stringify(lotCardIds),
-        ).map((r) => [r.id, r.image]),
-      )
-    : new Map();
-  const lots = parsedLots.map((l) => ({
-    slug: l.slug,
-    title: l.title,
-    mode: l.mode,
-    currency: l.currency,
-    pct: l.pct,
-    asking: l.asking,
-    count: l.parsedItems.reduce((s, x) => s + (Number(x.qty) || 1), 0),
-    preview: l.parsedItems.slice(0, 4).map((x) => ({
-      name: x.name,
-      image: x.image || lotImgMap.get(x.card_id) || null,
-    })),
-    handle: l.handle,
-    views: l.views,
-    created: l.created,
-  }));
+  const lots = publicLots(hidden);
 
   // 5. Continental shops directory with affiliate-ready search links filled for `q`.
   const dir = shopDirectory({ continent: cont === 'ALL' ? '' : cont });

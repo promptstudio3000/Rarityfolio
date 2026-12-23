@@ -18,5 +18,13 @@ The screens hide the app's bars and editing controls so that the page itself fit
 
 A picture's content is part of its address (`?v=`), so replacing a file is enough.
 
-The headlines use Anybody (`public/assets/fonts`, SIL OFL), cut down with fontTools to weight 860, widths 50 to 150 % and
-Latin letters; `landing.js` picks the width of both lines of the first one.
+The page uses the existing DM Sans variable font. Resize the desktop hero to 800 px wide for
+`hero-tall-sm.webp` and the phone crop to 1360 px wide for `hero-wide-sm.webp`.
+
+## Live, binder and grading
+
+Run `blender -b -t 4 -P scripts/landing-pictures/capture.py` from the repository root with the
+same RF_RENDER directory. Use the existing card textures in its `t` folder, including
+`bolt.png` (Lightning Bolt). Encode the three output PNGs with `cwebp -m 6 -q 81` and place
+`scene-live.webp`, `scene-binder.webp` and `scene-grade.webp` in `public/assets/landing/`.
+The landing page renders these as static images with interface overlays.
