@@ -60,13 +60,16 @@ const CARDS = {
   bolt: 'Lightning Bolt', liliana: 'Liliana of the Veil', ragavan: 'Ragavan, Nimble Pilferer', 'sv03.5-173': 'Pikachu', 'sv01-245': 'Gardevoir ex',
 };
 const TEXT_OF = {
-  robot: 'o_robot', mug: 'o_mug', camera: 'o_camera', vinyl: 'o_vinyl', coin: 'o_coin', coin2: 'o_coin', coin3: 'o_coin', brick: 'o_brick', brick2: 'o_brick', brick3: 'o_brick',
+  robot: 'o_robot', mug: 'o_mug', camera: 'o_camera', vinyl: 'o_vinyl', coin: 'o_coin', coin2: 'o_coin', coin3: 'o_coin', brick: 'o_brick', brick2: 'o_brick', house: 'o_house',
   car: 'o_car', ammonite: 'o_shell', book: 'o_book', watch: 'o_watch', handheld: 'o_game', stamp: 'o_stamp', stamp2: 'o_stamp', postcard: 'o_post',
   marble: 'o_ball', marble2: 'o_ball', marble3: 'o_ball', die: 'o_die', cap: 'o_cap', cap2: 'o_cap',
 };
 
 /** The ways of capturing: key, the scene's picture, and whether it knows only Pokémon cards so far. */
-const MODES = [['m1', 'card'], ['m2', 'live', true], ['m3', 'pile', true], ['m4', 'coin'], ['m5', 'barcode'], ['m6', 'spin']];
+const MODES = [['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin'], ['m5', 'card'], ['m6', 'live', true], ['m7', 'pile', true]];
+
+/** The collections on the shelf: key, picture, its colour at the bottom edge, and whether its text is white. */
+const SHELF = [['coins', '#0f7355', true], ['lego', '#3fa6e0'], ['vinyl', '#f07233'], ['books', '#e9cfa6'], ['cars', '#f2b62f'], ['cards', '#6529da', true], ['watches', '#a81c38', true], ['own', '#f584a8']];
 const SPIN_FRAMES = 24;
 // The colour of the table in the first picture, which runs on into the page.
 const TABLE = '#fec232';
@@ -79,6 +82,8 @@ export function landingPage(lang, { member = false } = {}) {
   const legal = esc(x.legal)
     .replace('{terms}', `<a href="/terms" target="_blank" rel="noopener">${T('terms')}</a>`)
     .replace('{privacy}', `<a href="/privacy" target="_blank" rel="noopener">${T('privacy')}</a>`);
+  // A headline of two lines; landing.js stretches the letters so that both are equally wide.
+  const fit = (tag, k, attrs = '') => `<${tag} class="fit"${attrs}>${T(k).split('|').map((l) => `<span>${l}</span>`).join(' ')}</${tag}>`;
   const cta = member ? `<a class="btn" href="/app">${T('open')}</a>` : `<a class="btn" href="/app#register" data-join>${T('start')}</a>`;
   // The texts landing.js needs, as data on the form (the page's CSP has no inline scripts).
   const say = JSON.stringify(Object.fromEntries(['taken', 'use', 'badName', 'badPass', 'badWord', 'later', 'failed', 'busy', 'show', 'hide'].map((k) => [k, x[k]])));
@@ -86,7 +91,7 @@ export function landingPage(lang, { member = false } = {}) {
   const form = member
     ? ''
     : `<dialog id="lp-join" aria-labelledby="lp-join-h"><form class="join" novalidate data-min="${MIN_PASSWORD}" data-lang="${lang}" data-say="${esc(say)}">
-      <div class="top"><h2 id="lp-join-h">${T('last')}</h2><button type="button" class="close" aria-label="${T('close')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+      <div class="top"><h2 id="lp-join-h">${T('submit')}</h2><button type="button" class="close" aria-label="${T('close')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
       <fieldset class="picks"><legend>${T('pick')}</legend>${pick('pokemon', 'Pokémon')}${pick('mtg', 'Magic')}${pick('coins', x.coins)}${pick('lego', 'LEGO')}${pick('music', x.vinyl)}${pick('books', x.books)}${pick('other', x.other)}</fieldset>
       <div class="fields">
         <p class="f"><label for="lp-handle">${T('handle')}</label><input id="lp-handle" name="handle" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required aria-describedby="lp-handle-note"></p>
@@ -102,10 +107,12 @@ export function landingPage(lang, { member = false } = {}) {
   const scene = ([key, pic, pokemon], i) => {
     const spin = pic === 'spin';
     const src = spin ? file('spin-02.webp') : file('scene-' + pic + '.webp');
-    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${T('r1')}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
+    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${T('r5')}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
     const frames = spin ? ` data-frames="${Array.from({ length: SPIN_FRAMES }, (_, n) => file('spin-' + String(n).padStart(2, '0') + '.webp')).join(' ')}"` : '';
-    return `<figure id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t" data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${x['r' + key[1]] && i > 1 ? `<span class="got">${T('r' + key[1])}</span>` : ''}<figcaption><h3>${T(key)}</h3><p>${T(key + 't')}</p>${pokemon ? `<p class="only">${T('only')}</p>` : ''}${spin ? `<p class="only">${T('drag')}</p>` : ''}</figcaption></figure>`;
+    return `<figure id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t" data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${x['r' + key[1]] && pic !== 'card' ? `<span class="got">${T('r' + key[1])}</span>` : ''}<figcaption><h3>${T(key)}</h3><p>${T(key + 't')}</p>${pokemon ? `<p class="only">${T('only')}</p>` : ''}${spin ? `<p class="only">${T('drag')}</p>` : ''}</figcaption></figure>`;
   };
+  const label = { coins: x.coins, lego: 'LEGO', vinyl: x.vinyl, books: x.books, cards: x.cards, cars: x.cars, watches: x.watches, own: x.own };
+  const tile = ([k, colour, light]) => `<button type="button" class="tile${light ? ' light' : ''}" style="--c:${colour}" aria-expanded="false"><img src="${file('tile-' + k + '.webp')}" alt="" width="720" height="720" loading="lazy" fetchpriority="low" decoding="async"><span class="name">${esc(label[k])}</span><span class="what"><span>${T('k_' + k)}</span></span></button>`;
   const screen = (kind, text) => `<li><div class="phone"><img src="${file(`app-${kind}-${lang}.webp`)}" alt="" width="585" height="1200" loading="lazy" fetchpriority="low" decoding="async"></div><p>${T(text)}</p></li>`;
   const alt = LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}/?lang=${l}">`).join('');
   return `<!doctype html>
@@ -119,7 +126,7 @@ export function landingPage(lang, { member = false } = {}) {
 <link rel="canonical" href="${ORIGIN}/${lang === 'en' ? '' : '?lang=' + lang}">${alt}<link rel="alternate" hreflang="x-default" href="${ORIGIN}/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Rarityfolio"><meta property="og:title" content="${T('title')}"><meta property="og:description" content="${T('desc')}"><meta property="og:url" content="${ORIGIN}/"><meta property="og:image" content="${ORIGIN}/assets/landing/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/mark.svg?jiskra=2" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-192.png?jiskra=2"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>${['cs', 'pl'].includes(lang) ? '<link rel="preload" href="/assets/fonts/anybody-latin-ext.woff2" as="font" type="font/woff2" crossorigin>' : ''}<link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" type="image/webp" href="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" fetchpriority="high"><link rel="preload" as="image" type="image/webp" href="${file('hero-tall.webp')}" media="not all and (min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="stylesheet" href="${file('landing.css')}">
 <script src="${file('landing.js')}" defer></script>
@@ -129,22 +136,26 @@ export function landingPage(lang, { member = false } = {}) {
 <header><a class="brand" href="/welcome?lang=${lang}">${mark(34)}<b>Rarityfolio</b></a><nav>${member ? '' : `<a href="/app#login">${T('signin')}</a>`}</nav></header>
 <main>
 <section class="hero">
-  <div class="table" aria-hidden="true"><div class="plane" data-wide="${things('wide')}" data-tall="${things('tall')}"><picture><source srcset="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" width="2560" height="1080"><img src="${file('hero-tall.webp')}" alt="" width="1170" height="1400" fetchpriority="high"></picture><div class="finder"><i></i><span></span></div></div></div>
-  <div class="say"><h1>${T('h1')}</h1><div><p>${T('lead')}</p>${cta}</div></div>
+  <div class="table" aria-hidden="true"><div class="plane" data-wide="${things('wide')}" data-tall="${things('tall')}"><picture><source srcset="${file('hero-wide.webp')}" media="(min-aspect-ratio: 1/1)" width="2560" height="1080"><img src="${file('hero-tall.webp')}" alt="" width="1170" height="1400" fetchpriority="high"></picture><div class="finder"><i></i><span></span></div></div><p class="tray" data-n="${T('got_n')}" data-all="${T('got_all')}" hidden><span class="thumbs"></span><b>${T('hint')}</b></p></div>
+  <div class="say">${fit('h1', 'h1')}<div class="row"><p>${T('lead')}</p>${cta}</div></div>
 </section>
 
-<section class="snap"><h2>${T('snap')}</h2>
+<section class="snap">${fit('h2', 'snap')}
   <div class="view">${MODES.map(scene).join('')}<button type="button" class="shutter" aria-label="${T('shoot')}"></button></div>
   <div class="wheel" role="tablist">${MODES.map(([k], i) => `<button type="button" role="tab" id="lp-${k}-t" aria-controls="lp-${k}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${T(k)}</button>`).join('')}</div>
 </section>
 
-<section class="look"><div class="intro"><h2>${T('look')}</h2><p>${T('lookt')}</p></div>
-  <ul class="phones">${screen('card', 'd1')}${screen('coin', 'd2')}${screen('robot', 'd3')}</ul>
+<section class="shelf"><div class="intro">${fit('h2', 'shelf')}<p>${T('shelft')}</p></div>
+  <div class="tiles">${[0, 4].map((row) => `<div class="tiles-row">${[0, 2].map((n) => `<div class="pair">${SHELF.slice(row + n, row + n + 2).map(tile).join('')}</div>`).join('')}</div>`).join('')}</div>
 </section>
 
-<section class="swap"><div class="art" aria-hidden="true"><img src="${file('cut-car.webp')}" alt="" width="640" height="420" loading="lazy" fetchpriority="low"><svg viewBox="0 0 80 60"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><img src="${file('cut-robot.webp')}" alt="" width="420" height="640" loading="lazy" fetchpriority="low"></div><div><h2>${T('swap')}</h2><p>${T('swapt')}</p></div></section>
+<section class="look"><div class="intro">${fit('h2', 'look')}<p>${T('lookt')}</p></div>
+  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${screen('lego', 'd1')}${screen('coin', 'd2')}${screen('record', 'd3')}${screen('card', 'd4')}</ul>
+</section>
 
-<section class="last"><h2>${T('last')}</h2>${cta}<p>${T('priv')}</p>
+<section class="swap"><div class="art" aria-hidden="true"><img src="${file('cut-car.webp')}" alt="" width="640" height="420" loading="lazy" fetchpriority="low"><svg viewBox="0 0 80 60"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><img src="${file('cut-robot.webp')}" alt="" width="420" height="640" loading="lazy" fetchpriority="low"></div><div>${fit('h2', 'swap')}<p>${T('swapt')}</p></div></section>
+
+<section class="last">${fit('h2', 'last')}${cta}<p>${T('priv')}</p>
   <div class="install"><h3>${T('phone')}</h3><button type="button" class="btn" data-install hidden>${T('install')}</button><ul><li data-os="ios">${T('ios')}</li><li data-os="android">${T('android')}</li><li data-os="desktop">${T('desktop')}</li></ul></div>
 </section>
 </main>

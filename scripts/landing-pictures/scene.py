@@ -280,3 +280,73 @@ def boxes(w,h):
                 p=world_to_camera_view(sc,sc.camera,o.matrix_world@v.co);xs.append(p.x);ys.append(1-p.y)
         out[n]=[round(100*q,2) for q in(min(xs),min(ys),max(xs)-min(xs),max(ys)-min(ys))]
     return out
+# Building bricks and a house made of them
+def rmat(c,r=.16):
+    key='pl'+c
+    return bpy.data.materials.get(key) or mat(key,c,r,0,coat=.6)
+studm={}
+def b3(par,x,y,z,nx,ny,c,h=1.2,studs=True):
+    # one brick at grid position (studs of 1 unit), brick height 1.2, plate .4
+    m=rmat(c);o=box('bk',nx-.03,ny-.03,h-.02,m,(x+nx/2,y+ny/2,z+h/2),.03,par)
+    if studs:
+        for i in range(nx):
+            for j in range(ny):
+                if m.name not in studm:
+                    s=cyl('st',.3,.2,m,(0,0,-50),None,.03,seg=32);studm[m.name]=s.data
+                s=bpy.data.objects.new('st',studm[m.name]);sc.collection.objects.link(s);s.parent=par;s.location=(x+i+.5,y+j+.5,z+h-.02)
+    return o
+def house(n,x,y,rz,s=1):
+    g=grp(n,x,y,rz,0,0,0,s);W='#fff4dc';R='#e02b2b';B='#2b6be0';G='#2fa84f'
+    o=bpy.data.objects.new('o',None);sc.collection.objects.link(o);o.parent=g;o.location=(-8,-6,0)
+    b3(o,0,0,0,16,12,G,.4)
+    b3(o,6,0,.4,3,3,'#b9b4c4',.4)
+    H=5;x0,x1,y0,y1=2,14,3,10
+    for r in range(H):
+        z=.4+r*1.2;off=r%2
+        def run(a,b,fn,skip=()):
+            p=a
+            first=True
+            while p<b:
+                L=min((2 if (first and off) else 4),b-p)
+                # openings cut bricks
+                q=p
+                while q<p+L and q in skip:q+=1
+                e=q
+                while e<p+L and e not in skip:e+=1
+                if e>q:fn(q,e-q)
+                p=e if e>p else p+L
+                first=False
+        door={6,7,8} if r<3 else set();win=set()
+        if r in(1,2):win={3,4,11,12}
+        run(x0,x1,lambda q,L:b3(o,q,y0,z,L,1,W),door|win)
+        run(x0,x1,lambda q,L:b3(o,q,y1-1,z,L,1,W))
+        run(y0+1,y1-1,lambda q,L:b3(o,x0,q,z,1,L,W),{5,6} if r in(1,2) else ())
+        run(y0+1,y1-1,lambda q,L:b3(o,x1-1,q,z,1,L,W),{5,6} if r in(1,2) else ())
+    gl=mat('glass','#9fe0f7',.05,coat=1);fr=rmat(B)
+    for wx in(3,11):
+        box('w',1.94,.35,2.36,gl,(wx+1,y0+.5,1.6+1.2),.02,o)
+        for dx in(.1,1,1.9):box('f',.16,.6,2.38,fr,(wx+dx,y0+.42,2.8),.02,o)
+        for dz in(1.7,2.8,3.9):box('f',1.96,.6,.16,fr,(wx+1,y0+.42,dz),.02,o)
+        b3(o,wx,y0-1,1.2,2,1,'#8a5a33',.4);
+        for i,c in enumerate(('#ff5d8f','#ffd23f')):b3(o,wx+i,y0-1,1.6,1,1,c,.4)
+    for wx in(x0,x1-1):box('w',.5,1.94,2.36,gl,(wx+.5,6,2.8),.02,o)
+    box('d',2.94,.5,3.56,rmat(B),(7.5,y0+.5,.4+1.8),.05,o);box('dw',1.5,.6,1.1,gl,(7.5,y0+.46,3.1),.03,o);cyl('kn',.16,.3,mat('au','#e6b04a',.15,1),(8.5,y0+.25,2.0),o,.03,rot=(90,0,0),seg=24)
+    # stepped roof
+    z=.4+H*1.2
+    for i in range(4):
+        yy0,yy1=2+i,11-i
+        if yy1-yy0<=0:break
+        for (a,L) in ((1,4),(5,4),(9,4),(13,2)) if i%2==0 else ((1,2),(3,4),(7,4),(11,4)):
+            b3(o,a,yy0,z,L,1 if yy1-yy0>1 else 1,R);
+            if yy1-1>yy0:b3(o,a,yy1-1,z,L,1,R)
+        if i<4:
+            for a in(2,13):
+                if yy1-yy0>2:b3(o,a,yy0+1,z,1,yy1-yy0-2,W)
+        z+=1.2
+    b3(o,1,5,z-0.0,4,3,R,.4);b3(o,5,5,z,4,3,R,.4);b3(o,9,5,z,4,3,R,.4);b3(o,13,5,z,2,3,R,.4)
+    for i in range(3):b3(o,11,7,z-1.2+i*1.2,2,2,'#b9b4c4' if i<2 else '#5b566b',1.2)
+    # tree, fence, flowers
+    for i in range(2):cyl('tr',.45,1.2,rmat('#8a5a33'),(14.5,1.5,.4+i*1.2),o,.03)
+    for i,(w,c) in enumerate(((3,'#1f8a45'),(3,'#27a052'),(2,'#1f8a45'),(1,'#27a052'))):b3(o,16-w-(.0 if w==3 else (3-w)/2),1.5-w/2 if w!=3 else 0,2.8+i*1.2,w,w,c)
+    for fx,fy,c in((1,1,'#ffd23f'),(3,1,'#ff5d8f'),(10,1,'#ffffff'),(12,.0,'#ffd23f'),(5,0,'#ff5d8f')):b3(o,int(fx),int(fy),.4,1,1,'#1f8a45',.4,False);b3(o,int(fx),int(fy),.8,1,1,c,.4)
+    return g

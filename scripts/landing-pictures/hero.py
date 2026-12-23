@@ -1,4 +1,7 @@
 import os;exec(open(os.path.join(os.path.dirname(__file__),'scene.py')).read())
+def lean(g):
+    # seen from above only the roof would show, so the house leans back a little
+    g.rotation_euler[0]=math.radians(-27);g.location.z=-6*g.scale[0]*math.sin(math.radians(27))+.05
 mode,spp,scale=sys.argv[1],int(sys.argv[2]),float(sys.argv[3])
 stage()
 if mode=='wide':
@@ -8,7 +11,7 @@ if mode=='wide':
     handheld('handheld',30.2,-5.2,-15)
     watch('watch',-23,-7.6,30);ammonite('ammonite',-14.6,-7,40,.9)
     coin('coin',6.4,-6.6,12,2.1,'#dfe3ea');coin('coin2',3.0,-8.9,-40,1.5,'#f0b429');coin('coin3',8.2,-10.2,70,1.35,'#d97a3a')
-    brick('brick',-4.2,-7,24,4,2,'#e02b2b');brick('brick2',-8.6,-5.3,-32,2,2,'#2b6be0');brick('brick3',-5.0,-6.3,-12,2,2,'#25a55a',z=1.7*.96)
+    lean(house('house',-4.0,-5.6,-16,.5));brick('brick',.6,-11.6,24,2,2,'#e02b2b',s=1.3);brick('brick2',-9.6,-11.4,-32,2,2,'#2b6be0',s=1.3)
     stamp('stamp',"stamp1.png",16.4,-9.4,-10,3.4,4.25);stamp('stamp2','stamp2.png',20.6,-8.6,14,4.2,3.36)
     die('die',-15.2,2.2,0,1.35,'#7a2be0');marble('marble',-14.6,-.8,1.05,'#ff5a3c','#ffd23f');marble('marble2',-17.6,.2,.85,'#2f7bff','#ffffff');marble('marble3',3.2,9.6,.95,'#13b07a','#ffffff')
     cap('cap',22.8,7.6,20,'cap.png','#e23a2e');cap('cap2',-28,-12.4,-20,'cap2.png','#1c7a4c')
@@ -18,9 +21,9 @@ if mode=='wide':
 else:
     vinyl('vinyl',-9,16,10);mug('mug',10,20,-60);book('book',-20.5,1,10)
     camera('camera',17.5,6.5,-12);card('charizard','charizard.png',0,0,-8);car('car',8.5,-3,-150,s=1.1)
-    handheld('handheld',-10.5,-17,12);coin('coin',4,-9.5,12,2.1,'#d9dce2');coin('coin2',.6,-11.6,-40,1.5,'#e9b13a');brick('brick',12,-11.5,24,4,2,'#e02b2b');brick('brick2',8.6,-14.6,-32,2,2,'#2b6be0')
+    handheld('handheld',-10.5,-17,12);coin('coin',4,-9.5,12,2.1,'#d9dce2');coin('coin2',.6,-11.6,-40,1.5,'#e9b13a');lean(house('house',11.6,-11.6,-18,.52));brick('brick2',5.4,-13.4,-32,2,2,'#2b6be0',s=1.3)
     robot('robot',19,-18,-14,.9);card('pikachu','pikachu.png',3,-19,12);watch('watch',-18.5,-24,30);marble('marble',-3.4,-8.2,1.05,'#ff5a3c','#ffd23f');stamp('stamp','stamp1.png',-6.6,6.8,-14,3.4,4.25,z=.4)
-    die('die',-1.6,8,0,1.35,'#7a2be0');cap('cap',16.6,-6.2,20,'cap.png','#e23a2e');ammonite('ammonite',12,-26,40,.95);card('bolt','bolt.png',-4,-31.5,-12)
+    die('die',-1.6,8,0,1.35,'#7a2be0');cap('cap',18.2,-3.2,20,'cap.png','#e23a2e');ammonite('ammonite',12,-26,40,.95);card('bolt','bolt.png',-4,-31.5,-12)
     W,H=1170,1400;cam((0,-42,86),(0,-4,0),62)
 W,H=int(W*scale),int(H*scale)
 json.dump(boxes(W,H),open(OUT+mode+'.json','w'))

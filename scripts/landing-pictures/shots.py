@@ -14,8 +14,6 @@ if k=='pile':
     cam((0,-20,52),(0,-.4,0),44);go(OUT+'s-pile.png')
 if k=='coin':
     coin('obverse',-2.45,.9,-10,2.1,'#e3e7ee');coin('reverse',2.2,-.7,9,2.1,'#e3e7ee',tex='coinb.png');cam((0,-8.6,21.5),(0,-.1,0),50);go(OUT+'s-coin.png')
-if k=='barcode':
-    book('book',0,0,8,cover='back.png');cam((0,-22,50),(0,-1.4,0),66);go(OUT+'s-barcode.png')
 if k=='spin':
     g=robot('robot',0,0,0,1);bpy.context.view_layer.update()
     e=bpy.data.objects.new('turn',None);sc.collection.objects.link(e);g.parent=e;g.rotation_euler=(math.radians(90),0,0);g.location=(0,1.7,6.28)
