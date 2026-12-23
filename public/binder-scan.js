@@ -227,20 +227,20 @@ function webHelp() {
   const step = (n, text) => '<li><b>' + n + '</b><span>' + e(text) + '</span></li>';
   modal(
     '<p>' +
-      e(t('Máš sbírku v jiné aplikaci nebo na webu? Projeď ji a já z obrázků poznám karty.', 'Is your collection in another app or on a website? Scroll through it and I will recognise the cards from the pictures.')) +
+      e(t('Projeď svou sbírku v jiné aplikaci nebo na webu, karty poznáme z obrázků.', 'Scroll through your collection in another app or on a website and we recognise the cards.')) +
       '</p><ol class="bp-steps">' +
       (canRecord()
         ? step(1, t('Otevři svou sbírku v druhém okně, nejlépe jako mřížku s obrázky karet.', 'Open your collection in another window, best as a grid with card pictures.')) +
           step(2, t('Zmáčkni Začít a vyber to okno.', 'Press Start and pick that window.')) +
-          step(3, t('Pomalu projeď celou sbírku. Karty poskládám a každou započítám jednou.', 'Slowly scroll through the whole collection. I put the cards together and count each once.'))
+          step(3, t('Pomalu projeď celou sbírku.', 'Slowly scroll through the whole collection.'))
         : step(1, t('Zapni v telefonu nahrávání obrazovky a otevři svou sbírku jako mřížku s obrázky karet.', 'Turn on screen recording on your phone and open your collection as a grid with card pictures.')) +
           step(2, t('Pomalu ji projeď odshora dolů a nahrávání ukonči.', 'Slowly scroll from top to bottom and stop the recording.')) +
           step(3, t('Nahraj sem to video. Stačí i snímky obrazovky.', 'Upload the video here. Screenshots work too.'))) +
       '</ol><p class="fineprint">' +
-      e(t('Počty kusů napsané vedle karet nečtu, ty doplníš při kontrole.', 'I do not read the quantities written next to the cards, you add those while checking.')) +
-      '</p><div class="v2-actions">' +
+      e(t('Počty kusů doplníš při kontrole.', 'You add quantities while checking.')) +
+      '</p><div class="v2-actions bp-start">' +
       (canRecord() ? '<button type="button" class="btn btn-primary" data-bp="rec-start">' + icon('eye', 18) + '<span>' + e(t('Začít', 'Start')) + '</span></button>' : '') +
-      '<button type="button" class="btn ' + (canRecord() ? 'btn-secondary' : 'btn-primary') + '" data-bp="files">' + icon('upload', 18) + '<span>' + e(t('Nahrát video nebo snímky', 'Upload a video or screenshots')) + '</span></button></div>',
+      '<button type="button" class="btn ' + (canRecord() ? 'btn-secondary' : 'btn-primary') + '" data-bp="files">' + icon('upload', 18) + '<span>' + e(t('Nahrát záznam', 'Upload')) + '</span></button></div>',
     { title: t('Zachytit z webu', 'Capture from a website') },
   );
 }
@@ -317,25 +317,25 @@ function draw(b) {
       ? (page.note ? '<p class="notice">' + icon('info', 16) + '<span>' + e(page.note) + '</span></p>' : '') +
         '<div class="bp-grid" style="--cols:' + page.cols + '">' + page.pockets.map((p) => pocketTile(b, p)).join('') + '</div>' +
         '<div class="chip-row bp-tools">' +
-        (here ? btn('confirm-page', 'check', t('Vše na stránce sedí', 'Everything on this page is right')) : '') +
-        btn('delete-page', 'trash', t('Smazat stránku', 'Delete page'), 'btn-ghost btn-sm') +
+        (here ? btn('confirm-page', 'check', t('Vše sedí', 'All correct')) : '') +
+        '<button type="button" class="icon-btn ghost bp-trash" data-bp="delete-page" title="' + e(t('Smazat stránku', 'Delete page')) + '" aria-label="' + e(t('Smazat stránku', 'Delete page')) + '">' + icon('trash', 18) + '</button>' +
         '</div>'
       : '<div class="lot-busy">' +
         (page.state === 'failed' ? icon('info', 28) : '<span class="spinner"></span>') +
         '<p data-bp-note="' + page.id + '">' + e(page.note || t('Stránka čeká, až dočtu předchozí.', 'This page waits for the previous one.')) + '</p><div class="chip-row">' +
         (page.state === 'failed' ? btn('retry', 'refresh', t('Zkusit znovu', 'Try again')) : '') +
-        btn('delete-page', 'trash', t('Smazat stránku', 'Delete page'), 'btn-ghost btn-sm') +
+        '<button type="button" class="icon-btn ghost bp-trash" data-bp="delete-page" title="' + e(t('Smazat stránku', 'Delete page')) + '" aria-label="' + e(t('Smazat stránku', 'Delete page')) + '">' + icon('trash', 18) + '</button>' +
         '</div></div>') +
     '</section><section class="panel bp-save"><p class="bp-sum">' +
     (reading ? '<span class="chip"><span class="spinner"></span> ' + e(t('Čtu ještě {0}', '{0} still being read', [f(reading) + ' ' + plural(reading, ['stránku', 'stránky', 'stránek'], ['page', 'pages'])])) + '</span> ' : '') +
     (left ? '<button type="button" class="chip accent" data-bp="next-check">' + e(t('Ke kontrole: {0}', 'To check: {0}', [f(left)])) + '</button> ' : '') +
     (saved ? '<span class="chip">' + e(t('Ve sbírce: {0}', 'In the collection: {0}', [f(saved)])) + '</span>' : '') +
     '</p>' +
-    '<label class="field"><span class="field-label">' + e(t('Uložit do binderu', 'Save to binder')) + '</span><select class="input" data-bp-album>' +
+    '<label class="field"><span class="field-label">' + e(t('Uložit do binderu', 'Save to binder')) + '</span><span class="select"><select data-bp-album>' +
     (state.opts?.albums || []).map((a) => '<option value="' + e(a.id) + '"' + (String(a.id) === String(b.albumId) ? ' selected' : '') + '>' + e(a.name) + '</option>').join('') +
-    '<option value="new">' + e(t('Nový binder…', 'New binder…')) + '</option></select></label>' +
-    (variants ? '<p class="fineprint">' + e(t('U {0} karet je víc variant (třeba reverse holo). Uložím běžnou, jinou vybereš klepnutím na kartu.', '{0} cards come in several variants (such as reverse holo). I save the ordinary one, tap a card to pick another.', [f(variants)])) + '</p>' : '') +
-    (left ? '<p class="fineprint">' + e(t('Karty ke kontrole se uloží, až je potvrdíš.', 'Cards to check are saved once you confirm them.')) + '</p>' : '') +
+    '<option value="new">' + e(t('Nový binder…', 'New binder…')) + '</option></select>' + icon('down', 16) + '</span></label>' +
+    (variants ? '<p class="fineprint">' + e(t('Karty s víc variantami ({0}) se uloží jako běžné. Jinou vybereš klepnutím.', 'Cards with several variants ({0}) are saved as regular. Tap one to change it.', [f(variants)])) + '</p>' : '') +
+    (left ? '<p class="fineprint">' + e(t('Karty ke kontrole se uloží po potvrzení.', 'Cards to check are saved once confirmed.')) + '</p>' : '') +
     '<div class="v2-actions">' +
     btn('save', 'check', count ? t('Přidat do sbírky: {0}', 'Add to collection: {0}', [f(count) + ' ' + cardsWord(count)]) : add.length ? t('Uložit úpravy', 'Save changes') : t('Vše je uložené', 'Everything is saved'), 'btn-primary', add.length && !b.saving ? '' : ' disabled') +
     (saved && !add.length && !left && !reading ? btn('finish', 'x', t('Zavřít hotový binder', 'Close the finished binder'), 'btn-secondary') : '') +
@@ -376,8 +376,8 @@ function pocketSheet(b, p) {
         ? '<h3 class="bp-title">' + e(card.name) + '</h3><p class="muted bp-title-sub">' + e([card.set_name, card.number && '#' + card.number].filter(Boolean).join(' · ')) +
           (p.suggested && !p.ok ? ' · ' + e(t('edice podle okolních karet', 'set suggested by the cards around')) : '') + '</p><div class="v2-pair">' +
           (card.printings?.length > 1
-            ? '<label class="field"><span class="field-label">' + e(t('Varianta', 'Variant')) + '</span><select class="input" data-bp-print>' +
-              card.printings.map((x) => '<option value="' + e(x.id) + '"' + (x.id === printOf(p) ? ' selected' : '') + '>' + e([x.variant, x.edition].filter(Boolean).join(' · ')) + '</option>').join('') + '</select></label>'
+            ? '<label class="field"><span class="field-label">' + e(t('Varianta', 'Variant')) + '</span><span class="select"><select data-bp-print>' +
+              card.printings.map((x) => '<option value="' + e(x.id) + '"' + (x.id === printOf(p) ? ' selected' : '') + '>' + e([x.variant, x.edition].filter(Boolean).join(' · ')) + '</option>').join('') + '</select>' + icon('down', 16) + '</span></label>'
             : '') +
           '<label class="field"><span class="field-label">' + e(t('Počet kusů', 'Copies')) + '</span><input class="input" type="number" inputmode="numeric" min="1" max="999" value="' + e(p.qty || 1) + '" data-bp-qty></label></div>'
         : '') +
@@ -495,7 +495,7 @@ export function stopBinder() {
 
 const BAR = () =>
   '<div id="bp-cam-strip"></div><p class="lot-cam-hint">' +
-  e(t('Miř na celou stránku binderu a listuj. Každou stránku vyfotím sám, jakmile se obraz uklidní.', 'Point at a whole binder page and keep turning. I take each page by myself once the picture is still.')) +
+  e(t('Miř na celou stránku a listuj, fotí se samo.', 'Point at a whole page and keep turning, photos are automatic.')) +
   '</p><div class="chip-row bp-cam-chips"><button type="button" class="btn btn-glass btn-sm" data-bp="auto" aria-pressed="true">' + icon('sparkles', 15) + '<span>' + e(t('Automaticky', 'Automatic')) + '</span></button>' +
   '<button type="button" class="btn btn-glass btn-sm" data-bp="web">' + icon('eye', 15) + '<span>' + e(t('Z webu', 'From a website')) + '</span></button></div>' +
   '<div class="scan-controls"><button type="button" class="icon-btn scan-upload" data-bp="files" title="' + e(t('Nahrát fotky nebo video', 'Upload photos or a video')) + '" aria-label="' + e(t('Nahrát fotky nebo video', 'Upload photos or a video')) + '">' + icon('image', 22) + '</button>' +
@@ -578,8 +578,8 @@ export async function startBinder(root) {
         b.auto = !b.auto;
         el.setAttribute('aria-pressed', String(b.auto));
         root.querySelector('.lot-cam-hint').textContent = b.auto
-          ? t('Miř na celou stránku binderu a listuj. Každou stránku vyfotím sám, jakmile se obraz uklidní.', 'Point at a whole binder page and keep turning. I take each page by myself once the picture is still.')
-          : t('Miř na celou stránku binderu a zmáčkni spoušť.', 'Point at a whole binder page and press the shutter.');
+          ? t('Miř na celou stránku a listuj, fotí se samo.', 'Point at a whole page and keep turning, photos are automatic.')
+          : t('Miř na celou stránku a zmáčkni spoušť.', 'Point at a whole page and press the shutter.');
         return;
       case 'mine':
       case 'pictures':

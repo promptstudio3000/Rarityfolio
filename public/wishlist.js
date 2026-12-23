@@ -89,7 +89,7 @@ export async function wishView(q) {
     d = await api('wishlist?' + new URLSearchParams(q));
   }
   const head =
-    pageHead({ title: t('Hlídám', 'Watching') }) + '<div style="margin-bottom:16px">' + watchTabs(tab, d) + '</div>';
+    pageHead({ title: t('Hlídám', 'Watching') }).replace('class="page-head"', 'class="page-head is-compact"') + '<div style="margin-bottom:12px">' + watchTabs(tab, d) + '</div>';
   if (tab === 'alerts')
     return (
       head +
@@ -112,7 +112,7 @@ export async function wishView(q) {
     t('Název nebo číslo karty', 'Card name or number') +
     '" value="' +
     e(q.q) +
-    '"></label><button class="btn btn-secondary" aria-label="' +
+    '"></label><button class="btn btn-secondary not-phone" aria-label="' +
     t('Hledat', 'Search') +
     '">' +
     icon('search', 18) +
@@ -135,7 +135,7 @@ export async function wishView(q) {
   const rows = d.rows
     .map(
       (r) =>
-        '<div class="row">' +
+        '<div class="row wish-row">' +
         (tab === 'suggest'
           ? '<input type="checkbox" class="check" name="ids" value="' + e(r.printing) + '" aria-label="' + e([r.name, r.variant, r.edition].join(' ')) + '">'
           : '') +

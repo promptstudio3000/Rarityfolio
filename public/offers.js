@@ -21,16 +21,22 @@ const priceFields = (amount, currency) =>
 /* ---------- The offer form on a card ---------- */
 export const termFields = () =>
   priceFields() +
-  '<p class="fineprint">' + e(t('Bez ceny je karta jen k výměně. Peníze si předáte mezi sebou, aplikace je nepřevádí.', 'Without a price the card is for trade only. You pay each other directly; the app moves no money.')) + '</p>' +
+  '<p class="fineprint">' + e(t('Bez ceny jen k výměně. Peníze si předáte mezi sebou.', 'No price means trade only. You pay each other directly.')) + '</p>' +
   field(t('Stav karty', 'Condition'), select('condition', CONDITIONS.map((c) => [c, c]), '', t('Neuvedeno', 'Not stated'))) +
-  field(t('Vlastní fotka', 'Your own photo'), input('photo', 'file', 'accept="image/*"'), t('Kupující uvidí skutečný stav karty.', 'Buyers see the real condition of the card.')) +
+  '<label class="btn btn-secondary photo-pick">' + icon('camera', 18) + '<span>' + e(t('Přidat fotku', 'Add a photo')) + '</span><input type="file" name="photo" accept="image/*"></label>' +
   '<label class="choice offer-photo-now" hidden><input type="checkbox" name="photo_off"><span>' + t('Odebrat uloženou fotku', 'Remove the saved photo') + '</span></label>';
+// The browser's own file field speaks the browser's language: a button with the picked name instead.
+globalThis.document?.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el instanceof HTMLInputElement && el.closest('.photo-pick')) el.previousElementSibling.textContent = el.files?.[0]?.name || t('Přidat fotku', 'Add a photo');
+});
 /** Fills the fields from a stored offer (null = a new one). */
 export function fillTerms(form, l) {
   form.elements.price.value = l?.ask_amount ?? '';
   form.elements.currency.value = l?.ask_currency || (state.lang === 'cs' ? 'CZK' : 'EUR');
   form.elements.condition.value = l?.condition || '';
   form.elements.photo.value = '';
+  form.elements.photo.previousElementSibling.textContent = t('Přidat fotku', 'Add a photo');
   form.elements.photo_off.checked = false;
   form.querySelector('.offer-photo-now').hidden = !l?.photo;
 }
@@ -50,7 +56,7 @@ function row(o, { sub, thumb, cta, about, report }) {
   return (
     '<div class="row offer-row"><span class="row-thumb">' + thumb + '</span><span class="row-main"><span class="row-title">' +
     anchor('collector', { handle: o.handle }, '@' + e(o.handle)) + '</span><span class="row-sub">' + e(sub.filter(Boolean).join(' · ')) + '</span><b class="offer-ask">' +
-    e(askText(o) || noPrice(o)) + '</b></span><span class="row-end offer-ends">' + cta + writeButton(o.handle, about, 'btn btn-sm btn-ghost') + safetyMenu({ user: o.user_id, handle: o.handle, ...report, cls: 'icon-btn ghost btn-sm' }) + '</span></div>'
+    e(askText(o) || noPrice(o)) + '</b></span><span class="row-end offer-ends">' + cta + writeButton(o.handle, about, cta ? 'icon-btn ghost sm v2-write' : 'btn btn-sm btn-secondary') + safetyMenu({ user: o.user_id, handle: o.handle, ...report, cls: 'icon-btn ghost btn-sm' }) + '</span></div>'
   );
 }
 /** Other collectors' offers of the open card, under the block with own copies. */
@@ -218,8 +224,7 @@ function formStep(i) {
       (card
         ? termFields()
         : priceFields(o?.ask_amount, o?.ask_currency) +
-          '<p class="fineprint">' + e(t('Bez ceny se ukáže „Cena dohodou“. Zájemce ti napíše a peníze si předáte mezi sebou, aplikace je nepřevádí.', 'Without a price it shows “Price on request”. Buyers write to you and you pay each other directly; the app moves no money.')) + '</p>' +
-          '<p class="fineprint">' + e(t('Kusy, které ještě nemáš v Neotevřených baleních, tam přidáme.', 'Pieces not yet among your sealed products will be added there.')) + '</p>') +
+          '<p class="fineprint">' + e(t('Bez ceny se ukáže „Cena dohodou“. Peníze si předáte mezi sebou.', 'No price shows “Price on request”. You pay each other directly.')) + '</p>') +
       '<p class="form-error" role="alert"></p><div class="sheet-foot">' +
       (o ? action('offer-off', t('Stáhnout', 'Withdraw'), 'btn btn-ghost', card ? 'data-printing="' + e(i.printing) + '"' : 'data-product="' + e(i.product_id) + '"') : '') +
       '<button class="btn btn-primary btn-lg">' + t('Uložit', 'Save') + '</button></div></form>',

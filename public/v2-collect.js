@@ -379,41 +379,33 @@ const SOURCES = () => [
     ],
   },
 ];
-const exportNote = (s) =>
-  s.id === 'tcgcollector'
-    ? t('Zdarma uložením stránek, nebo CSV z Premium', 'Free by saving pages, or CSV with Premium')
-    : s.export === 'free'
-    ? t('Export zdarma', 'Free export')
-    : s.export === 'paid'
-      ? t('Export v ', 'Export in ') + s.plan
-      : t('Bez exportu: žádost o data nebo skener', 'No export: data request or scanner');
-const sourceRow = (ic, title, sub) =>
-  '<span class="row-icon">' + icon(ic, 20) + '</span><span class="row-main"><span class="row-title">' + e(title) + '</span><span class="row-sub">' + e(sub) + '</span></span>' + icon('right', 18);
+const exportNote = (s) => (s.id === 'tcgcollector' || s.export === 'free' ? t('Zdarma', 'Free') : s.export === 'paid' ? s.plan : t('Bez exportu', 'No export'));
+/** One line per app: its name, and on the right what the export costs. */
+const sourceRow = (title, note = '') =>
+  '<span class="row-main"><span class="row-title">' + e(title) + '</span></span>' + (note ? '<span class="row-end muted">' + e(note) + '</span>' : '') + icon('right', 18);
 const sourceRank = (s) => (s.id === 'tcgcollector' ? 0 : { free: 1, paid: 2, none: 3 }[s.export]);
 const sourceList = () =>
-  '<div class="list">' +
+  '<div class="list v2-sources">' +
   SOURCES()
     // TCG Collector lists only Pokémon. The free ways come first.
     .filter((s) => s.id !== 'tcgcollector' || activeGame() === 'pokemon')
     .sort((a, b) => sourceRank(a) - sourceRank(b))
-    .map((s) => anchor('v2-import', { service: s.id }, sourceRow(s.id === 'sheet' ? 'grid' : 'cards', s.name, exportNote(s)), 'row'))
+    .map((s) => anchor('v2-import', { service: s.id }, sourceRow(s.name, exportNote(s)), 'row'))
     .join('') +
-  anchor('v2-import', { service: 'ai' }, sourceRow('sparkles', t('Mám to jinak', 'I have it in another form'), t('Snímky obrazovky, PDF nebo fotka sešitu', 'Screenshots, a PDF or a photo of a notebook')), 'row') +
-  anchor('v2-import', { service: 'certs' }, sourceRow('award', t('Certifikáty PSA a CGC', 'PSA and CGC certificates'), t('Slaby podle čísla certifikátu', 'Slabs by certificate number')), 'row') +
+  anchor('v2-import', { service: 'ai' }, sourceRow(t('Snímky, PDF nebo sešit', 'Screenshots, PDF or notebook')), 'row') +
+  anchor('v2-import', { service: 'certs' }, sourceRow(t('Certifikáty PSA a CGC', 'PSA and CGC certificates')), 'row') +
   '</div>';
 // One place for the file: tap to choose or drop it there; the upload starts at once (nothing is
 // saved before the review that follows).
+const dropTitle = () => (onPhone() ? t('Vyber soubor', 'Choose a file') : t('Přetáhni soubor, nebo ho vyber', 'Drop a file or choose one'));
 const uploadForm = () =>
   '<form data-form="v2-import" class="form-grid">' +
   '<label class="v2-drop" data-v2-drop>' +
   icon('upload', 26) +
   '<b>' +
-  t('Přetáhni sem soubor, nebo klepni a vyber', 'Drop a file here, or tap to choose') +
+  dropTitle() +
   '</b><small class="muted">' +
-  t(
-    'CSV, TSV, Excel (.xlsx) i ZIP z e-mailu, klidně víc souborů najednou. Službu i sloupce poznáme sami.',
-    'CSV, TSV, Excel (.xlsx) or the ZIP from the e-mail, several files at once. The app and the columns are recognised.',
-  ) +
+  t('CSV, Excel nebo ZIP, i víc najednou', 'CSV, Excel or ZIP, several at once') +
   '</small><span class="v2-drop-picked" aria-live="polite"></span>' +
   '<input type="file" name="file" aria-label="' +
   e(t('Soubor se sbírkou', 'Collection file')) +
@@ -477,13 +469,11 @@ const urlForm = () =>
   field(
     t('Nebo vlož odkaz na sbírku', 'Or paste a link to the collection'),
     '<span class="v2-copyline">' +
-      input('url', 'url', 'placeholder="https://docs.google.com/spreadsheets/d/…" inputmode="url" required aria-label="' + e(t('Odkaz na sbírku', 'Collection link')) + '"') +
+      input('url', 'url', 'placeholder="https://…" inputmode="url" required aria-label="' + e(t('Odkaz na sbírku', 'Collection link')) + '"') +
       '<button class="btn btn-secondary">' +
-      icon('right', 18) +
-      '<span>' +
       t('Pokračovat', 'Continue') +
-      '</span></button></span>',
-    t('Veřejnou Google Tabulku načteme hned. U Collectr, TCG Collector, PriceCharting, Cardmarket a dalších poznáme službu a navedeme tě krok za krokem.', 'A public Google Sheet imports at once. For Collectr, TCG Collector, PriceCharting, Cardmarket and others we recognise the app and guide you step by step.'),
+      '</button></span>',
+    t('Google Tabulka nebo adresa jiné aplikace', 'A Google Sheet or another app’s address'),
   ) +
   '<p class="form-error" role="alert"></p></form>';
 async function welcomeView() {
@@ -536,9 +526,9 @@ async function tcgView(q) {
     '</b><form data-form="v2-tcg-pages"><label class="v2-drop" data-v2-drop>' +
     icon('upload', 26) +
     '<b>' +
-    t('Přetáhni soubory sem, nebo klepni a vyber', 'Drop the files here, or tap to choose') +
+    dropTitle() +
     '</b><small class="muted">' +
-    t('Klidně všechny najednou, na pořadí nezáleží. Projde i ZIP a CSV z Premium.', 'All at once is fine, in any order. A ZIP or the Premium CSV works too.') +
+    t('HTML, ZIP nebo CSV z Premium', 'HTML, ZIP or the Premium CSV') +
     '</small><span class="v2-drop-picked" aria-live="polite"></span><input type="file" name="file" aria-label="' +
     e(t('Uložené strany', 'Saved pages')) +
     '" accept=".html,.htm,.zip,.csv,text/html,application/zip,text/csv" multiple hidden></label><p class="form-error" role="alert"></p></form></li></ol>';
@@ -573,13 +563,13 @@ async function tcgView(q) {
     pageHead({
       back: ['v2-import', {}, t('Kde sbírku vedeš', 'Where you keep it')],
       eyebrow: 'TCG Collector',
-      title: t('Ulož stránky své sbírky', 'Save the pages of your collection'),
-      sub: e(t('Zdarma, na počítači. Do sbírky se nic nezapíše, dokud to nepotvrdíš.', 'Free, on a computer. Nothing is added until you confirm.')),
+      title: t('Ulož stránky své sbírky', 'Save your pages'),
+      sub: e(t('Zdarma, na počítači', 'Free, on a computer')),
     }) +
     problems +
     (phone
-      ? '<section class="panel rf-tcg-progress"><p>' + e(t('Jsi na telefonu. Stránky jdou uložit jen na počítači, otevři tam tento odkaz.', 'You are on a phone. Pages can only be saved on a computer, so open this link there.')) + '</p>' +
-        action('v2-tcg-link', t('Zkopírovat odkaz pro počítač', 'Copy the link for a computer'), 'btn btn-primary') + '</section>' + progress +
+      ? '<section class="panel rf-tcg-progress"><p>' + e(t('Stránky jdou uložit jen na počítači. Otevři tam tento odkaz.', 'Pages can only be saved on a computer. Open this link there.')) + '</p>' +
+        action('v2-tcg-link', t('Zkopírovat odkaz', 'Copy link'), 'btn btn-primary') + '</section>' + progress +
         '<details class="panel"><summary>' + t('Soubory už mám tady', 'I already have the files here') + '</summary>' + guide + '</details>'
       : progress + guide) +
     '<section class="panel rf-tcg-progress"><h2>' + t('Nechce se ti ukládat?', 'Prefer not to save pages?') + '</h2><p class="muted">' +
@@ -629,17 +619,17 @@ const aiPrompt = () =>
 const aiView = () =>
   pageHead({
     back: ['v2-import', {}, t('Kde sbírku vedeš', 'Where you keep it')],
-    title: t('Seznam připraví tvoje AI', 'Let your own AI prepare the list'),
-    sub: e(t('Hodí se na snímky obrazovky, PDF, fotku sešitu nebo tabulku v jiném tvaru.', 'Good for screenshots, a PDF, a photo of a notebook or an unusual spreadsheet.')),
+    title: t('Seznam připraví tvoje AI', 'Let your AI make the list'),
+    sub: e(t('Ze snímků obrazovky, PDF nebo fotky sešitu', 'From screenshots, a PDF or a photo of a notebook')),
   }) +
   '<section class="panel form-grid"><h2>' +
-  t('1. Přilož své soubory a vlož tento text', '1. Attach your files and paste this text') +
-  '</h2><textarea class="input" id="v2-ai-text" rows="12" readonly aria-label="' + e(t('Text pro AI', 'Text for the AI')) + '">' +
+  t('1. Přilož soubory a vlož text', '1. Attach files, paste the text') +
+  '</h2><textarea class="input" id="v2-ai-text" rows="6" readonly aria-label="' + e(t('Text pro AI', 'Text for the AI')) + '">' +
   e(aiPrompt()) +
   '</textarea><div>' +
   action('v2-copy-ai', label('check', t('Zkopírovat text', 'Copy text')), 'btn btn-primary') +
-  '</div></section><section class="panel"><h2>' +
-  t('2. Nahraj sem CSV, které ti vrátí', '2. Upload the CSV it gives you') +
+  '</div></section><section class="panel form-grid"><h2>' +
+  t('2. Nahraj vrácené CSV', '2. Upload the CSV') +
   '</h2>' +
   uploadForm() +
   '</section>';
@@ -669,10 +659,10 @@ async function guideView(q) {
     : s.export === 'none'
       ? t('{0} export sbírky nenabízí.', '{0} has no collection export.', [s.name])
       : s.export === 'paid'
-        ? t('Export je součástí {0}. Bez něj pomůže žádost o data níže.', 'Export is part of {0}. Without it, use the data request below.', [s.plan])
+        ? t('Export je součástí {0}.', 'Export is part of {0}.', [s.plan])
         : '';
   const ai = s.export !== 'free' && !certs ? await api('v2/import-ai').catch(() => null) : null;
-  const shots = s.export !== 'free' && !certs ? '<section class="panel">' + shotsForm(ai) + '</section>' : '';
+  const shots = ai?.enabled || (s.export !== 'free' && !certs && !state.user?.member) ? '<section class="panel">' + shotsForm(ai) + '</section>' : '';
   const gdpr =
     s.export !== 'free' && !certs
       ? '<section class="panel"><div class="panel-head"><h2>' +
@@ -680,14 +670,13 @@ async function guideView(q) {
         '</h2></div><p class="muted">' +
         e(
           t(
-            'Podle čl. 20 GDPR ti služba musí do měsíce a zdarma poslat data, která jsi do ní zadal, i když export nenabízí nebo ho zpoplatňuje. Připravili jsme text žádosti. Soubor, který dostaneš, nahraj sem.',
-            'Under Article 20 GDPR the service has to send you the data you entered within a month and free of charge, even if it offers no export or charges for it. We prepared the request text. Upload the file you receive here.',
+            'Služba ti musí tvoje data do měsíce zdarma poslat (čl. 20 GDPR). Text žádosti je připravený.',
+            'The service has to send you your data within a month, free of charge (Article 20 GDPR). The request is ready to copy.',
           ),
         ) +
         '</p><div class="form-actions">' +
-        action('v2-import-gdpr', label('note', t('Žádost o data', 'Data request')), 'btn btn-secondary', 'data-service="' + e(s.name) + '"') +
-        anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, label('layers', t('Vyfotit hromadu do portfolia', 'Scan a pile to portfolio')), 'btn btn-primary') +
-        anchor('scanner', {}, label('scan', t('Naskenovat karty', 'Scan cards')), 'btn btn-ghost') +
+        anchor('scanner', { mode: 'lot', lotMode: 'portfolio' }, label('camera', t('Vyfotit karty', 'Photograph cards')), 'btn btn-primary') +
+        action('v2-import-gdpr', t('Žádost o data', 'Data request'), 'btn btn-secondary', 'data-service="' + e(s.name) + '"') +
         '</div></section>'
       : '';
   const linkBanner = q.fromLink
@@ -704,7 +693,6 @@ async function guideView(q) {
   return (
     pageHead({
       back: ['v2-import', {}, t('Odkud převádíš', 'Choose a source')],
-      eyebrow: e(t('Převod sbírky', 'Moving your collection')),
       title: e(s.name),
       sub: e(intro),
     }) +
@@ -741,8 +729,7 @@ export async function importView(q) {
   return (
     pageHead({
       title: t('Import sbírky', 'Import a collection'),
-      hint: ['import', t('Nahraj export z jiné aplikace nebo vlastní tabulku. Před uložením uvidíš, co se spárovalo.', 'Upload an export from another app or your own spreadsheet. You review the matches before anything is saved.')],
-      actions: '<a class="btn btn-ghost" href="/api/v2/export?format=csv" download>' + icon('download', 18) + '<span>' + t('Export CSV', 'Export CSV') + '</span></a>',
+      actions: '<a class="btn btn-sm btn-secondary" href="/api/v2/export?format=csv" download>' + icon('download', 16) + '<span>Export</span></a>',
     }) +
     '<section class="panel v2-import-start">' +
     uploadForm() +
@@ -753,11 +740,10 @@ export async function importView(q) {
     '</h2></div>' +
     sourceList() +
     '</section>' +
-    '<section class="panel"><div class="panel-head"><h2>' +
-    t('Poslední importy', 'Recent imports') +
-    '</h2></div>' +
     (list.length
-      ? '<div class="list">' +
+      ? '<section class="panel"><div class="panel-head"><h2>' +
+        t('Poslední importy', 'Recent imports') +
+        '</h2></div><div class="list">' +
         list
           .map((i) =>
             anchor(
@@ -765,8 +751,6 @@ export async function importView(q) {
               { id: i.id },
               '<span class="row-main"><span class="row-title">' +
                 e(i.filename || 'CSV') +
-                ' · ' +
-                e(i.format) +
                 '</span><span class="row-sub">' +
                 e(
                   date(i.created) +
@@ -782,9 +766,8 @@ export async function importView(q) {
             ),
           )
           .join('') +
-        '</div>'
-      : '<p class="muted">' + t('Zatím žádný import.', 'No imports yet.') + '</p>') +
-    '</section>'
+        '</div></section>'
+      : '')
   );
 }
 const STATUS = () => ({
@@ -827,6 +810,7 @@ async function importDetail(q) {
   const c = (s) => v.counts[s]?.rows || 0;
   const open = v.state === 'preview';
   const chips = Object.entries(STATUS())
+    .filter(([s]) => c(s) || v.status === s)
     .map(([s, [name, cls]]) =>
       anchor('v2-import', { id: v.id, status: s }, e(name) + ' · ' + f(c(s)), 'chip ' + cls + (v.status === s ? ' is-active' : '')),
     )
@@ -839,22 +823,21 @@ async function importDetail(q) {
       const raw = r.raw;
       const what = [raw.fullName || raw.name, raw.setFull || raw.set || raw.setCode, raw.number, raw.variant, raw.lang && raw.lang !== 'en' ? raw.lang.toUpperCase() : ''].filter(Boolean).join(' · ');
       const fix =
-        open && r.status !== 'matched'
+        open && r.status !== 'matched' && r.candidates.length
           ? '<span class="v2-fix">' +
-            (r.candidates.length
-              ? select('import-fix', r.candidates.map((p) => [p.id, printLabel(p)]), '', t('Vyberte tisk', 'Choose printing'), t('Tisk', 'Printing'), 'data-n="' + r.n + '"')
-              : '') +
-            (r.status !== 'skipped' ? action('v2-import-skip', t('Vynechat', 'Skip'), 'btn btn-sm btn-ghost', 'data-n="' + r.n + '"') : '') +
+            select('import-fix', r.candidates.map((p) => [p.id, printLabel(p)]), '', t('Vyberte tisk', 'Choose printing'), t('Tisk', 'Printing'), 'data-n="' + r.n + '"') +
             '</span>'
           : '';
+      const skip = open && !['matched', 'skipped'].includes(r.status) ? '<span class="row-end">' + action('v2-import-skip', t('Vynechat', 'Skip'), 'btn btn-sm btn-ghost', 'data-n="' + r.n + '"') + '</span>' : '';
       return (
         '<div class="row v2-import-row"><span class="row-icon v2-num">' +
         r.n +
-        '</span><span class="row-main"><span class="row-title">' +
+        '</span><span class="row-main"><span class="row-title" title="' +
+        e(what) +
+        '">' +
+        (r.qty > 1 ? '<small class="muted">' + f(r.qty) + '×</small> ' : '') +
         e(what || '—') +
-        ' <small class="muted">× ' +
-        f(r.qty) +
-        '</small></span><span class="row-sub">' +
+        '</span><span class="row-sub">' +
         e(
           STATUS()[r.status][0] +
             (r.reason ? ' · ' + (REASON()[r.reason] || r.reason) : '') +
@@ -862,7 +845,9 @@ async function importDetail(q) {
         ) +
         '</span>' +
         fix +
-        '</span></div>'
+        '</span>' +
+        skip +
+        '</div>'
       );
     })
     .join('');
@@ -872,7 +857,7 @@ async function importDetail(q) {
       v.id +
       '"><div class="v2-pair">' +
       field(t('Do alba', 'Into binder'), select('album', albums, '', t('Nové album pro import', 'New binder for this import'))) +
-      field(t('Měna nákupních cen', 'Purchase price currency'), select('currency', [['CZK', 'CZK'], ['EUR', 'EUR'], ['USD', 'USD']], v.currency)) +
+      field(t('Měna cen', 'Currency'), select('currency', [['CZK', 'CZK'], ['EUR', 'EUR'], ['USD', 'USD']], v.currency)) +
       (v.albums
         ? field(
             t('Alba ze zdroje', 'Binders from the source'),
@@ -897,7 +882,7 @@ async function importDetail(q) {
         : '') +
       '<p class="muted">' +
       e(
-        t('Zapíše se {0} kusů ze spárovaných řádků. Stav, cena, datum a jazyk se uloží ke kusům. Celý import půjde vrátit v Historii změn.', '{0} copies from matched rows will be added. Condition, price, date and language are kept per copy. The whole import can be undone in Change history.', [f(v.counts.matched?.copies || 0)]),
+        t('Přidá se {0} kusů. Import vrátíš v Historii změn.', '{0} copies will be added. You can undo it in Change history.', [f(v.counts.matched?.copies || 0)]),
       ) +
       '</p>' +
       (v.guessable
@@ -911,12 +896,12 @@ async function importDetail(q) {
           action('v2-import-auto', t('Doplnit odhadem', 'Fill in guesses'), 'btn btn-sm btn-secondary', 'data-id="' + v.id + '"') +
           '</div>'
         : '') +
-      '<p class="form-error" role="alert"></p><div class="v2-form-more"><button class="btn btn-primary"' +
+      '<p class="form-error" role="alert"></p><div class="form-actions"><button class="btn btn-primary"' +
       (c('matched') || v.previous?.rows ? '' : ' disabled') +
       '>' +
       t('Zapsat do sbírky', 'Add to collection') +
       '</button>' +
-      action('v2-import-cancel', t('Zrušit import', 'Cancel import'), 'btn btn-ghost', 'data-id="' + v.id + '"') +
+      action('v2-import-cancel', t('Zrušit', 'Cancel'), 'btn btn-ghost', 'data-id="' + v.id + '"') +
       '</div></form></section>'
     : v.report
       ? '<section class="panel"><p><b>' +
@@ -938,12 +923,11 @@ async function importDetail(q) {
   return (
     pageHead({
       back: ['v2-import', {}, t('Import sbírky', 'Import a collection')],
-      eyebrow: e(v.format),
       title: v.filename || t('Import CSV', 'CSV import'),
       sub: e(
         v.format === 'screenshot'
           ? t('Přečteno ze snímků obrazovky. Každou kartu potvrď nebo oprav, snímky se neukládají.', 'Read from screenshots. Confirm or fix every card, screenshots are not stored.')
-          : t('Rozpoznané sloupce: ', 'Detected columns: ') + cols,
+          : '',
       ),
     }) +
     commit +
@@ -954,6 +938,7 @@ async function importDetail(q) {
       ? '<div class="list">' + rows + '</div>'
       : '<p class="muted">' + (v.status ? t('V této skupině nic není.', 'Nothing in this group.') : t('Vše je spárované.', 'Everything is matched.')) + '</p>') +
     (v.rows.length === 50 ? anchor('v2-import', { id: v.id, status: v.status || 'ambiguous', page: v.page + 1 }, t('Další řádky', 'More rows'), 'btn btn-ghost') : '') +
+    (cols && v.format !== 'screenshot' ? '<details class="fineprint v2-cols"><summary>' + t('Rozpoznané sloupce', 'Detected columns') + '</summary>' + e(cols) + '</details>' : '') +
     '</section>'
   );
 }

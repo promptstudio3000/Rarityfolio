@@ -42,8 +42,7 @@ function heroChips(p) {
     chip('trade', f(tr.trades) + ' ' + plural(tr.trades, ['výměna', 'výměny', 'výměn'], ['trade', 'trades'])) +
     rating +
     (tr.region ? chip('map', e(REGION()[tr.region] || tr.region)) : '') +
-    (tr.meetup ? chip('', t('osobně', 'in person')) : '') +
-    (tr.post ? chip('', t('poštou', 'by post')) : '') +
+    (tr.meetup && tr.post ? chip('', t('osobně i poštou', 'in person or by post')) : tr.meetup ? chip('', t('osobně', 'in person')) : tr.post ? chip('', t('poštou', 'by post')) : '') +
     '</div>'
   );
 }

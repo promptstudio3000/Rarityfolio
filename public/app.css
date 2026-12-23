@@ -3450,8 +3450,8 @@ a.glass-stat:hover {
   position: relative;
   display: grid;
   align-content: space-between;
-  min-height: 38dvh;
-  padding: 20px 20px 56px;
+  gap: var(--s-6);
+  padding: calc(20px + var(--safe-t)) 20px 52px;
   border-radius: 0;
 }
 .auth-art .brand {
@@ -3466,8 +3466,7 @@ a.glass-stat:hover {
 .auth-tagline {
   position: relative;
   z-index: 2;
-  max-width: 11.5ch;
-  margin-top: var(--s-6);
+  max-width: 100%;
   text-shadow: 0 2px 18px rgba(10, 4, 30, 0.6);
   color: #fff !important;
   font-size: clamp(22px, 5vw, 40px);
@@ -3511,6 +3510,7 @@ a.glass-stat:hover {
   animation-delay: -3s;
 }
 @media (max-width: 359px) {
+  .auth { grid-template-rows: auto 1fr; }
   .auth .auth-cards { display:none; }
   .auth .auth-tagline { max-width:100%; }
   .panel-head:has(.v2-tags) { flex-wrap:wrap; }
@@ -8880,6 +8880,29 @@ label:has(select:not([data-native])) {
   color: var(--text-3);
   font-size: 0.8em;
 }
+.msg-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: end;
+}
+.msg-compose .input {
+  min-height: var(--h-md);
+  max-height: 40dvh;
+  padding-block: 10px;
+  field-sizing: content;
+  resize: none;
+}
+.msg-compose .btn {
+  width: var(--h-md);
+  padding: 0;
+}
+.msg-compose .form-error {
+  grid-column: 1 / -1;
+}
+.msg-safe {
+  margin-top: var(--s-3);
+}
 .msg-text {
   min-height: 90px;
   resize: vertical;
@@ -8963,4 +8986,16 @@ html[data-unread] .account-btn::after {
 }
 .move-bar [data-later] {
   margin-inline-start: auto;
+}
+
+/* Binder review: confirm on the left, the bin on the right. */
+.bp-tools {
+  align-items: center;
+  margin-top: var(--s-3);
+}
+.bp-trash {
+  margin-left: auto;
+}
+.bp-compare {
+  grid-template-columns: repeat(2, minmax(0, 130px));
 }
