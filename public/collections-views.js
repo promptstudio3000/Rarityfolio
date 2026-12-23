@@ -999,7 +999,7 @@ export async function editView(q) {
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
-    (editing ? wizardBar() : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' + wizardBar() : photoDrop()) +
+    (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
     (coins ? coinFinder(it, !editing) : '') +
     (isNature ? natureFinder(preset, can.nature) : '') +
     (preset === 'lego' ? legoTools() : '') +
