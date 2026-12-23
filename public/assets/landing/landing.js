@@ -176,7 +176,7 @@
     new IntersectionObserver(([x], io) => {
       if (!x.isIntersecting) return;
       io.disconnect();
-      if (!tiles.some((t) => t.getAttribute('aria-expanded') === 'true')) openTile(tiles[1]);
+      if (!tiles.some((t) => t.getAttribute('aria-expanded') === 'true')) openTile(tiles[0]);
     }, { threshold: 0.4 }).observe($('.tiles'));
 
   /* ---------------- Install ---------------- */

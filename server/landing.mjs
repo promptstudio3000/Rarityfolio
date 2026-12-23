@@ -57,7 +57,7 @@ const mark = (size) => markSvg(homeSpec(), size);
 const THINGS = JSON.parse(readFileSync(root + 'public/assets/landing/things.json', 'utf8'));
 const CARDS = {
   charizard: 'Charizard ex', pikachu: 'Pikachu', lucario: 'Mega Lucario ex', blastoise: 'Blastoise ex', venusaur: 'Venusaur ex',
-  bolt: 'Lightning Bolt', liliana: 'Liliana of the Veil', ragavan: 'Ragavan, Nimble Pilferer', 'sv03.5-173': 'Pikachu', 'sv01-245': 'Gardevoir ex',
+  bolt: 'Lightning Bolt', gardevoir: 'Gardevoir ex', liliana: 'Liliana of the Veil', ragavan: 'Ragavan, Nimble Pilferer', 'sv03.5-173': 'Pikachu', 'sv01-245': 'Gardevoir ex',
 };
 const TEXT_OF = {
   robot: 'o_robot', mug: 'o_mug', camera: 'o_camera', vinyl: 'o_vinyl', coin: 'o_coin', coin2: 'o_coin', coin3: 'o_coin', brick: 'o_brick', brick2: 'o_brick', house: 'o_house',
@@ -66,10 +66,10 @@ const TEXT_OF = {
 };
 
 /** The ways of capturing: key, the scene's picture, and whether it knows only Pokémon cards so far. */
-const MODES = [['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin'], ['m5', 'card'], ['m6', 'live', true], ['m7', 'pile', true]];
+const MODES = [['m5', 'card'], ['m1', 'coin'], ['m2', 'box'], ['m3', 'record'], ['m4', 'spin'], ['m6', 'live', true], ['m7', 'pile', true]];
 
 /** The collections on the shelf: key, picture, its colour at the bottom edge, and whether its text is white. */
-const SHELF = [['coins', '#0f7355', true], ['lego', '#3fa6e0'], ['vinyl', '#f07233'], ['books', '#e9cfa6'], ['cars', '#f2b62f'], ['cards', '#6529da', true], ['watches', '#a81c38', true], ['own', '#f584a8']];
+const SHELF = [['cards', '#6529da', true], ['coins', '#0f7355', true], ['lego', '#3fa6e0'], ['vinyl', '#f07233'], ['books', '#e9cfa6'], ['cars', '#f2b62f'], ['watches', '#a81c38', true], ['own', '#f584a8']];
 const SPIN_FRAMES = 24;
 // The colour of the table in the first picture, which runs on into the page.
 const TABLE = '#fec232';
@@ -107,7 +107,7 @@ export function landingPage(lang, { member = false } = {}) {
   const scene = ([key, pic, pokemon], i) => {
     const spin = pic === 'spin';
     const src = spin ? file('spin-02.webp') : file('scene-' + pic + '.webp');
-    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${T('r5')}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
+    const boxes = (THINGS[pic] ? Object.entries(THINGS[pic]) : []).map(([k, [l, t, w, h]]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${pic === 'card' ? `<b>${k === 'charizard' ? T('r5') : esc(CARDS[k])}</b>` : pic === 'live' ? `<b>${esc(CARDS[k])}</b>` : ''}</i>`).join('');
     const frames = spin ? ` data-frames="${Array.from({ length: SPIN_FRAMES }, (_, n) => file('spin-' + String(n).padStart(2, '0') + '.webp')).join(' ')}"` : '';
     return `<figure id="lp-${key}" role="tabpanel" aria-labelledby="lp-${key}-t" data-mode="${pic}"${i ? '' : ' class="on"'}><div class="plane"><img src="${src}" alt="" width="${spin ? 900 : 1600}" height="${spin ? 562 : 1000}" loading="lazy" fetchpriority="low" decoding="async" draggable="false"${frames}>${boxes}</div>${x['r' + key[1]] && pic !== 'card' ? `<span class="got">${T('r' + key[1])}</span>` : ''}<figcaption><h3>${T(key)}</h3><p>${T(key + 't')}</p>${pokemon ? `<p class="only">${T('only')}</p>` : ''}${spin ? `<p class="only">${T('drag')}</p>` : ''}</figcaption></figure>`;
   };
@@ -150,7 +150,7 @@ export function landingPage(lang, { member = false } = {}) {
 </section>
 
 <section class="look"><div class="intro">${fit('h2', 'look')}<p>${T('lookt')}</p></div>
-  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${screen('lego', 'd1')}${screen('coin', 'd2')}${screen('record', 'd3')}${screen('card', 'd4')}</ul>
+  <ul class="phones" tabindex="0" aria-label="${T('look').replace('|', ' ')}">${screen('card', 'd4')}${screen('lego', 'd1')}${screen('magic', 'd5')}${screen('coin', 'd2')}${screen('record', 'd3')}</ul>
 </section>
 
 <section class="swap"><div class="art" aria-hidden="true"><img src="${file('cut-car.webp')}" alt="" width="640" height="420" loading="lazy" fetchpriority="low"><svg viewBox="0 0 80 60"><path d="M8 20h56M52 8l14 12-14 12M72 44H16M28 32L14 44l14 12"/></svg><img src="${file('cut-robot.webp')}" alt="" width="420" height="640" loading="lazy" fetchpriority="low"></div><div>${fit('h2', 'swap')}<p>${T('swapt')}</p></div></section>

@@ -7,7 +7,7 @@ Needs `bpy` (Blender as a Python 3.13 package, `pip install bpy pillow`) and Pla
 root of the repository, with `RF_RENDER` pointing at a scratch folder ending with a slash:
 
 1. `node scripts/landing-pictures/textures.cjs $RF_RENDER`, then put the card images as PNG in `$RF_RENDER/t`
-   (from the image host the app uses: `charizard`, `pikachu`, `bolt`, `ragavan`, `lucario`, `liliana`, `blastoise`, `venusaur`, `hi-charizard`, `sv03.5-173`, `sv01-245`).
+   (from the image host the app uses: `charizard`, `pikachu`, `hi-bolt`, `ragavan`, `lucario`, `liliana`, `blastoise`, `venusaur`, `hi-charizard`, `sv03.5-173`, `sv01-245`).
 2. `python scripts/landing-pictures/hero.py wide 48 1` and `hero.py tall 48 1` (the first screen; samples, scale).
 3. `tiles.py coins|lego|vinyl|books|cards|cars|watches|mugs 36 .8` (the shelf), `tiles.py box|record 40 1` (the camera) and `tiles.py plego|precord 32 .75` (photos in the app's screens).
 4. `shots.py card|live|pile|coin 40 1` and `shots.py spin 24 .5625 0 24` (the camera), `cut.py car|robot`, `coinphoto.py a|b`.

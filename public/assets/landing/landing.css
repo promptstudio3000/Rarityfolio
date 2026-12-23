@@ -107,6 +107,7 @@ h1 { font-size: clamp(38px, min(8.4vw, 13svh), 168px); line-height: 1.02; }
 .view .plane img { -webkit-mask: var(--fade); mask: var(--fade); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .view { container-type: size; }
 .view [data-mode='box'] .plane { transform: translate(-48.5%, -50%) scale(0.86); }
+.view [data-mode='card'] .plane { transform: translate(-47.5%, -51%) scale(0.92); }
 .view .plane i { position: absolute; }
 .view .plane i::before { opacity: 0; transform: scale(1.12); transition: 0.35s var(--ease); border-color: var(--go); }
 .plane i b { background: var(--go); }
@@ -157,7 +158,7 @@ h1 { font-size: clamp(38px, min(8.4vw, 13svh), 168px); line-height: 1.02; }
 
 /* ---------- What it looks like in the app ---------- */
 .look { padding: clamp(64px, 8vw, 128px) 0 clamp(56px, 7vw, 110px); background: var(--paper); overflow: clip; }
-.phones { display: grid; grid-template-columns: repeat(4, minmax(0, 310px)); justify-content: space-between; gap: clamp(20px, 2.6vw, 44px); margin-top: clamp(36px, 5vw, 76px); padding: 0 var(--side); }
+.phones { display: grid; grid-template-columns: repeat(5, minmax(0, 290px)); justify-content: space-between; gap: clamp(16px, 2vw, 40px); margin-top: clamp(36px, 5vw, 76px); padding: 0 var(--side); }
 .phones li:nth-child(even) { margin-top: 64px; }
 .phone { padding: 10px; border-radius: 46px; background: var(--ink); box-shadow: 0 40px 60px -34px rgba(24, 15, 51, 0.6); }
 .phone img { border-radius: 37px; }
@@ -241,6 +242,7 @@ form.join { padding: 26px; }
   [data-mode] img { --fade: linear-gradient(transparent, #000 9% 90%, transparent); }
   .view .plane { position: relative; left: 50%; top: 0; width: max(100vw, min(104vw, 620px) * var(--ratio)); transform: translateX(-50%); }
   .view [data-mode='box'] .plane { transform: translateX(-50%) scale(0.76); }
+  .view [data-mode='card'] .plane { transform: translate(-48%, -3%) scale(0.8); }
   .view [data-mode='record'] .plane { transform: translate(-50%, -6%) scale(0.9); }
   .view figcaption { position: static; width: auto; max-width: 620px; min-height: 172px; padding: 60px var(--side) 0; }
   .got { left: 50%; top: calc(min(104vw, 620px) - 96px); bottom: auto; }
@@ -252,6 +254,7 @@ form.join { padding: 26px; }
   .what > span { width: min(56vw, 420px); }
   .tile[aria-expanded='true'] { flex-grow: 2; }
   .tile[aria-expanded='true'] img { translate: -50% -19%; }
+  .tile[aria-expanded='true'] .name { font-stretch: 85%; }
   .phones { display: flex; justify-content: start; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--side); scrollbar-width: none; padding-bottom: 50px; margin-bottom: -40px; }
   .phones li { flex: none; width: min(76vw, 330px); scroll-snap-align: start; }
   .phones li:nth-child(even) { margin-top: 0; }
