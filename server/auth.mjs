@@ -64,7 +64,7 @@ export const setLoginNote = (password) =>
   password
     ? run("INSERT INTO meta VALUES('login-note-password',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", password)
     : run("DELETE FROM meta WHERE key='login-note-password'");
-const loginNote = () => one("SELECT value FROM meta WHERE key='login-note-password'")?.value || '';
+export const loginNote = () => one("SELECT value FROM meta WHERE key='login-note-password'")?.value || '';
 export const profile = (u) => ({
   id: u.id,
   handle: u.handle,

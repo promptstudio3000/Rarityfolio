@@ -1,5 +1,5 @@
-// Full-screen sign-in / registration with a shared animated switch.
-import { t, e, icon, action, state, art, langName } from './ui.js';
+// Full-screen sign-in / registration with a shared mode switch.
+import { t, e, icon, action, state, href, langName } from './ui.js';
 import { homeSpec, markSvg } from './rf-mark.js';
 
 // Shortest password for a new account; server/auth.mjs MIN_PASSWORD holds the same number.
@@ -27,9 +27,7 @@ function passwordField(register) {
     (register ? 'new-password' : 'current-password') +
     '"' +
     (register ? ' aria-describedby="password-rule"' : '') +
-    ' placeholder="' +
-    (register ? '' : '••••••••') +
-    '">' +
+    '>' +
     action('toggle-password', icon('eye', 18), 'icon-btn sm reveal', 'aria-label="' + t('Zobrazit heslo', 'Show password') + '" aria-pressed="false"') +
     '</span>' +
     (register ? '<small class="field-hint" id="password-rule" data-password-rule>' + e(passwordRule(0)) + '</small>' : '') +
@@ -60,15 +58,27 @@ const testerNote = (password) =>
   t('Pro testery: máš účet od nás? Heslo je {0}. Po přihlášení si ho prosím změň.', 'Testers: if we set up your account, the password is {0}. Please change it after signing in.', ['<b>' + e(password) + '</b>']) +
   '</span></div>';
 
-export function authView(register) {
-  const cards = (state.featured?.cards || []).slice(0, 3);
+/** Only these in-app destinations may survive a change of account. Never forward a URL. */
+export function marketReturn(q = {}) {
+  const sp = ['mtg', 'ygo', 'op'].includes(q.sp) ? q.sp : '';
+  if (q.next === 'message' && /^[\p{L}\p{N}_.-]{3,40}$/u.test(q.to || ''))
+    return ['message-new', { to: q.to, about: q.about?.slice(0,120), sp }];
+  if (q.next === 'swap' && /^[1-9]\d{0,14}$/.test(q.partner || ''))
+    return ['v2-trade-new', { partner: q.partner, want: q.want?.slice(0,160), sp }];
+  if (q.next === 'offer') return ['trade', { compose: '1', sp }];
+  if (q.next === 'mine') return ['trade', { tab: 'mine', sp }];
+  if (q.next === 'proposals' || q.next === 'matches') return ['v2-trades', { tab: q.next, sp }];
+  return null;
+}
+
+export function authView(register, q = {}) {
   const mode = register ? 'register' : 'login';
+  const next = marketReturn(q);
+  const keep = next ? q : {};
+  const context = next ? '<div class="auth-context">' + icon('trade', 16) + 'Market' +
+    (q.next === 'message' ? ' · @' + e(q.to) : '') + '</div>' : '';
   return (
-    '<div class="auth"><section class="auth-art night on-dark" aria-hidden="true"><a class="brand" href="#login" tabindex="-1">' + markSvg(homeSpec(), 40) + '<b>Rarity<span>folio</span></b></a><p class="auth-tagline">' +
-    t('Karty, mince, knihy. <em>Všechny tvoje sbírky.</em>', 'Cards, coins, books. <em>All your collections.</em>') +
-    '</p><div class="auth-cards">' +
-    cards.map((c) => '<img src="' + e(art(c)) + '" alt="">').join('') +
-    '</div></section><section class="auth-panel"><div><h1>' +
+    '<div class="auth"><section class="auth-panel"><div class="auth-brand">' + markSvg(homeSpec(), 32) + '<b>Rarityfolio</b>' + context + '</div><div><h1>' +
     (register ? t('Založ si sbírku', 'Start your collection') : t('Přihlášení', 'Sign in')) +
     '</h1>' +
     (register ? '<p style="margin-top:6px;color:var(--text-2)">' + t('Otevřeš ji na každém zařízení.', 'It opens on every device.') + '</p>' : '') +
@@ -76,15 +86,15 @@ export function authView(register) {
     mode +
     '" aria-label="' +
     t('Přístup k účtu', 'Account access') +
-    '"><a href="#login"' +
+    '"><a href="' + e(href('login', keep)) + '"' +
     (register ? '' : ' aria-current="page"') +
     '>' +
     t('Přihlášení', 'Sign in') +
-    '</a><a href="#register"' +
+    '</a><a href="' + e(href('register', keep)) + '"' +
     (register ? ' aria-current="page"' : '') +
     '>' +
     t('Registrace', 'Register') +
-    '</a></nav><form class="auth-form" novalidate data-form="' +
+    '</a></nav><form class="auth-form" method="post" novalidate data-form="' +
     mode +
     '">' +
     (!register && state.user?.loginNote ? testerNote(state.user.loginNote) : '') +

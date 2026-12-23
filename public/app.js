@@ -58,7 +58,10 @@ import {
   setLang,
   loadLang,
 } from './ui.js';
-import { authView, checkAuthForm, passwordRule, MIN_PASSWORD } from './account.js';
+import * as account from './account.js';
+const { authView, checkAuthForm, passwordRule, MIN_PASSWORD } = account;
+// A previous service worker may still be supplying the previous account module on first load.
+const marketReturn = (query) => account.marketReturn?.(query) || null;
 import { offlineCatalogue } from './offline.js';
 import { home, editions, catalogue, detail, printingsEditor, updateOriginFilter, portfolioView, renderShopList } from './views.js';
 // Read through the module object: right after a release a returning browser still holds the previous
@@ -603,11 +606,14 @@ async function render(soft = false) {
   if (!u.member && (name === 'login' || name === 'register')) {
     document.body.classList.add('auth-page');
     shellKey = '';
-    $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register') + '</main>';
+    $('#shell').innerHTML = '<main id="main" tabindex="-1">' + authView(name === 'register', q) + '</main>';
     document.title = (name === 'register' ? t('Registrace', 'Create account') : t('Přihlášení', 'Sign in')) + ' · Rarityfolio';
     // Focus the first field only with a mouse or trackpad: on a phone the keyboard would open by
     // itself and cover "Continue without an account".
-    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#main input')?.focus({ preventScroll: true }), 300);
+    if (name === 'login' && q.recover === '1') {
+      history.replaceState(history.state, '', '#login');
+      $('#main [data-action="recover-open"]')?.click();
+    } else if (matchMedia('(pointer: fine)').matches) $('#main input')?.focus({ preventScroll: true });
     return;
   }
   if (u.member && (name === 'login' || name === 'register')) {
@@ -851,7 +857,7 @@ async function boot() {
     if (!user.member && ['login','register'].includes(route().name)) {
       // The form can open immediately even when optional catalogue services are unavailable.
       state.featured ||= { cards: [] };
-      fetch('/assets/featured.json').then((r) => r.ok ? r.json() : null).then((featured) => {
+      fetch('/assets/featured.json', { priority: 'low' }).then((r) => r.ok ? r.json() : null).then((featured) => {
         if (featured) { state.featured = featured; state.art = featured.images || {}; }
       }).catch(() => {});
       return render();
@@ -1313,7 +1319,7 @@ async function clicked(btn) {
     }
     case 'guest':
       localStore('poke-guest', '1');
-      return restartAt('#dashboard');
+      return restartAt(marketReturn(route().q) ? '#trade' : '#dashboard');
     case 'toggle-password': {
       const inp = btn.parentElement.querySelector('input');
       const show = inp.type === 'password';
@@ -1328,6 +1334,7 @@ async function clicked(btn) {
       for (const b of root.querySelectorAll('[data-action=detail-tab]')) {
         const on = b === btn;
         b.classList.toggle('is-active', on);
+        b.tabIndex = on ? 0 : -1;
         b.setAttribute('aria-selected', String(on));
       }
       for (const panel of root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== state.detailTab;
@@ -1830,6 +1837,7 @@ async function submitted(form) {
   }
   if (k === 'scan-text') return (await scanMods()).flow.showMatches(b.text);
   if (k === 'register' || k === 'login') {
+    const next = marketReturn(route().q);
     const res = await api(k, checkAuthForm(b, k === 'register'));
     const code = res.recoveryCode;
     delete res.recoveryCode;
@@ -1845,13 +1853,18 @@ async function submitted(form) {
       api('options'),
       setLang(state.user.lang),
       loadSpaces(),
-      !showWelcome && !localStore(obKey) ? api('dashboard').catch(() => null) : null,
-      api('v2/collections/interests').catch(() => null),
+      !next && !showWelcome && !localStore(obKey) ? api('dashboard').catch(() => null) : null,
+      next ? null : api('v2/collections/interests').catch(() => null),
     ]);
     state.opts = opts;
     if (dash && (dash.totals?.copies || 0) === 0) showWelcome = true;
     toast(k === 'register' ? t('Účet vytvořen. Vítej!', 'Account created. Welcome!') : t('Vítej zpět, ', 'Welcome back, ') + (k === 'login' ? state.user.handle : ''));
     shellKey = '';
+    if (next) {
+      // Replace the credential screen so Back returns to the original search.
+      history.replaceState(history.state, '', href(...next));
+      return render();
+    }
     localStore(obKey, '1');
     // Keep the guest’s chosen collection on registration. Never carry it into somebody else’s account.
     if (showWelcome && interests && !interests.done) await nav('c-interests', { welcome: 1 });
@@ -1956,6 +1969,18 @@ document.addEventListener('submit', async (ev) => {
   }
 });
 document.addEventListener('click', async (ev) => {
+  // Switching account modes is still one step in history. Keep only the handle.
+  const mode = ev.target.closest('.auth-switch a');
+  if (mode && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+    ev.preventDefault();
+    if (mode.hasAttribute('aria-current') || $('.auth-form button[type=submit]:disabled, .auth-form .btn-primary:disabled')) return;
+    const handle = $('.auth-form [name=handle]')?.value || '';
+    history.replaceState(history.state, '', mode.getAttribute('href'));
+    await render();
+    const input = $('.auth-form [name=handle]');
+    if (input) input.value = handle;
+    return;
+  }
   // "← Collection" on a card detail: when that list is the previous history entry, step back so
   // the list returns on the same page and scroll position.
   const back = ev.target.closest('a[data-back]');
@@ -2100,6 +2125,19 @@ document.addEventListener(
   true,
 );
 document.addEventListener('keydown', (ev) => {
+  if (ev.target.matches?.('[data-action=detail-tab]') && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
+    const buttons = [...ev.target.closest('[role=tablist]').querySelectorAll('[role=tab]')];
+    const i = buttons.indexOf(ev.target);
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[ev.key];
+    if (n !== undefined) {
+      ev.preventDefault();
+      const next = buttons[(n + buttons.length) % buttons.length];
+      next.click();
+      // The delegated click handler briefly disables the button during the update.
+      requestAnimationFrame(() => next.focus({ preventScroll: true }));
+      return;
+    }
+  }
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName);
   if ((ev.key === '/' && !typing) || ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k')) {
     if (!state.user || document.body.classList.contains('auth-page')) return;
@@ -2155,27 +2193,43 @@ $('#dialog').addEventListener('click', (ev) => {
   }
   if (ev.target.id === 'dialog') close();
 });
-/* 3D tilt for the large card artwork (pointer devices only). */
+/* One card and at most one update per frame. Never animate over a touch gesture. */
+let tiltCard = null, tiltFrame = 0, pointerX = 0, pointerY = 0;
+function resetTilt() {
+  if (tiltFrame) cancelAnimationFrame(tiltFrame);
+  tiltFrame = 0;
+  if (!tiltCard) return;
+  tiltCard.classList.remove('is-tilting');
+  for (const property of ['--rx', '--ry', '--mx', '--my']) tiltCard.style.removeProperty(property);
+  tiltCard = null;
+}
+function paintTilt() {
+  tiltFrame = 0;
+  if (!tiltCard?.isConnected || calmMotion.matches) return resetTilt();
+  const r = tiltCard.getBoundingClientRect();
+  if (!r.width || !r.height) return resetTilt();
+  const x = Math.max(0, Math.min(1, (pointerX - r.left) / r.width));
+  const y = Math.max(0, Math.min(1, (pointerY - r.top) / r.height));
+  tiltCard.classList.add('is-tilting');
+  tiltCard.style.setProperty('--ry', ((x - 0.5) * 11).toFixed(2) + 'deg');
+  tiltCard.style.setProperty('--rx', ((0.5 - y) * 9).toFixed(2) + 'deg');
+  tiltCard.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+  tiltCard.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+}
 document.addEventListener('pointermove', (ev) => {
-  if (ev.pointerType !== 'mouse') return;
+  if (ev.pointerType !== 'mouse' || calmMotion.matches) return;
   const card = ev.target.closest?.('.card3d');
-  document.querySelectorAll('.card3d.is-tilting').forEach((c) => {
-    if (c !== card) {
-      c.classList.remove('is-tilting');
-      c.style.removeProperty('--rx');
-      c.style.removeProperty('--ry');
-    }
-  });
+  if (tiltCard !== card) resetTilt();
   if (!card) return;
-  const r = card.getBoundingClientRect();
-  const x = (ev.clientX - r.left) / r.width,
-    y = (ev.clientY - r.top) / r.height;
-  card.classList.add('is-tilting');
-  card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(2) + 'deg');
-  card.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(2) + 'deg');
-  card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-  card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-});
+  tiltCard = card;
+  pointerX = ev.clientX;
+  pointerY = ev.clientY;
+  if (!tiltFrame) tiltFrame = requestAnimationFrame(paintTilt);
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', resetTilt);
+calmMotion.addEventListener('change', resetTilt);
+addEventListener('blur', resetTilt);
+addEventListener('hashchange', resetTilt);
 addEventListener(
   'scroll',
   () => document.body.classList.toggle('scrolled', scrollY > 4),

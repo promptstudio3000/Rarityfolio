@@ -856,7 +856,7 @@ export const art = (card) =>
   card.image?.startsWith('/assets/card-fronts/')
     ? card.image
     : state.art[card.id] || card.image || '';
-export function photo(card, detail = false) {
+export function photo(card, detail = false, alt = card.name) {
   let src = art(card);
   if (!src) return placeholder(card.kind != null && card.number == null && card.rarity == null ? 'product' : 'card');
   if (!detail && src.startsWith('/assets/card-fronts/'))
@@ -865,7 +865,7 @@ export function photo(card, detail = false) {
     '<img loading="' +
     (detail ? 'eager' : 'lazy') +
     '" decoding="async" referrerpolicy="no-referrer" alt="' +
-    e(card.name) +
+    e(alt) +
     '" src="' +
     e(src) +
     '">'

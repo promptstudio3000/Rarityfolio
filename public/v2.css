@@ -3080,3 +3080,38 @@ details.v2-calc-manual {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A single listing has space for its printing, condition and terms beside the artwork. */
+.v2-offers.v2-one-offer {
+  display: block;
+  margin-inline: 0;
+  padding-inline: 0;
+  overflow: visible;
+}
+.v2-one-offer .v2-offer {
+  display: grid;
+  grid-template-columns: clamp(76px, 22vw, 108px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-4);
+}
+.v2-one-offer .v2-offer-art { margin: 0; }
+.v2-one-offer .v2-offer > .v2-offer-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.v2-one-offer .v2-offer-name { font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--text); }
+.v2-one-offer .v2-offer-copy small { font-size: var(--fs-sm); color: var(--text-2); }
+.v2-one-offer .v2-offer-copy :is(.v2-offer-price, .v2-offer-terms) { color: var(--text); font-weight: var(--fw-bold); }
+@media (max-width: 560px) {
+  .offer-row.row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; }
+  .offer-row .row-sub { white-space: normal; overflow-wrap: anywhere; }
+  .offer-row .offer-ends { grid-column: 1 / -1; flex-wrap: wrap; margin-left: 0; }
+  .offer-ends :is(.btn, .icon-btn), .v2-seller-do .btn { min-height: 44px; min-width: 44px; }
+  .offer-ends .btn:first-child { flex: 1; }
+  .v2-seller { grid-template-columns: minmax(0, 1fr); }
+  .v2-seller-do { grid-row: 3; margin-top: 6px; flex-wrap: wrap; }
+  .v2-seller-do .btn { flex: 1; }
+}

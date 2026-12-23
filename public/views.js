@@ -776,6 +776,8 @@ export async function catalogue(name, q) {
 /* ================= Card detail ================= */
 // Lists a card detail returns to exactly as they were left (page, set, filters, binder).
 const BACK_LISTS = {
+  trade: () => 'Market',
+  'v2-shops': () => t('Obchody', 'Shops'),
   collection: () => t('Sbírka', 'Collection'),
   missing: () => t('Chybí mi', 'Missing'),
   dashboard: () => t('Přehled', 'Overview'),
@@ -1219,9 +1221,9 @@ export async function detail(q) {
     '</div>' +
     printingsEditor(c, album, { lone, tail: more2 }) +
     '</section><section class="panel detail-tabs"><div class="segmented full" role="tablist">' +
-    TABS.map((k) => '<button type="button" role="tab" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
+    TABS.map((k) => '<button type="button" role="tab" id="detail-tab-' + k + '" aria-controls="detail-panel-' + k + '" tabindex="' + (k === tab ? 0 : -1) + '" data-action="detail-tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '"' + (k === tab ? ' class="is-active"' : '') + '>' + tabLabels[k] + '</button>').join('') +
     '</div>' +
-    TABS.map((k) => '<div class="tab-panel" role="tabpanel" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +
+    TABS.map((k) => '<div class="tab-panel" role="tabpanel" id="detail-panel-' + k + '" aria-labelledby="detail-tab-' + k + '" tabindex="0" data-panel="' + k + '"' + (k === tab ? '' : ' hidden') + '>' + panels[k] + '</div>').join('') +
     '</section></div></div>'
   );
 }

@@ -1,327 +1,334 @@
-// The landing page (server/landing.mjs): sends screens of the app on to the app, opens the
-// registration, moves the scan frame over the first picture and runs the camera to play with.
-// Without it the page still reads fine and its buttons lead to the app's own registration.
+// Progressive enhancement. The application owns all hashes other than the landing anchors.
 (() => {
-  const APP_COOKIE = 'rf_app=1; path=/; max-age=31536000; samesite=lax';
   const store = (area, key, value) => {
     try {
-      window[area].setItem(key, value);
-    } catch {
-      /* storage unavailable */
-    }
+      if (value == null) window[area].removeItem(key);
+      else window[area].setItem(key, value);
+      return true;
+    } catch { return false; }
   };
-  // A link to a screen of the app (/#lot?slug=…) opened by a first-time visitor belongs to the app.
   const toApp = () => {
     if (location.hash.length < 2 || location.hash.startsWith('#lp-')) return false;
-    document.cookie = APP_COOKIE;
     location.replace('/app' + location.hash);
     return true;
   };
   if (toApp()) return;
   addEventListener('hashchange', toApp);
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const all = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const lang = document.documentElement.lang;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const link of all('a[href^="/app"]')) link.addEventListener('click', () => store('localStorage','pokelandia-lang',lang));
 
-  const $ = (s, root = document) => root.querySelector(s);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const languages = $('header details');
+  document.addEventListener('click', ev => {
+    if (!languages.contains(ev.target)) languages.open = false;
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && languages.open) {
+      languages.open = false;
+      $('summary', languages).focus();
+    }
+  });
 
-  /* ---------------- Registration ---------------- */
+  for (const d of all('dialog')) {
+    const dismiss = () => { if (!$('[aria-busy="true"]', d)) d.close(); };
+    d.addEventListener('cancel', ev => { if ($('[aria-busy="true"]', d)) ev.preventDefault(); });
+    $('.close', d).addEventListener('click', dismiss);
+    let outside = false;
+    d.addEventListener('pointerdown', ev => { outside = ev.target === d; });
+    d.addEventListener('click', ev => {
+      if (outside && ev.target === d) dismiss();
+      outside = false;
+    });
+  }
+  const zoom = $('#lp-zoom');
+  for (const phone of all('.phone')) phone.addEventListener('click', () => {
+    const source = $('img', phone);
+    const image = $('img', zoom);
+    image.src = source.src;
+    image.alt = source.alt;
+    zoom.showModal();
+    zoom.scrollTop = 0;
+  });
+
+  /* Registration and sign-in use the same dialog, but never share a password. */
   const form = $('form.join');
   if (form) {
+    const dialog = $('#lp-join');
     const say = JSON.parse(form.dataset.say);
-    const note = $('.note', form);
-    const button = $('.btn.wide', form);
-    const label = button.textContent;
     const handle = form.elements.handle;
     const pass = form.elements.password;
+    const eye = $('.eye', form);
+    const note = $('.note', form);
+    const button = $('.wide', form);
+    const tabs = all('.switch button', form);
+    const picks = all('input[name=pick]', form);
     const post = async (path, body) => {
-      const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await r.json().catch(() => ({}));
+      const r = await fetch('/api/' + path, { method: 'POST', signal: AbortSignal.timeout?.(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'request_failed');
       return data;
     };
-    const warn = (text, field, suggestion) => {
+    let register, revision = 0;
+    const warn = (text = '', field, suggestion) => {
       note.textContent = text;
-      for (const f of [handle, pass]) f.toggleAttribute('aria-invalid', f === field && !!text);
-      if (suggestion) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = say.use.replace('{0}', suggestion);
-        b.addEventListener('click', () => {
-          handle.value = suggestion;
-          warn('');
-          pass.focus();
-        });
-        note.append(' ', b);
+      for (const f of [handle, pass]) {
+        if (f === field && text) f.setAttribute('aria-invalid','true');
+        else f.removeAttribute('aria-invalid');
       }
+      if (!suggestion) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = say.use.replace('{0}', suggestion);
+      b.addEventListener('click', () => {
+        handle.value = suggestion;
+        warn();
+        pass.focus();
+      });
+      note.append(' ', b);
     };
-    const nameOk = (v) => /^[\p{L}\p{N}_.-]{3,40}$/u.test(v);
+    const reveal = on => {
+      pass.type = on ? 'text' : 'password';
+      eye.setAttribute('aria-pressed',String(on));
+      eye.setAttribute('aria-label',on ? say.hide : say.show);
+    };
+    const mode = join => {
+      if (button.disabled) return;
+      revision++;
+      if (register !== join) pass.value = '';
+      register = join;
+      reveal(false);
+      warn();
+      $('#lp-join-h').textContent = register ? say.first : say.welcomeBack;
+      button.textContent = register ? say.submit : say.signin;
+      for (const el of all('[data-register]', form)) el.hidden = !register;
+      for (const el of all('[data-login]', form)) el.hidden = register;
+      for (const t of tabs) t.setAttribute('aria-pressed',String((t.dataset.mode === 'register') === register));
+      pass.autocomplete = register ? 'new-password' : 'current-password';
+      pass.minLength = register ? Number(form.dataset.min) : 1;
+    };
+    for (const t of tabs) t.addEventListener('click', () => mode(t.dataset.mode === 'register'));
+    for (const a of all('[data-join],[data-signin]')) a.addEventListener('click', ev => {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !dialog.showModal) return;
+      ev.preventDefault();
+      mode(a.hasAttribute('data-join'));
+      // Reopening the dialog from the card shelf must not silently select a previous tile.
+      if (a.closest('.tiles')) for (const p of picks) p.checked = p.value === a.dataset.join;
+      dialog.showModal();
+      dialog.scrollTop = 0;
+      if (matchMedia('(pointer: fine)').matches) handle.focus({ preventScroll:true });
+      else $('#lp-join-h').focus({ preventScroll:true });
+    });
+    dialog.addEventListener('close', () => {
+      revision++;
+      pass.value = '';
+      reveal(false);
+      warn();
+    });
+    eye.addEventListener('click', () => reveal(pass.type === 'password'));
+    const nameOk = v => /^[\p{L}\p{N}_.-]{3,40}$/u.test(v);
     const taken = (name, suggestion) => warn(say.taken.replace('{0}', name), handle, suggestion);
-    // The name is checked as soon as it is left, so nobody finds out after choosing a password.
+    handle.addEventListener('input', () => { revision++; warn(); });
+    pass.addEventListener('input', () => { if (!handle.hasAttribute('aria-invalid')) warn(); });
     handle.addEventListener('change', async () => {
+      if (!register) return;
       const name = handle.value.trim();
-      if (!name) return warn('');
+      if (!name) return warn();
       if (!nameOk(name)) return warn(say.badName, handle);
-      warn('');
-      const r = await post('handle', { handle: name }).catch(() => null);
-      if (r && !r.free && handle.value.trim() === name) taken(name, r.suggestion);
+      const check = ++revision;
+      const r = await post('handle',{ handle:name }).catch(() => null);
+      if (r && !r.free && check === revision && name === handle.value.trim()) taken(name,r.suggestion);
     });
-    $('.eye', form).addEventListener('click', (ev) => {
-      const show = pass.type === 'password';
-      pass.type = show ? 'text' : 'password';
-      ev.currentTarget.setAttribute('aria-pressed', String(show));
-      ev.currentTarget.setAttribute('aria-label', show ? say.hide : say.show);
-    });
-    form.addEventListener('submit', async (ev) => {
+
+    form.addEventListener('submit', async ev => {
       ev.preventDefault();
       if (button.disabled) return;
       const name = handle.value.trim();
-      const lang = form.dataset.lang;
-      if (!nameOk(name)) return warn(say.badName, handle), handle.focus();
-      if (pass.value.length < Number(form.dataset.min)) return warn(say.badPass, pass), pass.focus();
-      warn('');
-      button.disabled = true;
-      button.textContent = say.busy;
+      const password = pass.value;
+      if (!nameOk(name)) return warn(say.badName,handle), handle.focus();
+      if (password.length < pass.minLength) return warn(register ? say.badPass : say.invalidLogin,pass), pass.focus();
+      revision++;
+      const selected = picks.filter(p => p.checked).map(p => p.value);
+      warn();
+      button.textContent = register ? say.busy : say.signing;
+      const busy = on => {
+        form.setAttribute('aria-busy',String(on));
+        for (const el of [button,handle,pass,eye,...tabs,...picks,$('.close',form)]) el.disabled = on;
+        for (const link of all('.guest,[data-login]',form)) link.inert = on;
+      };
+      busy(true);
       try {
-        await post('start', { lang });
-        const user = await post('register', { handle: name, password: pass.value, terms: true });
-        document.cookie = APP_COOKIE;
-        store('localStorage', 'pokelandia-lang', lang);
-        store('localStorage', 'poke-onboarded:' + user.handle, '1');
-        // Shown by the app after the first step (public/app.js offerRecoveryCode).
-        if (user.recoveryCode) store('sessionStorage', 'rf-recovery', user.recoveryCode);
-        const picks = [...form.querySelectorAll('[name=pick]:checked')].map((x) => x.value);
-        const known = picks.filter((x) => x !== 'other');
-        // The choice is made: go straight to the first piece. Otherwise pick from the full list.
-        const saved = picks.includes('other') || !known.length ? null : await post('v2/collections/interests', { picked: known, lang }).catch(() => null);
-        if (!saved) location.href = '/app#c-interests?welcome=1&more=1' + (known.length ? '&pick=' + known.join(',') : '');
-        else if (known[0] === 'pokemon' || known[0] === 'mtg' || !saved.created?.length) location.href = '/app#dashboard' + (known[0] === 'mtg' ? '?sp=mtg' : '');
-        else location.href = '/app#c-add?sp=' + saved.created[0];
-      } catch (err) {
-        button.disabled = false;
-        button.textContent = label;
-        if (err.message === 'guest_required') return void (location.href = '/app');
-        if (err.message === 'handle_taken') {
-          const r = await post('handle', { handle: name }).catch(() => null);
-          return taken(name, r?.suggestion);
+        if (register) await post('start',{ lang });
+        const user = await post(register ? 'register' : 'login', { handle:name, password, ...(register ? { terms:true } : {}) });
+        if (!user.member) throw new Error('request_failed');
+        store('localStorage','poke-guest',null);
+        store('localStorage','pokelandia-lang',user.lang || lang);
+        // The app displays this once, after onboarding. Do not retain a previous member's code.
+        const kept = store('sessionStorage','rf-recovery', user.recoveryCode || null);
+        // Private browsing can block storage. In that case show the code before leaving this page.
+        if (!kept && user.recoveryCode) {
+          const label = document.createElement('p');
+          label.textContent = say.saveCode;
+          const code = document.createElement('code');
+          code.textContent = user.recoveryCode;
+          const next = document.createElement('button');
+          next.type = 'button';
+          next.className = 'btn wide';
+          next.textContent = say.savedCode;
+          const safe = document.createElement('dialog');
+          safe.className = 'save-code';
+          safe.setAttribute('aria-label', say.saveCode);
+          safe.append(label, code, next);
+          document.body.append(safe);
+          dialog.close();
+          safe.addEventListener('cancel', ev => ev.preventDefault());
+          safe.showModal();
+          await new Promise(resolve => next.addEventListener('click', resolve, { once:true }));
+          code.textContent = '';
+          safe.close();
+          safe.remove();
         }
-        const known = { invalid_handle: [say.badName, handle], text_not_allowed: [say.badWord, handle], invalid_password: [say.badPass, pass], try_later: [say.later] }[err.message];
-        warn(...(known || [say.failed]));
+        if (!register) return void location.assign('/app');
+        store('localStorage','poke-onboarded:' + user.handle,'1');
+        const known = selected.filter(x => x !== 'other');
+        const saved = selected.includes('other') || !known.length ? null : await post('v2/collections/interests', { picked:known,lang }).catch(() => null);
+        if (!saved) location.assign('/app#c-interests?welcome=1&more=1' + (known.length ? '&pick=' + known.join(',') : ''));
+        else if (known[0] === 'pokemon' || known[0] === 'mtg' || !saved.created?.length) location.assign('/app#dashboard' + (known[0] === 'mtg' ? '?sp=mtg' : ''));
+        else location.assign('/app#c-add?sp=' + encodeURIComponent(saved.created[0]));
+      } catch (err) {
+        busy(false);
+        button.textContent = register ? say.submit : say.signin;
+        if (err.message === 'guest_required') return void location.assign('/app');
+        if (err.message === 'handle_taken') {
+          const check = ++revision;
+          taken(name);
+          const data = await post('handle',{ handle:name }).catch(() => null);
+          if (revision === check) taken(name,data?.suggestion);
+          return;
+        }
+        const known = { invalid_handle:[say.badName,handle], text_not_allowed:[say.badWord,handle], invalid_password:[say.badPass,pass], bad_credentials:[say.invalidLogin,pass], try_later:[say.later] };
+        warn(...(known[err.message] || [say.failed]));
       }
     });
-  }
-  const dialog = $('#lp-join');
-  if (dialog) {
-    for (const a of document.querySelectorAll('[data-join]'))
-      a.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        dialog.showModal();
-      });
-    $('.close', dialog).addEventListener('click', () => dialog.close());
-    // A click beside the form closes it, a text selection dragged out of it does not.
-    let outside = false;
-    dialog.addEventListener('pointerdown', (ev) => (outside = ev.target === dialog));
-    dialog.addEventListener('click', (ev) => outside && ev.target === dialog && dialog.close());
+    // Restore the controls when navigating back from the app via the page cache.
+    addEventListener('pageshow', ev => { if (ev.persisted && button.disabled) location.reload(); });
   }
 
-  /* ---------------- Headlines ---------------- */
-  // Both lines of a headline get the same width: the letters stretch, the size stays.
-  const MOST = 118; // wider letters look like another typeface
-  const heads = [...document.querySelectorAll('.fit')];
-  const fitting = !document.documentElement.lang.startsWith('ja');
-  const fit = (h) => {
-    const box = getComputedStyle(h);
-    const room = h.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
-    const lines = [...h.children];
-    h.style.fontSize = '';
-    lines.forEach((l) => (l.style.cssText = 'transition:none;max-width:none'));
-    const at = (w) => lines.map((l) => ((l.style.fontStretch = w + '%'), l)).map((l) => l.getBoundingClientRect().width);
-    const [narrow, middle, wide] = [at(50), at(100), at(MOST)];
-    // Too long even when narrow: a smaller size. Never wider than the widest letters allow.
-    const scale = Math.min(1, room / (Math.max(...narrow) * 1.06));
-    if (scale < 1) h.style.fontSize = parseFloat(box.fontSize) * scale + 'px';
-    const goal = Math.min(room, ...wide.map((w) => w * scale)) / scale;
-    const target = Math.max(goal, ...narrow);
-    lines.forEach((l, i) => {
-      const w = target < middle[i] ? 50 + (50 * (target - narrow[i])) / (middle[i] - narrow[i]) : 100 + ((MOST - 100) * (target - middle[i])) / (wide[i] - middle[i]);
-      l.style.cssText = '--w:' + (Math.max(50, Math.min(MOST, w)) - 0.3).toFixed(1) + '%;white-space:nowrap';
-    });
-  };
-  if (fitting)
-    document.fonts.load('860 40px Anybody', 'Aě').then(() => {
-      const all = () => heads.forEach(fit);
-      if (!calm) heads.forEach((h) => h.classList.add('in'));
-      all();
-      // The letters open up when their headline comes on screen.
-      const open = new IntersectionObserver((list) => list.forEach((x) => {
-        if (!x.isIntersecting) return;
-        open.unobserve(x.target);
-        requestAnimationFrame(() => requestAnimationFrame(() => x.target.classList.remove('in')));
-      }), { threshold: 0.4 });
-      heads.forEach((h) => open.observe(h));
-      let width = innerWidth;
-      addEventListener('resize', () => {
-        if (width === innerWidth) return;
-        width = innerWidth;
-        all();
-      });
-    }, () => {});
-
-  /* ---------------- The camera ---------------- */
+  /* Only the requested scene loads. An object rotation is scrubbed on demand, even on a
+     slow connection. Keep the last good frame until the replacement has decoded. */
   const snap = $('.snap');
-  const tabs = [...snap.querySelectorAll('[role=tab]')];
-  const scenes = [...snap.querySelectorAll('figure')];
-  const abouts = [...snap.querySelectorAll('.about p')];
-  let at = 0;
-  let touched = false;
-  let timer;
-  const spin = $('[data-frames]', snap);
+  const tabs = all('[role=tab]',snap);
+  const scenes = all('figure',snap);
+  const descriptions = all('[role=tabpanel]',snap);
+  const spin = $('[data-frames]',snap);
   const frames = spin.dataset.frames.split(' ');
-  let angle = 2;
-  let turning;
-  const turn = (by) => {
-    angle = (angle + by + frames.length) % frames.length;
-    spin.src = frames[angle];
+  const range = $('input[type=range]',snap);
+  const shutter = $('.shutter',snap);
+  let at = 0, pending = 0, loaded = false;
+  const turn = n => {
+    range.value = (n % frames.length + frames.length) % frames.length;
+    const src = frames[+range.value];
+    const request = ++pending;
+    const frame = new Image();
+    frame.src = src;
+    frame.decode().then(() => {
+      if (pending === request) spin.src = src;
+    }).catch(() => {});
   };
-  let loaded;
-  let wanted = false;
-  const spinning = async (on) => {
-    wanted = on;
-    clearInterval(turning);
-    if (!on) return;
-    // All frames first, so the turn never shows an empty picture.
-    spin.loading = 'eager';
-    spin.decoding = 'sync';
-    loaded ||= Promise.all(frames.map((src) => {
-      const x = new Image();
-      x.src = src;
-      return x.decode().catch(() => {}).then(() => x);
-    }));
-    await loaded;
-    clearInterval(turning);
-    if (wanted && !calm) turning = setInterval(turn, 110, 1);
-  };
-  const shoot = () => {
-    const scene = scenes[at];
-    scene.classList.remove('hit');
-    snap.classList.remove('flash');
-    void snap.offsetWidth;
-    if (scene.dataset.mode !== 'spin') snap.classList.add('flash');
-    scene.classList.add('hit');
-    snap.classList.remove('aim');
-    snap.classList.add('done');
-  };
-  const show = (i) => {
-    at = i;
-    clearTimeout(timer);
-    tabs.forEach((t, n) => {
-      t.setAttribute('aria-selected', String(n === i));
-      t.tabIndex = n === i ? 0 : -1;
-      scenes[n].classList.toggle('on', n === i);
-      scenes[n].classList.remove('hit');
-      abouts[n].classList.toggle('on', n === i);
-    });
-    const wheel = tabs[i].parentElement;
-    if (wheel.scrollWidth > wheel.clientWidth) wheel.scrollTo({ left: tabs[i].offsetLeft - (wheel.clientWidth - tabs[i].offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
-    spinning(scenes[i].dataset.mode === 'spin');
-    snap.classList.remove('done', 'aim');
-    void snap.offsetWidth;
-    snap.classList.add('aim');
-    timer = setTimeout(() => {
-      shoot();
-      if (!touched && !calm) timer = setTimeout(() => show((at + 1) % tabs.length), 3600);
-    }, 1100);
-  };
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => {
-      touched = true;
-      show(i);
-    });
-    t.addEventListener('keydown', (ev) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
-      if (!step) return;
-      touched = true;
-      show((i + step + tabs.length) % tabs.length);
-      tabs[at].focus();
-    });
-  });
-  $('.shutter', snap).addEventListener('click', () => {
-    touched = true;
-    clearTimeout(timer);
-    shoot();
-  });
-  let from = null;
-  spin.addEventListener('pointerdown', (ev) => {
-    touched = true;
-    clearTimeout(timer);
-    spinning(false);
-    from = ev.clientX;
+  range.addEventListener('input', () => turn(+range.value));
+  let drag;
+  spin.addEventListener('pointerdown', ev => {
+    drag = { start:ev.clientX, angle:+range.value };
     spin.setPointerCapture(ev.pointerId);
   });
-  spin.addEventListener('pointermove', (ev) => {
-    if (from == null) return;
-    const steps = Math.trunc((ev.clientX - from) / 14);
-    if (!steps) return;
-    turn(steps % frames.length);
-    from += steps * 14;
+  spin.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    const next = drag.angle + Math.trunc((ev.clientX - drag.start) / 12);
+    if ((next % frames.length + frames.length) % frames.length !== +range.value) turn(next);
   });
-  for (const end of ['pointerup', 'pointercancel']) spin.addEventListener(end, () => (from = null));
-  // It runs only while it is on screen.
-  new IntersectionObserver(([x]) => {
-    if (x.isIntersecting) show(at);
-    else clearTimeout(timer), spinning(false);
-  }, { threshold: 0.35 }).observe(snap);
-
-  /* ---------------- The first picture ---------------- */
-  const plane = $('.table .plane');
-  const finder = $('.finder');
-  const sets = [JSON.parse(plane.dataset.wide), JSON.parse(plane.dataset.tall)];
-  const wide = matchMedia('(min-aspect-ratio: 1/1)');
-  const table = plane.parentElement;
-  const visible = ([, l, t, w, h]) => {
-    const p = plane.getBoundingClientRect();
-    const box = table.getBoundingClientRect();
-    const x = p.left + (p.width * l) / 100;
-    const y = p.top + (p.height * t) / 100;
-    return x > 6 && y > box.top + 74 && x + (p.width * w) / 100 < box.right - 6 && y + (p.height * h) / 100 < box.bottom - 26;
+  spin.addEventListener('lostpointercapture', () => { drag = null; });
+  const shoot = () => {
+    const scene = scenes[at];
+    if (scene.dataset.mode === 'spin') return;
+    scene.classList.remove('hit');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (scenes[at] === scene) scene.classList.add('hit');
+    }));
   };
-  let last = null;
-  let named;
-  const look = (thing) => {
-    if (thing === last) return;
-    last = thing;
-    const [name, l, t, w, h] = thing;
-    Object.assign(finder.style, { left: l + '%', top: t + '%', width: w + '%', height: h + '%', opacity: 1 });
-    finder.classList.remove('hit');
-    clearTimeout(named);
-    named = setTimeout(() => {
-      $('span', finder).textContent = name;
-      finder.classList.add('hit');
-    }, 650);
+  const show = i => {
+    at = i;
+    tabs.forEach((t,n) => {
+      t.setAttribute('aria-selected',String(n === i));
+      t.tabIndex = n === i ? 0 : -1;
+      scenes[n].hidden = descriptions[n].hidden = n !== i;
+      scenes[n].classList.remove('hit');
+    });
+    const target = $('img',scenes[i]);
+    shutter.hidden = target === spin;
+    range.parentElement.hidden = target !== spin;
+    if (!target.hasAttribute('src')) target.src = target.dataset.src;
+    target.loading = 'eager';
+    if (target.complete) shoot();
+    else target.onload = () => { if (at === i) shoot(); };
   };
-  // Pointing at a thing names it; otherwise the frame wanders by itself.
-  let own = 0;
-  const under = (ev) => {
-    const p = plane.getBoundingClientRect();
-    const x = ((ev.clientX - p.left) / p.width) * 100;
-    const y = ((ev.clientY - p.top) / p.height) * 100;
-    const hits = sets[wide.matches ? 0 : 1].filter(([, l, t, w, h]) => x > l && x < l + w && y > t && y < t + h).sort((a, b) => a[3] * a[4] - b[3] * b[4]);
-    return hits[0];
-  };
-  for (const kind of ['pointermove', 'click']) table.addEventListener(kind, (ev) => {
-    const thing = under(ev);
-    if (!thing) return;
-    own = Date.now();
-    look(thing);
+  tabs.forEach((t,i) => {
+    t.addEventListener('click', () => { loaded = true; show(i); });
+    t.addEventListener('keydown', ev => {
+      const step = { ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3,Home:-i,End:tabs.length-1-i }[ev.key];
+      if (step === undefined) return;
+      ev.preventDefault();
+      loaded = true;
+      show((i + step + tabs.length) % tabs.length);
+      tabs[at].focus({ preventScroll:true });
+    });
   });
+  shutter.addEventListener('click',shoot);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      if (!loaded) show(0);
+    }, { threshold:.24 });
+    observer.observe($('.view',snap));
+  } else show(0);
 
-  if (calm) return;
-  let i = 0;
-  const hop = () => {
-    if (document.hidden || Date.now() - own < 4000 || scrollY > innerHeight) return;
-    const list = sets[wide.matches ? 0 : 1].filter(visible);
-    if (list.length) look(list[(i += 5) % list.length]);
+  /* The object labels are also reachable by two buttons. No idle animation or polling. */
+  const table = $('.table');
+  const plane = $('.plane',table);
+  const finder = $('.finder',table);
+  const controls = $('.identify',table);
+  const output = $('output',controls);
+  const sets = [JSON.parse(plane.dataset.tall),JSON.parse(plane.dataset.wide)];
+  const wide = matchMedia('(max-width: 760px)');
+  let items = [], selected;
+  const look = item => {
+    if (!item || item === selected) return;
+    selected = item;
+    const [name,l,t,w,h] = item;
+    Object.assign(finder.style,{ left:l+'%',top:t+'%',width:w+'%',height:h+'%',opacity:1 });
+    output.textContent = name;
   };
-  setTimeout(() => {
-    hop();
-    setInterval(hop, 2600);
-  }, 1500);
+  const locate = () => {
+    const p = plane.getBoundingClientRect(), b = table.getBoundingClientRect();
+    const [left,top] = [p.left - b.left,p.top - b.top];
+    items = sets[Number(wide.matches)].filter(([,l,t,w,h]) =>
+      left + p.width * l / 100 >= 4 && top + p.height * t / 100 >= 4 &&
+      left + p.width * (l+w)/100 <= b.width-4 && top + p.height * (t+h)/100 <= b.height-8);
+    controls.hidden = !items.length;
+    if (!items.includes(selected)) look(items.find(([name]) => name === 'Charizard ex') || items[0]);
+  };
+  locate();
+  if ('ResizeObserver' in window) new ResizeObserver(locate).observe(table);
+  else addEventListener('resize',locate);
+  all('button',controls).forEach((b,i) => b.addEventListener('click', () =>
+    look(items[(items.indexOf(selected) + (i ? 1 : -1) + items.length) % items.length])));
+  const point = ev => {
+    const p = plane.getBoundingClientRect();
+    const x = (ev.clientX-p.left)*100/p.width, y = (ev.clientY-p.top)*100/p.height;
+    const hits = items.filter(([,l,t,w,h]) => x>=l && x<=l+w && y>=t && y<=t+h);
+    look(hits.sort((a,b) => a[3]*a[4] - b[3]*b[4])[0]);
+  };
+  plane.addEventListener('click',point);
+  plane.addEventListener('pointermove',ev => { if (ev.pointerType === 'mouse' && !calm.matches) point(ev); });
 })();

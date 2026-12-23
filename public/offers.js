@@ -1,7 +1,7 @@
 // Collectors' offers with a price (server/v2/offer-terms.mjs): the price fields of the offer form, the
 // offers on a card page and on a sealed product, and sealed products in the Market. Collectors deal
 // directly with each other; the app shows the price and moves no money.
-import { state, t, e, f, icon, api, action, anchor, href, field, input, select, money, photo, toast, modal, close, message } from './ui.js';
+import { state, route, t, e, f, icon, api, action, anchor, href, field, input, select, money, photo, toast, modal, close, message } from './ui.js';
 import { safetyMenu } from './v2-safety.js';
 import { writeButton } from './messages.js';
 import { levelName, placeLabel } from './v2-geo.js';
@@ -59,16 +59,22 @@ function row(o, { sub, thumb, cta, about, report }) {
     e(askText(o) || noPrice(o)) + '</b></span><span class="row-end offer-ends">' + cta + writeButton(o.handle, about, cta ? 'icon-btn ghost sm v2-write' : 'btn btn-sm btn-secondary') + safetyMenu({ user: o.user_id, handle: o.handle, ...report, cls: 'icon-btn ghost btn-sm' }) + '</span></div>'
   );
 }
-/** Other collectors' offers of the open card, under the block with own copies. */
+/** Pin the exact offer from the feed, never a different printing or a different seller. */
+export function selectedOfferFirst(list, { seller, want }) {
+  const i = list.findIndex(o => String(o.user_id) === seller && o.printing === want);
+  return i < 1 ? list : [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
+}
+/** On a visit from the Market, show offers first. Else keep the collection controls first. */
 export async function mountCardOffers(main) {
   const card = state.card;
   const own = main.querySelector('.detail .own-panel');
   if (!own || !card?.id) return;
-  const list = await api('v2/card-offers?card=' + encodeURIComponent(card.id));
+  const q = route().q;
+  const list = selectedOfferFirst(await api('v2/card-offers?card=' + encodeURIComponent(card.id)), q);
   if (!own.isConnected || state.card?.id !== card.id) return;
   main.querySelector('[data-card-offers]')?.remove();
   if (!list.length) return;
-  const trade = (o) => anchor(state.user?.member ? 'v2-trade-new' : 'register', state.user?.member ? { partner: o.user_id, want: o.printing } : {}, o.ask_amount != null ? t('Koupit', 'Buy') : t('Výměna', 'Trade'), 'btn btn-sm btn-primary');
+  const trade = (o) => anchor(state.user?.member ? 'v2-trade-new' : 'register', { next: state.user?.member ? undefined : 'swap', partner: o.user_id, want: o.printing }, o.ask_amount != null ? t('Koupit', 'Buy') : t('Výměna', 'Trade'), 'btn btn-sm btn-primary');
   const html = (n) =>
     '<div class="panel-head"><h2>' + icon('trade', 18) + t('Nabízejí sběratelé', 'Offered by collectors') + ' <small class="muted">' + f(list.length) + '</small></h2></div><div class="list">' +
     list.slice(0, n).map((o) =>
@@ -86,7 +92,8 @@ export async function mountCardOffers(main) {
   el.dataset.cardOffers = '';
   el.innerHTML = html(4);
   el.querySelector('[data-more]')?.addEventListener('click', () => (el.innerHTML = html(list.length)));
-  own.after(el);
+  if (q.seller && q.want) own.before(el);
+  else own.after(el);
 }
 const productRow = (o) =>
   row(o, {
@@ -153,7 +160,7 @@ export const sealedOfferButton = (s) =>
 export const offerNewButton = () =>
   state.user?.member
     ? action('offer-new', icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary v2-mkt-offer', 'aria-label="' + e(t('Nabídnout v Marketu', 'Offer in the Market')) + '"')
-    : anchor('register', {}, icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary v2-mkt-offer', 'aria-label="' + e(t('Nabídnout v Marketu', 'Offer in the Market')) + '"');
+    : anchor('register', { next: 'offer' }, icon('plus', 18) + '<span>' + t('Nabídnout', 'Offer') + '</span>', 'btn btn-primary v2-mkt-offer', 'aria-label="' + e(t('Nabídnout v Marketu', 'Offer in the Market')) + '"');
 
 let kind = 'card';
 let results = [];
