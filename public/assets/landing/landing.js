@@ -103,7 +103,7 @@
       $('#lp-join-h').textContent = register ? say.first : say.welcomeBack;
       button.textContent = register ? say.submit : say.signin;
       for (const el of all('[data-register]', form)) el.hidden = !register;
-      $('[data-login]', form).hidden = register;
+      for (const el of all('[data-login]', form)) el.hidden = register;
       for (const t of tabs) t.setAttribute('aria-pressed',String((t.dataset.mode === 'register') === register));
       pass.autocomplete = register ? 'new-password' : 'current-password';
       pass.minLength = register ? Number(form.dataset.min) : 1;

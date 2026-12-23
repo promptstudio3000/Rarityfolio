@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { root } from './db.mjs';
 import { LANGS } from './langs.mjs';
 import { TEXTS } from './landing-texts.mjs';
-import { MIN_PASSWORD } from './auth.mjs';
+import { MIN_PASSWORD, loginNote } from './auth.mjs';
 import { siteOrigin } from './site.mjs';
 import { homeSpec, markSvg } from '../public/rf-mark.js';
 
@@ -103,13 +103,16 @@ export function landingPage(lang, { member = false } = {}) {
   const cta = `<a class="btn" ${member ? 'href="/app"' : 'href="/app#register" data-join'}>${T(member ? 'open' : 'start')}${arrow}</a>`;
   const say = JSON.stringify(Object.fromEntries(['taken','use','badName','badPass','badWord','later','failed','busy','show','hide','invalidLogin','signing','signin','submit','welcomeBack','first','saveCode','savedCode'].map(k => [k,x[k]])));
   const pick = (v, label) => `<label><input type="checkbox" name="pick" value="${v}"><span>${esc(label)}</span></label>`;
+  // While testing runs: the password of accounts we set up (server/auth.mjs loginNote), only when signing in.
+  const given = member ? '' : loginNote();
+  const tester = given ? `      <p class="tester" data-login data-login-note>${T('tester').replace('{0}', () => `<b>${esc(given)}</b>`)}</p>\n` : '';
   const form = member ? '' : `<dialog id="lp-join" aria-labelledby="lp-join-h">
     <form class="join" method="post" novalidate data-min="${MIN_PASSWORD}" data-lang="${lang}" data-say="${esc(say)}">
       <div class="top"><b><svg width="28" height="28" aria-hidden="true"><use href="#lp-brand" width="28" height="28"/></svg>Rarityfolio</b>${close}</div>
       <h2 id="lp-join-h" tabindex="-1">${T('first')}</h2>
       <p class="sub" data-register>${T('noemail')}</p>
       <div class="switch"><button type="button" data-mode="login">${T('loginLabel')}</button><button type="button" data-mode="register">${T('registerLabel')}</button></div>
-      <div class="fields">
+${tester}      <div class="fields">
         <label for="lp-handle">${T('handle')}</label>
         <input id="lp-handle" name="handle" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required aria-describedby="lp-note">
         <label for="lp-pass">${T('pass')} <small data-register>${T('passHint')}</small></label>

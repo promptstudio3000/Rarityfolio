@@ -108,12 +108,14 @@ test('a given password is shown only to its owner until they change it, and the 
   assert.ok(await authenticate(fakeReq(), fakeRes(), null, { handle: 'GivenTest', password: 'my-own-password' }, false));
 });
 
-test('legacy tester notes never reach guest or member profiles', async () => {
-  const { profile } = await import('../server/auth.mjs');
-  const { run } = await import('../server/db.mjs');
-  run("INSERT OR REPLACE INTO meta VALUES('login-note-password',?)", 'given-fixture');
+test('the sign-in note for testers reaches signed-out visitors only while it is switched on', async () => {
+  const { setLoginNote, profile } = await import('../server/auth.mjs');
+  const visitor = () => profile(one('SELECT * FROM users WHERE id=?', g.id));
   const g = guest(fakeReq(), fakeRes());
-  assert.equal(g.loginNote, undefined);
-  assert.equal(profile(one('SELECT * FROM users WHERE id=?', g.id)).loginNote, undefined);
+  assert.equal(visitor().loginNote, undefined);
+  setLoginNote('given-fixture');
+  assert.equal(visitor().loginNote, 'given-fixture');
   assert.equal(profile(one('SELECT * FROM users WHERE handle=?', 'MistyTest')).loginNote, undefined);
+  setLoginNote('');
+  assert.equal(visitor().loginNote, undefined);
 });

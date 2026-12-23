@@ -162,3 +162,14 @@ test('a returning collector can sign in directly on the landing page without fir
   assert.doesNotMatch(html, /data-signin|data-join|name="password"/);
   assert.match(html, /Otevřít mou sbírku/);
 });
+
+test('the note for testers shows in the sign-in window only while it is switched on', async () => {
+  process.env.RARITYFOLIO_DB = join(dir, 'note.sqlite');
+  const { landingPage } = await import('../server/landing.mjs');
+  const { setLoginNote } = await import('../server/auth.mjs');
+  assert.doesNotMatch(landingPage('cs'), /data-login-note/);
+  setLoginNote('given-<fixture>');
+  for (const lang of LANGS) assert.match(landingPage(lang), /<p class="tester" data-login data-login-note>[^{]*<b>given-&lt;fixture&gt;<\/b>/);
+  assert.doesNotMatch(landingPage('cs', { member: true }), /data-login-note/);
+  setLoginNote('');
+});

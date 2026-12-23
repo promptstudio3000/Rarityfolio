@@ -186,6 +186,8 @@ dialog[open] { animation: rise .24s var(--ease); }
 .sub,.fine,.fields a,.note,.guest { font-size: 14px; }
 .sub,.fine,small { color: var(--muted); }
 .sub { margin-top: 7px; }
+.tester { font-size: 14px; background: #efe9ff; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+.tester[hidden] { display: none; }
 .switch { display: grid; grid-template-columns: repeat(2,1fr); margin: 20px 0; border-radius: 14px; background: #f1eff5; padding: 4px; }
 .switch button { min-height: 44px; padding: 6px; font-size: 14px; line-height: 1.2; color: var(--muted); border-radius: 10px; font-weight: 660; }
 .switch [aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 5px #190e3320; }

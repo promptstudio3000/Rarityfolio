@@ -50,6 +50,14 @@ export function checkAuthForm(b, register) {
   return register ? { ...b, handle, terms: true } : { handle, password: pass };
 }
 
+/** Temporary note for testers whose account got its password from us (server/auth.mjs loginNote). */
+const testerNote = (password) =>
+  '<div class="notice" data-login-note>' +
+  icon('info', 16) +
+  '<span>' +
+  t('Pro testery: máš účet od nás? Heslo je {0}. Po přihlášení si ho prosím změň.', 'Testers: if we set up your account, the password is {0}. Please change it after signing in.', ['<b>' + e(password) + '</b>']) +
+  '</span></div>';
+
 /** Only these in-app destinations may survive a change of account. Never forward a URL. */
 export function marketReturn(q = {}) {
   const sp = ['mtg', 'ygo', 'op'].includes(q.sp) ? q.sp : '';
@@ -89,6 +97,7 @@ export function authView(register, q = {}) {
     '</a></nav><form class="auth-form" method="post" novalidate data-form="' +
     mode +
     '">' +
+    (!register && state.user?.loginNote ? testerNote(state.user.loginNote) : '') +
     '<label class="field"><span class="field-label">' +
     t('Jméno sběratele', 'Collector handle') +
     '</span><span class="input-wrap">' +
