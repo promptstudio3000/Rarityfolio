@@ -5,7 +5,7 @@ W,H=int(1600*scale),int(1000*scale)
 def go(name,**kw):
     json.dump(boxes(W,H),open(f'{OUT}s-{k}.json','w'));render(name,W,H,spp)
 if k=='card':
-    card('charizard','hi-charizard.png',0,0,-6,bend=.2);cam((0,-9,24),(0,-.1,0),52);go(OUT+'s-card.png')
+    card('bolt','hi-bolt.png',-3.7,.5,11,bend=.1);card('charizard','hi-charizard.png',2.7,-.2,-6,z=.16,bend=.2);cam((0,-9,24),(0,-.1,0),46);go(OUT+'s-card.png')
 if k=='live':
     for i,(c,x,y,r) in enumerate((('pikachu',-4.2,5.2,7),('lucario',4.0,5.4,-5),('sv01-245',-4.0,-5.0,-6),('charizard',4.1,-5.2,8))):card(c,c+'.png',x,y,r)
     cam((0,-18,46),(0,-.6,0),46);go(OUT+'s-live.png')

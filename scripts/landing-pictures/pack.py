@@ -10,7 +10,7 @@ def sv(src,name,q,size=None,fmt=None):
         W,H=im.size;m=Image.new('L',(W,H),0);d=int(min(W,H)*.09);ImageDraw.Draw(m).rectangle((d,0 if 'robot' in src else d,W-d,H-d),fill=255);im.putalpha(ImageChops.multiply(im.getchannel('A'),m.filter(ImageFilter.GaussianBlur(d*.5))))
     if size:im=im.resize(size,Image.LANCZOS)
     im.save(O+name,quality=q,method=6);print(name,os.path.getsize(O+name)//1024,'KB')
-sv('wide.png','hero-wide.webp',80);sv('tall.png','hero-tall.webp',68)
+sv('wide.png','hero-wide.webp',80);sv('tall.png','hero-tall.webp',58)
 for k in('card','live','pile','coin'):sv(f's-{k}.png',f'scene-{k}.webp',76)
 for k in('box','record'):sv(f'tile-{k}.png',f'scene-{k}.webp',76)
 for k in('coins','lego','vinyl','books','cards','cars','watches'):sv(f'tile-{k}.png',f'tile-{k}.webp',74)

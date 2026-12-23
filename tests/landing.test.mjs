@@ -86,7 +86,7 @@ test('headlines have two lines in every language, and the shelf and the camera s
     assert.equal(html.match(/class="tile[ "]/g).length, 8, lang);
   }
   const html = await (await page('/')).text();
-  assert.ok(html.indexOf('data-mode="coin"') < html.indexOf('data-mode="card"'));
+  assert.match(html, /Pokémon and Magic cards/, 'card collectors see that this is for them');
   for (const scene of ['box', 'record', 'spin']) assert.match(html, new RegExp('data-mode="' + scene + '"'));
 });
 

@@ -27,8 +27,8 @@ if k=='vinyl':
 if k=='books':
     b=book('b1',0,0,-8,'cover3.png');g2=book('b2',.6,.3,12);g2.location.z=3;b3_=book('b3',-.3,-.3,-16,'cover2.png');b3_.location.z=6;cam((0,-34,38),(0,-.8,3.4),58)
 if k=='cards':
-    for i,(c,x,y,rz,z) in enumerate((('liliana',-7,1.4,20,0),('bolt',-2.6,2.3,7,.15),('pikachu',2.2,2.1,-7,.3),('hi-charizard',6.8,.8,-20,.45))):card(c,c+'.png',x,y,rz,z=z,bend=.3)
-    cam((0,-17,27),(0,1.0,0),58)
+    for i,(c,x,y,rz,z) in enumerate((('liliana',-6,1.4,20,0),('hi-bolt',-2.2,2.3,7,.2),('pikachu',1.9,2.1,-7,.4),('hi-charizard',5.8,.8,-20,.6))):card(c,c+'.png',x,y,rz,z=z,bend=0)
+    cam((0,-17,27),(0,1.0,0),54)
 if k=='cars':
     car('c1',-3.9,4.3,-28,'#19b5c8');car('c2',4.6,1.1,-28,'#e8402f');car('c3',-2.6,-3.9,-28,'#6b2fe6');cam((0,-26,24),(0,0,.8),56)
 if k=='watches':
