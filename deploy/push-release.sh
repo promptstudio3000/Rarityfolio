@@ -33,3 +33,6 @@ scp "$archive" deploy/activate.sh ${fronts:+"$fronts"} "$host:/tmp/"
 ssh -t "$host" "sudo env RARITYFOLIO_EXPECTED='$expected' $env_fronts bash /tmp/activate.sh /tmp/$name $sha $id && rm -f /tmp/$name ${fronts:+/tmp/$fname}"
 curl -fsS https://rarityfolio.promptstudio3000.com/api/v2/health
 echo
+# The first deploy with a new address needs a moment for its certificate.
+curl -fsS --retry 10 --retry-delay 6 --retry-all-errors https://rarityfolio.com/api/v2/health
+echo

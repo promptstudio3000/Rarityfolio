@@ -67,4 +67,4 @@ Aplikace není určena dětem mladším 13 let. Pokud zjistíme, že účet pat�
 ## 7. Změny
 
 O podstatných změnách tě informujeme v aplikaci. Aktuální verze je vždy na
-`https://rarityfolio.promptstudio3000.com/privacy`.
+`https://rarityfolio.com/privacy`.

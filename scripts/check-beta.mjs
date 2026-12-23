@@ -3,7 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
-export const betaOrigin = 'https://rarityfolio.promptstudio3000.com';
+export const betaOrigin = 'https://rarityfolio.com';
 export async function inspectBeta(expected = '', request = fetch) {
   const issues = [];
   const docs = {};

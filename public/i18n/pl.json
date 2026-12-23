@@ -4113,5 +4113,17 @@
 "to check":"do sprawdzenia",
 "{0} cards come in several variants (such as reverse holo). I save the ordinary one, tap a card to pick another.":"{0} kart ma kilka wariantów (np. reverse holo). Zapiszę zwykły, dotknij karty, aby wybrać inny.",
 "{0} still being read":"Jeszcze czytam: {0}",
-"pages|few":"strony"
+"pages|few":"strony",
+"New address":"Nowy adres",
+"Open the new address":"Otwórz nowy adres",
+"Rarityfolio has a new address, {0}. Open it and add the app to your home screen from there. This one keeps working for now.":"Rarityfolio ma nowy adres: {0}. Otwórz go i dodaj stamtąd aplikację do ekranu głównego. Ta na razie nadal działa.",
+"Rarityfolio has a new address, {0}. Finish the binder you started here first; its photos are only in this browser.":"Rarityfolio ma nowy adres: {0}. Najpierw dokończ rozpoczęty tu binder, jego zdjęcia są tylko w tej przeglądarce.",
+"Collection without an account":"Kolekcja bez konta",
+"Continue as {0}?":"Kontynuować jako {0}?",
+"Another collection is open here now: {0}.":"Tutaj jest teraz otwarta inna kolekcja: {0}.",
+"The sign-in is taken over from the earlier address.":"Logowanie zostanie przeniesione ze starego adresu.",
+"Stay with this one":"Zostań przy tej",
+"You are at the new address. Turn notifications on again in the Calendar.":"Jesteś pod nowym adresem. Włącz ponownie powiadomienia w Kalendarzu.",
+"You are at the new address, rarityfolio.com":"Jesteś pod nowym adresem rarityfolio.com",
+"Later":"Później"
 }

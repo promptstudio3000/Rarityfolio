@@ -12,6 +12,10 @@ Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=4397
 Environment=RARITYFOLIO_HTTPS=1
+# Public address, and the earlier one whose visitors move to it as soon as it answers (server/site.mjs).
+# RARITYFOLIO_MOVED_FROM= in secrets.env stops the move after a restart; both addresses keep working.
+Environment=RARITYFOLIO_ORIGIN=https://rarityfolio.com
+Environment=RARITYFOLIO_MOVED_FROM=rarityfolio.promptstudio3000.com
 Environment=RARITYFOLIO_DB=/var/lib/rarityfolio/rarityfolio.sqlite
 # Card games besides Pokémon loaded on this server (server/mtg-catalogue.mjs).
 Environment=RARITYFOLIO_GAMES=mtg,ygo,op

@@ -13,12 +13,12 @@ import { all, root } from './db.mjs';
 import { LANGS } from './langs.mjs';
 import { TEXTS } from './landing-texts.mjs';
 import { MIN_PASSWORD } from './auth.mjs';
+import { siteOrigin } from './site.mjs';
 import { homeSpec, markSpec, markSvg } from '../public/rf-mark.js';
 import { PALETTES } from '../public/collections-palettes.js';
 
 const NAMES = { en: 'English', cs: 'Čeština', de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', pl: 'Polski', ja: '日本語' };
 const LOCALE = { en: 'en-US', cs: 'cs-CZ', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pl: 'pl-PL', ja: 'ja-JP' };
-const ORIGIN = 'https://rarityfolio.promptstudio3000.com';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Files in /assets are cached for a day: their content is part of the address, so a release shows at once.
@@ -81,6 +81,7 @@ const mark = (s, size) => markSvg(s ? markSpec(s, PALETTES) : homeSpec(), size);
 /** The landing page. `member` is true for someone signed in who opened /welcome. */
 export function landingPage(lang, { member = false } = {}) {
   const x = TEXTS[lang];
+  const ORIGIN = siteOrigin();
   const T = (k) => esc(x[k]);
   const n = cardCounts();
   const num = (v) => new Intl.NumberFormat(LOCALE[lang], { useGrouping: 'always' }).format(v);

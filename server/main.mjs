@@ -73,6 +73,7 @@ import { purgeUser, setAiConsent, hasAiConsent, requireAiConsent } from './accou
 import { legalPage } from './legal.mjs';
 import { landingPage, landingLang, wantsLanding, APP_COOKIE } from './landing.mjs';
 import { screenreview } from './screenreview.mjs';
+import { arrive, leave, moveTarget, redirectMoved, watchNewAddress } from './site.mjs';
 import { knownLang } from './langs.mjs';
 import { blockedAsset } from './takedown.mjs';
 seed();
@@ -182,7 +183,13 @@ async function api(req, res, path, q) {
   if (path.startsWith('v2/')) return v2(req, res, path.slice(3), q, b, user);
   // Which card detector the scanner loads: the one Spacesnaiper published (server/sdk-models.mjs) or the bundled one.
   if (!post && path === 'scan/detector') return currentModel('card-quad-detector');
-  if (post && path === 'start') return guest(req, res, b);
+  if (post && path === 'start') {
+    const moveTo = moveTarget(req);
+    return moveTo ? { ...guest(req, res, b), moveTo } : guest(req, res, b);
+  }
+  // The app's move to a new address (server/site.mjs, public/move.js).
+  if (post && path === 'move') return leave(req, user, b);
+  if (post && path === 'arrive') return arrive(req, res, b);
   if (post && ['register', 'login'].includes(path))
     return authenticate(req, res, user, b, path === 'register');
   if (post && path === 'handle') return handleFree(req, b);
@@ -508,6 +515,7 @@ function fileIn(base, rel) {
  * (the browser keeps the #screen). Returns null after sending a redirect. */
 function staticFile(res, pathname) {
   let rel;
+  if (pathname === '/move') return fileIn(assets, '/index.html');
   try {
     rel = decodeURIComponent(pathname);
   } catch {
@@ -550,6 +558,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('method', 405);
+    if (redirectMoved(req, res, uri)) return;
     // Landing page for browsers that have not opened the app yet, and the way from it into the app.
     if (uri.pathname === '/app') {
       res.writeHead(302, { Location: '/', 'Set-Cookie': APP_COOKIE, 'Cache-Control': 'no-store' });
@@ -681,6 +690,7 @@ if (process.env.NODE_ENV === 'production') {
   setInterval(() => daily().catch(console.error), 6 * 3600000).unref();
 }
 server.listen(port, process.env.HOST || '127.0.0.1', () => {
+  watchNewAddress();
   resumePreviews();
   // The first /api/options of a game scans its whole catalogue (~4 s for Magic): do it before a visitor does.
   const warm = () => warmOptions(['pokemon', ...String(process.env.RARITYFOLIO_GAMES || '').split(',').map((g) => g.trim())]);

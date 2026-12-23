@@ -113,7 +113,7 @@ Každé cenové pozorování obsahuje právě jedno z polí `printing_id` a `pro
 
 ## Veřejný provoz
 
-Aplikace má vlastní adresu [rarityfolio.promptstudio3000.com](https://rarityfolio.promptstudio3000.com). Veřejný provoz používá HTTPS, samostatnou službu `rarityfolio.service` a databázi v `/var/lib/rarityfolio/rarityfolio.sqlite`. Vydání jsou pod `/opt/ps3000/apps/rarityfolio/releases`. Aktuální vydání vybírá odkaz `current`. Soukromý obsah sbírek a přihlašovací údaje jsou uloženy mimo adresář vydání.
+Aplikace má vlastní adresu [rarityfolio.com](https://rarityfolio.com). Veřejný provoz používá HTTPS, samostatnou službu `rarityfolio.service` a databázi v `/var/lib/rarityfolio/rarityfolio.sqlite`. Vydání jsou pod `/opt/ps3000/apps/rarityfolio/releases`. Aktuální vydání vybírá odkaz `current`. Soukromý obsah sbírek a přihlašovací údaje jsou uloženy mimo adresář vydání.
 
 U propojeného účtu najdete v **Profil a nastavení → Otevřít přehled převodu** původní údaje TCG Collector a odkaz na každou kartu. Položky se shodou edice, čísla, jména, jazyka a tisku se přidávají do alba **TCG Collector**. Převod uchovává i položky z jiných edic a rozpory mezi zdroji. Opakování stejného převodu zachová pozdější ruční změny v albu.
 

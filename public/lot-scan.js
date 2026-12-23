@@ -311,7 +311,7 @@ export async function buildPriceSheetPng(items, summary) {
   // Footer
   ctx.fillStyle = 'rgba(255,255,255,0.62)';
   ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(summary.shareUrl ? `Ověřitelný seznam: ${summary.shareUrl}` : 'Vytvořeno v Rarityfoliu · rarityfolio.promptstudio3000.com', pad, H - 26);
+  ctx.fillText(summary.shareUrl ? `Ověřitelný seznam: ${summary.shareUrl}` : 'Vytvořeno v Rarityfoliu · rarityfolio.com', pad, H - 26);
 
   return cvs.toDataURL('image/png');
 }

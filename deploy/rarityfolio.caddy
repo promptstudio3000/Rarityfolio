@@ -1,4 +1,9 @@
-rarityfolio.promptstudio3000.com {
+# The app's address and the one it moved from (server/site.mjs). The earlier one must keep serving
+# the app and its API: installed apps, notifications, calendar feeds and the iOS app still use it.
+rarityfolio.com, rarityfolio.promptstudio3000.com {
     encode zstd gzip
     reverse_proxy 127.0.0.1:4397
+}
+www.rarityfolio.com {
+    redir https://rarityfolio.com{uri} permanent
 }

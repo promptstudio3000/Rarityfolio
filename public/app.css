@@ -8935,3 +8935,32 @@ html[data-unread] .account-btn::after {
 .c-add .row-sub {
   white-space: normal;
 }
+
+/* The app has a new address (public/move.js): stays above the tab bar until answered. */
+.move-bar {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+}
+.move-bar p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.move-bar [data-later] {
+  margin-inline-start: auto;
+}

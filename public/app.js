@@ -812,6 +812,11 @@ async function boot() {
   } catch {
     /* no storage */
   }
+  // Coming over from the app's earlier address with its sign-in (public/move.js).
+  if (location.pathname === '/move') {
+    await loadLang();
+    return (await import('./move.js')).arrive();
+  }
   // A shared profile link /u/<handle> opens that collector's profile (#collector) in the app.
   const shared = /^\/u\/([^/]+)\/?$/.exec(location.pathname);
   if (shared) {
@@ -837,6 +842,7 @@ async function boot() {
   const langLoad = loadLang();
   try {
     const [, user] = await Promise.all([langLoad, api('start', { lang: state.lang })]);
+    if (user.moveTo && (await import('./move.js').then((m) => m.leave(user.moveTo)).catch(() => false))) return;
     ext = (await extLoad)?.default || {};
     ext.init?.(appContext);
     state.user = user;

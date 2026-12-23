@@ -4076,5 +4076,17 @@
 "set suggested by the cards around":"周りのカードから推定したセット",
 "to check":"要確認",
 "{0} cards come in several variants (such as reverse holo). I save the ordinary one, tap a card to pick another.":"{0}枚のカードには複数のバージョン（リバースホロなど）があります。通常版を保存します。変更するにはカードをタップしてください。",
-"{0} still being read":"読み取り中：{0}"
+"{0} still being read":"読み取り中：{0}",
+"New address":"新しいアドレス",
+"Open the new address":"新しいアドレスを開く",
+"Rarityfolio has a new address, {0}. Open it and add the app to your home screen from there. This one keeps working for now.":"Rarityfolioのアドレスが{0}に変わりました。新しいアドレスを開き、そこからホーム画面にアプリを追加してください。こちらも当面は使えます。",
+"Rarityfolio has a new address, {0}. Finish the binder you started here first; its photos are only in this browser.":"Rarityfolioのアドレスが{0}に変わりました。写真はこのブラウザにしかないため、先にここで始めたbinderを完了してください。",
+"Collection without an account":"アカウントなしのコレクション",
+"Continue as {0}?":"{0}として続けますか？",
+"Another collection is open here now: {0}.":"ここでは別のコレクションが開かれています：{0}。",
+"The sign-in is taken over from the earlier address.":"以前のアドレスからログインを引き継ぎます。",
+"Stay with this one":"このまま使う",
+"You are at the new address. Turn notifications on again in the Calendar.":"新しいアドレスです。カレンダーで通知をもう一度オンにしてください。",
+"You are at the new address, rarityfolio.com":"新しいアドレス rarityfolio.com です",
+"Later":"あとで"
 }

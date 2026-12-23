@@ -70,7 +70,7 @@ test('the page has no inline script, says it is unofficial and every file it use
   assert.match(html, /not made, endorsed or sponsored by Nintendo/);
   assert.match(html, /Scryfall/);
   assert.doesNotMatch(html.replace(/data-say="[^"]*"/, ''), /undefined|\{\w+\}/);
-  for (const [, path] of html.matchAll(/(?:src|href|content)="(?:https:\/\/rarityfolio\.promptstudio3000\.com)?(\/assets\/[^"?]*)/g))
+  for (const [, path] of html.matchAll(/(?:src|href|content)="(?:https:\/\/rarityfolio\.com)?(\/assets\/[^"?]*)/g))
     assert.ok(existsSync(new URL('../public' + path, import.meta.url)), path);
 });
 

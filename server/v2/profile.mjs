@@ -9,6 +9,7 @@
 // cards (profile_highlights; until the owner picks, the five most valuable copies) and the
 // collection value, which is hidden until switched on. Notes, copy photos, purchase prices, certificates and
 // guests never appear. The owner always sees the full page with a note when it is private.
+import { requestOrigin } from '../site.mjs';
 import { env } from '../env.mjs';
 import { readFileSync } from 'node:fs';
 import { one, all, run, str, int, fail, root, quantity } from '../db.mjs';
@@ -292,11 +293,6 @@ export function saveSettings(user, b) {
 
 /* ---------- /u/<handle>: the app shell with link-preview tags ---------- */
 const attr = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-function origin(req) {
-  const host = String(req?.headers?.host || '');
-  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return '';
-  return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
-}
 /** Title, description and image of a member's profile for link previews (public facts only). */
 export function previewOf(handle, viewer = 0) {
   const m = member(handle);
@@ -329,7 +325,7 @@ export function collectorPage(pathname, req, viewer = 0) {
   }
   const p = previewOf(handle,viewer);
   if (!p) return { status: 404, html };
-  const base = origin(req);
+  const base = requestOrigin(req);
   const abs = (path) => (/^https:\/\//.test(path) ? path : base && path.startsWith('/') ? base + path : '');
   const image = abs(p.image || '') || abs('/assets/icon-512.png');
   const tags = [

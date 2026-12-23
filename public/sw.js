@@ -30,6 +30,7 @@ const shell = [
   '/forum.js',
   '/showcase.js',
   '/messages.js',
+  '/move.js',
   '/label-scan.js',
   '/capture-3d.js',
   '/item-capture-wizard.js',

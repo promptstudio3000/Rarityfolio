@@ -24,7 +24,7 @@ export function current(req) {
       )
     : null;
 }
-function issue(req, res, id) {
+export function issue(req, res, id) {
   const token = randomBytes(32).toString('hex');
   revoke(req);
   run('DELETE FROM sessions WHERE expires<=?', Math.floor(Date.now() / 1000));

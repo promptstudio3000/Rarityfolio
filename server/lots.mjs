@@ -1,5 +1,6 @@
 // Shareable multi-card lots (/lot/<slug>): created from the Lot scanner mode (public/lot-scan.js),
 // stored with verified catalogue items in SQLite and optional compressed table photo on disk.
+import { requestOrigin } from './site.mjs';
 import { env } from './env.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -306,11 +307,6 @@ const attr = (s) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-function origin(req) {
-  const host = String(req?.headers?.host || '');
-  if (!/^[a-zA-Z0-9._:-]+$/.test(host)) return '';
-  return (env('HTTPS') === '1' ? 'https://' : 'http://') + host;
-}
 
 export function lotPage(pathname, req) {
   let html = readFileSync(root + 'public/index.html', 'utf8');
@@ -330,7 +326,7 @@ export function lotPage(pathname, req) {
   const title = `${row.title} · ${ask > 0 ? new Intl.NumberFormat('cs', { style: 'currency', currency: row.currency }).format(ask) + ' · ' : ''}Rarityfolio`;
   const names = items.slice(0, 4).map((x) => x.name).join(', ');
   const desc = `${count} ověřených Pokémon karet (tržní hodnota ≈ ${nf.format(total)} Kč)${names ? ' · ' + names : ''}.`;
-  const base = origin(req);
+  const base = requestOrigin(req);
   const url = base ? `${base}/lot/${slug}` : '';
   const image = row.photo_path && base ? `${base}/api/lot-photo?slug=${slug}` : base ? `${base}/assets/icon-512.png` : '';
 
