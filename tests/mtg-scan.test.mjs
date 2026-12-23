@@ -142,5 +142,16 @@ test('the picture layer: a clear print is certain, a clear name hands its prints
   const r = await scanMatch('u1', { image }, { fetchImpl, game: 'mtg' });
   assert.equal(r.status, 'certain');
   assert.equal(r.card, 'mtg-lea-232');
-  await assert.rejects(scanMatch('u1', { crops: [image] }, { fetchImpl, game: 'mtg' }), /scan_model_unavailable/);
+  await assert.rejects(scanMatch('u1', { image, numberOnly: true, candidates: [['x', 1]] }, { fetchImpl, game: 'mtg' }), /scan_model_unavailable/);
+
+  // A binder page: one answer per straightened card, in the shape the binder scanner reads.
+  const pages = [];
+  const page = async (url, opt) => {
+    pages.push([url, JSON.parse(opt.body).crops.length]);
+    return new Response(JSON.stringify({ results: [{ top: [[SID(4), 0.93], [SID(3), 0.6]] }, { top: [[SID(2), 0.86], [SID(1), 0.83]] }, { top: [[SID(2), 0.3]] }] }));
+  };
+  const many = await scanMatch('u1', { crops: [image, image, image] }, { fetchImpl: page, game: 'mtg' });
+  assert.ok(pages[0][0].endsWith('/mtg/embed-crops'));
+  assert.deepEqual(many.results.map((x) => [x.status, x.card, x.candidates.length]), [['certain', 'mtg-lea-232', 1], ['likely', 'mtg-2x2-117', 2], ['none', null, 0]]);
+  assert.ok(many.results.every((x) => x.need_number === false), 'no number reading for Magic');
 });
