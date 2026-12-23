@@ -69,9 +69,32 @@ test('the page has no inline script, says it is unofficial and every file it use
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/);
   assert.match(html, /not made, endorsed or sponsored by Nintendo/);
   assert.match(html, /Scryfall/);
-  assert.doesNotMatch(html.replace(/data-say="[^"]*"/, ''), /undefined|\{\w+\}/);
-  for (const [, path] of html.matchAll(/(?:src|href|content)="(?:https:\/\/rarityfolio\.promptstudio3000\.com)?(\/assets\/[^"?]*)/g))
-    assert.ok(existsSync(new URL('../public' + path, import.meta.url)), path);
+  assert.doesNotMatch(html.replace(/data-(?:say|n)="[^"]*"/g, ''), /undefined|\{\w+\}/);
+  // Every language brings its own screens of the app.
+  for (const lang of LANGS) {
+    const text = await (await page('/welcome?lang=' + lang)).text();
+    const used = [...new Set([...text.matchAll(/\/assets\/[^"?\s]+/g)].map((m) => m[0]))];
+    assert.ok(used.length > 35, lang);
+    for (const path of used) assert.ok(existsSync(new URL('../public' + path, import.meta.url)), path);
+  }
+});
+
+test('headlines have two lines in every language, and the shelf and the camera show more than cards', async () => {
+  for (const lang of LANGS) {
+    const html = await (await page('/welcome?lang=' + lang)).text();
+    for (const [head] of html.matchAll(/<h[12] class="fit".*?<\/h[12]>/g)) assert.equal(head.match(/<span>[^<|]+<\/span>/g)?.length, 2, lang + ': ' + head);
+    assert.equal(html.match(/class="tile[ "]/g).length, 8, lang);
+  }
+  const html = await (await page('/')).text();
+  assert.ok(html.indexOf('data-mode="coin"') < html.indexOf('data-mode="card"'));
+  for (const scene of ['box', 'record', 'spin']) assert.match(html, new RegExp('data-mode="' + scene + '"'));
+});
+
+test('the page presents a tool for any collection: no game is chosen beforehand, no list of imports', async () => {
+  const html = await (await page('/')).text();
+  assert.doesNotMatch(html, /name="pick"[^>]*checked/);
+  assert.doesNotMatch(html, /Collectr|PriceCharting/);
+  for (const key of ['coins', 'lego', 'music', 'books']) assert.match(html, new RegExp('name="pick" value="' + key + '"'));
 });
 
 test('signing up from the page: name check, account, chosen games', async () => {
@@ -90,6 +113,8 @@ test('signing up from the page: name check, account, chosen games', async () => 
   assert.equal(user.lang, 'de');
   assert.match(user.recoveryCode, /^PK-/);
   assert.deepEqual((await post('v2/collections/interests', { picked: ['pokemon'], lang: 'de' })).picked, ['pokemon']);
+  const own = await post('v2/collections/interests', { picked: ['pokemon', 'coins', 'lego', 'music', 'books'], lang: 'de' });
+  assert.equal(own.created.length, 4, 'the page opens the first of the new collections');
   const again = await post('handle', { handle: 'Misty' });
   assert.equal(again.free, false);
   assert.equal(again.suggestion, 'Misty2');
