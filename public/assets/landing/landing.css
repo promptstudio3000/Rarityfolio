@@ -61,8 +61,13 @@ svg { display: block; }
 
 header { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
 header { pointer-events: none; }
-header a { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border-radius: 15px; background: #fff; font-weight: 700; font-size: 15px; white-space: nowrap; text-decoration: none; }
-header .brand { padding: 0 18px 0 8px; font-size: 19px; letter-spacing: -0.02em; }
+/* White words on violet that melts into the picture; pink in between, because violet over yellow turns brown. */
+header::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: calc(150px + env(safe-area-inset-top, 0px)); background: linear-gradient(#5a22cf, rgb(98 38 220 / 0.94) 28%, rgb(150 50 220 / 0.66) 52%, rgb(255 96 150 / 0.26) 78%, rgb(255 150 90 / 0)); }
+header a { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 6px; color: #fff; font-weight: 700; font-size: 16px; white-space: nowrap; text-decoration: none; }
+header .brand { padding: 0 6px 0 2px; font: 860 23px/1 var(--display); font-stretch: 92%; letter-spacing: 0; }
+header .rf-vessel path { fill: #fff; }
+header .rf-vessel + g path { fill: #6a2ee3; }
+header :focus-visible { outline-color: #fff; }
 header nav a:hover { text-decoration: underline; }
 
 /* ---------- First screen: the picture, then the words ---------- */
@@ -122,14 +127,32 @@ h1 { font-size: clamp(38px, min(8.4vw, 13svh), 168px); line-height: 1.02; }
 .view figcaption { position: absolute; left: var(--side); bottom: clamp(36px, 7svh, 120px); width: min(33vw, 500px); }
 .view figcaption p { margin-top: 12px; font-size: clamp(17px, 1.4vw, 21px); line-height: 1.45; }
 .view figcaption .only { display: inline-block; margin-top: 14px; padding: 5px 12px; border-radius: 9px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; }
-.got { position: absolute; left: 70%; bottom: 122px; padding: 12px 20px; border-radius: 14px; background: #fff; color: var(--ink); font-weight: 750; white-space: nowrap; opacity: 0; transform: translate(-50%, 14px); transition: 0.35s var(--ease) 0.25s; }
+.got { position: absolute; left: 70%; bottom: 130px; padding: 12px 20px; border-radius: 14px; background: #fff; color: var(--ink); font-weight: 750; white-space: nowrap; opacity: 0; transform: translate(-50%, 14px); transition: 0.35s var(--ease) 0.25s; }
 .hit .got { opacity: 1; transform: translate(-50%, 0); }
 .wheel { position: relative; z-index: 2; grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 8px; align-content: start; padding: 28px 0 0 var(--side); }
 .wheel button { min-height: 46px; padding: 0 17px; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 13px; background: none; color: #fff; font: 700 16px 'DM Sans', system-ui, sans-serif; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .wheel button:hover { border-color: #fff; }
 .wheel [aria-selected='true'] { background: var(--go); border-color: var(--go); color: var(--ink); }
-.shutter { position: absolute; z-index: 2; left: 70%; bottom: 24px; translate: -50% 0; width: 76px; height: 76px; border: 5px solid #fff; border-radius: 50%; background: #fff; background-clip: content-box; padding: 5px; cursor: pointer; transition: transform 0.15s; }
-.shutter:active, .flash .shutter { transform: scale(0.88); }
+/* The camera's controls: the last picture, the shutter with its ring, the next way. */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+.dock { position: absolute; z-index: 2; left: 70%; bottom: 22px; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; width: 272px; padding: 8px 14px; border-radius: 48px; background: rgb(24 15 51 / 0.36); }
+.shot { width: 50px; height: 50px; border: 2px solid rgb(255 255 255 / 0.4); border-radius: 15px; background: center / cover no-repeat; }
+.shot.new { border-color: #fff; animation: pop 0.45s var(--ease); }
+.shutter, .next { display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; }
+.shutter { position: relative; width: 78px; height: 78px; padding: 0; background: conic-gradient(var(--go) calc(var(--p) * 1turn), rgb(255 255 255 / 0.28) 0); transition: transform 0.18s var(--ease); }
+.shutter::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #3f1d92; }
+.shutter::after { content: ''; position: absolute; inset: 10px; border-radius: 50%; background: #fff; transition: inset 0.25s var(--ease), background-color 0.25s; }
+.shutter svg { position: relative; z-index: 1; width: 34px; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 22; }
+.aim .shutter { --p: 1; transition: --p 1.05s linear, transform 0.18s var(--ease); }
+.aim .shutter::after { inset: 14px; transition-duration: 1s; }
+.done .shutter { --p: 1; }
+.done .shutter::after { background: var(--go); }
+.done .shutter svg { stroke-dashoffset: 0; transition: stroke-dashoffset 0.3s 0.12s; }
+.shutter:hover { transform: scale(1.05); }
+.shutter:active { transform: scale(0.9); }
+.next { width: 50px; height: 50px; background: rgb(255 255 255 / 0.16); }
+.next:hover { background: rgb(255 255 255 / 0.3); }
+.next svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .snap::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .snap.flash::after { animation: flash 0.45s ease-out; }
 @keyframes flash { from { opacity: 0.75; } }
@@ -174,15 +197,14 @@ h1 { font-size: clamp(38px, min(8.4vw, 13svh), 168px); line-height: 1.02; }
 .on.art img:first-child { animation: give 1.7s ease-in-out infinite alternate; }
 .on.art img:last-child { animation: give 1.7s ease-in-out infinite alternate-reverse; }
 @keyframes give { from { transform: translateY(-12px) rotate(-3deg); } to { transform: translateY(12px) rotate(3deg); } }
-.last { display: grid; justify-items: center; gap: 26px; padding: clamp(76px, 10vw, 150px) var(--side) clamp(44px, 5vw, 72px); text-align: center; }
-.last h2 { width: min(100%, 1100px); font-size: clamp(46px, 9vw, 150px); }
-.last h2 span { margin: 0 auto; }
-.last > p { max-width: 34em; font-weight: 500; }
-.install { display: grid; justify-items: center; gap: 12px; margin-top: clamp(24px, 4vw, 56px); }
-.install h3 { font-size: 23px; }
-.install li { max-width: 40em; }
-.install.known li:not(.mine) { display: none; }
-footer { display: grid; gap: 14px; padding: 32px var(--side) calc(40px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: #c9bfe2; font-size: 14px; }
+/* The end mirrors the beginning: the treasures around one question, melting into the violet footer. */
+.end { position: relative; background: var(--table, #fec232); }
+.end img { display: block; width: 100%; height: auto; }
+.end::after { content: ''; position: absolute; inset: auto 0 0; height: min(26%, 240px); pointer-events: none; background: linear-gradient(rgb(255 150 90 / 0), rgb(255 96 150 / 0.26) 22%, rgb(150 50 220 / 0.66) 48%, rgb(98 38 220 / 0.94) 74%, #5a22cf); }
+.end div { position: absolute; z-index: 1; left: 50%; top: 48.5%; translate: -50% -50%; display: grid; justify-items: center; gap: clamp(16px, 2.2vw, 34px); width: min(100% - 2 * var(--side), 44vw); text-align: center; }
+.end h2 { font-size: clamp(30px, 6.2vw, 124px); font-stretch: 84%; }
+.end .btn { font-size: clamp(17px, 1.6vw, 24px); }
+footer { display: grid; gap: 14px; padding: 32px var(--side) calc(40px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(#5a22cf, #2a0f70); color: #e3d8ff; font-size: 14px; }
 footer p { max-width: 80em; }
 footer nav { display: flex; flex-wrap: wrap; margin-left: -10px; }
 footer nav a { display: grid; place-items: center; min-height: 44px; padding: 0 10px; text-decoration: none; }
@@ -244,9 +266,9 @@ form.join { padding: 26px; }
   .view [data-mode='box'] .plane { transform: translateX(-50%) scale(0.76); }
   .view [data-mode='card'] .plane { transform: translate(-48%, -3%) scale(0.8); }
   .view [data-mode='record'] .plane { transform: translate(-50%, -6%) scale(0.9); }
-  .view figcaption { position: static; width: auto; max-width: 620px; min-height: 172px; padding: 60px var(--side) 0; }
+  .view figcaption { position: static; width: auto; max-width: 620px; min-height: 196px; padding: 84px var(--side) 0; }
   .got { left: 50%; top: calc(min(104vw, 620px) - 96px); bottom: auto; }
-  .shutter { bottom: auto; top: calc(min(104vw, 620px) - 34px); left: 50%; }
+  .dock { bottom: auto; top: calc(min(104vw, 620px) - 34px); left: 50%; width: min(320px, 100% - 40px); }
   .intro { grid-template-columns: minmax(0, 1fr); }
   .tiles-row, .pair { display: flex; height: auto; }
   .tiles-row { flex-direction: column; }
@@ -265,8 +287,10 @@ form.join { padding: 26px; }
   .tray { left: 14px; bottom: 8px; font-size: 14px; }
   .name { font-size: 24px; }
   .what { font-size: 15.5px; }
-  .last h2 { font-size: 13vw; }
-  .hero .btn, .last > .btn { width: 100%; }
+  .end div { width: calc(100% - 2 * var(--side)); }
+  .end h2 { font-size: 13vw; }
+  :lang(ja) .end h2 { font-size: 8.4vw; }
+  .hero .btn, .end .btn { width: 100%; }
   .row p { font-size: 16.5px; }
   dialog { width: 100%; margin: auto 0 0; border-radius: 26px 26px 0 0; }
   form.join { padding: 22px 20px calc(18px + env(safe-area-inset-bottom, 0px)); }

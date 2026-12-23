@@ -4,13 +4,14 @@ B=OUT=os.environ.get('RF_RENDER','/tmp/rf-render/');O='public/assets/landing/'
 def sv(src,name,q,size=None,fmt=None):
     if not os.path.exists(B+src):return print('missing',src)
     im=Image.open(B+src);im=im.convert('RGBA' if fmt=='a' else 'RGB')
-    if src in('wide.png','tall.png'):im=E.Color(E.Brightness(im).enhance(1.055)).enhance(1.06)
+    if src in('wide.png','tall.png','end-wide.png','end-tall.png'):im=E.Color(E.Brightness(im).enhance(1.055)).enhance(1.06)
     if fmt=='a':  # shadows fade out before the edge of the picture
         from PIL import ImageDraw,ImageFilter,ImageChops
         W,H=im.size;m=Image.new('L',(W,H),0);d=int(min(W,H)*.09);ImageDraw.Draw(m).rectangle((d,0 if 'robot' in src else d,W-d,H-d),fill=255);im.putalpha(ImageChops.multiply(im.getchannel('A'),m.filter(ImageFilter.GaussianBlur(d*.5))))
     if size:im=im.resize(size,Image.LANCZOS)
     im.save(O+name,quality=q,method=6);print(name,os.path.getsize(O+name)//1024,'KB')
 sv('wide.png','hero-wide.webp',80);sv('tall.png','hero-tall.webp',58)
+sv('end-wide.png','end-wide.webp',74);sv('end-tall.png','end-tall.webp',62)
 for k in('card','live','pile','coin'):sv(f's-{k}.png',f'scene-{k}.webp',76)
 for k in('box','record'):sv(f'tile-{k}.png',f'scene-{k}.webp',76)
 for k in('coins','lego','vinyl','books','cards','cars','watches'):sv(f'tile-{k}.png',f'tile-{k}.webp',74)
