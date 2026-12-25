@@ -16,7 +16,10 @@ export { extractJson };
 // kimi-k3: 24/25 on the real-photo set, median 2.5 s, p90 5 s (gemma4:31b 22/25, p90 11.5 s), 22. 11. 2026.
 const readModel = () => process.env.OLLAMA_VISION_MODEL || 'kimi-k3';
 const chooseModel = () => process.env.OLLAMA_CHOOSE_MODEL || readModel();
-export const aiEnabled = () => !!process.env.OLLAMA_API_KEY && env('SCAN_AI') !== 'off';
+// RARITYFOLIO_SCAN_AI=off switches the AI of every scanner off. =items leaves it on only for the member's
+// own collections (server/vision-ai.mjs: items, books, plants and animals), so that the key can be
+// set without cards, coins and the photo import making any paid call.
+export const aiEnabled = () => !!process.env.OLLAMA_API_KEY && !['off', 'items'].includes(env('SCAN_AI'));
 
 export const READ_SYSTEM =
   'You are a meticulous Pokémon TCG card transcriber. You report only what is printed or visibly present ' +

@@ -146,3 +146,21 @@ test('a translated edition is not offered under the original title, and no book 
   assert.equal(n.status, 'empty');
   assert.deepEqual(none.seen.search, []);
 });
+
+test('the AI can be on for own collections alone: cards, coins and photo import stay off', async () => {
+  const { aiEnabled } = await import('../server/scan-ai.mjs');
+  const { visionEnabled } = await import('../server/vision-ai.mjs');
+  const was = process.env.RARITYFOLIO_SCAN_AI;
+  try {
+    delete process.env.RARITYFOLIO_SCAN_AI;
+    assert.deepEqual([aiEnabled(), visionEnabled()], [true, true]);
+    process.env.RARITYFOLIO_SCAN_AI = 'items';
+    assert.deepEqual([aiEnabled(), visionEnabled()], [false, true]);
+    assert.equal(call('GET items/scan', ann).provider, 'ollama');
+    process.env.RARITYFOLIO_SCAN_AI = 'off';
+    assert.deepEqual([aiEnabled(), visionEnabled()], [false, false]);
+  } finally {
+    if (was === undefined) delete process.env.RARITYFOLIO_SCAN_AI;
+    else process.env.RARITYFOLIO_SCAN_AI = was;
+  }
+});
