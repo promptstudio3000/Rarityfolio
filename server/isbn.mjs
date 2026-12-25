@@ -2,15 +2,19 @@
 // Cascading strategy:
 //   1. SQLite cache (catalog_refs, 30 days hit / 1 day miss)
 //   2. Open Library (openlibrary.org, 100% free, no key)
-//   3. Google Books API fallback (googleapis.com/books/v1, works free; huge coverage of Czech & EU books!)
+//   3. The German National Library for 978-3 (services.dnb.de/sru, free, no key, CC0 metadata)
+//   4. Google Books API fallback (googleapis.com/books/v1; without a key it often refuses a server)
+// "Not found" is remembered only when every source asked really answered.
 import { one, run, fail } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 import { lookupLimit } from './lookup-quota.mjs';
+import { marcRecords, tidyMarcBook } from './marc.mjs';
 
 const API = 'https://openlibrary.org';
 const GOOGLE_API = 'https://www.googleapis.com/books/v1/volumes';
+const DNB_API = 'https://services.dnb.de/sru/dnb';
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
 const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (collection app; book lookup)', Accept: 'application/json' };
@@ -70,57 +74,25 @@ function keep(isbn, data) {
   );
 }
 
-async function googleBooksFallback(isbn, fetchImpl) {
-  if (env('GOOGLE_BOOKS') === 'off') return null;
-  try {
-    const key = process.env.GOOGLE_BOOKS_API_KEY ? `&key=${encodeURIComponent(process.env.GOOGLE_BOOKS_API_KEY)}` : '';
-    const res = await fetchImpl(`${GOOGLE_API}?q=isbn:${encodeURIComponent(isbn)}&maxResults=1${key}`, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res?.ok) return null;
-    const body = await res.json();
-    return tidyGoogleBook(body?.items?.[0]);
-  } catch {
-    return null;
-  }
-}
+// A source answers { book }, { missing: true } (it knows no such book) or null (it did not answer:
+// an error, a refusal, a timeout). Only the first two are facts.
 
-/** One book by ISBN: { book } or { book: null } when neither Open Library nor Google Books knows it. */
-export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = {}) {
-  const n = normalizeBarcode(raw);
-  if (!n || n.kind !== 'isbn') fail('invalid_isbn');
-  const hit = cached(n.code);
-  if (hit) {
-    const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
-    if (age < (hit.data.missing ? MISS_DAYS : KEEP_DAYS)) return { isbn: n.code, book: hit.data.missing ? null : hit.data, cached: true };
-  }
+async function fromOpenLibrary(isbn, fetchImpl) {
   const get = (path) => fetchImpl(API + path, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
   let res = null;
   try {
-    res = await get(`/isbn/${n.code}.json`);
+    res = await get(`/isbn/${isbn}.json`);
   } catch {
-    res = null;
+    return null;
   }
-  if (res?.status === 404) {
-    const gb = await googleBooksFallback(n.code, fetchImpl);
-    if (gb) {
-      keep(n.code, gb);
-      return { isbn: n.code, book: gb, cached: false };
-    }
-    keep(n.code, { missing: true });
-    return { isbn: n.code, book: null, cached: false };
+  if (res?.status === 404) return { missing: true };
+  if (!res?.ok) return null;
+  let ed;
+  try {
+    ed = await res.json();
+  } catch {
+    return null;
   }
-  if (!res?.ok) {
-    const gb = await googleBooksFallback(n.code, fetchImpl);
-    if (gb) {
-      keep(n.code, gb);
-      return { isbn: n.code, book: gb, cached: false };
-    }
-    if (hit && !hit.data.missing) return { isbn: n.code, book: hit.data, cached: true, stale: true };
-    fail('isbn_lookup_failed', 502);
-  }
-  const ed = await res.json();
   // Authors are separate records; at most three more requests, each one optional.
   const authors = [];
   for (const a of (Array.isArray(ed.authors) ? ed.authors : []).slice(0, 3)) {
@@ -131,8 +103,92 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
     } catch {}
   }
   const book = tidyEdition(ed, authors);
-  keep(n.code, book);
-  return { isbn: n.code, book, cached: false };
+  return book.title ? { book } : { missing: true };
+}
+
+/** The German National Library's catalogue (SRU, no key; its metadata is CC0): books of the German-language area. */
+async function fromDnb(isbn, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${DNB_API}?version=1.1&operation=searchRetrieve&query=${encodeURIComponent('num=' + isbn)}&recordSchema=MARC21-xml&maximumRecords=1`, {
+      headers: { ...HEADERS, Accept: 'text/xml' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res?.ok) return null;
+    const xml = await res.text();
+    // An answer that is not a search result (an error page, a diagnostic) says nothing about the book.
+    const count = xml.match(/<(?:\w+:)?numberOfRecords>\s*(\d+)\s*</)?.[1];
+    if (count == null) return null;
+    const rec = marcRecords(xml)[0];
+    const book = rec ? tidyMarcBook(rec) : null;
+    if (!book) return Number(count) === 0 ? { missing: true } : null;
+    const id = rec.control['001']?.trim();
+    return { book: { ...book, url: id && /^[\dX]+$/i.test(id) ? 'https://d-nb.info/' + id : null, source: 'dnb' } };
+  } catch {
+    return null;
+  }
+}
+
+async function fromGoogleBooks(isbn, fetchImpl) {
+  try {
+    const key = process.env.GOOGLE_BOOKS_API_KEY ? `&key=${encodeURIComponent(process.env.GOOGLE_BOOKS_API_KEY)}` : '';
+    const res = await fetchImpl(`${GOOGLE_API}?q=isbn:${encodeURIComponent(isbn)}&maxResults=1${key}`, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(8000),
+    });
+    // Without a key Google often refuses a server's address (429): that is no answer, not "no such book".
+    if (!res?.ok) return null;
+    const body = await res.json();
+    const book = tidyGoogleBook(body?.items?.[0]);
+    return book ? { book } : { missing: true };
+  } catch {
+    return null;
+  }
+}
+
+// Who is asked, in this order, and for which books. 978-3 and 3-… are the German-language area.
+const SOURCES = [
+  { ask: fromOpenLibrary, takes: () => true },
+  { ask: fromDnb, takes: (isbn) => env('DNB') !== 'off' && /^9783/.test(isbn) },
+  { ask: fromGoogleBooks, takes: () => env('GOOGLE_BOOKS') !== 'off' },
+];
+// A miss kept before every source had to answer (a refused Google counted as "no such book")
+// is asked again: only a miss carrying this mark is trusted for a day.
+const MISS_MARK = 2;
+
+/**
+ * One book by ISBN: { book } or { book: null } when no source knows it. "Not found" is kept for a
+ * day only when every source asked really answered; when one of them did not (unsure: true), the
+ * next reading of the same code asks again.
+ */
+export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = {}) {
+  const n = normalizeBarcode(raw);
+  if (!n || n.kind !== 'isbn') fail('invalid_isbn');
+  const hit = cached(n.code);
+  if (hit) {
+    const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
+    const miss = !!hit.data.missing;
+    if (miss ? hit.data.v === MISS_MARK && age < MISS_DAYS : age < KEEP_DAYS) return { isbn: n.code, book: miss ? null : hit.data, cached: true };
+  }
+  let silent = 0;
+  let asked = 0;
+  for (const s of SOURCES) {
+    if (!s.takes(n.code)) continue;
+    asked++;
+    const r = await s.ask(n.code, fetchImpl);
+    if (r?.book) {
+      keep(n.code, r.book);
+      return { isbn: n.code, book: r.book, cached: false };
+    }
+    if (!r) silent++;
+  }
+  if (!silent) {
+    keep(n.code, { missing: true, v: MISS_MARK });
+    return { isbn: n.code, book: null, cached: false };
+  }
+  // Somebody did not answer: an old answer is better than none, and nothing new is remembered.
+  if (hit && !hit.data.missing) return { isbn: n.code, book: hit.data, cached: true, stale: true };
+  if (silent === asked) fail('isbn_lookup_failed', 502);
+  return { isbn: n.code, book: null, cached: false, unsure: true };
 }
 
 /** A work from Open Library's search (search.json) as the search by name shows it. */

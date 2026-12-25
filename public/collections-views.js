@@ -156,6 +156,13 @@ const photoUrl = (id, small = true) => '/api/v2/items/photo?id=' + id + (small ?
 /** The cover photo, or the collection's mark on a soft tint while the item has none. */
 function thumb(it, size = 'tile') {
   const id = it.photo ?? it.photos?.[0]?.id;
+  // The catalogue's picture (a link, never a copy) stands in while the collector has no photo of
+  // the item itself: none at all, or only one of its label or code.
+  if (it.picture?.url && (!id || (it.photo_role ?? it.photos?.[0]?.role) === 'document'))
+    return (
+      '<span class="c-thumb c-thumb-' + size + ' has-photo is-linked"><img src="' + e(it.picture.url) + '" alt="' + e(it.title) + '" loading="' + (size === 'big' ? 'eager' : 'lazy') +
+      '" decoding="async" referrerpolicy="no-referrer" data-c-linked-pic="' + (id ? photoUrl(id, size !== 'big') : '') + '"></span>'
+    );
   if (id)
     return '<span class="c-thumb c-thumb-' + size + ' has-photo"><img src="' + photoUrl(id, size !== 'big') + '" alt="' + e(it.title) + '" loading="' + (size === 'big' ? 'eager' : 'lazy') + '" decoding="async"></span>';
   const face = coinFace(it, size);
@@ -461,7 +468,7 @@ export async function itemView(q) {
         anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit')) + '</span>', 'btn btn-primary') +
         (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
     }) +
-    '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big')) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
+    '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big') + pictureSource(it)) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
     (sugg.size
       ? '<p class="c-sugg-bar"><span>' + e(suggestedText([...sugg.values()])) + '</span><button type="button" class="btn btn-ghost sm" data-c-action="confirm" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + t('Potvrdit', 'Confirm') + '</span></button></p>'
       : '') +
@@ -524,15 +531,23 @@ function coinSides(it) {
   return '<div class="c-sides">' + side(front, 'front', t('Líc', 'Obverse')) + side(back, 'back', t('Rub', 'Reverse')) + '</div>';
 }
 
+/** Whose picture the item page shows while it is the catalogue's, with its credit when it has one. */
+function pictureSource(it) {
+  const p = it.picture;
+  if (!p?.url || (it.photos.length && it.photos[0].role !== 'document')) return '';
+  return '<p class="c-pic-src muted">' + e(t('Obrázek: {0}', 'Picture: {0}', [[p.via, p.credit].filter(Boolean).join(' · ') || t('katalog', 'catalogue')])) + '</p>';
+}
 function gallery(it) {
   const ROLE = { front: t('Líc / přední', 'Front'), back: t('Rub / zadní', 'Back'), detail: t('Detail', 'Detail'), document: t('Doklad', 'Document') };
+  const linked = !!pictureSource(it);
   return (
     (it.photos.length > 1 || it.photos.length
       ? '<div class="c-gallery">' +
         it.photos
           .map((p, i) =>
             '<figure class="c-shot' + (i === 0 ? ' is-cover' : '') + '"><a href="' + photoUrl(p.id, false) + '" target="_blank" rel="noopener"><img src="' + photoUrl(p.id) + '" alt="" loading="lazy"></a>' +
-            '<figcaption><small>' + e(i === 0 ? t('Titulní', 'Cover') : ROLE[p.role]) + '</small>' +
+            // While the catalogue's picture stands above, a photo of the label is no cover.
+            '<figcaption><small>' + e(i === 0 && !linked ? t('Titulní', 'Cover') : ROLE[p.role]) + '</small>' +
             (i ? '<button type="button" class="icon-btn sm" data-c-action="photo-first" data-id="' + p.id + '" aria-label="' + e(t('Nastavit jako titulní', 'Make cover')) + '">' + icon('star', 14) + '</button>' : '') +
             '<button type="button" class="icon-btn sm" data-c-action="photo-remove" data-id="' + p.id + '" aria-label="' + e(t('Smazat fotku', 'Delete photo')) + '">' + icon('trash', 14) + '</button></figcaption></figure>')
           .join('') +
@@ -912,7 +927,7 @@ async function openCapture(d, can) {
       const own = d.fields.find((x) => x.type === 'barcode' && !x.retired);
       const fill = own && code && item.fill?.['f_' + own.key] == null ? { ...item.fill, ['f_' + own.key]: code } : item.fill;
       // One operation key per card, so a second tap after a failed photo makes no second item.
-      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill } });
+      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill, image: item.image, source: item.source, credit: item.credit } });
       const { uploadPhoto } = await import('./collections-photos.js');
       item._sent ||= new WeakSet();
       for (let i = 0; i < files.length; i++) {
@@ -925,12 +940,12 @@ async function openCapture(d, can) {
       return it;
     },
     /** Hotovo, or "Upravit" on the card: the item draft, with the photos and what was found. */
-    onPhotosReady({ files = [], identify = false, found = null, via = '', code = '' }) {
+    onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '' }) {
       const how = identify ? (isNature ? 'nature' : 'ai-item') : coins ? 'coin' : 'photo';
       // Found by the camera, not picked from a list: its values are suggestions in the draft.
       // A pick from the search is the collector's own choice and carries no mark.
       const mark = found && via !== 'search' ? { source: via === 'barcode' ? 'barcode' : 'photo', via: found.source } : null;
-      handoff = { via: how, files, item: found, mark, code, capture: true };
+      handoff = { via: how, files, roles, item: found, mark, code, capture: true };
       location.hash = href('c-edit', { via: how });
     },
     onSaved({ itemId }) {
@@ -999,6 +1014,8 @@ function applyHandoff(via) {
     if (!h) return;
     // "Uložit a další" of a draft that came from the camera goes back to the camera.
     form._fromCapture = !!h.capture;
+    // What each photo from the camera shows (the label a code was read on is no cover photo).
+    form._roles = h.capture && h.roles?.length ? new Map(h.files.map((x, i) => [x.name, h.roles[i]])) : null;
     // Picked in the search of #c-add, or typed there and added without the catalogue.
     if (via === 'found' && h.item) return useFound(form, h.item);
     if (via === 'typed' && h.title) {
@@ -1466,6 +1483,7 @@ async function fillFromMusic(box) {
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcLabel = r.source === 'discogs' ? 'Discogs' : 'MusicBrainz';
   suggest(form, filled, { source: 'barcode', via: srcLabel });
+  if (b.cover) form._picture = { url: b.cover, via: srcLabel };
   note.innerHTML =
     (r.cover ? '<img class="c-isbn-cover" src="' + e(r.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([r.artist, r.title, r.year].filter(Boolean).join(' · ')) +
@@ -1474,6 +1492,22 @@ async function fillFromMusic(box) {
 }
 // Cover Art Archive has no front cover for every release: drop the empty picture.
 document.addEventListener('error', (ev) => ev.target.matches?.('[data-c-hide-broken]') && ev.target.remove(), true);
+// A catalogue picture that no longer loads gives way to the collector's own photo, or to the mark.
+// On window, so it comes before the app's placeholder for any broken picture (app.js).
+window.addEventListener('error', (ev) => {
+  const img = ev.target;
+  if (!img?.matches?.('[data-c-linked-pic]')) return;
+  ev.stopImmediatePropagation();
+  const own = img.dataset.cLinkedPic;
+  img.removeAttribute('data-c-linked-pic');
+  const box = img.closest('.c-thumb');
+  box?.classList.remove('is-linked');
+  if (own) img.src = own;
+  else if (box) {
+    box.classList.remove('has-photo');
+    box.innerHTML = icon(activeSpace().mark, box.classList.contains('c-thumb-row') ? 20 : 34);
+  }
+}, true);
 /** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
 async function fillFromIsbn(box) {
   const form = box.closest('form');
@@ -1501,7 +1535,7 @@ async function fillFromIsbn(box) {
   set('f_series', b.series);
   set('f_pages', b.pages);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
-  const srcLabel = b.source === 'googlebooks' ? 'Google Books' : 'Open Library';
+  const srcLabel = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR' }[b.source] || 'Open Library';
   suggest(form, filled, { source: 'barcode', via: srcLabel });
   note.innerHTML =
     (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
@@ -1754,7 +1788,7 @@ const SUGGESTED_BY = { photo: () => t('podle fotky', 'from the photo'), barcode:
 const suggestedBy = (m) => m.via || (SUGGESTED_BY[m.source] || SUGGESTED_BY.catalog)();
 const suggestedText = (marks) => '✦ ' + t('Navrženo', 'Suggested') + ' · ' + [...new Set(marks.map(suggestedBy))].join(', ');
 /** How a scan answer names its source (server/item-scan.mjs, server/nature.mjs `via`) → the mark of what it filled in. */
-const VIA_NAMES = { openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts', upcitemdb: 'UPCitemdb', rebrickable: 'Rebrickable', plantnet: 'Pl@ntNet', taxonomy: 'iNaturalist' };
+const VIA_NAMES = { openlibrary: 'Open Library', googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', musicbrainz: 'MusicBrainz', discogs: 'Discogs', openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts', upcitemdb: 'UPCitemdb', rebrickable: 'Rebrickable', plantnet: 'Pl@ntNet', taxonomy: 'iNaturalist' };
 const markOfVia = (via) => (!via || via === 'ai' || via === 'local-model' ? { source: 'ai' } : { source: 'photo', via: VIA_NAMES[via] || '' });
 const suggestedOf = (it) => (it.ai_fields || []).filter((m) => m.source !== 'placeholder');
 const fieldBox = (el) => el.closest('.field, .switch-row') || el;
@@ -1952,6 +1986,8 @@ function useFound(form, item, out = null, mark = null) {
       }
     }
     n += applyFormMap(form, mark ? { ...item.set, ...item.fill } : item.fill, mark);
+    // The catalogue's picture goes with the item by link (the server keeps only hosts it knows).
+    if (item.image) form._picture = { url: item.image, via: item.source, credit: item.credit };
     // A LEGO code scanned before its set was known: remember the pair, so the code alone finds the set next time.
     if (item.kind === 'lego' && form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: item.ref.slice(5) }).catch(() => {});
     form._legoCode = null;
@@ -2720,6 +2756,7 @@ async function save(form) {
     }
     // What a tool filled in and nobody confirmed or rewrote stays "navrženo" (suggest()).
     b.suggested = JSON.stringify(suggestedIn(form));
+    if (form._picture) b.picture = JSON.stringify(form._picture);
     // Empty number fields mean "not filled"; the server keeps types strict.
     const it = await api('v2/items', b);
     // Undo in the toast reverts this save, not the last photo upload after it (audit D09).
@@ -2729,10 +2766,14 @@ async function save(form) {
       const { uploadAll } = await import('./collections-photos.js');
       form._sent ||= new WeakSet();
       // Obverse before reverse, so the obverse is the cover.
-      for (const x of picked) await uploadAll(it.id, x.files, () => out && (out.textContent = t('Nahrávám fotky…', 'Uploading photos…')), x.dataset.role || 'front', form._sent);
+      const say = () => out && (out.textContent = t('Nahrávám fotky…', 'Uploading photos…'));
+      for (const x of picked) {
+        if (!form._roles) await uploadAll(it.id, x.files, say, x.dataset.role || 'front', form._sent);
+        else for (const file of x.files) await uploadAll(it.id, [file], say, form._roles.get(file.name) || x.dataset.role || 'front', form._sent);
+      }
       if (out) out.textContent = '';
     }
-    form._op = form._sent = null;
+    form._op = form._sent = form._picture = form._roles = null;
     state.lastChange = saved;
     offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     // From the camera: the next one starts there too, in the way that was used last.

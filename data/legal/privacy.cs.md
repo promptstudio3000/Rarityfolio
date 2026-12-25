@@ -51,8 +51,9 @@ Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky k
   kamera v Přidat; kód se čte v zařízení a odchází jen ten přečtený): kód knihy posíláme do
   Open Library (Internet Archive, USA), kód hudebního nosiče do MusicBrainz (MetaBrainz Foundation, USA). Když
   server MusicBrainz neodpoví, zeptá se ho přímo tvoje zařízení, takže MusicBrainz uvidí tvou IP adresu. Obal
-  desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server Google
-  Books (Google, USA); když MusicBrainz nezná desku, Discogs (USA). Kód ostatních výrobků posíláme do Open
+  desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server
+  u knih z německé jazykové oblasti (ISBN 978-3) katalogu Německé národní knihovny (Deutsche Nationalbibliothek,
+  Německo) a potom Google Books (Google, USA); když MusicBrainz nezná desku, Discogs (USA). Kód ostatních výrobků posíláme do Open
   Food Facts a Open Products Facts (Francie), název hry do IGDB
   (Twitch, USA) nebo Wikidat (Wikimedia, USA) a název druhu do iNaturalistu a GBIF. Posíláme jen samotný kód
   nebo hledaný text, nic z tvého účtu. LEGO sety hledáme ve vlastní kopii katalogu Rebrickable (Austrálie),

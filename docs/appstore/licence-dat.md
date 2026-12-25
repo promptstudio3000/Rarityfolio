@@ -54,6 +54,11 @@ Zdroj: https://ygoprodeck.com/api-guide/
 - **Open Library** (ISBN a hledání podle názvu, `search.json`): data volně k užití, API bez klíče; žádají
   User-Agent a nízkou frekvenci dotazů, proto se ptáme až po potvrzení hledání a odpověď držíme 30 dní.
   Obálky jen odkazem podle čísla obálky (`covers.openlibrary.org/b/id/…`), neukládáme je.
+- **Deutsche Nationalbibliothek** (ISBN 978-3, když knihu Open Library nezná; `services.dnb.de/sru/dnb`):
+  rozhraní SRU zdarma a bez registrace, metadata pod CC0. Obálky nenabízí. Odpověď držíme 30 dní.
+- **Obrázek z katalogu u položky** (obálka knihy, krabice setu): ukládá se jen odkaz na obrázek u zdroje
+  (seznam povolených adres je v `server/collections.mjs`), nikdy soubor. Jakmile má položka vlastní fotku
+  předmětu, ukazuje se ta.
 - **MusicBrainz** (čárový kód nosiče a hledání podle názvu, až po potvrzení): základní data CC0. Limit 1 dotaz/s na IP, User-Agent s kontaktem
   (`Rarityfolio/1.0 ( https://rarityfolio.com )`). Obaly z **Cover Art Archive** mají licenci
   podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.

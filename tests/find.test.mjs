@@ -348,3 +348,29 @@ test('"Přidat" on the card saves the found item as the catalogue has it', () =>
   assert.deepEqual([saved.title, saved.catalog_ref, saved.year_from, saved.note], ['2 € Lithuania 2024', 'ecb:2024-LT-1', 2024, 'Straw gardens']);
   assert.throws(() => call('POST items/found', bob, { space: sp.lego, item: set }), /collection_not_found/);
 });
+
+test("the catalogue's picture goes with the item by link, until the collector has a photo of their own", () => {
+  const book = foundEdition({ title: 'The Hobbit', authors: ['J. R. R. Tolkien'], publisher: 'HarperCollins', year: 1999, cover: 'https://covers.openlibrary.org/b/id/14627060-M.jpg' }, '9780261103344');
+  const it = call('POST items/found', ann, { space: sp.books, op: 'capture-op-0101', item: book });
+  assert.deepEqual(it.picture, { url: 'https://covers.openlibrary.org/b/id/14627060-M.jpg', via: 'Open Library', credit: null });
+  assert.deepEqual(it.ai_fields, [], 'the picture is no suggested value');
+  // The list has what a tile needs: the picture, and what the first photo shows.
+  const row = call('GET items', ann, {}, { sp: sp.books }).items.find((x) => x.id === it.id);
+  assert.equal(row.picture.url, it.picture.url);
+  assert.equal(row.photo, null);
+  assert.equal(row.photo_role, null);
+  // A later save that says nothing about the picture keeps it, with the suggestions of the form.
+  const again = call('POST items', ann, { id: it.id, note: 'signed', suggested: JSON.stringify([{ key: 'note', source: 'ai' }]) });
+  assert.equal(again.picture.url, it.picture.url);
+  assert.deepEqual(again.ai_fields, [{ key: 'note', source: 'ai' }]);
+  assert.equal(call('POST items', ann, { id: it.id, picture: '' }).picture, null, "'' takes it off");
+  // Only the picture hosts of the catalogues the app asks; anything else is left out, the item is saved.
+  for (const image of ['https://evil.example/x.jpg', 'http://covers.openlibrary.org/b/id/1-M.jpg', 'javascript:alert(1)', 'https://covers.openlibrary.org.evil.example/x.jpg', 'https://user@covers.openlibrary.org/x.jpg']) {
+    const odd = call('POST items/found', ann, { space: sp.books, op: 'capture-op-' + String(image.length).padStart(4, '0') + 'x', item: { ...book, image } });
+    assert.equal(odd.picture, null, image);
+    assert.equal(odd.title, 'The Hobbit');
+  }
+  // A species photo keeps its credit line.
+  const credited = call('POST items', ann, { space: sp.books, title: 'x', picture: { url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg', via: 'iNaturalist', credit: '(c) Ann, CC BY' } });
+  assert.deepEqual(credited.picture, { url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg', via: 'iNaturalist', credit: '(c) Ann, CC BY' });
+});

@@ -500,6 +500,50 @@ function marksOf(raw, s) {
   return [...out.values()];
 }
 
+/**
+ * The catalogue's own picture of an item (a book's cover, the box of a set), shown while the
+ * collector has no photo of the item itself. Only the link is kept, never the file (most
+ * catalogues allow no more), and only to the picture hosts of the catalogues the app asks.
+ * It lives in items.ai_fields as { key: '@picture', source: 'catalog', url, via?, credit? } next
+ * to the marks of suggested values, and stays until a save sends `picture` again ('' removes it).
+ */
+const PICTURE_KEY = '@picture';
+const PICTURE_HOSTS = new Set([
+  'covers.openlibrary.org', 'cdn.rebrickable.com', 'books.google.com', 'coverartarchive.org', 'images.igdb.com',
+  'images.openfoodfacts.org', 'images.openproductsfacts.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org',
+  'upload.wikimedia.org', 'commons.wikimedia.org',
+]);
+const isPicture = (m) => m && m.key === PICTURE_KEY;
+/** { url, via?, credit? } (or its JSON) as the mark to keep; anything else, or '', is no picture. */
+export function pictureMark(raw) {
+  let p = raw;
+  if (typeof raw === 'string') {
+    if (!raw.trim()) return null;
+    try {
+      p = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!p || typeof p !== 'object' || typeof p.url !== 'string' || p.url.length > 500) return null;
+  let url;
+  try {
+    url = new URL(p.url);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.port || !PICTURE_HOSTS.has(url.hostname)) return null;
+  const short = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  const via = short(p.via, 40);
+  const credit = short(p.credit, 200);
+  return { key: PICTURE_KEY, source: 'catalog', url: url.href, ...(via ? { via } : {}), ...(credit ? { credit } : {}) };
+}
+const pictureView = (m) => (m ? { url: m.url, via: m.via || null, credit: m.credit || null } : null);
+/** SQL for the catalogue picture of the alias `i` as JSON text (parse with pictureIn). */
+const PICTURE_SQL =
+  "(SELECT json_object('url',json_extract(j.value,'$.url'),'via',json_extract(j.value,'$.via'),'credit',json_extract(j.value,'$.credit')) FROM json_each(i.ai_fields) j WHERE json_extract(j.value,'$.key')='@picture' LIMIT 1)";
+const pictureIn = (row) => ({ ...row, picture: row.picture ? JSON.parse(row.picture) : null });
+
 /** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
 export function saveItem(u, b) {
   // A new item may carry the client's operation key: saving again (after a failed photo upload, a
@@ -566,7 +610,8 @@ export function saveItem(u, b) {
   const same = (a, b_) => JSON.stringify(a ?? null) === JSON.stringify(b_ ?? null);
   const suggested = (has('suggested') ? marksOf(b.suggested, s) : marks.filter((m) => !isStandIn(m) && same(valueOf(m.key, before, was), valueOf(m.key))))
     .filter((m) => !(m.key === 'title' && waits) && ![null, undefined, '', false].includes(valueOf(m.key)));
-  row.ai_fields = JSON.stringify(waits ? [...suggested, { key: 'title', source: 'placeholder' }] : suggested);
+  const picture = has('picture') ? pictureMark(b.picture) : marks.find(isPicture) || null;
+  row.ai_fields = JSON.stringify([...suggested, ...(waits ? [{ key: 'title', source: 'placeholder' }] : []), ...(picture ? [picture] : [])]);
   const tags = tagsOf(b.tags);
   const cols = Object.keys(row);
   return transaction(() => {
@@ -603,12 +648,15 @@ export function saveItem(u, b) {
 export const captureHook = { list: () => [] };
 export function itemView(u, iid) {
   const i = ownItem(u, iid);
+  const marks = JSON.parse(i.ai_fields);
   return {
     ...i,
     fields: JSON.parse(i.fields),
-    ai_fields: JSON.parse(i.ai_fields),
+    ai_fields: marks.filter((m) => !isPicture(m)),
+    // The catalogue's picture by link, for while the item has no photo of its own.
+    picture: pictureView(marks.find(isPicture)),
     // Saved from photos alone and not named yet (see UNTITLED).
-    todo: JSON.parse(i.ai_fields).some(isStandIn),
+    todo: marks.some(isStandIn),
     tags: all('SELECT tag FROM item_tags WHERE item_id=? ORDER BY tag', i.id).map((r) => r.tag),
     album: i.album_id ? one('SELECT name FROM space_albums WHERE id=?', i.album_id)?.name : null,
     photos: all('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? ORDER BY position,id', i.id),
@@ -693,13 +741,14 @@ export function listItems(u, q) {
   const score = rates.length ? "i.est_amount*i.qty*(CASE i.est_currency WHEN 'CZK' THEN 1 WHEN 'EUR' THEN ? WHEN 'USD' THEN ? END)" : 'NULL';
   const rows = all(
     `SELECT ${score} AS sort_amount,i.id,i.title,i.qty,i.state,i.year_from,i.year_to,i.country,i.condition,i.est_amount,i.est_currency,
-       i.face_value,i.face_unit,i.ident,i.album_id,i.location,${TODO_SQL} todo,
-       (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo
+       i.face_value,i.face_unit,i.ident,i.album_id,i.location,${TODO_SQL} todo,${PICTURE_SQL} picture,
+       (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo,
+       (SELECT role FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo_role
      FROM items i WHERE ${where.join(' AND ')} ORDER BY ${SORTS[q.sort] || SORTS.new} LIMIT ? OFFSET ?`,
     ...rates, ...args,
     PAGE,
     (page - 1) * PAGE,
-  );
+  ).map(pictureIn);
   return { space: summary(u, s), items: rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE)) };
 }
 
@@ -855,12 +904,13 @@ export function spaceOverview(u, sp) {
     value: { amount: value.amount, currency: value.currency, priced: value.priced, items: value.items },
     unidentified: one(`SELECT count(*) n ${base} AND state='owned' AND ident='unknown'`, s.id, u).n,
     newest: all(
-      `SELECT i.id,i.title,i.qty,i.year_from,i.country,i.est_amount,i.est_currency,
-         (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo
+      `SELECT i.id,i.title,i.qty,i.year_from,i.country,i.est_amount,i.est_currency,${PICTURE_SQL} picture,
+         (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo,
+         (SELECT role FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo_role
        FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' ORDER BY i.created DESC,i.id DESC LIMIT 8`,
       s.id,
       u,
-    ),
+    ).map(pictureIn),
     albums: albumsOf(u, s.id),
     countries: all(`SELECT country,count(*) n ${base} AND state='owned' AND country IS NOT NULL GROUP BY country ORDER BY n DESC LIMIT 8`, s.id, u),
     decades: all(

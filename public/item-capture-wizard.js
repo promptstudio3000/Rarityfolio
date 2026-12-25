@@ -1029,6 +1029,30 @@ export function openCaptureWizard(opts = {}) {
     );
   }
 
+  /**
+   * The picture a code was read in stays with the item as the photo of its label: what the
+   * collector pointed the camera at is kept without a press of the shutter, whether the catalogue
+   * knows the code or not. One per item, in the view meant for the label, and only while that
+   * view is free (the list of photos can take it out again).
+   */
+  async function keepCodeFrame() {
+    const idx = state.steps.findIndex((s) => s.role === 'document');
+    if (idx < 0 || state.steps[idx].file || state.busy) return;
+    state.busy = true;
+    try {
+      const { blob } = await captureSharpestBurst();
+      if (state.closed || state.steps[idx]?.file) return;
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const at = state.activeStep;
+      assignStepFile(idx, new File([blob], `code-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' }));
+      state.activeStep = at;
+    } catch {
+      // No frame this time: the code is still looked up, and the shutter still works.
+    } finally {
+      state.busy = false;
+    }
+  }
+
   /** A code the camera read: asked once, then left alone until another one comes into view. */
   async function onCode(n) {
     state.lastCode = n.code;
@@ -1036,7 +1060,7 @@ export function openCaptureWizard(opts = {}) {
     state.codeNote = t('Hledám kód {0}…', 'Looking up code {0}…', [n.code]);
     updateTelemetry();
     try {
-      const items = (await opts.readCode(n)) || [];
+      const [items] = await Promise.all([Promise.resolve(opts.readCode(n)).then((x) => x || []), keepCodeFrame()]);
       if (state.closed) return;
       if (items.length) return setFound({ items, via: 'barcode', code: n.code });
       // Nobody knows the code: it stays with the item, and the way on is a photo or the name.
@@ -1324,14 +1348,16 @@ export function openCaptureWizard(opts = {}) {
       state.steps
         .map(
           (s, i) =>
-            '<button type="button" class="cw-step' +
+            '<span class="cw-step-box"><button type="button" class="cw-step' +
             (i === state.activeStep ? ' is-active' : '') +
             (s.file ? ' has-file' : '') +
             '" data-cw-step="' + i + '">' +
             (s.url ? '<img src="' + s.url + '" alt="">' : '<span class="cw-step-num">' + (i + 1) + '</span>') +
             '<span class="cw-step-lbl">' + e(t(...s.title)) + '</span>' +
-            (s.file ? '<span class="cw-step-ok" aria-hidden="true">✓</span>' : '') +
-            '</button>',
+            '</button>' +
+            // A photo taken (or kept by the camera itself) can be taken out again.
+            (s.file ? '<button type="button" class="cw-step-x" data-cw-drop="' + i + '" aria-label="' + e(t('Smazat fotku', 'Delete photo')) + '">' + icon('x', 14) + '</button>' : '') +
+            '</span>',
         )
         .join('') +
       (canAddMore
@@ -1649,6 +1675,22 @@ export function openCaptureWizard(opts = {}) {
     if (popBtn && !state.busy) {
       const next = popBtn.dataset.cwPopover;
       state.popover = state.popover === next ? '' : next;
+      renderBody();
+      return;
+    }
+
+    const dropBtn = ev.target.closest?.('[data-cw-drop]');
+    if (dropBtn && !state.busy) {
+      const i = Number(dropBtn.dataset.cwDrop);
+      const step = state.steps[i];
+      if (!step) return;
+      if (step.url) URL.revokeObjectURL(step.url);
+      // An added detail goes with its photo; a suggested view stays, empty again.
+      if (/^detail-\d+$/.test(step.id)) state.steps.splice(i, 1);
+      else Object.assign(step, { file: null, url: '' });
+      state.activeStep = Math.max(0, state.steps.findIndex((x) => !x.file));
+      state.retake = false;
+      if (!state.steps.some((x) => x.file)) state.popover = '';
       renderBody();
       return;
     }
