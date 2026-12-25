@@ -35,6 +35,7 @@ const shell = [
   '/capture-3d.js',
   '/item-capture-wizard.js',
   '/view-sig.js',
+  '/photo-cutout.js',
   '/lab-mask-gl.js',
   '/lab-mask-view.js',
   '/lab-mask-worker.js',

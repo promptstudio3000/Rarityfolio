@@ -200,6 +200,15 @@ const autoPref = () => {
     return true;
   }
 };
+// "Bez pozadí" in the capture screen: the photos get a plain background (photo-cutout.js).
+const CUT_KEY = 'rf-capture-cutout';
+const cutPref = () => {
+  try {
+    return localStorage.getItem(CUT_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 // Above this two pictures count as one view. Measured on test pictures only, not on a phone in the hand.
 const SAME_VIEW = 0.8;
 
@@ -226,6 +235,7 @@ export function openCaptureWizard(opts = {}) {
     onionSkin: true,
     // In the capture screen Auto takes the photos itself, one per new view (the menu turns it off).
     autoShutter: !!opts.capture && autoPref(),
+    cutout: !!opts.capture && cutPref(),
     torch: false,
     exposureLocked: false,
     lenses: [],
@@ -689,9 +699,63 @@ export function openCaptureWizard(opts = {}) {
     if (step.url) URL.revokeObjectURL(step.url);
     step.file = file;
     step.url = URL.createObjectURL(file);
+    step.raw = null;
+    cutStep(step);
     const nextEmpty = state.steps.findIndex((s, i) => i > idx && !s.file);
     if (nextEmpty >= 0) state.activeStep = nextEmpty;
     renderBody();
+  }
+
+  /**
+   * "Bez pozadí": the photo of a view is redone on a plain background while the camera goes on,
+   * and takes the place of the one taken (kept in `raw`, for switching it off again). The label's
+   * photo stays as taken. A photo the model can make nothing of stays as it is too.
+   */
+  function cutStep(step) {
+    if (!state.cutout || !step?.file || step.role === 'document' || step.raw || step.cutting) return;
+    const file = step.file;
+    step.cutting = import('./photo-cutout.js')
+      .then((m) => m.cutOut(file))
+      .catch(() => null)
+      .then((cut) => {
+        step.cutting = null;
+        // Taken again, removed or switched off meanwhile: the result belongs to no photo.
+        if (!cut || state.closed || !state.cutout || step.file !== file) return;
+        if (step.url) URL.revokeObjectURL(step.url);
+        step.raw = file;
+        step.file = cut;
+        step.url = URL.createObjectURL(cut);
+        if (state.mode === 'photos' || state.mode === 'code') renderBody();
+      });
+  }
+
+  /** Before the photos leave the screen: the ones still being redone are waited for. */
+  async function settleCuts() {
+    const pending = state.steps.map((x) => x.cutting).filter(Boolean);
+    if (!pending.length) return;
+    state.busy = true;
+    setNote(t('Odstraňuji pozadí…', 'Removing the background…'));
+    await Promise.all(pending);
+    state.busy = false;
+    setNote('');
+  }
+
+  function toggleCutout() {
+    state.cutout = !state.cutout;
+    try {
+      localStorage.setItem(CUT_KEY, state.cutout ? '1' : '0');
+    } catch {}
+    for (const step of state.steps) {
+      if (state.cutout) cutStep(step);
+      else if (step.raw) {
+        if (step.url) URL.revokeObjectURL(step.url);
+        step.file = step.raw;
+        step.url = URL.createObjectURL(step.raw);
+        step.raw = null;
+      }
+    }
+    renderBody();
+    toast(state.cutout ? t('Bez pozadí: fotky budou na bílé.', 'No background: photos go on white.') : t('Fotky zůstanou, jak jsou.', 'Photos stay as taken.'));
   }
 
   async function takeSpinBurst() {
@@ -811,6 +875,7 @@ export function openCaptureWizard(opts = {}) {
   }
 
   async function savePhotos({ identify = false } = {}) {
+    await settleCuts();
     const taken = state.steps.filter((s) => s.file);
     if (!taken.length) {
       toast(t('Nejdřív vyfoť nebo vyber alespoň jednu fotku.', 'Capture or pick at least one photo first.'));
@@ -1163,9 +1228,12 @@ export function openCaptureWizard(opts = {}) {
     const twin = state.viewNow ? state.steps.findIndex((x) => x.file && x.sig && sameView(x.sig, state.viewNow) > SAME_VIEW) : -1;
     if (twin >= 0) {
       const from = state.steps[twin];
-      Object.assign(state.steps[idx], { file: from.file, url: from.url, sig: from.sig });
+      // The label is kept as it was taken, also when "Bez pozadí" has already redone the photo.
+      const asTaken = from.raw || from.file;
+      if (from.raw && from.url) URL.revokeObjectURL(from.url);
+      Object.assign(state.steps[idx], { file: asTaken, url: from.raw ? URL.createObjectURL(asTaken) : from.url, sig: from.sig });
       if (/^detail-\d+$/.test(from.id)) state.steps.splice(twin, 1);
-      else Object.assign(from, { file: null, url: '', sig: null });
+      else Object.assign(from, { file: null, url: '', sig: null, raw: null });
       state.activeStep = Math.max(0, state.steps.findIndex((x) => !x.file));
       return void renderBody();
     }
@@ -1268,6 +1336,7 @@ export function openCaptureWizard(opts = {}) {
   async function addFound() {
     const f = state.found;
     if (!f || state.busy || !opts.addFound) return;
+    await settleCuts();
     const taken = state.steps.filter((s) => s.file);
     state.busy = true;
     setNote(t('Ukládám…', 'Saving…'));
@@ -1462,7 +1531,9 @@ export function openCaptureWizard(opts = {}) {
         ? '<button type="button" class="cw-pop-item is-danger" data-cw-act="spin-undo">' + icon('undo', 18) + '<span>' + t('Vrátit poslední úhel', 'Undo last angle') + '</span><i>' + state.spinFrames.length + '</i></button>'
         : '') +
       // What the tabs on top and the first screen used to offer: one tap further, out of the way.
-      '<button type="button" class="cw-pop-item" data-cw-mode="lab">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>BETA</i></button>' +
+      (state.capture && !isSpin
+        ? '<button type="button" class="cw-pop-item' + (state.cutout ? ' is-on' : '') + '" data-cw-act="cutout">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>' + (state.cutout ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>'
+        : '<button type="button" class="cw-pop-item" data-cw-mode="lab">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>BETA</i></button>') +
       '<button type="button" class="cw-pop-item" data-cw-sn="video">' + icon('camera', 18) + '<span>' + t('Video', 'Video') + '</span></button>' +
       '<label class="cw-pop-item">' + icon('upload', 18) + '<span>' + t('Nahrát 3D soubor', 'Upload a 3D file') + '</span>' +
       '<input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-cw-model-file hidden></label>' +
@@ -1825,7 +1896,7 @@ export function openCaptureWizard(opts = {}) {
       if (step.url) URL.revokeObjectURL(step.url);
       // An added detail goes with its photo; a suggested view stays, empty again.
       if (/^detail-\d+$/.test(step.id)) state.steps.splice(i, 1);
-      else Object.assign(step, { file: null, url: '', sig: null });
+      else Object.assign(step, { file: null, url: '', sig: null, raw: null });
       state.activeStep = Math.max(0, state.steps.findIndex((x) => !x.file));
       state.retake = false;
       if (!state.steps.some((x) => x.file)) state.popover = '';
@@ -1865,7 +1936,7 @@ export function openCaptureWizard(opts = {}) {
       const act = actBtn.dataset.cwAct;
       if (act === 'close' && !state.busy) return userClose();
       if (act === 'found-add') return addFound();
-      if (act === 'found-edit' && !state.busy) return openDraft();
+      if (act === 'found-edit' && !state.busy) return settleCuts().then(() => openDraft());
       if (act === 'found-next' && state.found) {
         state.found.idx = (state.found.idx + 1) % state.found.items.length;
         renderBody();
@@ -1904,6 +1975,7 @@ export function openCaptureWizard(opts = {}) {
         toast(state.autoShutter ? t('Auto-spoušť zapnuta — stačí držet telefon v klidu.', 'Auto-shutter on — just hold steady.') : t('Auto-spoušť vypnuta.', 'Auto-shutter off.'));
         return;
       }
+      if (act === 'cutout') return toggleCutout();
       if (act === 'onion') {
         state.onionSkin = !state.onionSkin;
         renderBody();
