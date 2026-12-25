@@ -124,6 +124,9 @@ export function foundFilm(f) {
 
 // A species photo is shown only when its licence lets anyone reuse it, with its credit line.
 const OPEN_PHOTO = new Set(['cc0', 'cc-by', 'cc-by-sa', 'pd']);
+// iNaturalist's broad groups as the animal template's "Group" names them (the collection's own
+// wording is found by choiceOf); anything else in the animal kingdom is "Other".
+const ANIMAL_GROUP = { Aves: 'Birds', Mammalia: 'Mammals', Insecta: 'Insects', Reptilia: 'Reptiles', Amphibia: 'Amphibians', Actinopterygii: 'Fish', Animalia: 'Other', Mollusca: 'Other', Arachnida: 'Other' };
 /** A species from iNaturalist or GBIF (tidyInatTaxon, tidyGbifSpecies). */
 export function foundTaxon(x) {
   const open = !!x.image && OPEN_PHOTO.has(x.image_license);
@@ -138,7 +141,7 @@ export function foundTaxon(x) {
     source: x.source === 'gbif' ? 'GBIF' : 'iNaturalist',
     url: x.url || null,
     set: { title, f_latin: x.latin },
-    fill: { f_family: x.family, f_link: x.url },
+    fill: known({ f_family: x.family, f_group: ANIMAL_GROUP[x.group], f_link: x.url }),
   };
 }
 
@@ -301,6 +304,14 @@ export async function findItems(u, { sp, q, ask = false, lang = 'en' } = {}, { f
     // A service that did not answer is an error to show, not an empty catalogue.
     if (r.failed) fail('catalog_lookup_failed', 502);
     items = key === 'games' ? r.games.map(foundGame) : key === 'films' ? r.films.map(foundFilm) : r.taxa.map(foundTaxon);
+  }
+  // A choice comes in the catalogue's words; the form takes it only in the collection's own.
+  const choices = fieldsOf(s.id).filter((f) => f.type === 'select');
+  for (const it of items) {
+    for (const f of choices) {
+      const k = 'f_' + f.key;
+      if (it.fill?.[k] != null) it.fill[k] = choiceOf(f, it.fill[k]);
+    }
   }
   return { ...base, total: items.length, items, asked: true };
 }

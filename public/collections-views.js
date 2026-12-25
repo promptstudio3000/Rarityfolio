@@ -2013,7 +2013,7 @@ function findBox(find) {
     '</div>'
   );
 }
-const FOUND_ICON = { coin: 'coin', lego: 'box', book: 'book', record: 'disc', game: 'gamepad', taxon: 'image' };
+const FOUND_ICON = { coin: 'coin', lego: 'box', book: 'book', record: 'disc', game: 'gamepad', film: 'film', taxon: 'image' };
 /** One fact of the line under a hit: text as it is, a count with its word, a country by its name. */
 const foundFact = (x) =>
   x == null || typeof x !== 'object'
