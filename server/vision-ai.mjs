@@ -28,7 +28,7 @@ export function activeVisionProvider() {
 
 export const visionEnabled = () => !!activeVisionProvider();
 
-async function askGemini(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = geminiModel() } = {}) {
+async function askGemini(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = geminiModel(), usage = null } = {}) {
   // The key goes in a header, never in the address, which proxies and error logs keep.
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const parts = [
@@ -47,11 +47,12 @@ async function askGemini(system, prompt, images, { fetchImpl = fetch, timeout = 
   });
   if (!res.ok) throw Object.assign(new Error('gemini_http_' + res.status), { status: res.status });
   const data = await res.json();
+  usage?.({ model, input: data.usageMetadata?.promptTokenCount ?? null, output: data.usageMetadata?.candidatesTokenCount ?? null });
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   return extractJson(text);
 }
 
-async function askOpenRouter(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = openrouterModel() } = {}) {
+async function askOpenRouter(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = openrouterModel(), usage = null } = {}) {
   const res = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -78,15 +79,17 @@ async function askOpenRouter(system, prompt, images, { fetchImpl = fetch, timeou
   });
   if (!res.ok) throw Object.assign(new Error('openrouter_http_' + res.status), { status: res.status });
   const data = await res.json();
+  usage?.({ model, input: data.usage?.prompt_tokens ?? null, output: data.usage?.completion_tokens ?? null });
   const text = data.choices?.[0]?.message?.content || '';
   return extractJson(text);
 }
 
 /**
  * Calls the active Vision AI provider with a system prompt, user prompt and base64 JPEG images,
- * returning the parsed JSON object or null.
+ * returning the parsed JSON object or null. `usage({ model, input, output })` hears the tokens of
+ * every call made (a reply that was no JSON is asked for once more).
  */
-export async function visionJson(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = null } = {}) {
+export async function visionJson(system, prompt, images, { fetchImpl = fetch, timeout = 35000, model = null, usage = null } = {}) {
   const provider = activeVisionProvider();
   if (!provider) return null;
   if (provider === 'ollama') {
@@ -96,9 +99,9 @@ export async function visionJson(system, prompt, images, { fetchImpl = fetch, ti
         { role: 'system', content: system },
         { role: 'user', content: prompt, images },
       ],
-      { fetchImpl, timeout },
+      { fetchImpl, timeout, usage },
     );
   }
-  if (provider === 'gemini') return askGemini(system, prompt, images, { fetchImpl, timeout, model: model || geminiModel() });
-  return askOpenRouter(system, prompt, images, { fetchImpl, timeout, model: model || openrouterModel() });
+  if (provider === 'gemini') return askGemini(system, prompt, images, { fetchImpl, timeout, model: model || geminiModel(), usage });
+  return askOpenRouter(system, prompt, images, { fetchImpl, timeout, model: model || openrouterModel(), usage });
 }
