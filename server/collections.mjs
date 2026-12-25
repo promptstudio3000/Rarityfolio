@@ -448,6 +448,18 @@ export function ownItem(u, iid) {
   return itemRow(u, iid) || fail('item_not_found', 404);
 }
 
+/**
+ * An item saved from its photos alone has no name yet. The title column cannot be empty, so it
+ * holds this stand-in and items.ai_fields carries { key: 'title', source: 'placeholder' }: the
+ * item is "to complete" (todo) until the collector names it. The app shows the stand-in in the
+ * viewer's language (public/collections-views.js titleOf).
+ */
+export const UNTITLED = 'Untitled';
+const isStandIn = (m) => m && m.key === 'title' && m.source === 'placeholder';
+/** SQL for "this item still waits for its name", for the alias `i`. */
+const TODO_SQL = "EXISTS(SELECT 1 FROM json_each(i.ai_fields) j WHERE json_extract(j.value,'$.key')='title' AND json_extract(j.value,'$.source')='placeholder')";
+const truthy = (v) => v === true || v === 1 || v === '1' || v === 'on' || v === 'true';
+
 /** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
 export function saveItem(u, b) {
   // A new item may carry the client's operation key: saving again (after a failed photo upload, a
@@ -468,8 +480,14 @@ export function saveItem(u, b) {
   const v = (k, parse, fallback) => (has(k) ? parse(b[k]) : before ? before[k] : fallback);
   const estAmount = v('est_amount', (x) => num(x, 0), null);
   const paidAmount = v('paid_amount', (x) => num(x, 0), null);
+  // No name: allowed for a new item that says so (it comes with photos), and an item that waits
+  // for its name may be saved again without one. Any real title ends the wait.
+  const marks = before ? JSON.parse(before.ai_fields) : [];
+  const blank = !String(b.title ?? '').trim();
+  const untitled = blank && (before ? has('title') && marks.some(isStandIn) : truthy(b.untitled));
+  const aiFields = untitled ? [...marks.filter((m) => !isStandIn(m)), { key: 'title', source: 'placeholder' }] : has('title') ? marks.filter((m) => !isStandIn(m)) : marks;
   const row = {
-    title: has('title') || !before ? str(String(b.title ?? ''), 200) : before.title,
+    title: untitled ? UNTITLED : has('title') || !before ? str(String(b.title ?? ''), 200) : before.title,
     qty: has('qty') ? int(Number(b.qty || 1), 1, 999999) : before?.qty ?? 1,
     state: v('state', (x) => pick(x, ['owned', 'wanted']) || 'owned', 'owned'),
     album_id: has('album')
@@ -495,6 +513,7 @@ export function saveItem(u, b) {
     note: v('note', (x) => opt(x, 4000), null),
     catalog_ref: v('catalog_ref', (x) => (x == null || x === '' ? null : CATALOG_REF.test(String(x)) ? String(x) : fail('invalid_catalog_ref')), null),
     ident: has('ident') && b.ident ? pick(b.ident, ['unknown', 'identified', 'verified']) : before?.ident ?? 'unknown',
+    ai_fields: JSON.stringify(aiFields),
   };
   if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
   // "Určeno" once country and year are filled, unless the collector chose otherwise.
@@ -540,6 +559,8 @@ export function itemView(u, iid) {
     ...i,
     fields: JSON.parse(i.fields),
     ai_fields: JSON.parse(i.ai_fields),
+    // Saved from photos alone and not named yet (see UNTITLED).
+    todo: JSON.parse(i.ai_fields).some(isStandIn),
     tags: all('SELECT tag FROM item_tags WHERE item_id=? ORDER BY tag', i.id).map((r) => r.tag),
     album: i.album_id ? one('SELECT name FROM space_albums WHERE id=?', i.album_id)?.name : null,
     photos: all('SELECT id,role,position,width,height FROM item_photos WHERE item_id=? ORDER BY position,id', i.id),
@@ -590,6 +611,7 @@ export function listItems(u, q) {
   if (q.country) (where.push('i.country=?'), args.push(str(q.country, 60)));
   if (q.ident) (where.push('i.ident=?'), args.push(pick(q.ident, ['unknown', 'identified', 'verified'])));
   if (q.unpriced) where.push('i.est_amount IS NULL');
+  if (truthy(q.todo)) where.push(TODO_SQL);
   // ?decade=1990 is the ten years from it; ?face=200 Kč is a face value with its unit.
   const decade = Number(q.decade);
   if (q.decade != null && q.decade !== '') {
@@ -623,7 +645,7 @@ export function listItems(u, q) {
   const score = rates.length ? "i.est_amount*i.qty*(CASE i.est_currency WHEN 'CZK' THEN 1 WHEN 'EUR' THEN ? WHEN 'USD' THEN ? END)" : 'NULL';
   const rows = all(
     `SELECT ${score} AS sort_amount,i.id,i.title,i.qty,i.state,i.year_from,i.year_to,i.country,i.condition,i.est_amount,i.est_currency,
-       i.face_value,i.face_unit,i.ident,i.album_id,i.location,
+       i.face_value,i.face_unit,i.ident,i.album_id,i.location,${TODO_SQL} todo,
        (SELECT id FROM item_photos p WHERE p.item_id=i.id ORDER BY p.position,p.id LIMIT 1) photo
      FROM items i WHERE ${where.join(' AND ')} ORDER BY ${SORTS[q.sort] || SORTS.new} LIMIT ? OFFSET ?`,
     ...rates, ...args,
@@ -641,6 +663,8 @@ export function spaceDetail(u, sp) {
     fields: fieldsOf(s.id),
     retired: fieldsOf(s.id, true).filter((f) => f.retired),
     albums: albumsOf(u, s.id),
+    // Items saved from photos alone that still wait for their name (the "K doplnění" filter).
+    todo: one(`SELECT count(*) n FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' AND ${TODO_SQL}`, s.id, u).n,
     tags: all(
       `SELECT t.tag,count(*) n FROM item_tags t JOIN items i ON i.id=t.item_id
        WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL GROUP BY t.tag ORDER BY n DESC,t.tag LIMIT 50`,

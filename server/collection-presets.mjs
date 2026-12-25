@@ -77,6 +77,8 @@ export const PRESETS = {
       ['dimensions', { cs: 'Rozměry', en: 'Dimensions' }, 'dimensions', 'cm'],
       ['weight', { cs: 'Hmotnost', en: 'Weight' }, 'number', 'g'],
       ['link', { cs: 'Odkaz (BrickLink, Brickset)', en: 'Link (BrickLink, Brickset)' }, 'url'],
+      // The box's EAN/UPC: scanning it finds the set (server/lego.mjs lookupLegoBarcode).
+      ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
   pins: {

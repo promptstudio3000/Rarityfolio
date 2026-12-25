@@ -65,15 +65,16 @@ export async function readBarcode(file) {
 /**
  * Live camera barcode scanner modal (zero shutter clicks): uses native BarcodeDetector when
  * available, else samples video frames into ZXing WASM every ~350 ms. Resolves with { code, kind }
- * or null when cancelled / camera unavailable.
+ * or null when the collector closes it. No camera, or no permission to use it, is an error
+ * ('camera_unavailable' / 'camera_denied'), so the caller can say why nothing opened.
  */
 export async function scanBarcodeLive({ title = 'Scan barcode', closeLabel = 'Close', hint = 'Point the camera at the barcode' } = {}) {
-  if (!navigator.mediaDevices?.getUserMedia) return null;
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('camera_unavailable');
   let stream = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-  } catch {
-    return null;
+  } catch (err) {
+    throw new Error(err?.name === 'NotAllowedError' || err?.name === 'SecurityError' ? 'camera_denied' : 'camera_unavailable');
   }
   return new Promise((resolve) => {
     const wrap = document.createElement('div');

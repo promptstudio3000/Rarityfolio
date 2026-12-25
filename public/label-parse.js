@@ -43,9 +43,9 @@ export function legoSetNumber(text) {
   return list[0]?.[0] || null;
 }
 
-/** Piece counts as boxes print them: "1351 pcs/pzs", "250 Teile", "468 dílků". */
+/** Piece counts as boxes print them: "1351 pcs/pzs", "250 Teile", "468 dílků" ("pes" is how the reader often sees "pcs"). */
 export function pieceCount(text) {
-  const m = String(text || '').match(/(\d{2,5})\s*(?:pcs|pzs|pz|pièces|teile|dílk\w*|db|elementów|pieces)\b/i);
+  const m = String(text || '').match(/(\d{2,5})\s*(?:pcs|pes|pzs|pz|pièces|teile|dílk\w*|db|elementów|pieces)\b/i);
   return m ? Number(m[1]) : null;
 }
 

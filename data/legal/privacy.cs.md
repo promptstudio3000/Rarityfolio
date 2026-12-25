@@ -52,9 +52,12 @@ Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky k
   server MusicBrainz neodpoví, zeptá se ho přímo tvoje zařízení, takže MusicBrainz uvidí tvou IP adresu. Obal
   desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server Google
   Books (Google, USA); když MusicBrainz nezná desku, Discogs (USA). Kód ostatních výrobků posíláme do Open
-  Food Facts a Open Products Facts (Francie), číslo LEGO setu do Rebrickable (Austrálie), název hry do IGDB
+  Food Facts a Open Products Facts (Francie), název hry do IGDB
   (Twitch, USA) nebo Wikidat (Wikimedia, USA) a název druhu do iNaturalistu a GBIF. Posíláme jen samotný kód
-  nebo hledaný text, nic z tvého účtu.
+  nebo hledaný text, nic z tvého účtu. LEGO sety hledáme ve vlastní kopii katalogu Rebrickable (Austrálie),
+  takže číslo ani název setu nikam neposíláme; Rebrickable se zeptáme jen na set, který v kopii ještě není.
+  Obrázek setu načítá tvoje zařízení přímo z Rebrickable, které tak uvidí tvou IP adresu. Kód z krabice LEGO,
+  ke kterému vybereš set, si zapamatujeme, aby ho příště poznal každý; s tvým účtem ho neukazujeme.
 - **Spacesnaiper** (aplikace téhož provozovatele): když spustíš záznam 3D nebo videa, předá se název
   předmětu a hotový náhled se z jeho serveru stáhne k tvé položce.
 - **Ostatní uživatelé**: vidí tvůj veřejný profil, nabídky a hodnocení, pokud je zveřejníš, a při výměně

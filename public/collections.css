@@ -3345,3 +3345,41 @@ button.c-add-opt {
     padding-inline: var(--s-2);
   }
 }
+
+/* LEGO set finder (collections-views.js legoSetList): a picture, the number with the name, one line under it. */
+.c-lego-hit {
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+}
+.c-lego-art {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-sm, 6px);
+  object-fit: contain;
+  background: #fff;
+  flex: none;
+}
+.c-lego-art.is-none {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.c-lego-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.c-lego-text b,
+.c-lego-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-add-note:empty {
+  display: none;
+}
+.c-add-note {
+  margin: var(--s-3) 0 0;
+}
