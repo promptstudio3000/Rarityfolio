@@ -10,6 +10,7 @@
 //   workByRef      one work by its reference ("wd:Q219831")
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { fold, hay, termsOf, has, nameIn } from './catalogue-text.mjs';
 
 const FILE = new URL('../data/art-catalog.json.gz', import.meta.url);
 // The sizes Wikimedia keeps ready (its thumbnail steps); any other width is made on request and
@@ -17,28 +18,6 @@ const FILE = new URL('../data/art-catalog.json.gz', import.meta.url);
 const THUMB = 330;
 const MID = 500;
 const BIG = 960;
-
-const fold = (s) =>
-  String(s ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-// Japanese has no spaces between words (only "・" between the parts of a foreign name), so what
-// is typed in it is looked for anywhere in the text, not at the start of a word.
-const wordsOf = (s) => fold(s).split(/[^a-z0-9\u3040-\u30fa\u30fc-\u30ff\u4e00-\u9fff]+/).filter(Boolean);
-// Every wording of a name, each between line breaks: "\n the night watch \n night watch \n nocni hlidka \n".
-// A leading article is also left out once, so "night watch" is the whole title too.
-const ARTICLE = /^(the|a|an|la|le|les|el|los|las|il|lo|der|die|das) /;
-function hay(main, others) {
-  const seen = new Set();
-  for (const text of [main, ...Object.values(others || {})]) {
-    const words = wordsOf(text).join(' ');
-    if (!words) continue;
-    seen.add(words);
-    seen.add(words.replace(ARTICLE, ''));
-  }
-  return '\n ' + [...seen].join(' \n ') + ' \n';
-}
 
 /**
  * Wikipedia tells two works of the same name apart by their artist, and Wikidata's titles took
@@ -92,8 +71,7 @@ export function catalogue(file = FILE) {
 /** For tests: forget the loaded catalogue. */
 export const resetArtCatalogue = () => (cat = null);
 
-/** A name or a title in the collector's language where the catalogue has one, else in English. */
-export const nameIn = (x, lang, main = x.name) => (lang && lang !== 'en' && (x.names || x.titles)?.[lang]) || main;
+export { nameIn };
 
 export const KINDS = { p: 'painting', s: 'sculpture', g: 'print' };
 // A work is shown only once its maker's rights have run out where they run longest among the
@@ -166,13 +144,6 @@ export const workByRef = (ref, c = catalogue()) => c.byRef.get(String(ref ?? '')
 // A part is also found by the name of its whole: "caprichos", "thirty-six views".
 const titleHay = (w) => (w.hay ??= hay(w.title, w.titles) + (w.series ? (w.series.hay ??= hay(w.series.title, w.series.titles)) : ''));
 const setHay = (s) => (s.hay ??= hay(s.name, s.names));
-const termsOf = (q) => {
-  const terms = wordsOf(q).slice(0, 8);
-  return terms.length && terms.some((w) => w.length >= 2 || /[^a-z0-9]/.test(w)) ? terms : null;
-};
-/** Does the text hold the word, or a word that starts with it ("verm" finds Vermeer)? */
-const has = (text, term) => text.includes(/[^a-z0-9]/.test(term) ? term : ' ' + term);
-
 /**
  * Search as the collector types: every word must be found, in the title (in any of the app's
  * languages) or in the artist's name. The works everybody knows come first, so "rembrandt" offers

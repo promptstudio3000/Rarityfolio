@@ -4,9 +4,9 @@
 // work ("wd:Q…"). In such a collection "owned" means seen and "wanted" means "want to see": there
 // is no third state, only other words (public/art-views.js).
 // "Viděno" and "Chci vidět" create the item from the catalogue (or move a wanted one to seen).
-import { all, fail } from './db.mjs';
+import { fail } from './db.mjs';
 import { register } from './v2/routes.mjs';
-import { ownSpace, saveItem } from './collections.mjs';
+import { seenSpace, holdings, statusOf, markSeen, seenDay } from './seen-sets.mjs';
 import { catalogue, workByRef, workView, nameIn, pictureOf, creditOf, searchSets, KINDS } from './art-catalogue.mjs';
 
 export const ART_SEEN = 'artseen';
@@ -14,37 +14,7 @@ const PAGE = 60;
 // How many sets one answer lists: the started ones and the best known (or found) ones.
 const LISTED = 40;
 
-function artSpace(u, sp) {
-  const s = ownSpace(u, sp);
-  if (s.preset !== ART_SEEN) fail('not_an_art_collection', 409);
-  return s;
-}
-
-/** ref → { owned: times seen, wanted, id: the first item, wantedId } for one collection. */
-function holdings(u, s) {
-  const map = new Map();
-  for (const r of all(
-    `SELECT id,catalog_ref,state,qty FROM items WHERE space_id=? AND user_id=? AND removed IS NULL AND catalog_ref LIKE 'wd:%' ORDER BY id`,
-    s.id,
-    u,
-  )) {
-    const h = map.get(r.catalog_ref) || { owned: 0, wanted: 0, id: null, wantedId: null };
-    if (r.state === 'owned') {
-      h.owned += r.qty;
-      h.id ??= r.id;
-    } else {
-      h.wanted++;
-      h.wantedId ??= r.id;
-    }
-    map.set(r.catalog_ref, h);
-  }
-  return map;
-}
-const NONE = { owned: 0, wanted: 0, id: null, wantedId: null };
-const statusOf = (w, map) => {
-  const h = map.get(w.ref) || NONE;
-  return { owned: h.owned, wanted: h.owned ? 0 : h.wanted, item: h.id, wantedItem: h.wantedId };
-};
+const artSpace = (u, sp) => seenSpace(u, sp, ART_SEEN, 'not_an_art_collection');
 
 /** "1606–1669" for an artist, the country for a museum. */
 const lifeOf = (a) => (a.born != null ? a.born + '–' + (a.died ?? '') : null);
@@ -184,7 +154,7 @@ function itemOf(w, lang, date) {
     f_museum: v.museum,
     f_inventory: v.inventory,
     f_link: v.url,
-    f_seen_date: /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : null,
+    f_seen_date: seenDay(date),
     // The catalogue's picture goes with the item by link, with the page of its file, where the
     // author and the licence are, and the photographer of a sculpture by name (pictureMark).
     picture: pic ? { url: pic.item, via: 'Wikimedia Commons', credit: creditOf(pic), page: pic.page } : '',
@@ -199,11 +169,7 @@ export function markWork(u, b = {}) {
   const s = artSpace(u, b.space);
   const w = workByRef(b.ref) || fail('work_not_found', 404);
   const state = b.state === 'wanted' ? 'wanted' : 'owned';
-  const st = statusOf(w, holdings(u, s));
-  const item = itemOf(w, String(b.lang || 'en').slice(0, 5), state === 'owned' ? b.date : null);
-  if (state === 'owned' && !st.owned && st.wantedItem) return saveItem(u, { id: st.wantedItem, state: 'owned', ...(item.f_seen_date ? { f_seen_date: item.f_seen_date } : {}) });
-  if (st.owned || (state === 'wanted' && st.wanted)) return { ok: true, already: true, id: st.item || st.wantedItem };
-  return saveItem(u, { space: s.id, state, qty: 1, ...item });
+  return markSeen(u, s, w, state, itemOf(w, String(b.lang || 'en').slice(0, 5), state === 'owned' ? b.date : null));
 }
 
 register({
