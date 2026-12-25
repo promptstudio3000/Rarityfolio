@@ -68,7 +68,9 @@ Zdroj: https://ygoprodeck.com/api-guide/
   podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.
 - **iNaturalist a GBIF** (hledání druhu podle názvu, až po potvrzení): náhled druhu z iNaturalistu ukazujeme
   jen u fotek s licencí CC0, CC BY nebo CC BY-SA (`OPEN_PHOTO` v `server/find.mjs`), s řádkem autora
-  a odkazem na druh; fotky s licencí NC ani bez licence se nezobrazují a žádnou neukládáme.
+  a odkazem na druh; fotky s licencí NC ani bez licence se nezobrazují a žádnou neukládáme. K nalezeným druhům
+  si z jejich stránek na iNaturalistu bereme ještě čeleď (jméno, tedy fakt) a adresu článku Wikipedie v jazyce
+  uživatele; text Wikipedie nepřebíráme, jen na něj odkazujeme.
 - **IGDB a Wikidata** (hledání hry podle názvu, až po potvrzení): z Wikidat (CC0) bereme název, rok a popis.
 - **Wikidata** (hledání filmu nebo seriálu podle názvu, až po potvrzení, `server/films-lookup.mjs`): bereme název,
   původní název, rok prvního uvedení, režii, žánr a délku (CC0) a odkaz na článek Wikipedie. Plakáty nebereme

@@ -60,6 +60,17 @@ function keep(key, data) {
 }
 
 /** Normalizes an iNaturalist taxon object into a clean form-ready candidate. */
+/**
+ * The family of an iNaturalist taxon that came with its ancestors (the taxon's own page, not the
+ * search): "bukovité (Fagaceae)" where the family has a name in the viewer's language.
+ */
+export function inatFamily(t) {
+  const f = (t?.ancestors || []).find((a) => a.rank === 'family');
+  if (!f?.name) return null;
+  const common = f.preferred_common_name && f.preferred_common_name.toLowerCase() !== f.name.toLowerCase() ? f.preferred_common_name : null;
+  return (common ? common + ' (' + f.name + ')' : f.name).slice(0, 160);
+}
+
 export function tidyInatTaxon(t) {
   if (!t || !t.name) return null;
   return {
@@ -68,7 +79,7 @@ export function tidyInatTaxon(t) {
     latin: String(t.name).slice(0, 160),
     rank: t.rank || null,
     group: t.iconic_taxon_name || null,
-    family: null,
+    family: inatFamily(t),
     image: t.default_photo?.square_url || t.default_photo?.medium_url || null,
     // The photo's licence and credit line: the search by name shows only photos anyone may reuse.
     image_license: typeof t.default_photo?.license_code === 'string' ? t.default_photo.license_code.toLowerCase().slice(0, 20) : null,
@@ -125,6 +136,24 @@ export async function searchNatureTaxa(raw, { kind = '', lang = 'cs', fetchImpl 
       taxa = (body.results || []).map(tidyInatTaxon).filter(Boolean).slice(0, 8);
     }
   } catch {}
+  // The search says nothing of where a species belongs. The pages of the species found, asked
+  // for in one question, add the family and the Wikipedia article in the viewer's language.
+  // Without an answer the species stay as the search gave them.
+  const ids = taxa.map((x) => x.id.slice(5)).filter((id) => /^\d+$/.test(id));
+  if (ids.length) {
+    try {
+      const res = await fetchImpl(`${INAT_API}/${ids.join(',')}?${new URLSearchParams({ locale })}`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+      if (res?.ok) {
+        const pages = new Map(((await res.json()).results || []).map((t) => [String(t.id), t]));
+        for (const x of taxa) {
+          const page = pages.get(x.id.slice(5));
+          if (!page) continue;
+          x.family = inatFamily(page);
+          if (page.wikipedia_url) x.url = page.wikipedia_url;
+        }
+      }
+    } catch {}
+  }
   // 2. GBIF fallback (100% free, authoritative taxonomy & family names).
   if (!taxa.length) {
     try {
