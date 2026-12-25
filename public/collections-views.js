@@ -210,11 +210,18 @@ const metaShort = (it) => {
 /** An item saved from its photos alone has no name yet (server/collections.mjs UNTITLED): say so in the viewer's language. */
 const titleOf = (it) => (it.todo ? t('Bez názvu', 'Untitled') : it.title);
 /** The same shape as a card tile (ui.js cardTile): picture, name, one line with the estimate and the rest. */
-function tile(it, i) {
+/**
+ * Where a tile or a row leads: to the item, or, in the list of those that wait for their name
+ * (`run`), straight to its form, from which saving goes on to the next one.
+ */
+const itemLink = (it, run) => (run === true && it.todo ? ['c-edit', { id: it.id, run: 1 }] : ['c-item', { id: it.id }]);
+// The waiting items already shown in this walk through them, so that one saved without a name is not offered again.
+const runSeen = new Set();
+function tile(it, i, run) {
   const value = est(it);
   return (
     '<article class="tile c-tile" style="--i:' + (i % 24) + '">' +
-    anchor('c-item', { id: it.id },
+    anchor(...itemLink(it, run),
       '<span class="c-tile-art">' + thumb(it) +
       (it.qty > 1 ? '<span class="tile-qty" title="' + e(t('Počet kusů', 'Quantity')) + '">' + f(it.qty) + '×</span>' : '') +
       (it.todo
@@ -229,10 +236,9 @@ function tile(it, i) {
     '</article>'
   );
 }
-function row(it) {
+function row(it, run) {
   return anchor(
-    'c-item',
-    { id: it.id },
+    ...itemLink(it, run),
     '<span class="row-thumb c-row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(titleOf(it)) +
       (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span>' +
       (it.todo ? '<span class="row-sub">' + e(t('K doplnění', 'To complete')) + '</span>' : metaShort(it) ? '<span class="row-sub">' + e(metaShort(it)) + '</span>' : '') +
@@ -304,10 +310,13 @@ export async function itemsView(q, wanted = false) {
   const view = q.view || (localStorage.getItem?.(VIEW_KEY) ?? 'grid');
   const route_ = wanted ? 'c-wanted' : 'c-items';
   const filters = filterRow(d, q, route_, r.total);
+  // In "K doplnění" a tap opens the form at once, and saving goes on to the next waiting item.
+  const run = !wanted && !!q.todo;
+  if (run) runSeen.clear();
   const list = r.items.length
     ? view === 'list'
-      ? '<div class="panel"><div class="list">' + r.items.map(row).join('') + '</div></div>'
-      : '<div class="card-grid c-grid">' + r.items.map(tile).join('') + '</div>'
+      ? '<div class="panel"><div class="list">' + r.items.map((it) => row(it, run)).join('') + '</div></div>'
+      : '<div class="card-grid c-grid">' + r.items.map((it, i) => tile(it, i, run)).join('') + '</div>'
     : anyFilter(q)
       ? empty(t('Nic neodpovídá filtrům', 'Nothing matches the filters'), '', anchor(route_, {}, t('Zrušit filtry', 'Clear filters'), 'btn btn-ghost'), 'search')
       : wanted
@@ -899,7 +908,7 @@ async function openCapture(d, can) {
   const isNature = NATURE_PRESETS.has(preset);
   // A LEGO box is found by its code whether or not the collection keeps the code in a field.
   const codes = !coins && (preset === 'lego' || d.fields.some((x) => x.type === 'barcode' && !x.retired));
-  const modes = coins || isNature ? ['photos'] : MEDIA_PRESETS.has(preset) ? ['photos', 'code'] : ['photos', 'spin', '3d', 'code'];
+  const modes = coins || isNature ? ['photos', 'multi'] : MEDIA_PRESETS.has(preset) ? ['photos', 'code', 'multi'] : ['photos', 'spin', '3d', 'multi', 'code'];
   const { openCaptureWizard } = await import('./item-capture-wizard.js');
   if (route().name !== 'c-add' || activeSpace().id !== s.id) return;
   captureScreen = openCaptureWizard({
@@ -938,6 +947,26 @@ async function openCapture(d, can) {
       // A LEGO code read before its set was known: remember the pair, so the code alone finds the set next time.
       if (item.kind === 'lego' && code && via !== 'barcode' && state.user?.member) api('v2/lookup/lego/barcode', { code, set: item.ref.slice(5) }).catch(() => {});
       return it;
+    },
+    /**
+     * Víc kusů: every frame of the photo becomes an item that waits for its name ("K doplnění"),
+     * with that part of the photo. A second press after a failure adds only what is missing.
+     */
+    async addSeveral(files, say) {
+      const { uploadPhoto } = await import('./collections-photos.js');
+      let n = 0;
+      for (const file of files) {
+        say?.(t('Přidávám {0} z {1}…', 'Adding {0} of {1}…', [n + 1, files.length]));
+        const it = (file._item ||= await api('v2/items', { space: s.id, op: (file._op ||= newOp()), untitled: '1', state: 'owned', qty: 1 }));
+        if (!file._sent) await uploadPhoto(it.id, file, 'front');
+        file._sent = true;
+        n++;
+      }
+      return n;
+    },
+    onSeveral(n) {
+      toast(t('Přidáno {0}. Čekají v K doplnění.', 'Added {0}. They wait under To complete.', [n]));
+      location.hash = href('c-items', { todo: 1 });
     },
     /** Hotovo, or "Upravit" on the card: the item draft, with the photos and what was found. */
     onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '', spin = [] }) {
@@ -1161,16 +1190,25 @@ export async function editView(q) {
   // its name gets a search field of its own (to link it to the catalogue afterwards).
   const find = !d.find ? '' : !editing || it.todo ? 'title' : 'box';
   draftReady(it.ai_fields);
+  // One of several that wait for their name, opened from "K doplnění": saving goes on to the next.
+  const run = !!(editing && it.todo && q.run);
+  if (run) runSeen.add(it.id);
   return (
     pageHead({
-      title: editing ? (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit') + ' · ' + it.title) : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
-      back: editing ? ['c-item', { id: it.id }, titleOf(it)] : ['c-items', {}, nounTitle()],
+      title: editing
+        ? it.todo
+          ? t('Doplnit', 'Add details') + (run && d.todo > 1 ? ' · ' + t('zbývá {0}', '{0} left', [f(d.todo)]) : '')
+          : t('Upravit', 'Edit') + ' · ' + it.title
+        : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
+      back: run ? ['c-items', { todo: 1 }, t('K doplnění', 'To complete')] : editing ? ['c-item', { id: it.id }, titleOf(it)] : ['c-items', {}, nounTitle()],
     }) +
-    '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + (find === 'title' ? findAttrs(d.find) : '') + ' novalidate>' +
+    '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + (run ? ' data-run="1"' : '') + (find === 'title' ? findAttrs(d.find) : '') + ' novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
+    // An item that waits for its name is known by its photo alone: show which one is being named.
+    (editing && it.todo && (it.photo ?? it.photos?.[0]?.id) ? '<div class="c-todo-pic">' + thumb(it, 'big') + '</div>' : '') +
     (find === 'box' ? findBox(d.find) : '') +
     (coins ? coinFinder(it, !editing) : '') +
     (isNature && can.nature ? natureFinder(preset) : '') +
@@ -2853,6 +2891,13 @@ async function save(form) {
       for (const x of form.querySelectorAll('[data-c-photo]')) showPicked(x);
       form.querySelector('[name=title]')?.focus();
       return;
+    }
+    if (form.dataset.run) {
+      // The next one that waits and was not shown yet; when none is left, back to the list.
+      const more = await api('v2/items?' + new URLSearchParams({ sp: sp(), state: 'owned', todo: 1 })).catch(() => ({ items: [] }));
+      const following = more.items.find((x) => !runSeen.has(x.id));
+      if (following) return go('c-edit', { id: following.id, run: 1 });
+      return go('c-items', more.items.length ? { todo: 1 } : {});
     }
     return go('c-item', { id: it.id });
   }

@@ -219,7 +219,10 @@ export function openCaptureWizard(opts = {}) {
   const requestedMode = opts.initialMode || 'hub';
   const directMode = !!opts.directMode;
   const state = {
-    mode: ['hub', 'photos', 'spin', 'lab'].includes(requestedMode) || (requestedMode === 'code' && opts.capture && opts.readCode) ? requestedMode : 'hub',
+    mode:
+      ['hub', 'photos', 'spin', 'lab'].includes(requestedMode) || (requestedMode === 'code' && opts.capture && opts.readCode) || (requestedMode === 'multi' && opts.capture && opts.addSeveral)
+        ? requestedMode
+        : 'hub',
     itemId: opts.itemId ? Number(opts.itemId) : null,
     spaceId: opts.spaceId ? Number(opts.spaceId) : null,
     spaceKey: opts.spaceKey || '',
@@ -787,6 +790,52 @@ export function openCaptureWizard(opts = {}) {
     toast(state.cutout ? t('Bez pozadí: fotky budou na bílé.', 'No background: photos go on white.') : t('Fotky zůstanou, jak jsou.', 'Photos stay as taken.'));
   }
 
+  /** Víc kusů: one photo of several items, then a frame around each (capture-pieces.js). */
+  async function shootSeveral() {
+    if (state.busy || !state.camReady) return;
+    state.busy = true;
+    flashShutter();
+    try {
+      const { blob } = await captureSharpestBurst({ allowNativeStill: true });
+      const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+      state.busy = false;
+      await openPieces(new File([blob], `several-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' }));
+    } catch (err) {
+      state.busy = false;
+      toast(message(err));
+    }
+  }
+
+  async function openPieces(file) {
+    if (state.busy || state.pieces) return;
+    // The camera waits under the photo; its measuring stops meanwhile.
+    state.busy = true;
+    try {
+      const { reviewPieces } = await import('./capture-pieces.js');
+      if (state.closed) return;
+      state.pieces = reviewPieces(root, file, {
+        onCancel() {
+          state.pieces = null;
+          state.busy = false;
+        },
+        async onDone(files, say) {
+          try {
+            const added = await opts.addSeveral(files, say);
+            state.pieces?.close();
+            state.pieces = null;
+            close();
+            opts.onSeveral?.(added);
+          } catch (err) {
+            say(err?.message && !/^[a-z0-9_]+$/.test(err.message) ? err.message : message(err));
+          }
+        },
+      });
+    } catch (err) {
+      state.busy = false;
+      toast(message(err));
+    }
+  }
+
   async function takeSpinBurst() {
     if (state.busy || !state.camReady || state.spinFrames.length >= state.spinTarget) return;
     state.busy = true;
@@ -1160,9 +1209,11 @@ export function openCaptureWizard(opts = {}) {
   /** The ways to record that fit this collection, for the strip under the shutter. */
   function modeList() {
     const want = Array.isArray(opts.modes) && opts.modes.length ? opts.modes : ['photos', 'spin', '3d'];
-    const label = { photos: state.capture ? 'Auto' : t('Foto', 'Photo'), spin: '360°', '3d': '3D', code: t('Kód', 'Code') };
-    // 3D only where the device can make a model; codes only where a catalogue takes them.
-    return want.filter((m) => (m === '3d' ? state.has3d : m === 'code' ? state.capture && !!opts.readCode : !!label[m])).map((m) => [m, label[m]]);
+    const label = { photos: state.capture ? 'Auto' : t('Foto', 'Photo'), spin: '360°', '3d': '3D', multi: t('Víc kusů', 'Several'), code: t('Kód', 'Code') };
+    // 3D only where the device can make a model; codes only where a catalogue takes them;
+    // several items from one photo only where the screen can add them.
+    const fits = (m) => (m === '3d' ? state.has3d : m === 'code' ? state.capture && !!opts.readCode : m === 'multi' ? state.capture && !!opts.addSeveral : !!label[m]);
+    return want.filter(fits).map((m) => [m, label[m]]);
   }
   function modeStripHtml() {
     const list = modeList();
@@ -1207,6 +1258,7 @@ export function openCaptureWizard(opts = {}) {
   function tipText() {
     const m = state.metrics;
     if (state.mode === 'code') return state.codeNote || t('Namiř na čárový kód', 'Point at the barcode');
+    if (state.mode === 'multi') return m.tip && !m.lightOk ? m.tip : t('Vyfoť víc kusů najednou: polici, stůl, stěnu', 'Several items in one photo: a shelf, a table');
     if (state.codeNote) return state.codeNote;
     if (m.tip && !m.ok) return m.tip;
     if (state.capture && state.autoShutter) {
@@ -1457,7 +1509,7 @@ export function openCaptureWizard(opts = {}) {
     const m = state.metrics;
     const tipEl = root.querySelector('[data-cw-tip]');
     if (tipEl) {
-      const own = state.mode === 'photos' || state.mode === 'code';
+      const own = state.mode === 'photos' || state.mode === 'code' || state.mode === 'multi';
       tipEl.textContent = own ? tipText() : m.tip;
       tipEl.classList.toggle('is-ok', !!m.ok && state.mode !== 'code' && !state.codeNote);
     }
@@ -1654,7 +1706,7 @@ export function openCaptureWizard(opts = {}) {
       '<div class="cw-stage">' +
       '<video class="cw-video" playsinline autoplay muted></video>' +
       (lastSpin ? '<img class="cw-onion" src="' + (lastSpin.rawUrl || lastSpin.url) + '" alt="" aria-hidden="true">' : '') +
-      '<div class="cw-reticle' + (isSpin ? ' is-spin' : state.mode === 'code' ? ' is-code' : '') + '" aria-hidden="true"><span></span></div>' +
+      '<div class="cw-reticle' + (isSpin ? ' is-spin' : state.mode === 'code' ? ' is-code' : state.mode === 'multi' ? ' is-multi' : '') + '" aria-hidden="true"><span></span></div>' +
       '<div class="cw-flash" aria-hidden="true"></div>' +
       '<div class="cw-hud-top">' +
       '<div class="cw-hud-status">' + hudStatusHtml() + '</div>' +
@@ -1669,17 +1721,18 @@ export function openCaptureWizard(opts = {}) {
   function renderPhotosDock() {
     const takenCount = state.steps.filter((s) => s.file).length;
     const code = state.mode === 'code';
-    const last = [...state.steps].reverse().find((s) => s.url);
+    const multi = state.mode === 'multi';
+    const last = multi ? null : [...state.steps].reverse().find((s) => s.url);
     const side = '<span class="cw-side" aria-hidden="true"></span>';
     return (
       '<div class="cw-dock cw-dock-glass' + (code ? ' is-code' : '') + '">' +
       renderStepsPopover() +
       // The found item takes the place of the hint; AI is offered only once there is a photo.
-      (state.found
+      (state.found && !multi
         ? foundCardHtml()
         : '<div class="cw-dock-bar">' +
           '<p class="cw-live-tip' + (state.metrics.ok && !code && !state.codeNote ? ' is-ok' : '') + '" data-cw-tip>' + e(tipText()) + '</p>' +
-          (!state.itemId && takenCount && opts.onPhotosReady && opts.ai !== false && !code
+          (!state.itemId && takenCount && opts.onPhotosReady && opts.ai !== false && !code && !multi
             ? '<button type="button" class="cw-ai-pill" data-cw-act="save-photos-ai">' + icon('sparkles', 15) + '<span>' + t('Rozpoznat AI', 'Identify AI') + '</span></button>'
             : '') +
           '</div>') +
@@ -1688,12 +1741,12 @@ export function openCaptureWizard(opts = {}) {
         ? side
         : last
           ? '<button type="button" class="cw-stack-btn' + (state.popover === 'steps' ? ' is-active' : '') + '" data-cw-popover="steps" aria-expanded="' + (state.popover === 'steps') + '" aria-label="' + e(t('Vyfocené snímky', 'Photos taken')) + '"><img src="' + last.url + '" alt=""><span>' + takenCount + '</span></button>'
-          : '<label class="cw-sec-btn cw-gallery" title="' + e(t('Vybrat z galerie', 'Pick from gallery')) + '">' + icon('image', 20) + '<span>' + t('Galerie', 'Gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="photos" hidden></label>') +
+          : '<label class="cw-sec-btn cw-gallery" title="' + e(t('Vybrat z galerie', 'Pick from gallery')) + '">' + icon('image', 20) + '<span>' + t('Galerie', 'Gallery') + '</span><input type="file" accept="image/*"' + (multi ? ' data-cw-pick="multi"' : ' multiple data-cw-pick="photos"') + ' hidden></label>') +
       (code
         ? '<span class="cw-code-eye" aria-hidden="true">' + icon('scan', 30) + '</span>'
-        : '<button type="button" class="cw-shutter" data-cw-act="shoot-photo" aria-label="' + e(t('Vyfotit', 'Capture photo')) + '"><span></span></button>') +
+        : '<button type="button" class="cw-shutter" data-cw-act="' + (multi ? 'shoot-multi' : 'shoot-photo') + '" aria-label="' + e(t('Vyfotit', 'Capture photo')) + '"><span></span></button>') +
       // With a found item on screen its card decides: add it, or open it to edit.
-      (code || state.found
+      (code || multi || state.found
         ? side
         : takenCount
           ? '<button type="button" class="cw-done-btn" data-cw-act="save-photos">' + icon('check', 18) + '<span>' + (state.itemId ? t('Uložit', 'Save') : t('Hotovo', 'Done')) + ' (' + takenCount + ')</span></button>'
@@ -1808,7 +1861,7 @@ export function openCaptureWizard(opts = {}) {
     root.classList.toggle('is-hub', state.mode === 'hub');
     root.classList.toggle('is-lab', state.mode === 'lab');
 
-    const keepVideo = hasLiveStream() && (state.mode === 'photos' || state.mode === 'spin' || state.mode === 'code');
+    const keepVideo = hasLiveStream() && ['photos', 'spin', 'code', 'multi'].includes(state.mode);
     root.innerHTML =
       renderHeader() +
       '<div class="cw-body">' +
@@ -1981,6 +2034,7 @@ export function openCaptureWizard(opts = {}) {
       }
       if (act === 'find-close') return closeFind();
       if (act === 'shoot-photo') return takePhotoBurst();
+      if (act === 'shoot-multi') return shootSeveral();
       if (act === 'shoot-spin') return takeSpinBurst();
       if (act === 'save-photos') return savePhotos({ identify: false });
       if (act === 'save-photos-ai') return savePhotos({ identify: true });
@@ -2082,6 +2136,11 @@ export function openCaptureWizard(opts = {}) {
       if (files[0]) readShot(files[0]);
       return;
     }
+    if (pick.matches?.('[data-cw-pick="multi"]') && pick.files?.length) {
+      const picked = pick.files[0];
+      pick.value = '';
+      return void openPieces(picked);
+    }
     if (pick.matches?.('[data-cw-pick="spin"]') && pick.files?.length) {
       const files = [...pick.files].filter((f) => f.type.startsWith('image/')).slice(0, state.spinTarget - state.spinFrames.length);
       pick.value = '';
@@ -2134,7 +2193,7 @@ export function openCaptureWizard(opts = {}) {
     probeNativeCaps().then((caps) => {
       if (!caps.objectCapture || state.closed) return;
       state.has3d = true;
-      if (state.mode === 'photos' || state.mode === 'spin' || state.mode === 'code') renderBody();
+      if (['photos', 'spin', 'code', 'multi'].includes(state.mode)) renderBody();
     });
   /**
    * `photos()`: what was taken so far, for a pick in the search that leaves this screen.
