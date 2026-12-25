@@ -11,7 +11,7 @@ import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
 import { pragueDay } from './price-history.mjs';
 import { REF as CATALOG_REF } from './coins-catalogue.mjs';
-import { PRESETS, COIN_MATERIALS } from './collection-presets.mjs';
+import { PRESETS, COIN_MATERIALS, BRIEF } from './collection-presets.mjs';
 import { makeRoomForSpaceless } from './messages.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
@@ -69,6 +69,16 @@ export const fieldsOf = (spaceId, retired = false) => {
     return i18n ? { ...out, i18n } : out;
   });
 };
+/**
+ * The fields of the short item draft (BRIEF in collection-presets.mjs): the template's choice as
+ * far as the collection still has those fields, else its first four short fields. At most four.
+ */
+export function briefOf(preset, fields) {
+  const keys = new Set(fields.map((f) => f.key));
+  const list = (BRIEF[preset] || []).filter((k) => k.startsWith('@') || keys.has(k));
+  if (list.some((k) => !k.startsWith('@')) || !fields.length) return list.slice(0, 4);
+  return fields.filter((f) => f.type !== 'longtext').slice(0, 4).map((f) => f.key);
+}
 /** Both languages of a preset text: { cs, en } → [cs, en]; a plain text has one language only. */
 const both = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? [v.cs, v.en] : null);
 /**
@@ -460,6 +470,36 @@ const isStandIn = (m) => m && m.key === 'title' && m.source === 'placeholder';
 const TODO_SQL = "EXISTS(SELECT 1 FROM json_each(i.ai_fields) j WHERE json_extract(j.value,'$.key')='title' AND json_extract(j.value,'$.source')='placeholder')";
 const truthy = (v) => v === true || v === 1 || v === '1' || v === 'on' || v === 'true';
 
+/**
+ * A value a tool filled in and the collector has not confirmed or rewritten yet is "suggested":
+ * items.ai_fields holds { key, source, via? } for it, key being the form's name of the field
+ * ('title', 'year_from', 'f_<template key>'), source how it was found and via the service that
+ * said so. The form sends the whole list with every save (POST v2/items, `suggested`).
+ */
+const MARK_SOURCES = ['photo', 'barcode', 'ai', 'catalog'];
+const MARK_CORE = ['title', 'year_from', 'year_to', 'country', 'condition', 'face_value', 'face_unit', 'note'];
+function marksOf(raw, s) {
+  let list = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw || '[]');
+    } catch {
+      fail('invalid_text');
+    }
+  }
+  if (!Array.isArray(list)) fail('invalid_text');
+  const keys = new Set([...MARK_CORE, ...fieldsOf(s.id).map((f) => 'f_' + f.key)]);
+  const out = new Map();
+  for (const m of list.slice(0, 100)) {
+    const key = String(m?.key ?? '');
+    // A field the collection no longer has, or a source nobody knows, is simply not kept.
+    if (!keys.has(key) || out.has(key) || !MARK_SOURCES.includes(m.source)) continue;
+    const via = m.via == null ? '' : String(m.via).trim().slice(0, 40);
+    out.set(key, via ? { key, source: m.source, via } : { key, source: m.source });
+  }
+  return [...out.values()];
+}
+
 /** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
 export function saveItem(u, b) {
   // A new item may carry the client's operation key: saving again (after a failed photo upload, a
@@ -485,7 +525,7 @@ export function saveItem(u, b) {
   const marks = before ? JSON.parse(before.ai_fields) : [];
   const blank = !String(b.title ?? '').trim();
   const untitled = blank && (before ? has('title') && marks.some(isStandIn) : truthy(b.untitled));
-  const aiFields = untitled ? [...marks.filter((m) => !isStandIn(m)), { key: 'title', source: 'placeholder' }] : has('title') ? marks.filter((m) => !isStandIn(m)) : marks;
+  const waits = untitled || (!has('title') && marks.some(isStandIn));
   const row = {
     title: untitled ? UNTITLED : has('title') || !before ? str(String(b.title ?? ''), 200) : before.title,
     qty: has('qty') ? int(Number(b.qty || 1), 1, 999999) : before?.qty ?? 1,
@@ -513,12 +553,20 @@ export function saveItem(u, b) {
     note: v('note', (x) => opt(x, 4000), null),
     catalog_ref: v('catalog_ref', (x) => (x == null || x === '' ? null : CATALOG_REF.test(String(x)) ? String(x) : fail('invalid_catalog_ref')), null),
     ident: has('ident') && b.ident ? pick(b.ident, ['unknown', 'identified', 'verified']) : before?.ident ?? 'unknown',
-    ai_fields: JSON.stringify(aiFields),
   };
   if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
   // "Určeno" once country and year are filled, unless the collector chose otherwise.
   if (!b.ident && row.ident === 'unknown' && row.country && row.year_from != null) row.ident = 'identified';
-  const fields = JSON.stringify(templateValues(s, b, before ? JSON.parse(before.fields) : {}));
+  const was = before ? JSON.parse(before.fields) : {};
+  const values = templateValues(s, b, was);
+  const fields = JSON.stringify(values);
+  // Suggestions: the form's list when it sends one; otherwise the stored ones, less any whose
+  // value this save changed (rewritten by the collector). A mark never outlives its value.
+  const valueOf = (key, r = row, f = values) => (key.startsWith('f_') ? f[key.slice(2)] : r[key]);
+  const same = (a, b_) => JSON.stringify(a ?? null) === JSON.stringify(b_ ?? null);
+  const suggested = (has('suggested') ? marksOf(b.suggested, s) : marks.filter((m) => !isStandIn(m) && same(valueOf(m.key, before, was), valueOf(m.key))))
+    .filter((m) => !(m.key === 'title' && waits) && ![null, undefined, '', false].includes(valueOf(m.key)));
+  row.ai_fields = JSON.stringify(waits ? [...suggested, { key: 'title', source: 'placeholder' }] : suggested);
   const tags = tagsOf(b.tags);
   const cols = Object.keys(row);
   return transaction(() => {
@@ -663,6 +711,8 @@ export function spaceDetail(u, sp) {
     fields: fieldsOf(s.id),
     retired: fieldsOf(s.id, true).filter((f) => f.retired),
     albums: albumsOf(u, s.id),
+    // The fields of the short item draft; the rest waits under "More details".
+    brief: briefOf(s.preset, fieldsOf(s.id)),
     // Items saved from photos alone that still wait for their name (the "K doplnění" filter).
     todo: one(`SELECT count(*) n FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' AND ${TODO_SQL}`, s.id, u).n,
     tags: all(

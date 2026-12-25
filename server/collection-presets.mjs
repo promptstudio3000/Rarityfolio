@@ -419,3 +419,36 @@ export const PRESETS = {
     ],
   },
 };
+
+/**
+ * The short draft of an item ("Krátký návrh položky"): besides the title, at most four fields a
+ * collector fills in first; everything else waits under "More details". A name is a field key of
+ * the template; '@year', '@country' and '@condition' are the common fields of every item. A
+ * collection whose fields no longer match (own fields, no template) shows its first four instead
+ * (server/collections.mjs briefOf).
+ */
+export const BRIEF = {
+  coins: ['@country', '@year', 'grade'],
+  objects: ['maker', 'material'],
+  lego: ['set_number', 'build', 'complete'],
+  pins: ['theme', 'material'],
+  postcards: ['place', 'publisher', '@year'],
+  figures: ['series', 'character', 'maker', 'boxed'],
+  cars: ['brand', 'car', 'scale', 'colour'],
+  plush: ['maker', 'series', 'variant'],
+  music: ['artist', 'format', '@year', 'code'],
+  books: ['author', '@year', 'isbn'],
+  games: ['platform', 'region', 'completeness'],
+  drinks: ['producer', 'volume', 'vintage'],
+  coasters: ['brewery', 'shape'],
+  sports: ['player', 'team', 'set', 'number'],
+  stickers: ['album', 'number', 'special'],
+  watches: ['brand', 'model', 'reference', '@year'],
+  art: ['artist', '@year', 'technique', 'dimensions'],
+  cameras: ['brand', 'model', 'type', 'working'],
+  memorabilia: ['person', 'event', 'autograph', 'coa'],
+  films: ['director', 'format', '@year'],
+  plants: ['latin', 'place', 'found_date'],
+  animals: ['latin', 'place', 'found_date'],
+  mushrooms: ['latin', 'edibility', 'place', 'found_date'],
+};

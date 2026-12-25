@@ -438,6 +438,9 @@ export async function itemView(q) {
     const body = rows(pairs);
     return body ? '<section class="c-dl"><h3>' + e(title) + '</h3><dl>' + body + '</dl></section>' : '';
   };
+  // Values a tool filled in and nobody confirmed yet (suggest() by the form) say so.
+  const sugg = new Map(suggestedOf(it).map((m) => [m.key, m]));
+  const chip = (key) => (sugg.has(key) ? ' <small class="c-sugg-chip" title="' + e(suggestedBy(sugg.get(key))) + '">' + t('navrženo', 'suggested') + '</small>' : '');
   const tpl = d.fields
     .map((x) => {
       const v = it.fields[x.key];
@@ -445,8 +448,8 @@ export async function itemView(q) {
       // Private values (a serial number) stay hidden until asked for, e.g. when the screen is shown to someone.
       if (x.private)
         return [x.label, '<span class="c-private" data-c-private><span class="c-private-mask" aria-hidden="true">••••••</span><span class="c-private-value" hidden>' + tplValue(x, v) + '</span>' +
-          '<button type="button" class="icon-btn sm" data-c-reveal aria-label="' + e(t('Ukázat soukromé pole', 'Show private field')) + '">' + icon('eye', 16) + '</button></span>'];
-      return [x.label, tplValue(x, v)];
+          '<button type="button" class="icon-btn sm" data-c-reveal aria-label="' + e(t('Ukázat soukromé pole', 'Show private field')) + '">' + icon('eye', 16) + '</button></span>' + chip('f_' + x.key)];
+      return [x.label, tplValue(x, v) + chip('f_' + x.key)];
     });
   const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, nounTitle()];
   return (
@@ -459,20 +462,23 @@ export async function itemView(q) {
         (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
     }) +
     '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big')) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
+    (sugg.size
+      ? '<p class="c-sugg-bar"><span>' + e(suggestedText([...sugg.values()])) + '</span><button type="button" class="btn btn-ghost sm" data-c-action="confirm" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + t('Potvrdit', 'Confirm') + '</span></button></p>'
+      : '') +
     groupDl(t('Určení', 'Identity'), [
-      [t('Rok', 'Year'), e(years(it))],
-      [t('Země / původ', 'Country / origin'), e(countryName(it.country))],
+      [t('Rok', 'Year'), years(it) ? e(years(it)) + chip('year_from') : ''],
+      [t('Země / původ', 'Country / origin'), it.country ? e(countryName(it.country)) + chip('country') : ''],
       [t('Určení', 'Identification'), e(label(IDENT, it.ident))],
       [t('Katalog', 'Catalogue'), it.catalog_ref ? coinRef(coin, it.catalog_ref) : ''],
     ]) +
     groupDl(t('Šablona sbírky', 'Collection fields'), tpl) +
     groupDl(t('Kus', 'Piece'), [
       [t('Počet', 'Quantity'), f(it.qty)],
-      [t('Stav', 'Condition'), e(it.condition || '')],
+      [t('Stav', 'Condition'), it.condition ? e(it.condition) + chip('condition') : ''],
       [t('Štítky', 'Tags'), it.tags.map((x) => anchor('c-items', { tag: x }, e(x), 'chip')).join(' ')],
     ]) +
     groupDl(t('Hodnota', 'Value'), [
-      [t('Nominál', 'Face value'), it.face_value != null ? e(f(it.face_value) + (it.face_unit ? ' ' + it.face_unit : '')) : ''],
+      [t('Nominál', 'Face value'), it.face_value != null ? e(f(it.face_value) + (it.face_unit ? ' ' + it.face_unit : '')) + chip('face_value') : ''],
       [t('Odhad za kus', 'Estimate per piece'), it.est_amount != null ? e(money(it.est_amount, it.est_currency)) + (it.est_source ? ' <small class="muted">' + e(it.est_source) + '</small>' : '') + (it.est_date ? ' <small class="muted">' + e(date(it.est_date)) + '</small>' : '') : ''],
     ]) +
     groupDl(t('Pořízení', 'Acquired'), [
@@ -1004,12 +1010,42 @@ export async function editView(q) {
     '<div class="c-form-photo"><label class="c-drop c-photo-btn">' + icon('camera', 24) + '<b>' + t('Vyfotit nebo přidat fotky', 'Take or add photos') + '</b>' +
     '<small class="muted">' + t('První bude titulní.', 'The first one becomes the cover.') + '</small>' +
     '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label><div class="c-picked" aria-live="polite"></div></div>';
+  // The short draft: the title, the quantity and at most four fields of the collection (d.brief,
+  // server briefOf). Everything else waits under "Více údajů", for a new item and an edited one.
+  const brief = d.brief || [];
+  const inBrief = (k) => brief.includes(k);
+  const byKey = new Map(d.fields.map((x) => [x.key, x]));
+  const yearTo = () => field(t('Rok do', 'Year to'), inp('year_to', 'number', 'inputmode="numeric"'));
+  const countryField = () => field(t('Země / původ', 'Country / origin'), inp('country', 'text', 'maxlength="60" list="c-countries"'));
+  const conditionField = () => field(t('Stav', 'Condition'), inp('condition', 'text', 'maxlength="40"'));
+  const common = { '@year': () => field(t('Rok', 'Year'), inp('year_from', 'number', 'inputmode="numeric"')), '@country': countryField, '@condition': conditionField };
+  const narrow = (k) => k === '@year' || ['number', 'select', 'date', 'bool'].includes(byKey.get(k)?.type);
+  // Two narrow fields (a number, a choice, a switch) share a row, on a phone too.
+  const briefFields = () => {
+    const out = [];
+    let wait = '';
+    for (const k of brief) {
+      const html = common[k] ? common[k]() : byKey.has(k) ? tplField(byKey.get(k)) : '';
+      if (!html) continue;
+      if (!narrow(k)) {
+        if (wait) out.push(wait);
+        wait = '';
+        out.push(html);
+      } else if (wait) {
+        out.push('<div class="c-brief-pair">' + wait + html + '</div>');
+        wait = '';
+      } else wait = html;
+    }
+    return out.join('') + wait;
+  };
+  const rest = d.fields.filter((x) => !inBrief(x.key));
+  draftReady(it.ai_fields);
   return (
     pageHead({
       title: editing ? (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit') + ' · ' + it.title) : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
       back: editing ? ['c-item', { id: it.id }, titleOf(it)] : ['c-items', {}, nounTitle()],
     }) +
-    '<form class="panel form-grid c-form" data-form="c-item"' + (it.todo ? ' data-todo="1"' : '') + ' novalidate>' +
+    '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + ' novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
@@ -1019,22 +1055,26 @@ export async function editView(q) {
     (preset === 'lego' ? legoTools() : '') +
     (preset === 'games' ? gameFinder() : '') +
     labelReader(d.fields, preset, !coins && can.item) +
+    // Filled in by a tool and not confirmed yet (suggest() below); empty and hidden otherwise.
+    '<p class="c-sugg-bar" hidden><span data-c-sugg-text></span><button type="button" class="btn btn-ghost sm" data-c-sugg-ok>' + icon('check', 16) + '<span>' + t('Potvrdit', 'Confirm') + '</span></button></p>' +
     '<div class="c-form-quick">' +
     // No star: a new item may be saved from its photos alone and named later (save() below).
     field(t('Název', 'Title'), inp('title', 'text', 'maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing && !it.todo ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
     '</div>' +
-    (d.fields.length ? box(t('Pole sbírky', 'Collection fields'), d.fields.map(tplField).join(''), true) : '') +
+    (brief.length ? '<div class="c-brief">' + briefFields() + '</div>' : '') +
+    '<details class="c-rest"><summary><span>' + t('Více údajů', 'More details') + '</span><small class="muted" data-c-rest-count></small>' + icon('down', 16) + '</summary><div class="c-rest-body">' +
+    (rest.length ? '<div class="c-rest-fields">' + rest.map(tplField).join('') + '</div>' : '') +
     box(t('Určení', 'Identity'),
-      '<div class="c-pair">' + field(t('Rok od', 'Year from'), inp('year_from', 'number', 'inputmode="numeric"')) + field(t('Rok do', 'Year to'), inp('year_to', 'number', 'inputmode="numeric"')) + '</div>' +
-      field(t('Země / původ', 'Country / origin'), inp('country', 'text', 'maxlength="60" list="c-countries"')) +
-      '<datalist id="c-countries">' + d.countries.map((c) => '<option value="' + e(c.country) + '">').join('') + '</datalist>' +
+      (inBrief('@year') ? yearTo() : '<div class="c-pair">' + field(t('Rok od', 'Year from'), inp('year_from', 'number', 'inputmode="numeric"')) + yearTo() + '</div>') +
+      (inBrief('@country') ? '' : countryField()) +
       // Empty = automatic: identified once country and year are filled (server/collections.mjs).
       field(t('Určení', 'Identification'), select('ident', IDENT.map(([k, l]) => [k, t(...l)]), editing ? it.ident : '', t('Automaticky', 'Automatic'), t('Určení', 'Identification'))),
-      filled('year_from', 'country')) +
+      filled(...(inBrief('@year') ? ['year_to'] : ['year_from']), ...(inBrief('@country') ? [] : ['country']))) +
     box(t('Kus', 'Piece'),
-      field(t('Stav', 'Condition'), inp('condition', 'text', 'maxlength="40"')) +
-      field(t('Štítky', 'Tags'), input('tags', 'text', 'value="' + e(it.tags.join(', ')) + '" placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"'))) +
+      (inBrief('@condition') ? '' : conditionField()) +
+      field(t('Štítky', 'Tags'), input('tags', 'text', 'value="' + e(it.tags.join(', ')) + '" placeholder="' + e(t('oddělené čárkou', 'comma separated')) + '"')),
+      it.tags.length > 0 || (!inBrief('@condition') && filled('condition'))) +
     box(t('Hodnota', 'Value'),
       '<div class="c-pair">' + field(t('Nominál', 'Face value'), inp('face_value', 'number', 'step="any" inputmode="decimal"')) + field(t('Jednotka', 'Unit'), inp('face_unit', 'text', 'maxlength="12" placeholder="Kč"')) + '</div>' +
       '<div class="c-pair">' + field(t('Odhad hodnoty za kus', 'Estimate per piece'), inp('est_amount', 'number', 'step="any" min="0" inputmode="decimal"')) + field(t('Měna', 'Currency'), curSel('est_currency')) + '</div>' +
@@ -1049,9 +1089,13 @@ export async function editView(q) {
       field(t('Kde', 'Where'), inp('location', 'text', 'maxlength="120" placeholder="' + e(t('str. 4, řada 2 · krabice B', 'page 4, row 2 · box B')) + '"')),
       filled('album_id', 'location')) +
     box(t('Poznámka', 'Note'), '<textarea class="input c-textarea" name="note" rows="4" maxlength="4000">' + val('note') + '</textarea>', filled('note')) +
-    '<p class="form-error" role="alert"></p><div class="form-actions">' +
+    '</div></details>' +
+    '<datalist id="c-countries">' + d.countries.map((c) => '<option value="' + e(c.country) + '">').join('') + '</datalist>' +
+    // Save stays in reach: the bar sticks above the tab bar while the form scrolls under it.
+    '<div class="c-form-save"><p class="form-error" role="alert" data-form-error></p><div class="form-actions">' +
     '<button class="btn btn-primary" type="submit" name="next" value="detail">' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + '</span></button>' +
-    (editing ? '' : '<button class="btn btn-ghost" type="submit" name="next" value="again">' + icon('plus', 18) + '<span>' + t('Uložit a přidat další', 'Save and add another') + '</span></button>') +
+    (editing ? '' : '<button class="btn btn-ghost" type="submit" name="next" value="again">' + icon('plus', 18) + '<span>' + t('Uložit a další', 'Save and next') + '</span></button>') +
+    '</div>' +
     '</div></form>'
   );
 }
@@ -1106,7 +1150,7 @@ async function readLabelInto(box, file, turn = 0) {
     const { pieceCount, barcodesIn } = await import('./label-parse.js');
     const sets = (await api('v2/lookup/lego/box', { numbers: numbers.slice(0, 80), words, pieces: pieceCount(text) }).catch(() => null))?.sets || [];
     if (sets[0]?.sure) {
-      useLegoSet(form, sets[0], out);
+      useLegoSet(form, sets[0], out, 'photo');
       if (sets.length > 1) out.insertAdjacentHTML('beforeend', '<details class="c-label-text"><summary>' + e(t('Je to jiný set?', 'Is it another set?')) + '</summary>' + legoSetList(sets.slice(1)) + '</details>');
       return;
     }
@@ -1282,6 +1326,7 @@ async function fillFromProduct(box) {
   set('f_abv', p.abv);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcName = p.source === 'openfoodfacts' ? 'Open Food Facts' : p.source === 'openproductsfacts' ? 'Open Products Facts' : 'UPCitemdb';
+  suggest(form, filled, { source: 'barcode', via: srcName });
   note.innerHTML =
     (p.image ? '<img class="c-isbn-cover" src="' + e(p.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([p.brand, p.title].filter(Boolean).join(' · ')) +
@@ -1339,6 +1384,7 @@ async function fillFromMusic(box) {
   set('f_pressing', r.pressing);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcLabel = r.source === 'discogs' ? 'Discogs' : 'MusicBrainz';
+  suggest(form, filled, { source: 'barcode', via: srcLabel });
   note.innerHTML =
     (r.cover ? '<img class="c-isbn-cover" src="' + e(r.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([r.artist, r.title, r.year].filter(Boolean).join(' · ')) +
@@ -1375,6 +1421,7 @@ async function fillFromIsbn(box) {
   set('f_pages', b.pages);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcLabel = b.source === 'googlebooks' ? 'Google Books' : 'Open Library';
+  suggest(form, filled, { source: 'barcode', via: srcLabel });
   note.innerHTML =
     (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([b.title, b.authors.join(', '), b.year].filter(Boolean).join(' · ')) +
@@ -1592,6 +1639,7 @@ function pickCoin(form, c) {
     e(t('Z katalogu: ', 'From the catalogue: ') + c.title) + (c.numista ? ' · <a href="' + e(c.numista_url) + '" target="_blank" rel="noopener">N# ' + c.numista + '</a>' : '') +
     ' <button type="button" class="btn btn-ghost sm" data-c-coin-unlink>' + t('Zrušit vazbu', 'Unlink') + '</button>';
   for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=face_value]')) d.open = true;
+  refreshDraft(form);
 }
 document.addEventListener('input', (ev) => {
   const el = ev.target;
@@ -1620,8 +1668,10 @@ document.addEventListener('click', (ev) => {
       const val = el.tagName === 'SELECT' ? OPTION_ALIAS.get(k)?.get(String(v)) ?? v : v;
       if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(val))) continue;
       el.value = val;
+      suggest(form, [k], { source: 'ai' });
     }
     for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=note]')) d.open = true;
+    refreshDraft(form);
     use.remove();
     return;
   }
@@ -1634,14 +1684,15 @@ document.addEventListener('click', (ev) => {
 });
 
 /* ---------------- Smart Category Tools (LEGO, Games, Nature, Universal OCR + AI) ---------------- */
-function applyFormMap(form, data) {
-  let n = 0;
+/** Fills the form's empty fields from a tool's answer; with a mark they are "navrženo" (suggest()). */
+function applyFormMap(form, data, mark = null) {
+  const done = [];
   for (const [k, v] of Object.entries(data || {})) {
     const el = form.elements[k];
     if (!el || v == null || v === '') continue;
     if (el.type === 'checkbox') {
       el.checked = !!v && v !== '0';
-      n++;
+      done.push(k);
       continue;
     }
     if (el.value) continue;
@@ -1649,13 +1700,99 @@ function applyFormMap(form, data) {
     if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === String(val))) continue;
     el.value = String(val);
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    n++;
+    done.push(k);
   }
   for (const d of form.querySelectorAll('details.c-group')) {
     if (Object.keys(data || {}).some((k) => d.querySelector('[name="' + k + '"]'))) d.open = true;
   }
-  return n;
+  suggest(form, done, mark);
+  refreshDraft(form);
+  return done.length;
 }
+
+/* ---------------- The item draft: suggested values and "Více údajů" ---------------- */
+/**
+ * A value a tool filled in by itself (a catalogue match from a photo, a lookup by barcode, AI) is
+ * "navrženo" until the collector confirms or rewrites it: the field carries data-sugg (how it was
+ * found) and data-sugg-via (who said so), the form sends the list with every save and the server
+ * keeps it in items.ai_fields (server/collections.mjs marksOf). What the collector picked from a
+ * list or ticked is theirs and carries no mark.
+ */
+const SUGGESTED_BY = { photo: () => t('podle fotky', 'from the photo'), barcode: () => t('podle kódu', 'from the code'), ai: () => 'AI', catalog: () => t('z katalogu', 'from the catalogue') };
+const suggestedBy = (m) => m.via || (SUGGESTED_BY[m.source] || SUGGESTED_BY.catalog)();
+const suggestedText = (marks) => '✦ ' + t('Navrženo', 'Suggested') + ' · ' + [...new Set(marks.map(suggestedBy))].join(', ');
+/** How a scan answer names its source (server/item-scan.mjs, server/nature.mjs `via`) → the mark of what it filled in. */
+const VIA_NAMES = { openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts', upcitemdb: 'UPCitemdb', rebrickable: 'Rebrickable', plantnet: 'Pl@ntNet', taxonomy: 'iNaturalist' };
+const markOfVia = (via) => (!via || via === 'ai' || via === 'local-model' ? { source: 'ai' } : { source: 'photo', via: VIA_NAMES[via] || '' });
+const suggestedOf = (it) => (it.ai_fields || []).filter((m) => m.source !== 'placeholder');
+const fieldBox = (el) => el.closest('.field, .switch-row') || el;
+function suggest(form, names, mark) {
+  if (!mark || !form) return;
+  for (const name of names) {
+    const raw = form.elements[name];
+    // A switch comes with a hidden twin of the same name.
+    const el = raw instanceof RadioNodeList ? [...raw].find((x) => x.type !== 'hidden') : raw;
+    if (!el?.dataset || el.type === 'hidden') continue;
+    el.dataset.sugg = mark.source;
+    el.dataset.suggVia = mark.via || '';
+    const box = fieldBox(el);
+    box.classList.add('is-suggested');
+    // The word shows after the field's caption (collections.css reads it from there).
+    (box.querySelector('.field-label, b') || box).dataset.suggLabel = t('navrženo', 'suggested');
+  }
+  refreshDraft(form);
+}
+function confirmSuggested(form, only = null) {
+  for (const el of only ? [only] : form.querySelectorAll('[data-sugg]')) {
+    delete el.dataset.sugg;
+    delete el.dataset.suggVia;
+    fieldBox(el).classList.remove('is-suggested');
+  }
+  refreshDraft(form);
+}
+const suggestedIn = (form) => [...form.querySelectorAll('[data-sugg]')].map((el) => ({ key: el.name, source: el.dataset.sugg, via: el.dataset.suggVia || undefined }));
+/** The strip above the title and the count on "Více údajů" follow what the form holds. */
+function refreshDraft(form) {
+  const marks = suggestedIn(form);
+  const bar = form.querySelector('.c-sugg-bar');
+  if (bar) {
+    bar.hidden = !marks.length;
+    bar.querySelector('[data-c-sugg-text]').textContent = marks.length ? suggestedText(marks) : '';
+  }
+  const count = form.querySelector('[data-c-rest-count]');
+  if (!count) return;
+  const names = new Set();
+  for (const el of form.querySelectorAll('.c-rest :is(input, select, textarea)[name]')) {
+    if (el.type === 'hidden' || el.type === 'file' || el.name === 'ident' || /_currency$/.test(el.name)) continue;
+    if (el.type === 'checkbox' ? el.checked : el.value.trim()) names.add(el.name.split('__')[0]);
+  }
+  count.textContent = names.size ? t('vyplněno: {0}', 'filled: {0}', [names.size]) : '';
+}
+/** Once the form editView() returned is on the page: the stored suggestions and the count. */
+function draftReady(marks = []) {
+  const until = Date.now() + 3000;
+  const tick = () => {
+    const form = document.querySelector('form[data-form=c-item]:not([data-draft])');
+    if (!form) return Date.now() < until && requestAnimationFrame(tick);
+    form.dataset.draft = '1';
+    for (const m of marks || []) if (m.source !== 'placeholder') suggest(form, [m.key], m);
+    refreshDraft(form);
+  };
+  requestAnimationFrame(tick);
+}
+document.addEventListener('click', (ev) => {
+  const ok = ev.target.closest?.('[data-c-sugg-ok]');
+  if (ok) confirmSuggested(ok.closest('form'));
+});
+// Typing into a suggested field makes the value the collector's own.
+for (const type of ['input', 'change'])
+  document.addEventListener(type, (ev) => {
+    const form = ev.target.closest?.('form[data-form=c-item]');
+    if (!form) return;
+    if (ev.target.name === 'title') ev.target.removeAttribute('aria-invalid');
+    if (ev.isTrusted && ev.target.dataset?.sugg) return confirmSuggested(form, ev.target);
+    refreshDraft(form);
+  });
 
 function aiGateMessage(err) {
   if (err?.message === 'member_required') return t('Rozpoznávání pomocí AI je pro členy. Založ si účet zdarma, nebo zatím přečti štítek.', 'AI recognition is for members. Create a free account, or read the label for now.');
@@ -1699,8 +1836,10 @@ function legoSetList(sets, total = sets.length) {
   );
 }
 /** Fills the form's empty fields from a catalogue set and shows what was picked. */
-function useLegoSet(form, s, out) {
-  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_minifigs: s.minifigs, f_theme: s.theme, f_link: s.url });
+function useLegoSet(form, s, out, found = '') {
+  // Found by the box reader or the code, not picked from a list: the values are suggestions.
+  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_minifigs: s.minifigs, f_theme: s.theme, f_link: s.url },
+    found ? { source: found, via: 'Rebrickable' } : null);
   // A code scanned before its set was known: remember the pair, so the code alone finds the set next time.
   if (form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: s.set_num }).catch(() => {});
   form._legoCode = null;
@@ -1738,7 +1877,7 @@ async function runLegoBarcode(form, code) {
   if (own && !own.value) own.value = formatBarcode(code);
   out.innerHTML = '<p class="muted">' + e(t('Hledám set podle kódu…', 'Looking up the set from the code…')) + '</p>';
   const r = await api('v2/lookup/lego/barcode?code=' + encodeURIComponent(code));
-  if (r.set) return useLegoSet(form, r.set, out);
+  if (r.set) return useLegoSet(form, r.set, out, 'barcode');
   form._legoCode = r.code;
   out.innerHTML =
     '<p class="muted">' +
@@ -1821,6 +1960,7 @@ function natureFinder(preset, photoOn = true) {
 }
 let natureHits = [];
 let natureForm = null;
+let natureVia = '';
 async function runNatureSearch(box) {
   const q = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
   const kind = box.dataset.kind || 'plants';
@@ -1845,6 +1985,7 @@ async function runNatureIdentify(box, file) {
   const r = await api('v2/nature/identify', { space: sp(), kind, organ, hint, image, forceVisual: true, lang: state.lang });
   natureHits = r.candidates || [];
   natureForm = r.form || null;
+  natureVia = r.via || '';
   const caution = NATURE_CAUTION[r.warning];
   const warn = caution ? '<p class="notice c-nature-warn">' + icon('info', 16) + '<span>' + e(t(...caution)) + '</span></p>' : '';
   if (r.status === 'not_match') {
@@ -1871,6 +2012,7 @@ async function runNatureIdentify(box, file) {
 
 /* ---- Universal OCR + AI Item Scanner ---- */
 let aiItemForm = null;
+let aiItemVia = '';
 async function runAiItemScan(box, file) {
   const out = box.querySelector('.c-label-out');
   out.innerHTML = '<p class="muted">' + e(t('Čtu čárový kód a text v zařízení…', 'Reading the barcode and text on the device…')) + '</p>';
@@ -1886,6 +2028,7 @@ async function runAiItemScan(box, file) {
   const image = await shrink(file);
   const r = await api('v2/items/scan', { space: sp(), image, ocrText, barcode, lang: state.lang });
   aiItemForm = r.form || {};
+  aiItemVia = r.via || '';
   if (r.status === 'failed' || !Object.keys(aiItemForm).length) {
     out.innerHTML = '<p class="form-error">' + e(t('Předmět se nepodařilo rozpoznat. Zkus lepší světlo nebo zadej údaje ručně.', 'Could not identify the item. Try better lighting or enter details by hand.')) + '</p>';
     return;
@@ -2001,14 +2144,14 @@ document.addEventListener('click', (ev) => {
   }
   const natUse = ev.target.closest('[data-c-nature-use]');
   if (natUse && natureForm) {
-    applyFormMap(natUse.closest('form'), natureForm);
+    applyFormMap(natUse.closest('form'), natureForm, markOfVia(natureVia));
     natUse.remove();
     toast(t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.'));
     return;
   }
   const aiUse = ev.target.closest('[data-c-ai-item-use]');
   if (aiUse && aiItemForm) {
-    const n = applyFormMap(aiUse.closest('form'), aiItemForm);
+    const n = applyFormMap(aiUse.closest('form'), aiItemForm, markOfVia(aiItemVia));
     aiUse.remove();
     toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Všechna rozpoznaná pole už byla vyplněná.', 'All recognised fields were already filled.'));
   }
@@ -2427,6 +2570,8 @@ async function save(form) {
     if (!String(b.title || '').trim()) {
       if (!b.id && picked.length) b.untitled = '1';
       else if (!form.dataset.todo) {
+        // The field itself says what is missing; the words are by the Save button.
+        form.elements.title?.setAttribute('aria-invalid', 'true');
         form.elements.title?.focus();
         throw new Error(b.id ? 'title_required' : 'title_or_photo');
       }
@@ -2437,12 +2582,14 @@ async function save(form) {
       // same item, and only the photos not yet sent go up (server/collections.mjs saveItem).
       b.op = form._op ||= newOp();
     }
+    // What a tool filled in and nobody confirmed or rewrote stays "navrženo" (suggest()).
+    b.suggested = JSON.stringify(suggestedIn(form));
     // Empty number fields mean "not filled"; the server keeps types strict.
     const it = await api('v2/items', b);
     // Undo in the toast reverts this save, not the last photo upload after it (audit D09).
     const saved = state.lastChange;
     if (picked.length) {
-      const out = form.querySelector('.form-error');
+      const out = form.querySelector('[data-form-error]') || form.querySelector('.form-error');
       const { uploadAll } = await import('./collections-photos.js');
       form._sent ||= new WeakSet();
       // Obverse before reverse, so the obverse is the cover.
@@ -2454,6 +2601,7 @@ async function save(form) {
     offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     if (next === 'again') {
       form.reset();
+      confirmSuggested(form);
       for (const x of form.querySelectorAll('[data-c-photo]')) showPicked(x);
       form.querySelector('[name=title]')?.focus();
       return;
@@ -2610,6 +2758,12 @@ async function uploadHere(el) {
 async function act(a, b) {
   const id = b.dataset.id;
   if (a === 'pick') return pickFilter(b);
+  if (a === 'confirm') {
+    // The suggested values are the collector's own from now on (an empty list, server marksOf).
+    await api('v2/items', { id, suggested: '[]' });
+    offerUndo(t('Potvrzeno', 'Confirmed'), ctx);
+    return refresh();
+  }
   if (a === 'got') {
     await api('v2/items', { id, state: 'owned' });
     offerUndo(t('Přesunuto do sbírky', 'Moved into the collection'), ctx);

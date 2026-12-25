@@ -1957,7 +1957,8 @@ document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const btn = ev.submitter;
   if (btn) btn.disabled = true;
-  const out = form.querySelector('.form-error');
+  // A form with tools that print their own errors names the place for its own ([data-form-error]).
+  const out = form.querySelector('[data-form-error]') || form.querySelector('.form-error');
   if (out) out.textContent = '';
   try {
     await submitted(form);

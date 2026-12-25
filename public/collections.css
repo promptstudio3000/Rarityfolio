@@ -3383,3 +3383,171 @@ button.c-add-opt {
 .c-add-note {
   margin: var(--s-3) 0 0;
 }
+
+/* The item draft (collections-views.js editView): the title, a few fields, "Více údajů", and Save in reach. */
+.c-brief,
+.c-rest-fields {
+  display: grid;
+  gap: var(--s-4);
+}
+.c-brief-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--s-3);
+}
+.c-brief-pair > .switch-row {
+  min-height: var(--h-md);
+}
+.c-rest {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.c-rest > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-md);
+  padding: 0 var(--s-4);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+.c-rest > summary::-webkit-details-marker {
+  display: none;
+}
+.c-rest > summary small {
+  margin-left: auto;
+  font-weight: var(--fw-regular);
+}
+.c-rest > summary svg {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-2) var(--ease);
+}
+.c-rest[open] > summary svg {
+  transform: rotate(180deg);
+}
+.c-rest-body {
+  display: grid;
+  gap: var(--s-3);
+  padding: 0 var(--s-3) var(--s-3);
+}
+.c-rest-fields {
+  padding: 0 var(--s-1) var(--s-2);
+}
+.c-form-save {
+  position: sticky;
+  bottom: var(--s-3);
+  z-index: 2;
+  display: grid;
+  gap: var(--s-2);
+  margin: 0 calc(var(--s-3) * -1);
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e-2);
+}
+.c-form-save .form-actions {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+/* Save takes the room; "save and next" keeps its words and is cut with dots before it would wrap. */
+.c-form-save .form-actions > .btn {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.c-form-save .form-actions > .btn-primary {
+  flex: 1 0 auto;
+}
+.c-form-save .form-actions > .btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-form-save .form-error {
+  margin: 0 var(--s-2);
+}
+@media (max-width: 767px) {
+  /* Above the bottom tab bar on a phone. */
+  .c-form-save {
+    bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
+  }
+  /* A new item's photo area takes less of the first screen. */
+  .c-form .c-drop {
+    padding-block: var(--s-4);
+  }
+}
+@media (min-width: 768px) {
+  /* On a wide screen Save keeps a button's size, at the start of the bar. */
+  .c-form-save .form-actions > .btn-primary {
+    flex: 0 0 auto;
+    min-width: 200px;
+  }
+}
+/* A value a tool filled in, not confirmed yet (suggest()): a dashed edge and the word by the caption.
+   Neutral on purpose: a collection's accent may be red, and this is not an error. */
+.c-sugg-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.c-sugg-bar[hidden] {
+  display: none;
+}
+.c-sugg-bar > span {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-sugg-bar > .btn {
+  flex: none;
+}
+.is-suggested > .field-label::after,
+.switch-row.is-suggested b::after,
+.c-sugg-chip {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.is-suggested > .field-label::after,
+.switch-row.is-suggested b::after {
+  content: attr(data-sugg-label);
+}
+.field.is-suggested .input:not(:focus),
+.field.is-suggested select:not(:focus) {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background-color: var(--surface-2);
+}
+.c-form .input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+/* The big photo of the item detail is as tall as the photo itself. As a square with a taller
+   photo in it, the column's height was settled too short and the 3D and video box under the
+   photo ran over the details (its buttons could not be reached on a phone). */
+.c-thumb-big.has-photo {
+  aspect-ratio: auto;
+}
+.c-thumb-big.has-photo img {
+  height: auto;
+  max-height: min(70vh, 560px);
+}
