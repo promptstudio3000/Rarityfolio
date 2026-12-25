@@ -969,12 +969,12 @@ async function openCapture(d, can) {
       location.hash = href('c-items', { todo: 1 });
     },
     /** Hotovo, or "Upravit" on the card: the item draft, with the photos and what was found. */
-    onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '', spin = [] }) {
+    onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '', spin = [], clip = null }) {
       const how = identify ? (isNature ? 'nature' : 'ai-item') : coins ? 'coin' : 'photo';
       // Found by the camera, not picked from a list: its values are suggestions in the draft.
       // A pick from the search is the collector's own choice and carries no mark.
       const mark = found && via !== 'search' ? { source: via === 'barcode' ? 'barcode' : 'photo', via: found.source } : null;
-      handoff = { via: how, files, roles, item: found, mark, code, spin, capture: true };
+      handoff = { via: how, files, roles, item: found, mark, code, spin, clip, capture: true };
       location.hash = href('c-edit', { via: how });
     },
     onSaved({ itemId }) {
@@ -1050,6 +1050,21 @@ function offerSpin(form, frames) {
     } else if (!still) img.src = urls[(i = (i + 1) % urls.length)];
   }, 220);
 }
+/** The short video of the same walk ({ file, seconds, poster }), offered under the spin; nothing is uploaded unless ticked. */
+function offerClip(form, clip) {
+  form._clip = clip?.file?.size ? clip : null;
+  const at = form.querySelector('.c-form-photo');
+  if (!form._clip || !at) return;
+  const poster = clip.poster ? URL.createObjectURL(clip.poster) : '';
+  const mb = Math.max(1, Math.round(clip.file.size / 1e6));
+  at.insertAdjacentHTML(
+    'beforeend',
+    '<label class="c-check c-spin-offer c-clip-offer"><input type="checkbox" data-c-clip-use>' + (poster ? '<img src="' + poster + '" alt="">' : '') +
+      '<span>' + e(t('Video z obcházení · {0} s · {1} MB', 'Video of the walk · {0} s · {1} MB', [clip.seconds, mb])) + '</span></label>',
+  );
+  // The preview picture is needed only while the form shows it.
+  if (poster) at.querySelector('.c-clip-offer img').addEventListener('load', () => URL.revokeObjectURL(poster), { once: true });
+}
 /** Runs the step picked on #c-add in the item form once it is on screen. */
 function applyHandoff(via) {
   const h = handoff?.via === via ? handoff : null;
@@ -1071,6 +1086,7 @@ function applyHandoff(via) {
     // What each photo from the camera shows (the label a code was read on is no cover photo).
     form._roles = h.capture && h.roles?.length ? new Map(h.files.map((x, i) => [x.name, h.roles[i]])) : null;
     offerSpin(form, h.capture ? h.spin : null);
+    offerClip(form, h.capture ? h.clip : null);
     // Picked in the search of #c-add, or typed there and added without the catalogue.
     if (via === 'found' && h.item) return useFound(form, h.item);
     if (via === 'typed' && h.title) {
@@ -2880,7 +2896,19 @@ async function save(form) {
       }
       if (out) out.textContent = '';
     }
-    form._op = form._sent = form._picture = form._roles = form._spin = null;
+    // And the short video of that walk.
+    if (form._clip && form.querySelector('[data-c-clip-use]')?.checked) {
+      const out = form.querySelector('[data-form-error]') || form.querySelector('.form-error');
+      try {
+        const { saveClip } = await import('./item-capture-wizard.js');
+        await saveClip(it.id, form._clip.file, form._clip.poster, (p, parts) => out && (out.textContent = t('Nahrávám video ({0} %)…', 'Uploading video ({0}%)…', [Math.round((p / parts) * 100)])));
+      } catch (err) {
+        // The item is saved; a video can be recorded again from the item.
+        toast(message(err));
+      }
+      if (out) out.textContent = '';
+    }
+    form._op = form._sent = form._picture = form._roles = form._spin = form._clip = null;
     state.lastChange = saved;
     offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     // From the camera: the next one starts there too, in the way that was used last.
