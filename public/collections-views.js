@@ -947,12 +947,12 @@ async function openCapture(d, can) {
       return it;
     },
     /** Hotovo, or "Upravit" on the card: the item draft, with the photos and what was found. */
-    onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '' }) {
+    onPhotosReady({ files = [], roles = [], identify = false, found = null, via = '', code = '', spin = [] }) {
       const how = identify ? (isNature ? 'nature' : 'ai-item') : coins ? 'coin' : 'photo';
       // Found by the camera, not picked from a list: its values are suggestions in the draft.
       // A pick from the search is the collector's own choice and carries no mark.
       const mark = found && via !== 'search' ? { source: via === 'barcode' ? 'barcode' : 'photo', via: found.source } : null;
-      handoff = { via: how, files, roles, item: found, mark, code, capture: true };
+      handoff = { via: how, files, roles, item: found, mark, code, spin, capture: true };
       location.hash = href('c-edit', { via: how });
     },
     onSaved({ itemId }) {
@@ -1003,6 +1003,31 @@ document.addEventListener('change', async (ev) => {
   handoff = { via: el.dataset.cAdd, files: [...el.files] };
   location.hash = href('c-edit', { via: el.dataset.cAdd });
 });
+/**
+ * Auto in the camera saw a walk around the item (item-capture-wizard.js keepOrbitFrame): the draft
+ * offers its frames as a 360° spin. Off until ticked, and the small picture plays it, so the
+ * collector can judge it first.
+ */
+function offerSpin(form, frames) {
+  form._spin = frames?.length >= 8 ? frames : null;
+  const at = form.querySelector('.c-form-photo');
+  if (!form._spin || !at) return;
+  const urls = form._spin.map((x) => URL.createObjectURL(x));
+  at.insertAdjacentHTML(
+    'beforeend',
+    '<label class="c-check c-spin-offer"><input type="checkbox" data-c-spin-use><img src="' + urls[0] + '" alt="">' +
+      '<span>' + e(t('Otáčení 360° z {0} snímků', '360° spin from {0} frames', [urls.length])) + '</span></label>',
+  );
+  const img = at.querySelector('.c-spin-offer img');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let i = 0;
+  const timer = setInterval(() => {
+    if (!img.isConnected) {
+      clearInterval(timer);
+      for (const u of urls) URL.revokeObjectURL(u);
+    } else if (!still) img.src = urls[(i = (i + 1) % urls.length)];
+  }, 220);
+}
 /** Runs the step picked on #c-add in the item form once it is on screen. */
 function applyHandoff(via) {
   const h = handoff?.via === via ? handoff : null;
@@ -1023,6 +1048,7 @@ function applyHandoff(via) {
     form._fromCapture = !!h.capture;
     // What each photo from the camera shows (the label a code was read on is no cover photo).
     form._roles = h.capture && h.roles?.length ? new Map(h.files.map((x, i) => [x.name, h.roles[i]])) : null;
+    offerSpin(form, h.capture ? h.spin : null);
     // Picked in the search of #c-add, or typed there and added without the catalogue.
     if (via === 'found' && h.item) return useFound(form, h.item);
     if (via === 'typed' && h.title) {
@@ -1517,16 +1543,19 @@ window.addEventListener('error', (ev) => {
     box.innerHTML = icon(activeSpace().mark, box.classList.contains('c-thumb-row') ? 20 : 34);
   }
 }, true);
-/** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
+/** Fills empty fields of the form from the book catalogues (server/isbn.mjs); what the collector already wrote stays. */
 async function fillFromIsbn(box) {
   const form = box.closest('form');
   const note = box.querySelector('.c-barcode-note');
   const code = box.querySelector('input.input').value;
-  note.textContent = t('Hledám knihu v Open Library…', 'Looking the book up in Open Library…');
+  note.textContent = t('Hledám knihu…', 'Looking the book up…');
   const r = await api('v2/lookup/isbn?code=' + encodeURIComponent(code));
   const b = r.book;
   if (!b) {
-    note.textContent = t('Open Library tuto knihu nezná. Vyplň ji ručně.', 'Open Library does not know this book. Fill it in by hand.');
+    // `unsure`: a catalogue did not answer, so "no such book" is not known yet.
+    note.textContent = r.unsure
+      ? t('Katalog teď neodpověděl. Zkus to později.', 'A catalogue did not answer. Try again later.')
+      : t('Tuhle knihu žádný katalog nezná. Vyplň ji ručně.', 'No catalogue knows this book. Fill it in by hand.');
     return;
   }
   const filled = [];
@@ -1560,9 +1589,36 @@ document.addEventListener('change', (ev) => {
     el.closest('[data-c-barcode]').querySelector('.c-barcode-note').textContent = message(err);
   });
 }, true);
+/**
+ * A whole code written or pasted by hand is looked up by itself, once, a moment after the last
+ * key: nobody has to find the button under the field. Enter asks at once.
+ */
+function lookupSoon(box, now = false) {
+  clearTimeout(box._soon);
+  const btn = [...box.querySelectorAll('[data-c-isbn], [data-c-music], [data-c-product]')].find((x) => !x.hidden && !x.disabled);
+  const code = box.querySelector('input.input').value.replace(/[^0-9Xx]/g, '');
+  if (!btn || box._asked === code) return false;
+  box._soon = setTimeout(
+    () => {
+      if (!btn.isConnected || btn.hidden || btn.disabled) return;
+      box._asked = code;
+      btn.click();
+    },
+    now ? 0 : 700,
+  );
+  return true;
+}
 document.addEventListener('input', (ev) => {
   const box = ev.target.closest?.('[data-c-barcode]');
-  if (box && ev.target.matches('input.input')) barcodeChanged(box);
+  if (!box || !ev.target.matches('input.input')) return;
+  barcodeChanged(box);
+  // Only what a person writes: a code the camera put in was asked about already.
+  if (ev.isTrusted) lookupSoon(box);
+});
+document.addEventListener('keydown', (ev) => {
+  const box = ev.key === 'Enter' && ev.target.closest?.('[data-c-barcode]');
+  // Enter on a code not asked about yet asks the catalogue instead of saving a half-filled item.
+  if (box && ev.target.matches('input.input') && lookupSoon(box, true)) ev.preventDefault();
 });
 document.addEventListener('click', (ev) => {
   const liveBtn = ev.target.closest('[data-c-barcode-live]');
@@ -2782,7 +2838,20 @@ async function save(form) {
       }
       if (out) out.textContent = '';
     }
-    form._op = form._sent = form._picture = form._roles = null;
+    // The walk around the item that Auto saw, if the collector ticked it in the draft.
+    if (form._spin && form.querySelector('[data-c-spin-use]')?.checked) {
+      const out = form.querySelector('[data-form-error]') || form.querySelector('.form-error');
+      if (out) out.textContent = t('Nahrávám otáčení…', 'Uploading the spin…');
+      try {
+        const { saveSpinFrames } = await import('./item-capture-wizard.js');
+        await saveSpinFrames(it.id, form._spin);
+      } catch (err) {
+        // The item and its photos are saved; the spin can be recorded again from the item.
+        toast(message(err));
+      }
+      if (out) out.textContent = '';
+    }
+    form._op = form._sent = form._picture = form._roles = form._spin = null;
     state.lastChange = saved;
     offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     // From the camera: the next one starts there too, in the way that was used last.
