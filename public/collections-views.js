@@ -1078,7 +1078,11 @@ function offerClip(form, clip) {
 function applyHandoff(via) {
   const h = handoff?.via === via ? handoff : null;
   handoff = null;
-  const until = Date.now() + 3000;
+  if (!h) return;
+  // The form comes once the collection has answered, which takes a while on a slow line or after
+  // "Zkusit znovu": what was picked waits for it as long as this screen is the one asked for.
+  const at = location.hash;
+  const until = Date.now() + 60000;
   const put = (input, files) => {
     if (!input || !files.length) return;
     const dt = new DataTransfer();
@@ -1088,8 +1092,7 @@ function applyHandoff(via) {
   };
   const tick = () => {
     const form = document.querySelector('form[data-form=c-item]');
-    if (!form) return Date.now() < until && requestAnimationFrame(tick);
-    if (!h) return;
+    if (!form) return location.hash === at && Date.now() < until && requestAnimationFrame(tick);
     // "Uložit a další" of a draft that came from the camera goes back to the camera.
     form._fromCapture = !!h.capture;
     // What each photo from the camera shows (the label a code was read on is no cover photo).
