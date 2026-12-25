@@ -75,7 +75,7 @@ export function foundRecord(r) {
     title,
     sub: facts,
     image: r.cover,
-    source: 'MusicBrainz',
+    source: r.source === 'discogs' ? 'Discogs' : 'MusicBrainz',
     url: r.url,
     set: { title },
     fill: { year_from: r.year, f_artist: r.artist, f_album: r.title, f_format: r.discs && r.discs > 2 ? 'box set' : r.format, f_label: r.label, f_catno: r.catno, f_pressing: r.pressing },

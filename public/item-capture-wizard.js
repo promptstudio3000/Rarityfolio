@@ -1,6 +1,12 @@
 // Guided multi-photo, local 360° spin, LabMasking and 3D / Splat capture wizard for own collections
 // (LEGO sets, figures, coins, watches, objects, etc.). Uses a unified 100% full-bleed Liquid Glass
 // camera layout matching public/scan-glass.css while staying 100% independent of card-game code.
+//
+// "Přidat" of an own collection opens it as the capture screen (opts.capture): the camera at once,
+// the ways to record in a strip under the shutter (Auto, 360°, 3D, Kód), the search by name at the
+// bottom. What the camera reads (a code, the text of a box) goes to the collection's catalogue
+// through the caller's opts.readCode / opts.readPhoto, and the item it finds comes up as a card
+// whose "Přidat" saves it without a form (opts.addFound). The module itself knows no catalogue.
 import { api, e, t, icon, message, toast } from './ui.js';
 import { uploadPhoto } from './collections-photos.js';
 import { sharpness } from './scan-detect.js';
@@ -171,7 +177,7 @@ export function openCaptureWizard(opts = {}) {
   const requestedMode = opts.initialMode || 'hub';
   const directMode = !!opts.directMode;
   const state = {
-    mode: ['hub', 'photos', 'spin', 'lab'].includes(requestedMode) ? requestedMode : 'hub',
+    mode: ['hub', 'photos', 'spin', 'lab'].includes(requestedMode) || (requestedMode === 'code' && opts.capture && opts.readCode) ? requestedMode : 'hub',
     itemId: opts.itemId ? Number(opts.itemId) : null,
     spaceId: opts.spaceId ? Number(opts.spaceId) : null,
     spaceKey: opts.spaceKey || '',
@@ -202,6 +208,19 @@ export function openCaptureWizard(opts = {}) {
     metrics: { steady: 0, sharp: 0, light: 0, lightOk: false, steadyOk: false, sharpOk: false, ok: false, tip: '' },
     labInit: null,
     labHandle: null,
+    // The capture screen: no item yet, the collection's catalogue answers what the camera reads.
+    capture: !!opts.capture,
+    found: null, // { items, idx, via: 'barcode' | 'photo', code }: the card above the shutter
+    added: 0, // items saved from the card since the screen opened
+    lastCode: '',
+    codeTries: {},
+    codeAt: 0,
+    codeNote: '',
+    unknownCode: '', // a code the catalogue did not know; the item form keeps it
+    reading: false,
+    reads: 0,
+    retake: false,
+    has3d: false,
   };
 
   const root = document.createElement('div');
@@ -222,6 +241,9 @@ export function openCaptureWizard(opts = {}) {
   const burstA = document.createElement('canvas');
   const burstB = document.createElement('canvas');
   let meterTimer = 0;
+  let codeTimer = 0;
+  let codeReader = null;
+  let findRow = null;
 
   function hasLiveStream() {
     return !!state.stream && state.stream.getVideoTracks().some((tr) => tr.readyState === 'live');
@@ -265,6 +287,8 @@ export function openCaptureWizard(opts = {}) {
   function stopMeterLoop() {
     clearInterval(meterTimer);
     meterTimer = 0;
+    clearTimeout(codeTimer);
+    codeTimer = 0;
     state.prevLuma = null;
     state.steadySince = 0;
   }
@@ -300,11 +324,13 @@ export function openCaptureWizard(opts = {}) {
     if (ev.key === 'Escape' && !state.busy) {
       if (root.querySelector('.cw-name-backdrop')) {
         root.querySelector('[data-cw-name-cancel]')?.click();
+      } else if (root.classList.contains('is-finding')) {
+        closeFind();
       } else if (state.popover) {
         state.popover = '';
         renderBody();
       } else {
-        close();
+        userClose();
       }
     }
   }
@@ -376,8 +402,11 @@ export function openCaptureWizard(opts = {}) {
       }
       updateCamUi();
       startMeterLoop();
+      startCodeLoop();
     } else {
       updateCamUi();
+      // No camera, or it was refused: the screen stays, with the gallery and the search.
+      opts.onNoCamera?.();
     }
   }
 
@@ -512,6 +541,16 @@ export function openCaptureWizard(opts = {}) {
 
   async function takePhotoBurst() {
     if (state.busy || !state.camReady) return;
+    // Every press is a new photo: once the suggested views are taken, further ones are details.
+    // A view picked again in the list of photos is taken again instead.
+    if (state.steps[state.activeStep].file && !state.retake) {
+      const empty = state.steps.findIndex((s) => !s.file);
+      if (empty >= 0) state.activeStep = empty;
+      else if (state.steps.length < MAX_PHOTOS) addDetailStep();
+      else return void toast(t('Víc než {0} fotek se k jednomu předmětu nevejde.', 'One item takes at most {0} photos.', [MAX_PHOTOS]));
+    }
+    state.retake = false;
+    state.codeNote = '';
     state.busy = true;
     state.lastShotAt = Date.now();
     flashShutter();
@@ -521,6 +560,7 @@ export function openCaptureWizard(opts = {}) {
       const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
       const file = new File([blob], `${step.id}-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' });
       assignStepFile(state.activeStep, file);
+      readShot(file);
     } catch (err) {
       toast(message(err));
     } finally {
@@ -661,13 +701,7 @@ export function openCaptureWizard(opts = {}) {
       toast(t('Nejdřív vyfoť nebo vyber alespoň jednu fotku.', 'Capture or pick at least one photo first.'));
       return;
     }
-    if (!state.itemId && opts.onPhotosReady) {
-      const files = taken.map((s) => s.file);
-      const roles = taken.map((s) => s.role);
-      close();
-      opts.onPhotosReady({ files, roles, identify });
-      return;
-    }
+    if (!state.itemId && opts.onPhotosReady) return openDraft({ identify });
     state.busy = true;
     setNote(t('Nahrávám fotky…', 'Uploading photos…'));
     try {
@@ -912,6 +946,248 @@ export function openCaptureWizard(opts = {}) {
     }
   }
 
+  /* ---------------- The capture screen: modes, what the camera reads, the found item ---------------- */
+
+  /** The ways to record that fit this collection, for the strip under the shutter. */
+  function modeList() {
+    const want = Array.isArray(opts.modes) && opts.modes.length ? opts.modes : ['photos', 'spin', '3d'];
+    const label = { photos: state.capture ? 'Auto' : t('Foto', 'Photo'), spin: '360°', '3d': '3D', code: t('Kód', 'Code') };
+    // 3D only where the device can make a model; codes only where a catalogue takes them.
+    return want.filter((m) => (m === '3d' ? state.has3d : m === 'code' ? state.capture && !!opts.readCode : !!label[m])).map((m) => [m, label[m]]);
+  }
+  function modeStripHtml() {
+    const list = modeList();
+    if (list.length < 2) return '';
+    return (
+      '<div class="cw-modes" role="tablist">' +
+      list.map(([m, l]) => '<button type="button" class="cw-mode' + (state.mode === m ? ' is-active' : '') + '" data-cw-mode="' + m + '" role="tab" aria-selected="' + (state.mode === m) + '">' + e(l) + '</button>').join('') +
+      '</div>'
+    );
+  }
+
+  function addDetailStep() {
+    state.extraCount++;
+    state.steps.push({
+      id: 'detail-' + state.extraCount,
+      role: 'detail',
+      title: ['Detail #' + (state.extraCount + 1), 'Detail #' + (state.extraCount + 1)],
+      tip: ['Vyfoť další detail, poškození, potisk, značku nebo příslušenství.', 'Capture another close-up, wear mark, print, logo or accessory.'],
+      file: null,
+      url: '',
+    });
+    state.activeStep = state.steps.length - 1;
+  }
+
+  /** Starts over for the next item: the photos went with the one just added. */
+  function resetShots() {
+    for (const s of state.steps) if (s.url) URL.revokeObjectURL(s.url);
+    state.steps = photoStepsFor(state.preset, state.kind).map((s) => ({ ...s, file: null, url: '' }));
+    state.activeStep = 0;
+    state.extraCount = 0;
+    state.retake = false;
+    state.reads = 0;
+  }
+
+  /**
+   * The line above the shutter. The steps of the former photo guide are hints now: once the
+   * picture is good it names the next view worth taking, and no view is required.
+   */
+  function tipText() {
+    const m = state.metrics;
+    if (state.mode === 'code') return state.codeNote || t('Namiř na čárový kód', 'Point at the barcode');
+    if (state.codeNote) return state.codeNote;
+    if (m.tip && !m.ok) return m.tip;
+    const next = state.steps.find((s) => !s.file);
+    if (!next) return t('Další detail, nebo Hotovo', 'Another detail, or Done');
+    return (state.steps.some((s) => s.file) ? t('Ještě: ', 'Next: ') : '') + t(...next.title);
+  }
+
+  function setFound(found) {
+    state.found = found ? { idx: 0, ...found } : null;
+    state.codeNote = '';
+    if (found) {
+      try {
+        if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(30);
+      } catch {}
+    }
+    if (!state.closed && (state.mode === 'photos' || state.mode === 'code')) renderBody();
+  }
+
+  /** The item the catalogue found for what the camera read; its "Přidat" saves it as it stands. */
+  function foundCardHtml() {
+    const f = state.found;
+    const it = f.items[f.idx];
+    return (
+      '<div class="cw-found" data-cw-pop-box>' +
+      '<div class="cw-found-item">' + (opts.cardHtml ? opts.cardHtml(it) : '<b>' + e(it.title) + '</b>') +
+      '<button type="button" class="cw-found-x" data-cw-act="found-drop" aria-label="' + e(t('Zavřít', 'Close')) + '">' + icon('x', 16) + '</button></div>' +
+      '<div class="cw-found-acts">' +
+      '<button type="button" class="cw-done-btn" data-cw-act="found-add">' + icon('plus', 18) + '<span>' + t('Přidat', 'Add') + '</span></button>' +
+      (f.items.length > 1 ? '<button type="button" class="cw-sec-btn" data-cw-act="found-next"><span>' + t('Není to ono?', 'Not the right one?') + '</span></button>' : '') +
+      '<button type="button" class="cw-sec-btn cw-found-edit" data-cw-act="found-edit" aria-label="' + e(t('Upravit před uložením', 'Edit before saving')) + '">' + icon('edit', 18) + '</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** A code the camera read: asked once, then left alone until another one comes into view. */
+  async function onCode(n) {
+    state.lastCode = n.code;
+    state.codeAt = Date.now();
+    state.codeNote = t('Hledám kód {0}…', 'Looking up code {0}…', [n.code]);
+    updateTelemetry();
+    try {
+      const items = (await opts.readCode(n)) || [];
+      if (state.closed) return;
+      if (items.length) return setFound({ items, via: 'barcode', code: n.code });
+      // Nobody knows the code: it stays with the item, and the way on is a photo or the name.
+      state.unknownCode = n.code;
+      const note = opts.findHtml
+        ? t('Kód není v katalogu. Vyfoť, nebo hledej.', 'Not in the catalogue. Shoot it, or search.')
+        : t('Kód není v katalogu. Vyfoť předmět.', 'Not in the catalogue. Take a photo.');
+      state.codeNote = note;
+      setTimeout(() => {
+        if (state.closed || state.codeNote !== note) return;
+        state.codeNote = '';
+        updateTelemetry();
+      }, 7000);
+      // Kód has no shutter, so Auto takes over (it reads codes too); the strip keeps the choice for next time.
+      if (state.mode === 'code') {
+        state.mode = 'photos';
+        return renderAll();
+      }
+    } catch (err) {
+      state.codeNote = message(err);
+      // The catalogue did not answer: a code that is still in view is asked once more in a while.
+      state.codeTries[n.code] = (state.codeTries[n.code] || 0) + 1;
+      if (state.codeTries[n.code] < 3) setTimeout(() => state.lastCode === n.code && (state.lastCode = ''), 4000);
+    }
+    updateTelemetry();
+  }
+
+  /** Looks for a code in the live picture, in Auto now and then and in Kód all the time. */
+  async function startCodeLoop() {
+    clearTimeout(codeTimer);
+    codeTimer = 0;
+    if (!state.capture || !opts.readCode || (state.mode !== 'photos' && state.mode !== 'code')) return;
+    if (!codeReader) {
+      try {
+        codeReader = await (await import('./barcode-scan.js')).liveBarcodeReader();
+      } catch {
+        return; // no reader on this device: the shutter and the search still work
+      }
+    }
+    const tick = async () => {
+      codeTimer = 0;
+      if (state.closed || (state.mode !== 'photos' && state.mode !== 'code')) return;
+      if (state.camReady && !state.busy && !state.found && !root.classList.contains('is-finding')) {
+        try {
+          const n = await codeReader.read(videoEl());
+          // The same code stays quiet while it is in view; shown again later, it is asked again.
+          if (n && (n.code !== state.lastCode || Date.now() - state.codeAt > 5000)) await onCode(n);
+          else if (n) state.codeAt = Date.now();
+        } catch {}
+      }
+      if (!state.closed && !codeTimer) codeTimer = setTimeout(tick, (state.mode === 'code' ? 220 : 650) * (codeReader.native ? 1 : 2));
+    };
+    codeTimer = setTimeout(tick, 400);
+  }
+
+  /** Reads the text of a photo just taken for the catalogue (a set number on a box, an ISBN). */
+  function readShot(file) {
+    if (!state.capture || !opts.readPhoto || state.found || state.reading || state.reads >= 3) return;
+    state.reading = true;
+    state.reads++;
+    Promise.resolve()
+      .then(() => opts.readPhoto(file))
+      .then((items) => {
+        if (!state.closed && !state.found && items?.length) setFound({ items, via: 'photo' });
+      })
+      .catch(() => {})
+      .finally(() => {
+        state.reading = false;
+      });
+  }
+
+  /** "Přidat" on the card: the item is saved with the photos taken so far and the camera stays. */
+  async function addFound() {
+    const f = state.found;
+    if (!f || state.busy || !opts.addFound) return;
+    const taken = state.steps.filter((s) => s.file);
+    state.busy = true;
+    setNote(t('Ukládám…', 'Saving…'));
+    try {
+      const saved = await opts.addFound(f.items[f.idx], {
+        files: taken.map((s) => s.file),
+        roles: taken.map((s) => s.role),
+        via: f.via,
+        code: f.code || state.unknownCode,
+      });
+      state.added++;
+      state.found = null;
+      state.unknownCode = '';
+      // The code just added is still in the picture: it stays quiet until it has left.
+      state.codeAt = Date.now();
+      resetShots();
+      toast(t('Přidáno: ', 'Added: ') + (saved?.title || ''));
+      renderBody();
+    } catch (err) {
+      showErrNote(err);
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  /** Hotovo, or "Upravit" on the card: the item draft opens with the photos and what was found. */
+  function openDraft({ identify = false } = {}) {
+    const taken = state.steps.filter((s) => s.file);
+    const f = state.found;
+    const payload = {
+      files: taken.map((s) => s.file),
+      roles: taken.map((s) => s.role),
+      identify,
+      found: f ? f.items[f.idx] : null,
+      via: f?.via || '',
+      code: f?.code || state.unknownCode,
+    };
+    close();
+    opts.onPhotosReady(payload);
+  }
+
+  /** The search by name lives across redraws of the dock, so what is typed in it stays. */
+  function mountFind() {
+    const slot = root.querySelector('[data-cw-find-slot]');
+    if (!slot) return;
+    if (!state.capture || !opts.findHtml) return void slot.remove();
+    if (!findRow) {
+      findRow = document.createElement('div');
+      findRow.className = 'cw-find';
+      findRow.innerHTML =
+        '<div class="cw-find-head"><b>' + e(t('Hledat podle názvu', 'Search by name')) + '</b>' +
+        '<button type="button" class="btn btn-ghost sm" data-cw-act="find-close">' + icon('camera', 16) + '<span>' + t('Zpět ke kameře', 'Back to the camera') + '</span></button></div>' +
+        opts.findHtml;
+      // Typing takes the whole screen; the camera waits behind it.
+      findRow.addEventListener('focusin', (ev) => ev.target.matches?.('input') && root.classList.add('is-finding'));
+    }
+    slot.replaceWith(findRow);
+  }
+  function closeFind() {
+    root.classList.remove('is-finding');
+    const q = findRow?.querySelector('input');
+    if (q) {
+      q.value = '';
+      q.blur();
+    }
+    const out = findRow?.querySelector('.c-find-out');
+    if (out) out.innerHTML = '';
+  }
+
+  /** Closed by the collector (not by a move to another page): the caller decides where to go. */
+  function userClose() {
+    const added = state.added;
+    close();
+    opts.onClose?.({ added });
+  }
+
   function setNote(text, isErr = false) {
     const el = root.querySelector('.cw-note');
     if (!el) return;
@@ -923,8 +1199,9 @@ export function openCaptureWizard(opts = {}) {
     const m = state.metrics;
     const tipEl = root.querySelector('[data-cw-tip]');
     if (tipEl) {
-      tipEl.textContent = m.tip;
-      tipEl.classList.toggle('is-ok', !!m.ok);
+      const own = state.mode === 'photos' || state.mode === 'code';
+      tipEl.textContent = own ? tipText() : m.tip;
+      tipEl.classList.toggle('is-ok', !!m.ok && state.mode !== 'code' && !state.codeNote);
     }
     const dot = root.querySelector('[data-cw-live-dot]');
     if (dot) dot.classList.toggle('is-ok', !!m.ok);
@@ -982,18 +1259,17 @@ export function openCaptureWizard(opts = {}) {
         '</header>'
       );
     }
-    const tab = (id, ic, label) =>
-      `<button type="button" class="cw-tab${state.mode === id ? ' is-active' : ''}" data-cw-mode="${id}" role="tab" aria-selected="${state.mode === id}">${icon(ic, 14)}<span>${e(label)}</span></button>`;
+    // The camera's head says where the item goes (the collection, or the item being recorded);
+    // the ways to record are the strip under the shutter, the rest is in the camera's settings.
+    const where = state.itemId && state.title ? state.title : opts.spaceName || state.title || t('Zachytit předmět', 'Capture item');
+    const closeBtn = '<button type="button" class="cw-close" data-cw-act="close" aria-label="' + e(t('Zavřít', 'Close')) + '">' + icon('x', 20) + '</button>';
     return (
-      '<header class="cw-head cw-head-glass">' +
-      '<button type="button" class="cw-close" data-cw-mode="hub" aria-label="' + e(t('Zpět na výběr', 'Back to modes')) + '">' + icon('left', 20) + '</button>' +
-      '<div class="cw-tabs cw-tabs-4" role="tablist">' +
-      tab('photos', 'camera', t('Foto', 'Photo')) +
-      tab('spin', 'layers', '360°') +
-      tab('lab', 'sparkles', 'Lab') +
-      tab('hub', 'box', '3D') +
-      '</div>' +
-      '<button type="button" class="cw-close" data-cw-act="close" aria-label="' + e(t('Zavřít', 'Close')) + '">' + icon('x', 20) + '</button>' +
+      '<header class="cw-head cw-head-glass cw-head-cap">' +
+      (state.mode === 'lab'
+        ? '<button type="button" class="cw-close" data-cw-mode="photos" aria-label="' + e(t('Zpět ke kameře', 'Back to the camera')) + '">' + icon('left', 20) + '</button>'
+        : closeBtn) +
+      '<span class="cw-glass-chip cw-where">' + (opts.spaceIcon ? icon(opts.spaceIcon, 14) : '') + '<span>' + e(where) + '</span></span>' +
+      (state.mode === 'lab' ? closeBtn : '<span class="cw-head-spacer" aria-hidden="true"></span>') +
       '</header>'
     );
   }
@@ -1018,7 +1294,7 @@ export function openCaptureWizard(opts = {}) {
           '</div></div>'
         : '') +
       '<div class="cw-pop-list">' +
-      '<button type="button" class="cw-pop-item' + (state.autoShutter ? ' is-on' : '') + '" data-cw-act="auto">' + icon('sparkles', 18) + '<span>' + t('Auto-spoušť při stabilizaci', 'Auto-shutter when steady') + '</span><i>' + (state.autoShutter ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>' +
+      '<button type="button" class="cw-pop-item' + (state.autoShutter ? ' is-on' : '') + '" data-cw-act="auto">' + icon('sparkles', 18) + '<span>' + t('Auto-spoušť', 'Auto-shutter') + '</span><i>' + (state.autoShutter ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>' +
       (isSpin
         ? '<button type="button" class="cw-pop-item' + (state.onionSkin ? ' is-on' : '') + '" data-cw-act="onion">' + icon('layers', 18) + '<span>' + t('Průhledný překryv', 'Ghost overlay') + '</span><i>' + (state.onionSkin ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>'
         : '') +
@@ -1027,6 +1303,11 @@ export function openCaptureWizard(opts = {}) {
       (isSpin && state.spinFrames.length
         ? '<button type="button" class="cw-pop-item is-danger" data-cw-act="spin-undo">' + icon('undo', 18) + '<span>' + t('Vrátit poslední úhel', 'Undo last angle') + '</span><i>' + state.spinFrames.length + '</i></button>'
         : '') +
+      // What the tabs on top and the first screen used to offer: one tap further, out of the way.
+      '<button type="button" class="cw-pop-item" data-cw-mode="lab">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>BETA</i></button>' +
+      '<button type="button" class="cw-pop-item" data-cw-sn="video">' + icon('camera', 18) + '<span>' + t('Video', 'Video') + '</span></button>' +
+      '<label class="cw-pop-item">' + icon('upload', 18) + '<span>' + t('Nahrát 3D soubor', 'Upload a 3D file') + '</span>' +
+      '<input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-cw-model-file hidden></label>' +
       '</div>' +
       '</div>'
     );
@@ -1057,6 +1338,7 @@ export function openCaptureWizard(opts = {}) {
         ? '<button type="button" class="cw-step cw-step-add" data-cw-act="add-detail">' + icon('plus', 18) + '<span class="cw-step-lbl">' + t('Další detail', 'Add detail') + '</span></button>'
         : '') +
       '</div>' +
+      '<div class="cw-pop-actions"><label class="cw-sec-btn">' + icon('image', 18) + '<span>' + t('Z galerie', 'From gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="photos" hidden></label></div>' +
       '</div>'
     );
   }
@@ -1087,9 +1369,15 @@ export function openCaptureWizard(opts = {}) {
       return '<span class="cw-glass-chip is-ok">' + icon('lock', 13) + ' AE · ' + state.spinFrames.length + '/' + state.spinTarget + '</span>';
     }
     const takenCount = state.steps.filter((s) => s.file).length;
+    // The count of photos is on Hotovo; the pill says what was added since the camera opened.
     const label = isSpin
       ? state.spinFrames.length + '/' + state.spinTarget + ' · ' + Math.round((state.spinFrames.length / state.spinTarget) * 360) + '°'
-      : t('Hotovo ', 'Done ') + takenCount + '/' + state.steps.length + (state.autoShutter ? ' · Auto' : '');
+      : state.capture
+        ? state.added
+          ? t('Přidáno {0}', 'Added {0}', [state.added])
+          : ''
+        : t('Hotovo ', 'Done ') + takenCount + '/' + state.steps.length + (state.autoShutter ? ' · Auto' : '');
+    if (!label) return '';
     return '<span class="cw-glass-chip" data-cw-hud-pill><i class="cw-live-dot' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-live-dot></i>' + e(label) + '</span>';
   }
 
@@ -1101,7 +1389,7 @@ export function openCaptureWizard(opts = {}) {
       '<div class="cw-stage">' +
       '<video class="cw-video" playsinline autoplay muted></video>' +
       (lastSpin ? '<img class="cw-onion" src="' + lastSpin.url + '" alt="" aria-hidden="true">' : '') +
-      '<div class="cw-reticle' + (isSpin ? ' is-spin' : '') + '" aria-hidden="true"><span></span></div>' +
+      '<div class="cw-reticle' + (isSpin ? ' is-spin' : state.mode === 'code' ? ' is-code' : '') + '" aria-hidden="true"><span></span></div>' +
       '<div class="cw-flash" aria-hidden="true"></div>' +
       '<div class="cw-hud-top">' +
       '<div class="cw-hud-status">' + hudStatusHtml() + '</div>' +
@@ -1115,29 +1403,39 @@ export function openCaptureWizard(opts = {}) {
 
   function renderPhotosDock() {
     const takenCount = state.steps.filter((s) => s.file).length;
-    const step = state.steps[state.activeStep];
-    const shortTip = state.metrics.tip || t('Namiř na předmět v dobrém světle', 'Frame the item in good light');
+    const code = state.mode === 'code';
+    const last = [...state.steps].reverse().find((s) => s.url);
+    const side = '<span class="cw-side" aria-hidden="true"></span>';
     return (
-      '<div class="cw-dock cw-dock-glass">' +
+      '<div class="cw-dock cw-dock-glass' + (code ? ' is-code' : '') + '">' +
       renderStepsPopover() +
-      '<p class="cw-live-tip' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-tip>' + e(shortTip) + '</p>' +
-      '<div class="cw-dock-bar">' +
-      '<button type="button" class="cw-step-trigger' + (state.popover === 'steps' ? ' is-active' : '') + '" data-cw-popover="steps" aria-expanded="' + (state.popover === 'steps') + '">' +
-      (step.url ? '<img src="' + step.url + '" alt="">' : '<span class="cw-step-dot">' + (state.activeStep + 1) + '</span>') +
-      '<span class="cw-step-trigger-txt">' + e((state.activeStep + 1) + '/' + state.steps.length + ' · ' + t(...step.title)) + '</span>' +
-      icon('down', 16) +
-      '</button>' +
-      (!state.itemId && takenCount && opts.onPhotosReady
-        ? '<button type="button" class="cw-ai-pill" data-cw-act="save-photos-ai">' + icon('sparkles', 15) + '<span>' + t('Rozpoznat AI', 'Identify AI') + '</span></button>'
-        : '') +
-      '</div>' +
+      // The found item takes the place of the hint; AI is offered only once there is a photo.
+      (state.found
+        ? foundCardHtml()
+        : '<div class="cw-dock-bar">' +
+          '<p class="cw-live-tip' + (state.metrics.ok && !code && !state.codeNote ? ' is-ok' : '') + '" data-cw-tip>' + e(tipText()) + '</p>' +
+          (!state.itemId && takenCount && opts.onPhotosReady && opts.ai !== false && !code
+            ? '<button type="button" class="cw-ai-pill" data-cw-act="save-photos-ai">' + icon('sparkles', 15) + '<span>' + t('Rozpoznat AI', 'Identify AI') + '</span></button>'
+            : '') +
+          '</div>') +
       '<div class="cw-controls">' +
-      '<label class="cw-sec-btn" title="' + e(t('Vybrat z galerie', 'Pick from gallery')) + '">' + icon('image', 20) + '<span>' + t('Galerie', 'Gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="photos" hidden></label>' +
-      '<button type="button" class="cw-shutter" data-cw-act="shoot-photo" aria-label="' + e(t('Vyfotit', 'Capture photo')) + '"><span></span></button>' +
-      (takenCount
-        ? '<button type="button" class="cw-done-btn" data-cw-act="save-photos">' + icon('check', 18) + '<span>' + (state.itemId ? t('Uložit', 'Save') : t('Použít', 'Use')) + ' (' + takenCount + ')</span></button>'
-        : '<button type="button" class="cw-sec-btn" disabled>' + icon('check', 18) + '<span>0</span></button>') +
+      (code
+        ? side
+        : last
+          ? '<button type="button" class="cw-stack-btn' + (state.popover === 'steps' ? ' is-active' : '') + '" data-cw-popover="steps" aria-expanded="' + (state.popover === 'steps') + '" aria-label="' + e(t('Vyfocené snímky', 'Photos taken')) + '"><img src="' + last.url + '" alt=""><span>' + takenCount + '</span></button>'
+          : '<label class="cw-sec-btn cw-gallery" title="' + e(t('Vybrat z galerie', 'Pick from gallery')) + '">' + icon('image', 20) + '<span>' + t('Galerie', 'Gallery') + '</span><input type="file" accept="image/*" multiple data-cw-pick="photos" hidden></label>') +
+      (code
+        ? '<span class="cw-code-eye" aria-hidden="true">' + icon('scan', 30) + '</span>'
+        : '<button type="button" class="cw-shutter" data-cw-act="shoot-photo" aria-label="' + e(t('Vyfotit', 'Capture photo')) + '"><span></span></button>') +
+      // With a found item on screen its card decides: add it, or open it to edit.
+      (code || state.found
+        ? side
+        : takenCount
+          ? '<button type="button" class="cw-done-btn" data-cw-act="save-photos">' + icon('check', 18) + '<span>' + (state.itemId ? t('Uložit', 'Save') : t('Hotovo', 'Done')) + ' (' + takenCount + ')</span></button>'
+          : side) +
       '</div>' +
+      modeStripHtml() +
+      '<div data-cw-find-slot></div>' +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
     );
@@ -1165,6 +1463,7 @@ export function openCaptureWizard(opts = {}) {
       '</div>' +
       '<button type="button" class="cw-done-btn" data-cw-act="save-spin"' + (n < 4 ? ' disabled' : '') + '>' + icon('check', 18) + '<span>' + t('Uložit', 'Save') + (n ? ' (' + n + ')' : '') + '</span></button>' +
       '</div>' +
+      modeStripHtml() +
       '<p class="cw-note" aria-live="polite"></p>' +
       '</div>'
     );
@@ -1242,8 +1541,9 @@ export function openCaptureWizard(opts = {}) {
     }
     root.classList.toggle('is-camera', state.mode !== 'hub');
     root.classList.toggle('is-hub', state.mode === 'hub');
+    root.classList.toggle('is-lab', state.mode === 'lab');
 
-    const keepVideo = hasLiveStream() && (state.mode === 'photos' || state.mode === 'spin');
+    const keepVideo = hasLiveStream() && (state.mode === 'photos' || state.mode === 'spin' || state.mode === 'code');
     root.innerHTML =
       renderHeader() +
       '<div class="cw-body">' +
@@ -1268,9 +1568,12 @@ export function openCaptureWizard(opts = {}) {
       updateCamUi();
       updateTelemetry();
       startMeterLoop();
+      startCodeLoop();
     } else {
       startCamera();
     }
+    root.classList.remove('is-finding');
+    mountFind();
   }
 
   function renderBody() {
@@ -1281,6 +1584,7 @@ export function openCaptureWizard(opts = {}) {
     const tmp = document.createElement('div');
     tmp.innerHTML = state.mode === 'spin' ? renderSpinDock() : renderPhotosDock();
     if (dock && tmp.firstElementChild) dock.replaceWith(tmp.firstElementChild);
+    mountFind();
 
     const stage = root.querySelector('.cw-stage');
     if (stage) {
@@ -1324,12 +1628,18 @@ export function openCaptureWizard(opts = {}) {
     const modeBtn = ev.target.closest?.('[data-cw-mode]');
     if (modeBtn) {
       const next = modeBtn.dataset.cwMode;
+      // 3D is made by the device's own scanner: an action of the strip, not a state of this screen.
+      if (next === '3d') return void startInApp3dScan();
       if (next === 'lab' && !state.busy) {
         const handled = await startNativeLabOrVideo({ mode: 'photo', bgMode: 'grid', strength: 0.9 });
         if (handled) return;
       }
       if (next !== state.mode && !state.busy) {
         state.mode = next;
+        state.codeNote = '';
+        // Kód asks again about the code that is in view, also one it has asked about before.
+        if (next === 'code') state.lastCode = '';
+        if (next !== 'lab' && next !== 'hub') opts.onMode?.(next);
         renderAll();
       }
       return;
@@ -1346,6 +1656,8 @@ export function openCaptureWizard(opts = {}) {
     const stepBtn = ev.target.closest?.('[data-cw-step]');
     if (stepBtn && !state.busy) {
       state.activeStep = Number(stepBtn.dataset.cwStep);
+      // A view that already has its photo is taken again by the next press of the shutter.
+      state.retake = !!state.steps[state.activeStep]?.file;
       state.popover = '';
       renderBody();
       return;
@@ -1371,7 +1683,21 @@ export function openCaptureWizard(opts = {}) {
     const actBtn = ev.target.closest?.('[data-cw-act]');
     if (actBtn) {
       const act = actBtn.dataset.cwAct;
-      if (act === 'close' && !state.busy) return close();
+      if (act === 'close' && !state.busy) return userClose();
+      if (act === 'found-add') return addFound();
+      if (act === 'found-edit' && !state.busy) return openDraft();
+      if (act === 'found-next' && state.found) {
+        state.found.idx = (state.found.idx + 1) % state.found.items.length;
+        renderBody();
+        return;
+      }
+      if (act === 'found-drop') {
+        state.found = null;
+        state.codeAt = Date.now();
+        renderBody();
+        return;
+      }
+      if (act === 'find-close') return closeFind();
       if (act === 'shoot-photo') return takePhotoBurst();
       if (act === 'shoot-spin') return takeSpinBurst();
       if (act === 'save-photos') return savePhotos({ identify: false });
@@ -1465,6 +1791,7 @@ export function openCaptureWizard(opts = {}) {
           idx++;
         }
       }
+      if (files[0]) readShot(files[0]);
       return;
     }
     if (pick.matches?.('[data-cw-pick="spin"]') && pick.files?.length) {
@@ -1514,5 +1841,23 @@ export function openCaptureWizard(opts = {}) {
     else if (requestedMode === 'video') void startInAppVideo();
     else if (opts.importFile) void uploadLocal3dFile(opts.importFile);
   }
-  return { close };
+  // 3D joins the strip once the device says it can make a model.
+  if (!Array.isArray(opts.modes) || opts.modes.includes('3d'))
+    probeNativeCaps().then((caps) => {
+      if (!caps.objectCapture || state.closed) return;
+      state.has3d = true;
+      if (state.mode === 'photos' || state.mode === 'spin' || state.mode === 'code') renderBody();
+    });
+  /**
+   * `photos()`: what was taken so far, for a pick in the search that leaves this screen.
+   * `found(items)`: a pick in the search comes up as the card over the shutter.
+   */
+  return {
+    close,
+    photos: () => state.steps.filter((s) => s.file).map((s) => s.file),
+    found(items) {
+      closeFind();
+      setFound({ items, via: 'search' });
+    },
+  };
 }

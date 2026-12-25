@@ -158,3 +158,43 @@ export async function scanBarcodeLive({ title = 'Scan barcode', closeLabel = 'Cl
     });
   });
 }
+
+/**
+ * A reader for the frames of a camera that is already running (the capture screen reads codes
+ * while it shows the picture, without a window of its own): `read(video)` gives the first valid
+ * EAN / UPC / ISBN in the frame as { code, kind }, or null. `native` says whether the browser
+ * reads codes itself; the zxing reader is slower, so its caller asks less often.
+ */
+export async function liveBarcodeReader() {
+  let nativeDet = null;
+  if ('BarcodeDetector' in globalThis) {
+    try {
+      const sup = await BarcodeDetector.getSupportedFormats();
+      const fmts = FORMATS.filter((x) => sup.includes(x));
+      if (fmts.length) nativeDet = new BarcodeDetector({ formats: fmts });
+    } catch {}
+  }
+  const Z = nativeDet ? null : await loadZxing();
+  const canvas = document.createElement('canvas');
+  return {
+    native: !!nativeDet,
+    async read(video) {
+      if (!video || video.readyState < 2 || !video.videoWidth) return null;
+      let raw = [];
+      if (nativeDet) raw = (await nativeDet.detect(video)).map((b) => b.rawValue);
+      else {
+        canvas.width = Math.min(960, video.videoWidth);
+        canvas.height = Math.round((video.videoHeight * canvas.width) / video.videoWidth);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.8));
+        if (!blob) return null;
+        raw = (await Z.readBarcodes(blob, { formats: ZXING_FORMATS, maxNumberOfSymbols: 3 })).filter((r) => r.isValid).map((r) => r.text);
+      }
+      for (const r of raw) {
+        const n = normalizeBarcode(r);
+        if (n) return n;
+      }
+      return null;
+    },
+  };
+}

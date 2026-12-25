@@ -779,10 +779,10 @@ export async function captureReturnView(q) {
 
 /* ---------------- Přidat / Skenovat: one entry for an own collection ---------------- */
 /**
- * The middle button of an own collection (#c-add): the ways to add what fit this collection.
- * Coins: a photo recognised against the catalogue, or the catalogue search. Others: the barcode or
- * ISBN (when the template has a barcode field), the label or box read on the device, photos first.
- * The picked photo goes straight to the item form (c-edit?via=…), which runs the same step there.
+ * The middle button of an own collection (#c-add) opens the capture screen (openCapture below):
+ * the camera, the ways to record under the shutter, the search by name. What the collector
+ * leaves it with (photos, a found item, a typed name) goes to the item form through `handoff`
+ * (c-edit?via=…), which takes it up there (applyHandoff).
  * Card games keep their own scanner; nothing here talks to the card readers.
  */
 let handoff = null;
@@ -800,93 +800,162 @@ async function photoRecognition() {
   return recognisers;
 }
 export async function addView() {
-  // The original Rarityfolio list (one panel, one row per way to start). The in-app capture
-  // (3D, 360°, video) and the catalogue lookups are rows of the same list, not a separate design.
+  // "Přidat" opens the camera (openCapture below). This page is what is under it: the same ways
+  // in without a camera — the search by name, photos from the device, an empty form — for a
+  // computer, a camera that was refused, or after the camera is closed.
   const [d, can] = await Promise.all([collectionData(), photoRecognition()]);
   const coins = activeSpace().kind === 'coins';
-  const code = d.fields.some((x) => x.type === 'barcode' && !x.retired);
   const body = (ic, title, sub) =>
     '<span class="row-icon">' + icon(ic, 20) + '</span><span class="row-main"><span class="row-title">' + e(title) + '</span><span class="row-sub">' + e(sub) + '</span></span>' + icon('right', 18);
-  const file = (via, ic, title, sub, attrs = 'capture="environment"') =>
-    '<label class="row c-add-opt">' + body(ic, title, sub) + '<input type="file" accept="image/*" ' + attrs + ' data-c-add="' + via + '" hidden></label>';
+  const file = (via, ic, title, sub) =>
+    '<label class="row c-add-opt">' + body(ic, title, sub) + '<input type="file" accept="image/*" multiple data-c-add="' + via + '" hidden></label>';
   const link = (q, ic, title, sub) => anchor('c-edit', q, body(ic, title, sub), 'row c-add-opt');
-  const button = (attrs, ic, title, sub) => '<button type="button" class="row c-add-opt" ' + attrs + '>' + body(ic, title, sub) + '</button>';
   const preset = activeSpace().preset || '';
-  const isNature = NATURE_PRESETS.has(preset);
-  const labelSub =
-    preset === 'books'
-      ? t('ISBN, název a rok z tiráže nebo obálky. Čte se v zařízení.', 'ISBN, title and year from the cover or copyright page. Read on the device.')
-      : preset === 'drinks'
-        ? t('Objem, alkohol, ročník a název z etikety. Čte se v zařízení.', 'Volume, ABV, vintage and name from the label. Read on the device.')
-        : t('Čárový kód, rok a text ze štítku nebo obalu. Čte se v zařízení.', 'Barcode, year and text from a label or box. Read on the device.');
-  const barcodeSub =
-    preset === 'lego'
-      ? t('Kód na krabici najde set.', 'The code on the box finds the set.')
-      : preset === 'books'
-      ? t('Kniha se doplní podle ISBN (Open Library / Google Books).', 'The book is filled in from the ISBN (Open Library / Google Books).')
-      : preset === 'music'
-        ? t('Nahrávka se doplní podle EAN (MusicBrainz / Discogs).', 'The record is filled in from the EAN (MusicBrainz / Discogs).')
-        : t('Produkt se doplní podle čárového kódu (Open Food/Products Facts).', 'The product is filled in from the barcode (Open Food/Products Facts).');
-  const capture = button('data-c-wizard-open="hub"', 'box', t('Nahrát 3D, 360° nebo video', 'Record 3D, 360° or video'), t('Záznam vznikne přímo v aplikaci.', 'Recorded right here in the app.'));
   const model =
     '<label class="row c-add-opt">' +
-    body('upload', t('Nahrát 3D soubor', 'Upload a 3D file'), t('GLB, USDZ, SPZ, PLY nebo SPLAT do 50 MB.', 'GLB, USDZ, SPZ, PLY or SPLAT up to 50 MB.')) +
+    body('upload', t('Nahrát 3D soubor', 'Upload a 3D file'), t('GLB, USDZ, SPZ, PLY nebo SPLAT.', 'GLB, USDZ, SPZ, PLY or SPLAT.')) +
     '<input type="file" accept=".glb,.usdz,.spz,.splat,.ply,model/gltf-binary,model/vnd.usdz+zip,application/octet-stream" data-c-add-model hidden></label>';
-  const rows = coins
-    ? [
-        file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Najde ji v katalogu a doplní údaje.', 'Finds it in the catalogue and fills in the details.'), 'multiple'),
-      ]
-    : isNature
-      ? [
-          can.nature ? file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Druh se určí z fotky a ověří v katalogu.', 'The species is identified from the photo and checked against the catalogue.')) : '',
-          file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
-        ]
-      : [
-          // A LEGO box is found by its code whether or not the collection keeps the code in a field.
-          code || preset === 'lego'
-            ? button('data-c-add-barcode-live', 'scan', preset === 'lego' ? t('Načíst kód z krabice', 'Scan the code on the box') : t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub)
-            : '',
-          // LEGO: the photo row below keeps the photo and reads the box, so there is no separate row for it.
-          preset === 'lego' ? '' : file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
-          can.item ? file('ai-item', 'sparkles', t('Vyfotit a rozpoznat ✦', 'Photograph and identify ✦'), t('Nejdřív přečte kód a text v zařízení, AI jen když to nestačí.', 'Reads the code and text on the device first, AI only when that is not enough.')) : '',
-          preset === 'lego' ? file('photo', 'camera', t('Vyfotit krabici nebo set', 'Photograph the box or the set'), t('Číslo na krabici najde set.', 'The box number finds the set.'), 'multiple') : '',
-          preset === 'lego' ? '' : file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
-          capture,
-          model,
-        ];
+  if (route().q.cam !== '0' && captureAuto()) queueCapture(d, can);
   return (
-    pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), sub: e(t('Vyber, jak chceš začít.', 'Choose how to start.')), back: ['c-items', {}, nounTitle()] }) +
-    // The third way in, next to recognising and recording: the name or the number, straight away.
+    pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), back: ['c-items', {}, nounTitle()] }) +
     '<section class="panel">' + (d.find ? findBox(d.find) : '') + '<div class="list c-add">' +
-    rows.join('') +
+    (canCapture()
+      ? '<button type="button" class="row c-add-opt" data-c-capture-open>' + body('camera', t('Otevřít kameru', 'Open the camera'), t('Fotí, čte kód a hledá v katalogu.', 'Photos, codes and the catalogue.')) + '</button>'
+      : '') +
+    (coins
+      ? file('coin', 'image', t('Nahrát fotky mince', 'Upload photos of the coin'), t('Líc a rub, najde se v katalogu.', 'Both sides, found in the catalogue.'))
+      : file('photo', 'image', t('Nahrát fotky', 'Upload photos'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'))) +
     link({}, 'edit', t('Zadat ručně', 'Enter by hand'), t('Prázdný formulář.', 'An empty form.')) +
     link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.')) +
+    (coins || NATURE_PRESETS.has(preset) ? '' : model) +
     '</div><p class="form-error c-add-note" role="alert"></p></section>'
   );
 }
+
+/* ---------------- The capture screen: "Přidat" opens the camera ---------------- */
+/**
+ * One screen for every own collection, in the shape of the card scanner: the camera at once, the
+ * ways to record in a strip under the shutter, the search by name at the bottom. This file gives
+ * the screen (public/item-capture-wizard.js) what belongs to the collection: which ways fit it,
+ * its catalogue for a code or a box the camera reads, and what happens with the result — the card
+ * of a found item saves it straight away, Hotovo opens the item draft with the photos.
+ * The scanner of card games is another screen and nothing here talks to it.
+ */
+const MEDIA_PRESETS = new Set(['books', 'music', 'films', 'games']);
+const CAPTURE_OFF = 'rf-capture-off';
+const captureModeKey = () => 'rf-capture-mode:' + activeSpace().id;
+const canCapture = () => !!navigator.mediaDevices?.getUserMedia && globalThis.isSecureContext !== false;
+/** The camera opens by itself on a phone or tablet; a computer gets the page and a button. */
+const captureAuto = () =>
+  canCapture() && sessionStorage.getItem(CAPTURE_OFF) !== '1' && (!!globalThis.Capacitor?.isNativePlatform?.() || matchMedia('(pointer: coarse)').matches);
+let captureScreen = null;
+const captureOpen = () => (captureScreen && document.querySelector('.cw') ? captureScreen : null);
+function queueCapture(d, can) {
+  const at = location.hash;
+  setTimeout(() => {
+    if (location.hash === at && !document.querySelector('.cw')) openCapture(d, can).catch((err) => toast(message(err), { tone: 'error' }));
+  }, 0);
+}
+/** The sets a LEGO box's text points to (server/lego-catalogue.mjs matchLegoText), best first. */
+async function legoBoxSets(text) {
+  const numbers = text.match(/(?<!\d)\d{3,7}(?!\d)/g) || [];
+  const words = [...new Set(text.split(/[^\p{L}]+/u).filter((w) => w.length >= 3))].slice(0, 300);
+  const { pieceCount } = await import('./label-parse.js');
+  return (await api('v2/lookup/lego/box', { numbers: numbers.slice(0, 80), words, pieces: pieceCount(text) }).catch(() => null))?.items || [];
+}
+/** What the catalogue finds for the text of a photo just taken: a LEGO set by its box, a book by its printed ISBN. */
+async function photoItems(file, preset) {
+  const { readLabel } = await import('./label-scan.js');
+  const text = (await readLabel(file)).trim();
+  if (!text) return [];
+  if (preset === 'lego') {
+    const sets = await legoBoxSets(text);
+    // Only a set the box names for sure comes up over the camera; a guess waits for the form.
+    return sets[0]?.sure ? sets : [];
+  }
+  const { barcodesIn } = await import('./label-parse.js');
+  const isbn = barcodesIn(text).find((c) => c.kind === 'isbn');
+  return isbn ? (await api('v2/items/find?sp=' + sp() + '&code=' + encodeURIComponent(isbn.code))).items : [];
+}
+async function openCapture(d, can) {
+  const s = activeSpace();
+  const preset = s.preset || '';
+  const coins = s.kind === 'coins';
+  const isNature = NATURE_PRESETS.has(preset);
+  // A LEGO box is found by its code whether or not the collection keeps the code in a field.
+  const codes = !coins && (preset === 'lego' || d.fields.some((x) => x.type === 'barcode' && !x.retired));
+  const modes = coins || isNature ? ['photos'] : MEDIA_PRESETS.has(preset) ? ['photos', 'code'] : ['photos', 'spin', '3d', 'code'];
+  const { openCaptureWizard } = await import('./item-capture-wizard.js');
+  if (route().name !== 'c-add' || activeSpace().id !== s.id) return;
+  captureScreen = openCaptureWizard({
+    capture: true,
+    spaceId: s.id,
+    spaceKey: s.key || '',
+    preset: preset || 'objects',
+    kind: s.kind || 'own',
+    spaceName: spaceName(s),
+    spaceIcon: MARKS.includes(s.mark) ? s.mark : coins ? 'coin' : 'box',
+    initialMode: codes && sessionStorage.getItem(captureModeKey()) === 'code' ? 'code' : 'photos',
+    modes,
+    // Coins are recognised by the form itself once it has both sides.
+    ai: coins ? false : isNature ? can.nature : can.item,
+    findHtml: d.find ? findBox(d.find) : '',
+    cardHtml: (item) => {
+      const line = foundLine(item);
+      return foundArt(item) + '<span class="c-found-text"><b>' + e(item.title) + '</b>' + (line ? '<small>' + e(line) + '</small>' : '') + '<small>' + foundSource(item) + '</small></span>';
+    },
+    readCode: codes ? (n) => api('v2/items/find?sp=' + s.id + '&code=' + encodeURIComponent(n.code)).then((r) => r.items) : null,
+    readPhoto: preset === 'lego' || preset === 'books' ? (file) => photoItems(file, preset) : null,
+    /** "Přidat" on the card: saved as the catalogue has it, with the photos taken so far. */
+    async addFound(item, { files = [], roles = [], via = '', code = '' } = {}) {
+      // A code nobody knew, read before the item was found by name, stays with it in the collection's code field.
+      const own = d.fields.find((x) => x.type === 'barcode' && !x.retired);
+      const fill = own && code && item.fill?.['f_' + own.key] == null ? { ...item.fill, ['f_' + own.key]: code } : item.fill;
+      // One operation key per card, so a second tap after a failed photo makes no second item.
+      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill } });
+      const { uploadPhoto } = await import('./collections-photos.js');
+      item._sent ||= new WeakSet();
+      for (let i = 0; i < files.length; i++) {
+        if (item._sent.has(files[i])) continue;
+        await uploadPhoto(it.id, files[i], roles[i] || 'front');
+        item._sent.add(files[i]);
+      }
+      // A LEGO code read before its set was known: remember the pair, so the code alone finds the set next time.
+      if (item.kind === 'lego' && code && via !== 'barcode' && state.user?.member) api('v2/lookup/lego/barcode', { code, set: item.ref.slice(5) }).catch(() => {});
+      return it;
+    },
+    /** Hotovo, or "Upravit" on the card: the item draft, with the photos and what was found. */
+    onPhotosReady({ files = [], identify = false, found = null, via = '', code = '' }) {
+      const how = identify ? (isNature ? 'nature' : 'ai-item') : coins ? 'coin' : 'photo';
+      // Found by the camera, not picked from a list: its values are suggestions in the draft.
+      // A pick from the search is the collector's own choice and carries no mark.
+      const mark = found && via !== 'search' ? { source: via === 'barcode' ? 'barcode' : 'photo', via: found.source } : null;
+      handoff = { via: how, files, item: found, mark, code, capture: true };
+      location.hash = href('c-edit', { via: how });
+    },
+    onSaved({ itemId }) {
+      location.hash = href('c-item', { id: itemId });
+    },
+    onMode: (m) => sessionStorage.setItem(captureModeKey(), m),
+    // Refused or missing: next time "Přidat" shows the page with its button instead of asking again.
+    onNoCamera: () => sessionStorage.setItem(CAPTURE_OFF, '1'),
+    onClose({ added }) {
+      captureScreen = null;
+      // Something was added: to the list where it is. Nothing: to the ways without a camera.
+      if (added) go('c-items');
+      else location.replace(href('c-add', { cam: 0 }));
+    },
+  });
+}
 document.addEventListener('click', async (ev) => {
-  const btn = ev.target.closest?.('[data-c-add-barcode-live]');
+  const btn = ev.target.closest?.('[data-c-capture-open]');
   if (!btn) return;
-  btn.disabled = true;
-  try {
-    const { scanBarcodeLive } = await import('./barcode-scan.js');
-    const n = await scanBarcodeLive({
-      title: t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'),
-      closeLabel: t('Zavřít', 'Close'),
-      hint: t('Namiř kameru na čárový kód nebo ISBN — načte se sám.', 'Point the camera at a barcode or ISBN — it reads automatically.'),
-    });
-    if (n) {
-      handoff = { via: 'barcode-code', code: n };
-      location.hash = href('c-edit', { via: 'barcode-code' });
-    }
-  } catch (err) {
-    // Not a toast: the reason (no camera, permission refused) has to stay readable.
+  sessionStorage.removeItem(CAPTURE_OFF);
+  const [d, can] = await Promise.all([collectionData(), photoRecognition()]);
+  openCapture(d, can).catch((err) => {
     const note = btn.closest('.panel')?.querySelector('.c-add-note');
     if (note) note.textContent = message(err);
-    else toast(message(err), { tone: 'error' });
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
@@ -928,41 +997,48 @@ function applyHandoff(via) {
     const form = document.querySelector('form[data-form=c-item]');
     if (!form) return Date.now() < until && requestAnimationFrame(tick);
     if (!h) return;
+    // "Uložit a další" of a draft that came from the camera goes back to the camera.
+    form._fromCapture = !!h.capture;
     // Picked in the search of #c-add, or typed there and added without the catalogue.
     if (via === 'found' && h.item) return useFound(form, h.item);
     if (via === 'typed' && h.title) {
       form.elements.title.value = h.title;
-      return void form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+      form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+      // Typed in the camera's search: the photos taken before come along.
+      return put(form.querySelector('.c-form-photo [data-c-photo]'), h.files || []);
     }
-    if (via === 'barcode-code' && h.code && activeSpace()?.preset === 'lego')
-      return void runLegoBarcode(form, h.code.code).catch((err) => toast(message(err), { tone: 'error' }));
-    if (via === 'barcode-code' && h.code) {
-      const box = form.querySelector('[data-c-barcode]');
-      if (box) {
-        const grp = box.closest('details.c-group');
-        if (grp) grp.open = true;
-        applyScannedBarcode(box, h.code);
-      }
-      return;
-    }
+    // What the camera found goes in before the photos, so the form does not read them again.
+    if (h.item) useFound(form, h.item, null, h.mark);
+    else if (h.capture && h.code) keepCode(form, h.code);
     if (via === 'photo') put(form.querySelector('.c-form-photo [data-c-photo]'), h.files);
-    if (via === 'label') put(form.querySelector('[data-c-label-file]'), h.files.slice(0, 1));
     if (via === 'ai-item') {
-      put(form.querySelector('.c-form-photo [data-c-photo]'), h.files.slice(0, 2));
-      put(form.querySelector('[data-c-ai-item-file]'), h.files.slice(0, 1));
+      put(form.querySelector('.c-form-photo [data-c-photo]'), h.capture ? h.files : h.files.slice(0, 2));
+      if (!h.item) put(form.querySelector('[data-c-ai-item-file]'), h.files.slice(0, 1));
     }
     if (via === 'nature') {
-      put(form.querySelector('.c-form-photo [data-c-photo]'), h.files.slice(0, 2));
-      put(form.querySelector('[data-c-nature-file]'), h.files.slice(0, 1));
+      put(form.querySelector('.c-form-photo [data-c-photo]'), h.capture ? h.files : h.files.slice(0, 2));
+      if (!h.item) put(form.querySelector('[data-c-nature-file]'), h.files.slice(0, 1));
     }
-    if (via === 'barcode') put(form.querySelector('[data-c-barcode-scan]'), h.files.slice(0, 1));
     if (via === 'coin') {
       put(form.querySelector('[data-c-photo][data-role=front]'), h.files.slice(0, 1));
       put(form.querySelector('[data-c-photo][data-role=back]'), h.files.slice(1, 2));
-      setTimeout(() => form.querySelector('[data-c-coin-scan-go]:not([disabled])')?.click(), 50);
+      // A coin already found by name needs no recognising.
+      if (!h.item) setTimeout(() => form.querySelector('[data-c-coin-scan-go]:not([disabled])')?.click(), 50);
     }
   };
   requestAnimationFrame(tick);
+}
+/** A code the camera read that no catalogue knew: it stays with the draft. */
+function keepCode(form, code) {
+  // LEGO: once the set is picked by name, the pair is remembered (useFound).
+  if (activeSpace()?.preset === 'lego') return void (form._legoCode = code);
+  const n = normalizeBarcode(code);
+  const box = form.querySelector('[data-c-barcode]');
+  if (!n || !box) return;
+  const grp = box.closest('details.c-group');
+  if (grp) grp.open = true;
+  box.querySelector('input.input').value = formatBarcode(n.code);
+  barcodeChanged(box);
 }
 
 /* ---------------- Item form ---------------- */
@@ -1976,6 +2052,9 @@ document.addEventListener('click', (ev) => {
     if (!item) return;
     const form = hit.closest('form[data-form=c-item]');
     if (form) return useFound(form, item, hit.closest('.c-find-out, .c-smart-out, .c-label-out'));
+    // In the camera: the pick comes up as the card over the shutter, to add at once or after a photo.
+    const cam = hit.closest('.cw') && captureOpen();
+    if (cam) return cam.found([item]);
     // On #c-add: the item form opens with the pick in it (applyHandoff).
     handoff = { via: 'found', item };
     location.hash = href('c-edit', { via: 'found' });
@@ -1988,7 +2067,8 @@ document.addEventListener('click', (ev) => {
   }
   const typed = ev.target.closest?.('[data-c-find-typed]');
   if (typed) {
-    handoff = { via: 'typed', title: typed.dataset.cFindTyped };
+    const cam = typed.closest('.cw') && captureOpen();
+    handoff = { via: 'typed', title: typed.dataset.cFindTyped, files: cam ? cam.photos() : [], capture: !!cam };
     location.hash = href('c-edit', { via: 'typed' });
   }
 });
@@ -2655,6 +2735,8 @@ async function save(form) {
     form._op = form._sent = null;
     state.lastChange = saved;
     offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
+    // From the camera: the next one starts there too, in the way that was used last.
+    if (next === 'again' && form._fromCapture) return go('c-add');
     if (next === 'again') {
       form.reset();
       confirmSuggested(form);
