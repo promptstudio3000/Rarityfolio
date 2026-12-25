@@ -476,6 +476,7 @@ const errors = {
   invalid_3d_file: ['Nepodporovaný 3D soubor. Nahraj .glb, .usdz, .spz, .splat nebo .ply (do 50 MB).', 'Unsupported 3D file. Upload .glb, .usdz, .spz, .splat or .ply (up to 50 MB).'],
   invalid_video: ['Nepodporovaný formát videa. Podporujeme MP4 a WebM (do 50 MB).', 'Unsupported video format. MP4 and WebM up to 50 MB are supported.'],
   isbn_lookup_failed: ['Open Library teď neodpovídá. Zkus to později.', 'Open Library is not answering. Try again later.'],
+  catalog_lookup_failed: ['Katalog teď neodpovídá. Zkus to za chvíli.', 'The catalogue is not answering. Try again shortly.'],
   music_lookup_failed: ['MusicBrainz je teď přetížený a neodpověděl. Zkus to za chvíli, nebo nahrávku vyplň ručně.', 'MusicBrainz is busy and did not answer. Try again in a moment, or fill the record in by hand.'],
 };
 export const message = (err) =>

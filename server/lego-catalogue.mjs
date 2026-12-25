@@ -87,6 +87,25 @@ const hayOf = (c, s) => (s.hay ??= ' ' + wordsOf(s.name + ' ' + (themeName(c, s.
  * (the whole number first) or the year; a word is looked for in the name and the theme.
  * Bigger sets first among equals, so "falcon" offers the well known ones.
  */
+/**
+ * A set (setView) in the shape every search by name answers with (server/find.mjs): what the list
+ * shows, and what the item form takes. `set` replaces what the form holds, `fill` only fills
+ * what is still empty.
+ */
+export function foundSet(v) {
+  return {
+    kind: 'lego',
+    ref: 'lego:' + v.set_num,
+    title: v.set_number + ' · ' + v.title,
+    sub: [v.theme, v.year, v.pieces ? { n: v.pieces, unit: 'pcs' } : null].filter((x) => x != null && x !== ''),
+    image: v.image,
+    source: 'Rebrickable',
+    url: v.url,
+    set: { title: v.title },
+    fill: { year_from: v.year, f_set_number: v.set_number, f_pieces: v.pieces, f_minifigs: v.minifigs, f_theme: v.theme, f_link: v.url },
+  };
+}
+
 export function searchLegoSets({ q = '', limit = 20 } = {}, c = catalogue()) {
   const terms = wordsOf(q).slice(0, 8);
   if (!terms.length || terms.every((w) => w.length < 2)) return { total: 0, sets: [] };

@@ -70,6 +70,9 @@ export function tidyInatTaxon(t) {
     group: t.iconic_taxon_name || null,
     family: null,
     image: t.default_photo?.square_url || t.default_photo?.medium_url || null,
+    // The photo's licence and credit line: the search by name shows only photos anyone may reuse.
+    image_license: typeof t.default_photo?.license_code === 'string' ? t.default_photo.license_code.toLowerCase().slice(0, 20) : null,
+    image_credit: typeof t.default_photo?.attribution === 'string' ? t.default_photo.attribution.slice(0, 200) : null,
     url: t.wikipedia_url || (t.id ? `https://www.inaturalist.org/taxa/${t.id}` : null),
     source: 'inaturalist',
   };
@@ -109,12 +112,15 @@ export async function searchNatureTaxa(raw, { kind = '', lang = 'cs', fetchImpl 
     }
   }
   let taxa = [];
+  // Whether a catalogue answered at all: a service that is down is not "no such species".
+  let answered = false;
   // 1. iNaturalist Taxa API (free, localized Czech/English common names + photos).
   try {
     const qs = new URLSearchParams({ q, locale, per_page: '8' });
     if (ICONIC[kind]) qs.set('iconic_taxa', ICONIC[kind]);
     const res = await fetchImpl(`${INAT_API}?${qs}`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
     if (res?.ok) {
+      answered = true;
       const body = await res.json();
       taxa = (body.results || []).map(tidyInatTaxon).filter(Boolean).slice(0, 8);
     }
@@ -126,11 +132,14 @@ export async function searchNatureTaxa(raw, { kind = '', lang = 'cs', fetchImpl 
       if (GBIF_KINGDOM[kind]) qs.set('highertaxonKey', String(GBIF_KINGDOM[kind]));
       const res = await fetchImpl(`${GBIF_API}?${qs}`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
       if (res?.ok) {
+        answered = true;
         const body = await res.json();
         taxa = (body.results || []).map(tidyGbifSpecies).filter(Boolean).slice(0, 8);
       }
     } catch {}
   }
+  // Nothing is remembered when nobody answered, so the next try asks again.
+  if (!taxa.length && !answered) return { query: q, taxa, cached: false, failed: true };
   keep(k, taxa.length ? { taxa } : { missing: true });
   return { query: q, taxa, cached: false };
 }

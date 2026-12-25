@@ -46,6 +46,7 @@ import '../products-lookup.mjs';
 import '../lego.mjs';
 import '../games-lookup.mjs';
 import '../nature.mjs';
+import '../find.mjs';
 import '../item-scan.mjs';
 import '../collections-captures.mjs';
 import { runPush } from './notify.mjs';

@@ -452,3 +452,23 @@ export const BRIEF = {
   animals: ['latin', 'place', 'found_date'],
   mushrooms: ['latin', 'edibility', 'place', 'found_date'],
 };
+
+/**
+ * Collections that can be searched by name ("Jedno hledání", server/find.mjs). `mode` says how the
+ * source answers: 'live' is a catalogue of our own on the server, asked while the collector
+ * types; 'ask' is somebody else's service, asked only when the collector confirms the search.
+ * `ask` names the service a confirmed search goes to (for coins: only when our catalogue has
+ * nothing). A collection without a line here has no catalogue and is entered by hand or photo.
+ */
+export const FIND = {
+  coins: { mode: 'live', ask: 'Numista' },
+  lego: { mode: 'live', ask: null },
+  books: { mode: 'ask', ask: 'Open Library' },
+  music: { mode: 'ask', ask: 'MusicBrainz' },
+  games: { mode: 'ask', ask: 'IGDB · Wikidata' },
+  plants: { mode: 'ask', ask: 'iNaturalist' },
+  animals: { mode: 'ask', ask: 'iNaturalist' },
+  mushrooms: { mode: 'ask', ask: 'iNaturalist' },
+};
+/** The search of a collection (a row of FIND), or null: a coin collection is one by its kind. */
+export const findOf = (space) => FIND[space?.kind === 'coins' ? 'coins' : space?.preset] || null;

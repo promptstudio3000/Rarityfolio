@@ -11,7 +11,7 @@ import { register } from './v2/routes.mjs';
 import { convert } from './v2/value.mjs';
 import { pragueDay } from './price-history.mjs';
 import { REF as CATALOG_REF } from './coins-catalogue.mjs';
-import { PRESETS, COIN_MATERIALS, BRIEF } from './collection-presets.mjs';
+import { PRESETS, COIN_MATERIALS, BRIEF, findOf } from './collection-presets.mjs';
 import { makeRoomForSpaceless } from './messages.mjs';
 
 export const KINDS = ['custom', 'coins', 'stamps'];
@@ -713,6 +713,8 @@ export function spaceDetail(u, sp) {
     albums: albumsOf(u, s.id),
     // The fields of the short item draft; the rest waits under "More details".
     brief: briefOf(s.preset, fieldsOf(s.id)),
+    // How this collection is searched by name (server/find.mjs), or null when it has no catalogue.
+    find: findOf(s),
     // Items saved from photos alone that still wait for their name (the "K doplnění" filter).
     todo: one(`SELECT count(*) n FROM items i WHERE i.space_id=? AND i.user_id=? AND i.removed IS NULL AND i.state='owned' AND ${TODO_SQL}`, s.id, u).n,
     tags: all(
