@@ -121,9 +121,16 @@ test('the build: a print needs no place, a cycle gives way to its parts, a sculp
   assert.ok(small.sets.get('m:Q1').works.includes(wave), 'the print is in the set of the museum named');
   assert.equal(titled('Cycle of Brides'), undefined, 'its part (The Jewish Bride) is here');
   assert.equal(titled('The Passion Cycle').museum.name, 'Mauritshuis', 'no part of it is here: the cycle is the work');
-  assert.deepEqual(raw.works.find((w) => w[0] === 'Q26').slice(10), [0, ['Rico Heil', 'CC BY-SA 3.0']]);
-  assert.deepEqual(raw.works.find((w) => w[0] === 'Q27').slice(10), [0, 0]);
-  assert.deepEqual(raw.works.find((w) => w[0] === 'Q28').slice(10), [0, ['', 'CC BY 4.0']], 'the sculptor did not take the photograph: no name, the licence stays');
+  // The part carries the name of the cycle it stands for, and is found by it.
+  assert.deepEqual(raw.series, [['Q17', 'Cycle of Brides', 0]]);
+  assert.equal(raw.works.find((w) => w[0] === 'Q12')[12], 1);
+  assert.equal(raw.works.find((w) => w[0] === 'Q11')[12], 0);
+  assert.deepEqual(searchArt({ q: 'cycle of brides' }, small).works.map((w) => w.title), ['The Jewish Bride']);
+  assert.equal(workView(titled('The Jewish Bride'), 'cs', small).series, 'Cycle of Brides');
+  assert.equal(workView(titled('The Night Watch'), 'cs', small).series, null);
+  assert.deepEqual(raw.works.find((w) => w[0] === 'Q26').slice(10, 12), [0, ['Rico Heil', 'CC BY-SA 3.0']]);
+  assert.deepEqual(raw.works.find((w) => w[0] === 'Q27').slice(10, 12), [0, 0]);
+  assert.deepEqual(raw.works.find((w) => w[0] === 'Q28').slice(10, 12), [0, ['', 'CC BY 4.0']], 'the sculptor did not take the photograph: no name, the licence stays');
   assert.deepEqual(raw.works.find((w) => w[0] === 'Q26')[11], ['Rico Heil', 'CC BY-SA 3.0'], 'the mark of a member stays in the build');
   const member = buildCatalogue(artists, all, places, '2026-12-25', new Map([['A_Relief.jpg', ['Johannes of Delft', 'CC BY 4.0', 1]]]));
   assert.deepEqual(member.works.find((w) => w[0] === 'Q28')[11], ['Johannes of Delft', 'CC BY 4.0'], "a member's own name stays, even where it shares a word with the sculptor's");
@@ -271,6 +278,10 @@ test('the catalogue that ships: wall paintings, cycles, prints and their makers,
   assert.ok(c.sets.get('a:Q317736').works.filter((w) => w.kind === 'g').length > 100, 'Utagawa Kuniyoshi, known for his prints');
   assert.ok(!workByRef('wd:Q844675') && workByRef('wd:Q500242'), 'the Sistine ceiling is its scenes (The Creation of Adam), not one more work');
   assert.equal(workByRef('wd:Q499643')?.title, 'The Slav Epic', 'a cycle whose canvases are not here is the work');
+  // A series is found through its parts: Goya's plates by "caprichos", the Great Wave by its series.
+  assert.ok(searchArt({ q: 'caprichos' }).total >= 70, 'Los Caprichos');
+  assert.equal(searchArt({ q: 'thirty-six views of mount fuji' }).works[0], wave);
+  assert.equal(workView(wave, 'en').series, 'Thirty-six Views of Mount Fuji');
   const prints = c.works.filter((w) => w.kind === 'g');
   assert.ok(prints.length > 1500 && prints.length < 6000, 'prints with a page of their own, not every museum\'s sheet: ' + prints.length);
   // A photograph of a sculpture names its photographer and a licence.

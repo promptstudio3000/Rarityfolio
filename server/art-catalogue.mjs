@@ -55,7 +55,7 @@ let cat = null;
 /** The catalogue in memory; `file` only for tests. An absent file is an empty catalogue. */
 export function catalogue(file = FILE) {
   if (cat && file === FILE) return cat;
-  const out = { artists: [], museums: [], works: [], byRef: new Map(), sets: new Map(), images: '', created: null, version: 0 };
+  const out = { artists: [], museums: [], series: [], works: [], byRef: new Map(), sets: new Map(), images: '', created: null, version: 0 };
   if (!existsSync(file)) return file === FILE ? (cat = out) : out;
   const raw = JSON.parse(gunzipSync(readFileSync(file)));
   Object.assign(out, { images: raw.images || '', created: raw.created || null, version: raw.version || 0 });
@@ -69,10 +69,12 @@ export function catalogue(file = FILE) {
     out.museums.push(m);
     out.sets.set(m.key, m);
   }
-  for (const [q, artist, kind, title, year, museum, img, inv, fame, titles, more, photo] of raw.works) {
+  // The cycles and series whose parts are works here (Los Caprichos, the Sistine ceiling).
+  for (const [q, title, titles] of raw.series || []) out.series.push({ q, title, titles: titles || null });
+  for (const [q, artist, kind, title, year, museum, img, inv, fame, titles, more, photo, series] of raw.works) {
     const by = out.artists[artist];
     // A print may have no museum (it exists in many impressions); `more` counts the other holders.
-    const w = { q, ref: 'wd:' + q, artist: by, museum: out.museums[museum] || null, kind, title: plain(title, by), year, img, inv, fame, titles: titles || null, more: more || 0, photo: photo || null };
+    const w = { q, ref: 'wd:' + q, artist: by, museum: out.museums[museum] || null, kind, title: plain(title, by), year, img, inv, fame, titles: titles || null, more: more || 0, photo: photo || null, series: out.series[series - 1] || null };
     if (titles) for (const l of Object.keys(titles)) titles[l] = plain(titles[l], by);
     out.works.push(w);
     out.byRef.set(w.ref, w);
@@ -144,6 +146,8 @@ export function workView(w, lang = 'en', c = catalogue()) {
     museum_key: w.museum?.key || null,
     // How many other museums hold the print.
     more: w.more || 0,
+    // The cycle or series it is a part of.
+    series: w.series ? nameIn(w.series, lang, w.series.title) : null,
     country: w.museum?.country || null,
     inventory: w.inv || null,
     image: pic?.thumb || null,
@@ -159,7 +163,8 @@ export function workView(w, lang = 'en', c = catalogue()) {
 
 export const workByRef = (ref, c = catalogue()) => c.byRef.get(String(ref ?? '')) || null;
 
-const titleHay = (w) => (w.hay ??= hay(w.title, w.titles));
+// A part is also found by the name of its whole: "caprichos", "thirty-six views".
+const titleHay = (w) => (w.hay ??= hay(w.title, w.titles) + (w.series ? (w.series.hay ??= hay(w.series.title, w.series.titles)) : ''));
 const setHay = (s) => (s.hay ??= hay(s.name, s.names));
 const termsOf = (q) => {
   const terms = wordsOf(q).slice(0, 8);

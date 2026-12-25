@@ -23,6 +23,7 @@
 //            most works here is named and the others are counted.
 //            A cycle or a series (the Slav Epic, the Sistine ceiling) is one work unless its
 //            parts are here themselves: then the parts are the set and the whole would count twice.
+//            The parts carry the name of their whole, so "caprichos" finds Goya's plates.
 //   museums  those places: name, country, coordinates
 //
 // An artist's `fame` in the output weighs the person against the art: the geometric mean of the
@@ -33,11 +34,13 @@
 //   { version, created, source, images,
 //     artists: [[qid, name, born, died, country, fame, names|0]],
 //     museums: [[qid, name, country, lat, lon, names|0]],
-//     works:   [[qid, artist, kind, title, year, museum, image, inventory, fame, titles|0, more, photo|0]] }
+//     series:  [[qid, title, titles|0]],
+//     works:   [[qid, artist, kind, title, year, museum, image, inventory, fame, titles|0, more, photo|0, series]] }
 //   artist and museum are indexes into the lists above (museum is null for a print nobody is
 //   known to hold); kind is 'p' (painting), 's' (sculpture) or 'g' (print); names/titles are
 //   { cs, de, es, fr, it, pl, ja } where the language has its own wording; more is how many other
-//   museums hold the print; photo is [photographer, licence] of a sculpture's picture.
+//   museums hold the print; photo is [photographer, licence] of a sculpture's picture; series is
+//   the cycle or series the work is a part of, counted from 1 in the list above (0: of none).
 //
 // Usage: NODE_USE_ENV_PROXY=1 node scripts/art-catalog.mjs [--out data/] [--artists 1500] [--cache dir]
 //   --cache keeps every answer on disk, so a run that Wikidata cut short carries on where it
@@ -520,8 +523,13 @@ export function buildCatalogue(artists, all, places, created = new Date().toISOS
     const at = [...new Set(w.places.filter((p) => places.has(p.q)).map((p) => whole(p.q)))].sort((a, b) => (held.get(b) || 0) - (held.get(a) || 0) || a.localeCompare(b));
     works.push({ ...w, place: at[0] || null, more: Math.max(0, at.length - 1) });
   }
-  // A cycle whose parts are here is left to its parts.
+  // A cycle whose parts are here is left to its parts, and they carry its name: the plates of
+  // Los Caprichos are found by "caprichos". The whole need not have been a work here itself (a
+  // cycle no museum holds as one); a part of two wholes names the better known.
   const here = new Set(works.map((w) => w.q));
+  const wholeOf = new Map();
+  for (const s of all.filter((w) => w.parts?.length).sort((a, b) => b.fame - a.fame || a.q.localeCompare(b.q)))
+    for (const q of s.parts) if (q !== s.q && here.has(q) && !wholeOf.has(q)) wholeOf.set(q, s);
   works = works.filter((w) => !(w.parts || []).some((q) => here.has(q)));
   // Artists left with too few works to make a set are dropped with their works. The rest are
   // ordered by their fame and that of their art together (see the top of the file).
@@ -552,6 +560,30 @@ export function buildCatalogue(artists, all, places, created = new Date().toISOS
     museumIdx.set(w.place, museums.length);
     museums.push(places.get(w.place));
   }
+  // The wholes the kept works are parts of, each once.
+  const series = [];
+  const seriesIdx = new Map();
+  const seriesOf = (w) => {
+    const s = wholeOf.get(w.q);
+    if (!s) return 0;
+    if (!seriesIdx.has(s.q)) seriesIdx.set(s.q, series.push([s.q, s.title, s.titles || 0]));
+    return seriesIdx.get(s.q);
+  };
+  const rows = keptWorks.map((w) => [
+    w.q,
+    artistIdx.get(w.artist),
+    w.kind,
+    w.title,
+    w.year,
+    w.place ? museumIdx.get(w.place) : null,
+    w.image,
+    w.inv,
+    w.fame,
+    w.titles,
+    w.more || 0,
+    photoOf(w),
+    seriesOf(w),
+  ]);
   return {
     version: 2,
     created,
@@ -559,20 +591,8 @@ export function buildCatalogue(artists, all, places, created = new Date().toISOS
     images: IMAGES,
     artists: keptArtists.map((a) => [a.q, a.name, a.born, a.died, a.country, a.fame, a.names]),
     museums: museums.map((m) => [m.q, m.name, m.country, m.lat, m.lon, m.names]),
-    works: keptWorks.map((w) => [
-      w.q,
-      artistIdx.get(w.artist),
-      w.kind,
-      w.title,
-      w.year,
-      w.place ? museumIdx.get(w.place) : null,
-      w.image,
-      w.inv,
-      w.fame,
-      w.titles,
-      w.more || 0,
-      photoOf(w),
-    ]),
+    series,
+    works: rows,
   };
 }
 

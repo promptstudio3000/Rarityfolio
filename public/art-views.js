@@ -202,6 +202,7 @@ function openWork(w) {
             (w.more ? ' · ' + e(t('a další ({0})', 'and others ({0})', [w.more])) : '')
           : '',
       ) +
+      row(t('Součást', 'Part of'), w.series ? e(w.series) : '') +
       row(t('Inventární číslo', 'Inventory number'), w.inventory ? e(w.inventory) : '') +
       '</dl><p class="muted a-view-src"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(w.url) + '" target="_blank" rel="noopener">Wikidata</a>' +
       (w.picture
