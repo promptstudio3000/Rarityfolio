@@ -98,6 +98,7 @@
       revision++;
       if (register !== join) pass.value = '';
       register = join;
+      dialog.dataset.auth = join ? 'register' : 'login';
       reveal(false);
       warn();
       $('#lp-join-h').textContent = register ? say.first : say.welcomeBack;
@@ -225,6 +226,8 @@
   const frames = spin.dataset.frames.split(' ');
   const range = $('input[type=range]',snap);
   const shutter = $('.shutter',snap);
+  const picker = $('.mode-cap select',snap);
+  const pickerLabel = $('.mode-cap span',snap);
   let at = 0, pending = 0, loaded = false;
   const turn = n => {
     range.value = (n % frames.length + frames.length) % frames.length;
@@ -252,23 +255,36 @@
     const scene = scenes[at];
     if (scene.dataset.mode === 'spin') return;
     scene.classList.remove('hit');
+    scene.classList.add('scanning');
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (scenes[at] === scene) scene.classList.add('hit');
+      if (scenes[at] === scene) scene.classList.replace('scanning','hit');
     }));
   };
   const show = i => {
     at = i;
+    picker.selectedIndex = i;
+    pickerLabel.textContent = picker.options[i].text;
     tabs.forEach((t,n) => {
       t.setAttribute('aria-selected',String(n === i));
       t.tabIndex = n === i ? 0 : -1;
       scenes[n].hidden = descriptions[n].hidden = n !== i;
-      scenes[n].classList.remove('hit');
+      scenes[n].classList.remove('hit','scanning');
     });
+    const wheel = $('.wheel',snap);
+    if (wheel.scrollWidth > wheel.clientWidth) {
+      const tab = tabs[i];
+      wheel.scrollTo?.({ left:tab.offsetLeft + (tab.offsetWidth - wheel.clientWidth)/2, behavior:calm.matches ? 'instant' : 'smooth' });
+    }
     const target = $('img',scenes[i]);
     shutter.hidden = target === spin;
     range.parentElement.hidden = target !== spin;
     if (!target.hasAttribute('src')) target.src = target.dataset.src;
     target.loading = 'eager';
+    if (target === spin) return;
+    if ($('.matches',scenes[i]) || ['card','grade'].includes(scenes[i].dataset.mode)) {
+      $('.result',scenes[i]).style.setProperty('--photo',`url("${target.src}")`);
+    }
+    scenes[i].classList.add('scanning');
     if (target.complete) shoot();
     else target.onload = () => { if (at === i) shoot(); };
   };
@@ -283,6 +299,10 @@
       tabs[at].focus({ preventScroll:true });
     });
   });
+  picker.addEventListener('change',() => {
+    loaded = true;
+    show(picker.selectedIndex);
+  });
   shutter.addEventListener('click',shoot);
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
@@ -293,42 +313,116 @@
     observer.observe($('.view',snap));
   } else show(0);
 
-  /* The object labels are also reachable by two buttons. No idle animation or polling. */
-  const table = $('.table');
-  const plane = $('.plane',table);
-  const finder = $('.finder',table);
-  const controls = $('.identify',table);
-  const output = $('output',controls);
-  const sets = [JSON.parse(plane.dataset.tall),JSON.parse(plane.dataset.wide)];
-  const wide = matchMedia('(max-width: 760px)');
-  let items = [], selected;
+  // A swipe on the viewfinder selects the next example. Rotation keeps its own drag gesture.
+  const view = $('.view',snap);
+  let start;
+  view.addEventListener('pointerdown', ev => {
+    if (!ev.isPrimary || ev.pointerType === 'mouse' || scenes[at].contains(spin)) return;
+    start = { x:ev.clientX, y:ev.clientY };
+    view.setPointerCapture(ev.pointerId);
+  });
+  view.addEventListener('pointercancel', () => { start = null; });
+  view.addEventListener('pointerup', ev => {
+    if (!start) return;
+    const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > Math.max(42, Math.abs(dy)*1.5)) {
+      loaded = true;
+      show((at + (dx > 0 ? -1 : 1) + tabs.length) % tabs.length);
+    }
+  });
+
+  // One short shot per collection. A manual replay stays available with reduced motion.
+  const films = all('.tiles li');
+  const automatic = () => !calm.matches && !navigator.connection?.saveData;
+  const queued = new Map();
+  const play = tile => {
+    clearTimeout(queued.get(tile));
+    queued.delete(tile);
+    const still = $('.still',tile);
+    if (document.hidden || $('.film',still)) return;
+    const film = new Image();
+    film.className = 'film';
+    film.alt = '';
+    film.onload = () => {
+      tile.classList.add('playing');
+      setTimeout(() => {
+        tile.classList.remove('playing');
+        film.remove();
+      }, 1620);
+    };
+    film.onerror = () => film.remove();
+    film.src = $('[data-film]',tile).dataset.film;
+    still.append(film);
+  };
+  const reveals = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
+    let order = 0;
+    for (const {target,intersectionRatio} of entries) {
+      clearTimeout(queued.get(target));
+      queued.delete(target);
+      if (intersectionRatio < .32 || !automatic()) continue;
+      queued.set(target,setTimeout(() => {
+        if (document.hidden || !automatic()) return;
+        reveals.unobserve(target);
+        play(target);
+      }, 100 + 180 * order++));
+    }
+  }, { threshold:.32 });
+  for (const tile of films) {
+    const replay = $('.replay',tile);
+    replay.hidden = false;
+    const run = () => {
+      if (reveals) reveals.unobserve(tile);
+      play(tile);
+    };
+    replay.addEventListener('click',run);
+    tile.addEventListener('pointerenter',ev => {
+      if (ev.pointerType === 'mouse' && automatic()) run();
+    });
+    if (reveals && automatic()) reveals.observe(tile);
+  }
+
+  // The hero labels share the coordinate system of the rendered objects, including clipped ones.
+  const plane = $('.table .plane');
+  const finder = $('.finder',plane);
+  const output = $('output',finder);
+  const narrow = matchMedia('(max-width: 700px)');
+  const wideItems = JSON.parse(plane.dataset.wide);
+  const tallItems = JSON.parse(plane.dataset.tall);
+  const items = () => narrow.matches ? tallItems : wideItems;
+  let selected, hideTimer;
   const look = item => {
-    if (!item || item === selected) return;
+    clearTimeout(hideTimer);
     selected = item;
+    finder.hidden = !item;
+    plane.classList.toggle('hovering',!!item);
+    if (!item) return;
     const [name,l,t,w,h] = item;
-    Object.assign(finder.style,{ left:l+'%',top:t+'%',width:w+'%',height:h+'%',opacity:1 });
     output.textContent = name;
+    const room = output.offsetWidth / 2 + 22;
+    finder.style.left = 'clamp('+room+'px,'+(l+w/2)+'%,calc(100% - '+room+'px))';
+    finder.style.top = (t+h/2)+'%';
   };
-  const locate = () => {
-    const p = plane.getBoundingClientRect(), b = table.getBoundingClientRect();
-    const [left,top] = [p.left - b.left,p.top - b.top];
-    items = sets[Number(wide.matches)].filter(([,l,t,w,h]) =>
-      left + p.width * l / 100 >= 4 && top + p.height * t / 100 >= 4 &&
-      left + p.width * (l+w)/100 <= b.width-4 && top + p.height * (t+h)/100 <= b.height-8);
-    controls.hidden = !items.length;
-    if (!items.includes(selected)) look(items.find(([name]) => name === 'Charizard ex') || items[0]);
-  };
-  locate();
-  if ('ResizeObserver' in window) new ResizeObserver(locate).observe(table);
-  else addEventListener('resize',locate);
-  all('button',controls).forEach((b,i) => b.addEventListener('click', () =>
-    look(items[(items.indexOf(selected) + (i ? 1 : -1) + items.length) % items.length])));
   const point = ev => {
     const p = plane.getBoundingClientRect();
     const x = (ev.clientX-p.left)*100/p.width, y = (ev.clientY-p.top)*100/p.height;
-    const hits = items.filter(([,l,t,w,h]) => x>=l && x<=l+w && y>=t && y<=t+h);
+    const hits = items().filter(([,l,t,w,h]) => x>=l && x<=l+w && y>=t && y<=t+h);
     look(hits.sort((a,b) => a[3]*a[4] - b[3]*b[4])[0]);
   };
-  plane.addEventListener('click',point);
-  plane.addEventListener('pointermove',ev => { if (ev.pointerType === 'mouse' && !calm.matches) point(ev); });
+  plane.addEventListener('click',ev => {
+    point(ev);
+    hideTimer = setTimeout(() => look(),2300);
+  });
+  plane.addEventListener('pointermove',ev => { if (ev.pointerType === 'mouse') point(ev); });
+  plane.addEventListener('pointerleave',ev => { if (ev.pointerType === 'mouse') look(); });
+  plane.addEventListener('blur',() => look());
+  narrow.addEventListener?.('change',() => look());
+  plane.addEventListener('keydown',ev => {
+    if (ev.key === 'Escape') look();
+    if (!['ArrowLeft','ArrowRight'].includes(ev.key)) return;
+    ev.preventDefault();
+    const list = items(), step = ev.key === 'ArrowRight' ? 1 : -1;
+    const index = selected ? list.indexOf(selected) : step > 0 ? -1 : 0;
+    look(list[(index + step + list.length) % list.length]);
+  });
 })();

@@ -83,7 +83,13 @@ test('headlines have two lines in every language, and the shelf and the camera s
   for (const lang of LANGS) {
     const html = await (await page('/welcome?lang=' + lang)).text();
     for (const [head] of html.matchAll(/<h[12](?: class="fit")?><span>.*?<\/h[12]>/g)) assert.equal(head.match(/<span>[^<|]+<\/span>/g)?.length, 2, lang + ': ' + head);
-    assert.equal(html.match(/\/tile-\w+\.webp/g).length, 6, lang);
+    assert.equal(html.match(/\/shelf-\w+\.webp/g).length, 6, lang);
+    assert.equal(html.match(/data-film="[^"]+\/move-\w+\.webp/g).length, 6, lang);
+    assert.equal(html.match(/\/pick-\w+\.webp/g).length, 8, lang);
+    assert.match(html, /data-join="cars"/);
+    assert.match(html, /name="pick" value="cars"/);
+    assert.match(html, /desk-welcome-phone\.webp/);
+    assert.equal(html.match(/class="result"/g).length, 9);
   }
   const html = await (await page('/')).text();
   assert.match(html, /Pokémon and Magic cards/, 'card collectors see that this is for them');
@@ -113,8 +119,8 @@ test('signing up from the page: name check, account, chosen games', async () => 
   assert.equal(user.lang, 'de');
   assert.match(user.recoveryCode, /^PK-/);
   assert.deepEqual((await post('v2/collections/interests', { picked: ['pokemon'], lang: 'de' })).picked, ['pokemon']);
-  const own = await post('v2/collections/interests', { picked: ['pokemon', 'coins', 'lego', 'music', 'books'], lang: 'de' });
-  assert.equal(own.created.length, 4, 'the page opens the first of the new collections');
+  const own = await post('v2/collections/interests', { picked: ['pokemon', 'coins', 'lego', 'music', 'books', 'cars'], lang: 'de' });
+  assert.equal(own.created.length, 5, 'the page opens the first of the new collections');
   const again = await post('handle', { handle: 'Misty' });
   assert.equal(again.free, false);
   assert.equal(again.suggestion, 'Misty2');

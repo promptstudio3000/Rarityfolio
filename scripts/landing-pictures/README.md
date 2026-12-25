@@ -3,6 +3,8 @@
 Everything in `public/assets/landing` except the card images is ours: 3D renders of things modelled
 in code and screenshots of the app itself. The card images are the ones the app already uses.
 
+## Original assets and app screens
+
 Needs `bpy` (Blender as a Python 3.13 package, `pip install bpy pillow`) and Playwright. From the
 root of the repository, with `RF_RENDER` pointing at a scratch folder ending with a slash:
 
@@ -18,13 +20,25 @@ The screens hide the app's bars and editing controls so that the page itself fit
 
 A picture's content is part of its address (`?v=`), so replacing a file is enough.
 
-The page uses the existing DM Sans variable font. Resize the desktop hero to 800 px wide for
-`hero-tall-sm.webp` and the phone crop to 1360 px wide for `hero-wide-sm.webp`.
+## Current landing page
 
-## Live, binder and grading
+The top of the page, the camera viewfinder and the animated collections use the following build.
+Run it from the repository root with Blender 5, Node and the WebP utilities (`cwebp`, `dwebp`, `img2webp`).
+Use a new scratch folder when changing an animation. The renderer reuses any completed frames on a retry.
 
-Run `blender -b -t 4 -P scripts/landing-pictures/capture.py` from the repository root with the
-same RF_RENDER directory. Use the existing card textures in its `t` folder, including
-`bolt.png` (Lightning Bolt). Encode the three output PNGs with `cwebp -m 6 -q 81` and place
-`scene-live.webp`, `scene-binder.webp` and `scene-grade.webp` in `public/assets/landing/`.
-The landing page renders these as static images with interface overlays.
+1. Export `RF_RENDER` as the absolute path of a scratch directory with a trailing slash. Prepare textures
+   as in step 1 above. Include `bolt.png` for Lightning Bolt and `gardevoir.png` for `sv01-245`.
+2. Run `bash scripts/landing-pictures/render-welcome.sh`. It renders a separate composition for narrow
+   screens, portrait desk scenes, and a set of small registration images. The scanner uses the app's
+   icon set and localized example data. It does not request camera access or contact a recognition service.
+3. `positions.cjs` writes `positions.json` using the projected object bounds. Check the close crops of
+   the card, binder pockets, LEGO number and barcode against the manual reticles in `server/landing.mjs`
+   if their geometry changes.
+4. Each animation has 28 frames at 55 ms per frame and plays once. The last frame also has a
+   higher-resolution still. To remake only one collection, for example `coins`, run
+   `blender -b -t 4 --python-exit-code 1 -P scripts/landing-pictures/collect.py -- coins`
+   then `bash scripts/landing-pictures/pack-collect.sh coins`. Match the removal timeout in
+   `public/assets/landing/landing.js` to the animation length if changing the timing.
+
+The 24 frames for rotating the robot, the app detail screens, the square source tiles and
+the images at the bottom of the landing page use the earlier pipeline above.
