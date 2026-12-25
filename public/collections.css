@@ -842,6 +842,15 @@ body.interest-welcome .workspace { margin-left:0 }
 .c-thumb-row.has-photo img {
   object-fit: cover;
 }
+/* Whose picture it is while the item shows the catalogue's (a link, not the collector's photo). */
+.c-pic-src {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .c-photo-btn {
   cursor: pointer;
 }
@@ -2003,17 +2012,22 @@ html.cw-open .tabbar {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.cw-step-ok {
+.cw-step-box {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+/* Takes a photo out of the list again (also one the camera kept by itself). */
+.cw-step-x {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 18px;
-  height: 18px;
+  top: 2px;
+  right: 2px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
-  background: #10b981;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   color: #fff;
-  font-size: 11px;
-  font-weight: 800;
   display: grid;
   place-items: center;
 }

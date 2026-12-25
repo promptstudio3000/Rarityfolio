@@ -124,7 +124,9 @@ export function foundTaxon(x) {
   };
 }
 
-/** One edition of a book found by its ISBN (tidyEdition, tidyGoogleBook). */
+// Who a book's data came from, as the card and the form name it (server/isbn.mjs sets `source`).
+export const BOOK_SOURCE = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR' };
+/** One edition of a book found by its ISBN (tidyEdition, tidyMarcBook, tidyGoogleBook). */
 export function foundEdition(b, code) {
   const authors = (b.authors || []).join(', ');
   return {
@@ -133,7 +135,7 @@ export function foundEdition(b, code) {
     title: b.title,
     sub: facts(authors, b.publisher, b.year),
     image: b.cover || null,
-    source: b.source === 'googlebooks' ? 'Google Books' : 'Open Library',
+    source: BOOK_SOURCE[b.source] || 'Open Library',
     url: b.url || null,
     set: { title: b.title },
     fill: { year_from: b.year, f_author: authors, f_publisher: b.publisher, f_edition: b.edition, f_series: b.series, f_pages: b.pages },
@@ -212,6 +214,8 @@ export function saveFound(u, b = {}) {
   const vals = { ...(it.fill && typeof it.fill === 'object' ? it.fill : {}), ...(it.set && typeof it.set === 'object' ? it.set : {}) };
   const given = (k) => vals[k] != null && vals[k] !== '' && typeof vals[k] !== 'object';
   const body = { space: s.id, op: b.op, qty: 1, state: 'owned' };
+  // The catalogue's picture goes with the item by link (pictureMark keeps only the hosts it knows).
+  if (typeof it.image === 'string' && it.image) body.picture = { url: it.image, via: it.source, credit: it.credit };
   for (const k of COMMON) if (given(k)) body[k] = vals[k];
   if (!String(body.title || '').trim()) fail('title_required');
   for (const f of fieldsOf(s.id)) {

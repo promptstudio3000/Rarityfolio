@@ -40,7 +40,9 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   kamera v Přidat; kód se čte v zařízení a odchází jen ten přečtený): kód knihy posíláme do
   Open Library (Internet Archive, USA), kód hudebního nosiče do MusicBrainz (MetaBrainz Foundation, USA). Když
   server MusicBrainz neodpoví, zeptá se ho přímo tvoje zařízení, takže MusicBrainz uvidí tvou IP adresu. Obal
-  desky se načítá z Cover Art Archive stejným způsobem. Posíláme jen samotný kód, nic z tvého účtu.
+  desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server
+  u knih z německé jazykové oblasti (ISBN 978-3) katalogu Německé národní knihovny (Deutsche Nationalbibliothek,
+  Německo) a potom Google Books (Google, USA). Posíláme jen samotný kód, nic z tvého účtu.
 - **Hledání podle názvu**: v mincích a v LEGO hledáme při psaní jen ve vlastní kopii katalogu, takže
   nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
   „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,

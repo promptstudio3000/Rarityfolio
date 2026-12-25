@@ -64,6 +64,8 @@ function stub(routes) {
   const asked = [];
   const fetchImpl = async (url) => {
     asked.push(url);
+    // Google Books answers "no such book" unless the test says otherwise.
+    if (url.startsWith('https://www.googleapis.com/')) return { ok: true, status: 200, json: async () => routes.google ?? { totalItems: 0 } };
     const path = url.replace('https://openlibrary.org', '');
     const body = routes[path];
     if (body === undefined) return { ok: false, status: 404, json: async () => ({}) };
@@ -100,7 +102,8 @@ test('ISBN lookup: Open Library edition and authors, kept 30 days, a miss for on
   assert.ok(one("SELECT 1 FROM catalog_refs WHERE source='openlibrary' AND external_id='9780804429573'"));
 
   await assert.rejects(lookupIsbn('5901234123457', { fetchImpl: miss.fetchImpl }), /invalid_isbn/, 'an EAN that is not a book');
-  await assert.rejects(lookupIsbn('9781234567897', { fetchImpl: stub({ '/isbn/9781234567897.json': 500 }).fetchImpl }), /isbn_lookup_failed/);
+  const down500 = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  await assert.rejects(lookupIsbn('9781234567897', { fetchImpl: down500 }), /isbn_lookup_failed/, 'nobody answered');
   assert.ok(routes.get('GET lookup/isbn'), 'route registered');
 });
 
