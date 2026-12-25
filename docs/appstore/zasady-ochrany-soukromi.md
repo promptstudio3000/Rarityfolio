@@ -44,7 +44,7 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   u knih z německé jazykové oblasti (ISBN 978-3) katalogu Německé národní knihovny (Deutsche Nationalbibliothek,
   Německo) a potom Google Books (Google, USA). Posíláme jen samotný kód, nic z tvého účtu.
 - **Hledání podle názvu**: v mincích a v LEGO hledáme při psaní jen ve vlastní kopii katalogu, takže
-  nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
+  nic neodchází. V knihách, hudbě, hrách, filmech a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
   „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,
   iNaturalistu a GBIF, nic z tvého účtu. Když MusicBrainz serveru neodpoví, zeptá se ho přímo tvoje zařízení.
   Obrázky u výsledků (obálka knihy z Open Library, obal desky z Cover Art Archive, fotka druhu
