@@ -17,22 +17,30 @@
 //   fill    form values for fields that are still empty
 // A coin instead carries `coin`, the catalogue coin the form already knows how to take (its link
 // to the catalogue, the Numista line).
+//
+// The capture screen ("Přidat" opens the camera) asks the same route with a code it read
+// (?code=): the answer is the same shape, so the card over the camera and the list of the search
+// are one thing. Its "Přidat" saves the item as it stands (POST items/found).
 import { fail } from './db.mjs';
 import { register } from './v2/routes.mjs';
-import { ownSpace } from './collections.mjs';
+import { ownSpace, fieldsOf, saveItem } from './collections.mjs';
 import { findOf } from './collection-presets.mjs';
 import { lookupLimit } from './lookup-quota.mjs';
 import { searchCoins, coinView } from './coins-catalogue.mjs';
 import { numistaSearch, hitView, numistaAllowed } from './numista.mjs';
 import { searchLegoSets, foundSet } from './lego-catalogue.mjs';
+import { lookupLegoBarcode } from './lego.mjs';
+import { lookupBarcode } from './products-lookup.mjs';
 import { lookupGame } from './games-lookup.mjs';
 import { searchNatureTaxa } from './nature.mjs';
-import { searchBooks } from './isbn.mjs';
-import { searchRecords } from './music.mjs';
+import { searchBooks, lookupIsbn } from './isbn.mjs';
+import { searchRecords, lookupRecord } from './music.mjs';
+import { normalizeBarcode } from '../public/barcode.js';
 import { foundRecord } from '../public/music-release.js';
 export { foundRecord };
 
 const facts = (...xs) => xs.filter((x) => x != null && x !== '');
+const known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 
 /** A catalogue coin (coinView) or a Numista hit (hitView). */
 export function foundCoin(c) {
@@ -51,6 +59,16 @@ export function foundCoin(c) {
     source,
     url: c.numista_url || null,
     coin: c,
+    // What the form's own pick (pickCoin) writes, for "Přidat" on the card over the camera.
+    set: known({ title: c.title, country: c.country, face_value: c.value, face_unit: c.unit, year_from: c.year, year_to: c.year, catalog_ref: c.ref }),
+    fill: known({
+      year_from: c.years?.[0],
+      year_to: c.years?.[1],
+      f_diameter: c.diameter,
+      f_weight: c.weight,
+      f_mintage: c.mintage,
+      note: c.ref.startsWith('ecb:') ? c.name : null,
+    }),
   };
 }
 
@@ -106,6 +124,117 @@ export function foundTaxon(x) {
   };
 }
 
+/** One edition of a book found by its ISBN (tidyEdition, tidyGoogleBook). */
+export function foundEdition(b, code) {
+  const authors = (b.authors || []).join(', ');
+  return {
+    kind: 'book',
+    ref: 'isbn:' + code,
+    title: b.title,
+    sub: facts(authors, b.publisher, b.year),
+    image: b.cover || null,
+    source: b.source === 'googlebooks' ? 'Google Books' : 'Open Library',
+    url: b.url || null,
+    set: { title: b.title },
+    fill: { year_from: b.year, f_author: authors, f_publisher: b.publisher, f_edition: b.edition, f_series: b.series, f_pages: b.pages },
+  };
+}
+
+const PRODUCT_SOURCE = { openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts' };
+/** A retail product found by its EAN or UPC (tidyOpenFacts, tidyUpcItem). */
+export function foundProduct(p, code) {
+  return {
+    kind: 'product',
+    ref: 'ean:' + code,
+    title: p.title,
+    sub: facts(p.brand, p.volume ? p.volume + ' ml' : null, p.abv ? p.abv + ' %' : null),
+    image: p.image || null,
+    source: PRODUCT_SOURCE[p.source] || 'UPCitemdb',
+    url: p.url || null,
+    set: { title: p.title },
+    fill: { country: p.country, f_brand: p.brand, f_producer: p.brand, f_maker: p.brand, f_volume: p.volume, f_abv: p.abv },
+  };
+}
+
+/**
+ * What the collection's catalogue knows for a code read by the camera: the set of a LEGO box, the
+ * edition of a book, the pressing of a record, a retail product. A collection that keeps no code
+ * (no barcode field, and it is not LEGO) answers nothing, and nothing is asked anywhere. The code
+ * goes into the item's own code field with the rest.
+ */
+export async function findByCode(u, { sp, code } = {}, { fetchImpl = fetch, now = new Date() } = {}) {
+  const s = ownSpace(u, sp);
+  const n = normalizeBarcode(String(code || '')) || fail('invalid_barcode');
+  const field = fieldsOf(s.id).find((f) => f.type === 'barcode');
+  const lego = s.preset === 'lego';
+  const base = { mode: 'code', code: n.code, kind: n.kind, items: [], total: 0 };
+  if (s.kind === 'coins' || (!lego && !field) || (lego && n.kind === 'isbn')) return base;
+  lookupLimit(u);
+  const opts = { fetchImpl, now };
+  let item = null;
+  if (lego) {
+    const r = await lookupLegoBarcode(n.code, opts);
+    item = r.set ? foundSet(r.set) : null;
+  } else if (n.kind === 'isbn') {
+    const b = (await lookupIsbn(n.code, opts)).book;
+    item = b ? foundEdition(b, n.code) : null;
+  } else if (s.preset === 'music') {
+    const r = (await lookupRecord(n.code, opts)).record;
+    item = r ? foundRecord(r) : null;
+  } else {
+    const p = (await lookupBarcode(n.code, { preset: s.preset || '', ...opts })).product;
+    item = p ? foundProduct(p, n.code) : null;
+  }
+  if (!item) return base;
+  if (field) item = { ...item, fill: { ...item.fill, ['f_' + field.key]: n.code } };
+  return { ...base, items: [item], total: 1 };
+}
+
+// What an answer may put straight into an item besides the collection's own fields.
+const COMMON = ['title', 'year_from', 'year_to', 'country', 'catalog_ref', 'face_value', 'face_unit', 'note'];
+/** A choice as the collection words it: the catalogue may say it in the template's other language. */
+function choiceOf(f, v) {
+  const want = String(v).trim().toLowerCase();
+  const own = f.options?.find((o) => o.toLowerCase() === want);
+  if (own) return own;
+  const pair = f.i18n?.options?.find((p) => p.some((o) => o.toLowerCase() === want));
+  return pair ? f.options.find((o) => pair.includes(o)) ?? null : null;
+}
+/**
+ * "Přidat" on the card of an item the camera found: saves it as the catalogue has it, without a
+ * form. Only what this collection has a place for is taken, and a value that does not fit its
+ * field (a choice the collection does not offer, a number that is not one) is left out instead of
+ * failing the save. `op` makes a repeated tap return the same item (saveItem).
+ */
+export function saveFound(u, b = {}) {
+  const s = ownSpace(u, b.space);
+  const it = b.item && typeof b.item === 'object' ? b.item : fail('invalid_item');
+  const vals = { ...(it.fill && typeof it.fill === 'object' ? it.fill : {}), ...(it.set && typeof it.set === 'object' ? it.set : {}) };
+  const given = (k) => vals[k] != null && vals[k] !== '' && typeof vals[k] !== 'object';
+  const body = { space: s.id, op: b.op, qty: 1, state: 'owned' };
+  for (const k of COMMON) if (given(k)) body[k] = vals[k];
+  if (!String(body.title || '').trim()) fail('title_required');
+  for (const f of fieldsOf(s.id)) {
+    const k = 'f_' + f.key;
+    if (!given(k) || f.type === 'dimensions') continue;
+    const v = vals[k];
+    if (f.type === 'select') {
+      const o = choiceOf(f, v);
+      if (o != null) body[k] = o;
+    } else if (f.type === 'number') {
+      if (Number.isFinite(Number(v))) body[k] = Number(v);
+    } else if (f.type === 'barcode') {
+      if (normalizeBarcode(String(v))) body[k] = String(v);
+    } else if (f.type === 'url') {
+      if (/^https?:\/\/\S+$/i.test(String(v))) body[k] = String(v);
+    } else if (f.type === 'date') {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) body[k] = String(v);
+    } else if (f.type === 'bool') body[k] = v === true || v === 'true' || v === '1' ? '1' : '';
+    else body[k] = String(v).slice(0, f.type === 'longtext' ? 4000 : 500);
+  }
+  return saveItem(u, body);
+}
+
 /**
  * What a collection's catalogue knows for `q`. `ask` is the collector's confirmed search: only
  * then does a question leave for somebody else's service. Returns
@@ -150,6 +279,7 @@ export async function findItems(u, { sp, q, ask = false, lang = 'en' } = {}, { f
 register({
   'GET items/find': {
     auth: 'user',
-    fn: ({ u, q }) => findItems(u, { sp: q.sp, q: q.q, ask: q.ask === '1', lang: String(q.lang || 'en').slice(0, 5) }),
+    fn: ({ u, q }) => (q.code != null ? findByCode(u, { sp: q.sp, code: q.code }) : findItems(u, { sp: q.sp, q: q.q, ask: q.ask === '1', lang: String(q.lang || 'en').slice(0, 5) })),
   },
+  'POST items/found': { auth: 'user', fn: ({ u, b }) => saveFound(u, b) },
 });

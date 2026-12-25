@@ -2609,6 +2609,291 @@ html.cw-open .tabbar {
 .cw-note.is-err {
   color: #fca5a5;
 }
+
+/* ---- The capture screen: one top row, the ways to record under the shutter, the search at the bottom ---- */
+.cw-head-cap {
+  justify-content: flex-start;
+}
+.cw-head-cap > .cw-head-spacer {
+  display: none;
+}
+/* Where the item goes. The right side of the row belongs to the camera's settings. */
+.cw-where {
+  max-width: calc(100vw - 236px);
+}
+.cw-where > svg {
+  flex: none;
+}
+.cw-where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw.is-lab .cw-head-cap {
+  justify-content: space-between;
+}
+.cw.is-lab .cw-where {
+  max-width: calc(100vw - 136px);
+}
+.cw.is-camera:not(.is-lab) .cw-hud-top {
+  top: calc(var(--safe-t) + 10px);
+  left: auto;
+  justify-content: flex-end;
+  z-index: 11;
+}
+.cw.is-camera:not(.is-lab) .cw-popover-top {
+  top: calc(var(--safe-t) + 62px);
+}
+/* The dock is taller by the strip and the search, so the frame ends above it. */
+.cw.is-camera:not(.is-lab) .cw-reticle {
+  inset: 14% 12% 33%;
+}
+.cw.is-camera:not(.is-lab) .cw-reticle.is-spin {
+  inset: 15% 14% 32%;
+}
+.cw.is-camera:not(.is-lab) .cw-reticle.is-code {
+  inset: 30% 9% 46%;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.62);
+  border-radius: 16px;
+}
+.cw-reticle.is-code span {
+  display: none;
+}
+.cw-controls > :first-child {
+  justify-self: start;
+}
+.cw-controls > :last-child {
+  justify-self: end;
+}
+.cw-side {
+  min-height: 48px;
+}
+.cw-code-eye {
+  width: 70px;
+  height: 70px;
+  border-radius: 999px;
+  border: 2px dashed rgba(255, 255, 255, 0.6);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cw-code-eye {
+    animation: cw-code-eye 1.8s ease-in-out infinite;
+  }
+}
+@keyframes cw-code-eye {
+  50% {
+    border-color: rgba(52, 211, 153, 0.9);
+    color: #a7f3d0;
+  }
+}
+/* The ways to record, in the place the card scanner keeps its own. */
+.cw-modes {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cw-modes::-webkit-scrollbar {
+  display: none;
+}
+.cw-mode {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: none;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cw-mode.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--cw-line);
+  color: #fff;
+}
+/* What the catalogue found for the code or the box in the picture. */
+.cw-found {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--cw-glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(26px) saturate(1.7);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.85);
+  animation: cw-pop-in 180ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  min-width: 0;
+}
+.cw-found-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cw-found-item .c-found-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+}
+.cw-found-item .c-found-art.is-none {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+}
+.cw-found-item .c-found-text b {
+  font-size: 15px;
+  color: #fff;
+}
+.cw-found-item .c-found-text small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.74);
+}
+.cw-found-item .c-found-text a {
+  color: inherit;
+}
+.cw-found-x {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+.cw-found-acts {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.cw-found-acts > .cw-done-btn {
+  flex: 1;
+  min-width: 0;
+}
+.cw-found-acts > .cw-sec-btn {
+  flex: none;
+  min-width: 0;
+}
+.cw-found-acts > .cw-sec-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-found-edit {
+  width: 48px;
+  padding: 0;
+}
+/* The camera's settings: its three readings share one row, a row's label one line. */
+.cw-pop-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cw-pop-metrics > .cw-badge {
+  justify-content: center;
+  padding-inline: 8px;
+  max-width: none;
+}
+.cw-pop-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-pop-item i:empty {
+  display: none;
+}
+/* The search by name: a field under the strip; typing takes the whole screen. */
+@media (min-width: 768px) {
+  /* Centred without a transform, so the search can cover the screen from inside the dock. */
+  .cw-dock-glass {
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    transform: none;
+  }
+}
+.cw-find {
+  min-width: 0;
+}
+.cw-find-head {
+  display: none;
+}
+.cw:not(.is-finding) .cw-find .c-find-field > .input {
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--cw-glass);
+  border: 1px solid var(--cw-line);
+  color: #fff;
+  backdrop-filter: var(--cw-blur);
+  -webkit-backdrop-filter: var(--cw-blur);
+}
+.cw:not(.is-finding) .cw-find .c-find-field > .input::placeholder {
+  color: rgba(255, 255, 255, 0.74);
+}
+.cw:not(.is-finding) .cw-find .c-find-field > .i {
+  color: rgba(255, 255, 255, 0.8);
+  /* Above the field, whose blur makes a layer of its own. */
+  z-index: 1;
+}
+.cw:not(.is-finding) .cw-find .c-find-out {
+  display: none;
+}
+.cw.is-finding .cw-find {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: calc(var(--safe-t) + 12px) var(--s-4) calc(var(--safe-b) + 16px);
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+/* The camera's own chrome waits under the search. */
+.cw.is-finding .cw-head-glass,
+.cw.is-finding .cw-hud-top,
+.cw.is-finding .cw-popover {
+  display: none;
+}
+.cw.is-finding .cw-dock-glass {
+  z-index: 20;
+}
+.cw.is-finding .cw-find > * {
+  width: min(640px, 100%);
+  margin-inline: auto;
+  flex: none;
+}
+/* The whole screen is the list's: it grows instead of scrolling inside itself. */
+.cw.is-finding .cw-find .c-found-list {
+  max-height: none;
+  overflow: visible;
+}
+.cw.is-finding .cw-find-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.cw.is-finding .cw-find-head > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw.is-finding .cw-find-head > .btn {
+  flex: none;
+}
 .c-wizard-bar {
   display: flex;
   flex-wrap: wrap;
