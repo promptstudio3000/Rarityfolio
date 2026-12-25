@@ -366,6 +366,10 @@ export const PRESETS = {
       ['edition', { cs: 'Edice / vydání', en: 'Edition' }, 'text'],
       ['region', { cs: 'Region', en: 'Region' }, 'text'],
       ['sealed', { cs: 'Zabaleno', en: 'Sealed' }, 'bool'],
+      // What the search by name fills in from Wikidata (server/films-lookup.mjs).
+      ['genre', { cs: 'Žánr', en: 'Genre' }, 'text'],
+      ['runtime', { cs: 'Délka', en: 'Length' }, 'number', 'min'],
+      ['link', { cs: 'Odkaz', en: 'Link' }, 'url'],
       ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
@@ -466,6 +470,7 @@ export const FIND = {
   books: { mode: 'ask', ask: 'Open Library' },
   music: { mode: 'ask', ask: 'MusicBrainz' },
   games: { mode: 'ask', ask: 'IGDB · Wikidata' },
+  films: { mode: 'ask', ask: 'Wikidata' },
   plants: { mode: 'ask', ask: 'iNaturalist' },
   animals: { mode: 'ask', ask: 'iNaturalist' },
   mushrooms: { mode: 'ask', ask: 'iNaturalist' },

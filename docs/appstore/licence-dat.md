@@ -70,6 +70,9 @@ Zdroj: https://ygoprodeck.com/api-guide/
   jen u fotek s licencí CC0, CC BY nebo CC BY-SA (`OPEN_PHOTO` v `server/find.mjs`), s řádkem autora
   a odkazem na druh; fotky s licencí NC ani bez licence se nezobrazují a žádnou neukládáme.
 - **IGDB a Wikidata** (hledání hry podle názvu, až po potvrzení): z Wikidat (CC0) bereme název, rok a popis.
+- **Wikidata** (hledání filmu nebo seriálu podle názvu, až po potvrzení, `server/films-lookup.mjs`): bereme název,
+  původní název, rok prvního uvedení, režii, žánr a délku (CC0) a odkaz na článek Wikipedie. Plakáty nebereme
+  (plakáty na Wikipedii nejsou volně k užití), z IMDb nic nečteme a TMDB nepoužíváme (komerční užití jen s licencí).
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.
