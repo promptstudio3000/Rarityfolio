@@ -11,6 +11,7 @@ import { api, e, t, icon, message, toast } from './ui.js';
 import { uploadPhoto } from './collections-photos.js';
 import { sharpness } from './scan-detect.js';
 import { pickBestCloseUpLens, listBackCameras, shortLensName } from './camera.js';
+import { viewSig, sameView } from './view-sig.js';
 
 const MAX_PHOTOS = 12;
 const MODEL_CHUNK_BYTES = 1800000; // ~2.4 MB base64 per JSON request (under 5 MB server body limit)
@@ -170,6 +171,18 @@ async function fileToCanvas(file, maxSide = 1600) {
  * Opens the full-screen guided capture wizard.
  * @param {object} opts
  */
+// Auto in the capture screen: on unless the collector turned it off on this device.
+const AUTO_KEY = 'rf-capture-auto';
+const autoPref = () => {
+  try {
+    return localStorage.getItem(AUTO_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+// Above this two pictures count as one view. Measured on test pictures only, not on a phone in the hand.
+const SAME_VIEW = 0.8;
+
 export function openCaptureWizard(opts = {}) {
   const existing = document.querySelector('.cw');
   if (existing) existing.remove();
@@ -191,7 +204,8 @@ export function openCaptureWizard(opts = {}) {
     spinFrames: [], // [{ blob, url, angle }]
     spinPreviewIdx: 0,
     onionSkin: true,
-    autoShutter: false,
+    // In the capture screen Auto takes the photos itself, one per new view (the menu turns it off).
+    autoShutter: !!opts.capture && autoPref(),
     torch: false,
     exposureLocked: false,
     lenses: [],
@@ -219,6 +233,8 @@ export function openCaptureWizard(opts = {}) {
     unknownCode: '', // a code the catalogue did not know; the item form keeps it
     reading: false,
     reads: 0,
+    views: [], // what each view already photographed looks like (viewSig), so none is taken twice
+    viewNow: null,
     retake: false,
     has3d: false,
   };
@@ -460,8 +476,20 @@ export function openCaptureWizard(opts = {}) {
       };
       updateTelemetry();
 
-      // Auto-shutter when enabled and steady + sharp for 500ms (with 1.6s cooldown)
       const now = Date.now();
+      if (state.capture && state.mode === 'photos') {
+        // Auto: the picture has been good for a while and shows a view not photographed yet.
+        state.viewNow = viewSig(luma, w, h);
+        const fresh = state.autoShutter && allOk && now - state.lastShotAt > 1600 && !autoPaused() && !state.views.some((x) => sameView(x, state.viewNow) > SAME_VIEW);
+        if (!fresh) state.steadySince = 0;
+        else if (!state.steadySince) state.steadySince = now;
+        else if (now - state.steadySince >= 650) {
+          state.steadySince = 0;
+          takePhotoBurst({ auto: true });
+        }
+        return;
+      }
+      // Auto-shutter when enabled and steady + sharp for 500ms (with 1.6s cooldown)
       if (state.autoShutter && allOk && now - state.lastShotAt > 1600) {
         if (!state.steadySince) state.steadySince = now;
         else if (now - state.steadySince >= 500) {
@@ -539,16 +567,30 @@ export function openCaptureWizard(opts = {}) {
     setTimeout(() => fl.classList.remove('is-on'), 140);
   }
 
-  async function takePhotoBurst() {
+  /** Auto waits while something else has the collector's attention, and once the item is full. */
+  function autoPaused() {
+    return !!state.found || !!state.popover || state.reading || root.classList.contains('is-finding') || state.steps.filter((x) => x.file).length >= MAX_PHOTOS;
+  }
+
+  /** `auto`: taken by Auto for a new view, not by a press of the shutter. */
+  async function takePhotoBurst({ auto = false } = {}) {
     if (state.busy || !state.camReady) return;
-    // Every press is a new photo: once the suggested views are taken, further ones are details.
-    // A view picked again in the list of photos is taken again instead.
-    if (state.steps[state.activeStep].file && !state.retake) {
+    if (auto) {
+      // Auto fills the views of the item itself; the one for its label is left to the code reader.
+      const empty = state.steps.findIndex((x) => !x.file && x.role !== 'document');
+      if (empty >= 0) state.activeStep = empty;
+      else if (state.steps.length < MAX_PHOTOS) addDetailStep();
+      else return;
+    } else if (state.steps[state.activeStep].file && !state.retake) {
+      // Every press is a new photo: once the suggested views are taken, further ones are details.
+      // A view picked again in the list of photos is taken again instead.
       const empty = state.steps.findIndex((s) => !s.file);
       if (empty >= 0) state.activeStep = empty;
       else if (state.steps.length < MAX_PHOTOS) addDetailStep();
       else return void toast(t('Víc než {0} fotek se k jednomu předmětu nevejde.', 'One item takes at most {0} photos.', [MAX_PHOTOS]));
     }
+    // This view is photographed now, by hand or by Auto: Auto leaves it alone from here on.
+    if (state.viewNow) state.views.push(state.viewNow);
     state.retake = false;
     state.codeNote = '';
     state.busy = true;
@@ -559,6 +601,12 @@ export function openCaptureWizard(opts = {}) {
       const step = state.steps[state.activeStep];
       const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
       const file = new File([blob], `${step.id}-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' });
+      step.sig = state.viewNow;
+      if (auto) {
+        try {
+          navigator.vibrate?.(15);
+        } catch {}
+      }
       assignStepFile(state.activeStep, file);
       readShot(file);
     } catch (err) {
@@ -986,6 +1034,7 @@ export function openCaptureWizard(opts = {}) {
     state.extraCount = 0;
     state.retake = false;
     state.reads = 0;
+    state.views = [];
   }
 
   /**
@@ -997,6 +1046,11 @@ export function openCaptureWizard(opts = {}) {
     if (state.mode === 'code') return state.codeNote || t('Namiř na čárový kód', 'Point at the barcode');
     if (state.codeNote) return state.codeNote;
     if (m.tip && !m.ok) return m.tip;
+    if (state.capture && state.autoShutter) {
+      const n = state.steps.filter((x) => x.file).length;
+      if (n >= MAX_PHOTOS) return t('Plno: {0} fotek. Dej Hotovo.', 'Full: {0} photos. Tap Done.', [MAX_PHOTOS]);
+      return n ? t('Otoč předmět, další fotka se udělá sama', 'Turn the item, the next photo takes itself') : t('Drž klidně, fotka se udělá sama', 'Hold steady, the photo takes itself');
+    }
     const next = state.steps.find((s) => !s.file);
     if (!next) return t('Další detail, nebo Hotovo', 'Another detail, or Done');
     return (state.steps.some((s) => s.file) ? t('Ještě: ', 'Next: ') : '') + t(...next.title);
@@ -1038,6 +1092,17 @@ export function openCaptureWizard(opts = {}) {
   async function keepCodeFrame() {
     const idx = state.steps.findIndex((s) => s.role === 'document');
     if (idx < 0 || state.steps[idx].file || state.busy) return;
+    // Auto may have photographed this very view a moment ago: that photo is the label's, not another one.
+    const twin = state.viewNow ? state.steps.findIndex((x) => x.file && x.sig && sameView(x.sig, state.viewNow) > SAME_VIEW) : -1;
+    if (twin >= 0) {
+      const from = state.steps[twin];
+      Object.assign(state.steps[idx], { file: from.file, url: from.url, sig: from.sig });
+      if (/^detail-\d+$/.test(from.id)) state.steps.splice(twin, 1);
+      else Object.assign(from, { file: null, url: '', sig: null });
+      state.activeStep = Math.max(0, state.steps.findIndex((x) => !x.file));
+      return void renderBody();
+    }
+    if (state.viewNow) state.views.push(state.viewNow);
     state.busy = true;
     try {
       const { blob } = await captureSharpestBurst();
@@ -1410,7 +1475,8 @@ export function openCaptureWizard(opts = {}) {
   function renderCameraShell() {
     const isSpin = state.mode === 'spin';
     const lastSpin = isSpin && state.onionSkin && state.spinFrames.length ? state.spinFrames[state.spinFrames.length - 1] : null;
-    const menuActive = state.popover === 'menu' || state.autoShutter || state.torch;
+    // In the capture screen Auto is the normal state, so it does not light the button up.
+    const menuActive = state.popover === 'menu' || (state.autoShutter && !state.capture) || state.torch;
     return (
       '<div class="cw-stage">' +
       '<video class="cw-video" playsinline autoplay muted></video>' +
@@ -1619,7 +1685,8 @@ export function openCaptureWizard(opts = {}) {
       const oldPop = stage.querySelector('.cw-popover-top');
       if (oldPop) oldPop.remove();
 
-      const menuActive = state.popover === 'menu' || state.autoShutter || state.torch;
+      // In the capture screen Auto is the normal state, so it does not light the button up.
+    const menuActive = state.popover === 'menu' || (state.autoShutter && !state.capture) || state.torch;
       const isSpin = state.mode === 'spin';
       if (oldHud) {
         oldHud.innerHTML =
@@ -1687,7 +1754,7 @@ export function openCaptureWizard(opts = {}) {
       if (step.url) URL.revokeObjectURL(step.url);
       // An added detail goes with its photo; a suggested view stays, empty again.
       if (/^detail-\d+$/.test(step.id)) state.steps.splice(i, 1);
-      else Object.assign(step, { file: null, url: '' });
+      else Object.assign(step, { file: null, url: '', sig: null });
       state.activeStep = Math.max(0, state.steps.findIndex((x) => !x.file));
       state.retake = false;
       if (!state.steps.some((x) => x.file)) state.popover = '';
@@ -1757,6 +1824,11 @@ export function openCaptureWizard(opts = {}) {
       }
       if (act === 'auto') {
         state.autoShutter = !state.autoShutter;
+        if (state.capture) {
+          try {
+            localStorage.setItem(AUTO_KEY, state.autoShutter ? '1' : '0');
+          } catch {}
+        }
         renderBody();
         toast(state.autoShutter ? t('Auto-spoušť zapnuta — stačí držet telefon v klidu.', 'Auto-shutter on — just hold steady.') : t('Auto-spoušť vypnuta.', 'Auto-shutter off.'));
         return;
