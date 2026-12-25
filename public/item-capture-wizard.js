@@ -24,6 +24,19 @@ const ORBIT_MIN = 8;
 const ORBIT_MAX = 16;
 const ORBIT_STEP = 0.85;
 const ORBIT_SEEN = 24;
+// A short video of the walk is recorded beside Auto's photos and offered in the draft with the
+// 360° spin. It starts once CLIP_FROM new views have passed after the first photo (two photos of
+// a front and a back do not start it) and runs CLIP_MAX_MS at most. No sound; it stays in the
+// device and is uploaded only if the collector ticks it in the draft.
+const CLIP_FROM = 4;
+const CLIP_MAX_MS = 30000;
+const CLIP_MIN_MS = 5000;
+const CLIP_BITS = 1500000;
+/** The type a video can be recorded in here: '' for the browser's own choice, null when it cannot record. */
+const clipMime = () =>
+  typeof MediaRecorder !== 'function'
+    ? null
+    : (['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported?.(m)) ?? '');
 const MODEL_CHUNK_BYTES = 1800000; // ~2.4 MB base64 per JSON request (under 5 MB server body limit)
 const MAX_MODEL_BYTES = 50 * 1024 * 1024;
 const SPIN_SIZE = 960;
@@ -151,6 +164,20 @@ async function encodeCanvasFrame(canvas, maxSide = SPIN_SIZE, quality = 0.82) {
   return { blob, mime };
 }
 
+/** Saves a short video as the item's video, in parts; `poster` is a picture to show before it plays. */
+export async function saveClip(itemId, file, poster, onStep) {
+  const parts = Math.max(1, Math.ceil(file.size / MODEL_CHUNK_BYTES));
+  const upload = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  const picture = poster ? await fileToBase64(poster).catch(() => '') : '';
+  let out;
+  for (let p = 0; p < parts; p++) {
+    onStep?.(p, parts);
+    const data = await fileToBase64(file.slice(p * MODEL_CHUNK_BYTES, Math.min((p + 1) * MODEL_CHUNK_BYTES, file.size)));
+    out = await api('v2/items/capture-local-video', { item: itemId, upload, part: p, parts, data, ...(p === parts - 1 && picture ? { poster: picture } : {}) }, { timeout: 120000 });
+  }
+  return out?.capture;
+}
+
 /** Saves frames as the item's 360° spin, in their order. */
 export async function saveSpinFrames(itemId, blobs, onStep) {
   const started = await api('v2/items/capture-local-start', { item: itemId, mode: 'spin' });
@@ -269,6 +296,7 @@ export function openCaptureWizard(opts = {}) {
     views: [], // what each view already photographed looks like (viewSig), so none is taken twice
     viewNow: null,
     orbit: [], // small frames of a walk around the item, in the order they came
+    clip: null, // the short video recorded beside them: { rec, chunks, at, ms, done, timer }
     walk: walkTracker({ step: ORBIT_STEP, max: ORBIT_MAX }),
     orbitAt: 0,
     orbitBusy: false,
@@ -361,6 +389,7 @@ export function openCaptureWizard(opts = {}) {
   function close() {
     if (state.closed) return;
     state.closed = true;
+    stopClip();
     try {
       state.labHandle?.dispose?.();
       state.labHandle = null;
@@ -555,6 +584,7 @@ export function openCaptureWizard(opts = {}) {
     const keep = state.walk.see(sig);
     if (keep === null) return;
     state.orbitAt = now;
+    if (state.walk.seen >= CLIP_FROM) startClip();
     const offer = () => {
       const hud = !had && orbitFrames().length ? root.querySelector('.cw-hud-status') : null;
       if (hud) hud.innerHTML = hudStatusHtml();
@@ -581,6 +611,52 @@ export function openCaptureWizard(opts = {}) {
   /** The frames of a walk around the item, once Auto has seen enough of one. */
   function orbitFrames() {
     return state.walk.seen >= ORBIT_SEEN && state.orbit.length >= ORBIT_MIN ? [...state.orbit] : [];
+  }
+
+  /** Starts the short video of the walk, once: when the views begin to change as in a walk. */
+  function startClip() {
+    if (state.clip || !opts.capture || !hasLiveStream()) return;
+    const mime = clipMime();
+    // Tried once: a device that cannot record is not asked again with every view.
+    state.clip = {};
+    if (mime === null) return;
+    try {
+      const rec = new MediaRecorder(state.stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: CLIP_BITS });
+      const clip = { rec, chunks: [], at: Date.now(), ms: 0, done: null, timer: 0 };
+      clip.done = new Promise((done) => {
+        rec.onstop = () => {
+          clip.ms ||= Date.now() - clip.at;
+          done();
+        };
+        rec.onerror = () => done();
+      });
+      rec.ondataavailable = (ev) => ev.data?.size && clip.chunks.push(ev.data);
+      rec.start(1000);
+      clip.timer = setTimeout(() => stopClip(clip), CLIP_MAX_MS);
+      state.clip = clip;
+    } catch {
+      // No video on this device; the photos and the 360° frames go on as before.
+    }
+  }
+  function stopClip(clip = state.clip) {
+    if (!clip?.rec) return Promise.resolve();
+    clearTimeout(clip.timer);
+    if (clip.rec.state !== 'inactive') {
+      clip.ms = Date.now() - clip.at;
+      try {
+        clip.rec.stop();
+      } catch {}
+    }
+    return clip.done;
+  }
+  /** The video of the walk as a file: only when a walk was seen and the video is long enough to be one. */
+  async function clipFile() {
+    const clip = state.clip;
+    if (!clip?.rec || !orbitFrames().length) return null;
+    await Promise.race([stopClip(clip), new Promise((done) => setTimeout(done, 2500))]);
+    if (clip.ms < CLIP_MIN_MS || !clip.chunks.length) return null;
+    const type = (clip.rec.mimeType || clip.chunks[0].type || 'video/webm').split(';')[0];
+    return { file: new File(clip.chunks, 'walk.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }), seconds: Math.round(clip.ms / 1000), poster: state.orbit[0] || null };
   }
 
   /**
@@ -1249,6 +1325,8 @@ export function openCaptureWizard(opts = {}) {
     state.views = [];
     state.orbit = [];
     state.walk = walkTracker({ step: ORBIT_STEP, max: ORBIT_MAX });
+    stopClip();
+    state.clip = null;
   }
 
   /**
@@ -1446,9 +1524,13 @@ export function openCaptureWizard(opts = {}) {
   }
 
   /** Hotovo, or "Upravit" on the card: the item draft opens with the photos and what was found. */
-  function openDraft({ identify = false } = {}) {
+  async function openDraft({ identify = false } = {}) {
+    if (state.drafting) return;
+    state.drafting = true;
     const taken = state.steps.filter((s) => s.file);
     const f = state.found;
+    // Before the camera closes: the recorder ends with it.
+    const clip = await clipFile().catch(() => null);
     const payload = {
       files: taken.map((s) => s.file),
       roles: taken.map((s) => s.role),
@@ -1456,8 +1538,9 @@ export function openCaptureWizard(opts = {}) {
       found: f ? f.items[f.idx] : null,
       via: f?.via || '',
       code: f?.code || state.unknownCode,
-      // A walk around the item, if Auto saw one: the draft offers it as a 360° spin.
+      // A walk around the item, if Auto saw one: the draft offers it as a 360° spin and as a short video.
       spin: orbitFrames(),
+      clip,
     };
     close();
     opts.onPhotosReady(payload);
