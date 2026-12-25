@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), 'rf-books-nkp-'));
 process.env.RARITYFOLIO_DB = join(dir, 'db.sqlite');
 const { db } = await import('../server/db.mjs');
 await import('../server/v2/index.mjs');
-const { buildNkp, recordsIn, isbnsOf } = await import('../scripts/books-nkp.mjs');
+const { buildNkp, recordsIn, isbnsOf, refreshNkp, nkpMeta, SOURCE } = await import('../scripts/books-nkp.mjs');
 const { nkpBook, nkpFile, nkpInfo, resetNkp } = await import('../server/books-nkp.mjs');
 const { lookupIsbn } = await import('../server/isbn.mjs');
 const { foundEdition } = await import('../server/find.mjs');
@@ -99,4 +99,53 @@ test('a Czech book is answered from our own copy; Open Library is asked only for
   const s = await lookupIsbn('8072031236', { fetchImpl: down });
   assert.deepEqual([s.book.title, s.book.cover, s.book.source], ['Saturnin', null, 'nkp']);
   assert.equal((await lookupIsbn('9788072031238', { fetchImpl: down })).cached, true);
+});
+
+// The weekly refresh (deploy/rarityfolio-books.timer): scripts/books-nkp.mjs --if-changed.
+/** A valid ISBN-13 of a made-up Czech book number `n`. */
+const isbn13 = (n) => {
+  const d = '97880' + String(1000000 + n);
+  const sum = [...d].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
+  return d + ((10 - (sum % 10)) % 10);
+};
+const shelf = (count) => '<collection>' + Array.from({ length: count }, (_, i) => rec([df('020', [['a', isbn13(i)]]), df('245', [['a', 'Kniha ' + i]])])).join('') + '</collection>';
+/** The library's answers, one per call, and what was asked of it. */
+const library = (...answers) => {
+  const asked = [];
+  const fetchImpl = async (url, { headers }) => {
+    asked.push({ url, headers });
+    return answers.shift()();
+  };
+  return { asked, fetchImpl };
+};
+const file = (xml, etag, modified) => () => new Response(gzipSync(Buffer.from(xml)), { status: 200, headers: { etag, 'last-modified': modified } });
+
+test('the weekly refresh downloads only a newer file and never puts a broken catalogue in place', async () => {
+  const out = join(dir, 'refresh.sqlite');
+  const monday = 'Mon, 21 Dec 2026 22:34:49 GMT';
+  // No catalogue yet: a plain download, and the file remembers what it was built from.
+  const first = library(file(shelf(20), '"week-1"', monday));
+  assert.deepEqual(await refreshNkp(out, { fetchImpl: first.fetchImpl }), { records: 20, books: 20 });
+  assert.equal(first.asked[0].url, SOURCE);
+  assert.equal(first.asked[0].headers['If-None-Match'], undefined);
+  assert.deepEqual([nkpMeta(out).etag, nkpMeta(out).modified, nkpMeta(out).books], ['"week-1"', monday, '20']);
+  const built = nkpMeta(out).built;
+
+  // The same week again: the library is asked with the condition and sends nothing.
+  const same = library(() => new Response(null, { status: 304 }));
+  assert.deepEqual(await refreshNkp(out, { fetchImpl: same.fetchImpl }), { unchanged: true });
+  assert.deepEqual([same.asked[0].headers['If-None-Match'], same.asked[0].headers['If-Modified-Since']], ['"week-1"', monday]);
+  // A server that ignores the condition: the same file is not built again.
+  assert.deepEqual(await refreshNkp(out, { fetchImpl: library(file(shelf(20), '"week-1"', monday)).fetchImpl }), { unchanged: true });
+  assert.equal(nkpMeta(out).built, built);
+
+  // A download cut short (far fewer books), and a library that is down: the old catalogue stays.
+  await assert.rejects(refreshNkp(out, { fetchImpl: library(file(shelf(5), '"week-2"', 'Mon, 28 Dec 2026 22:30:00 GMT')).fetchImpl }), /nothing replaced/);
+  await assert.rejects(refreshNkp(out, { fetchImpl: library(() => new Response('busy', { status: 503 })).fetchImpl }), /HTTP 503/);
+  assert.deepEqual([nkpMeta(out).etag, nkpMeta(out).books], ['"week-1"', '20']);
+  assert.equal(existsSync(out + '.building'), false);
+
+  // A newer file with a few more books replaces it.
+  assert.deepEqual(await refreshNkp(out, { fetchImpl: library(file(shelf(23), '"week-2"', 'Mon, 28 Dec 2026 22:30:00 GMT')).fetchImpl }), { records: 23, books: 23 });
+  assert.deepEqual([nkpMeta(out).etag, nkpMeta(out).books], ['"week-2"', '23']);
 });

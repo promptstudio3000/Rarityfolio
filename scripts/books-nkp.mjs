@@ -8,9 +8,12 @@
 // Output: one SQLite file (see server/books-nkp.mjs), written beside its final name and moved
 // into place when complete, so a running server never reads half a catalogue.
 //
-// Usage: node scripts/books-nkp.mjs [--from <cnb.xml.gz or cnb.xml>] [--out <books-nkp.sqlite>]
+// Usage: node scripts/books-nkp.mjs [--from <cnb.xml.gz or cnb.xml>] [--out <books-nkp.sqlite>] [--if-changed]
 //        (behind a proxy: NODE_USE_ENV_PROXY=1). Without --out the file goes where the server looks.
-import { createReadStream, renameSync, rmSync } from 'node:fs';
+// --if-changed is the weekly refresh (deploy/rarityfolio-books.timer): the library is asked only
+// for a file newer than the one the catalogue was built from, and a new catalogue that came out
+// much smaller than the old one is not put in its place.
+import { createReadStream, existsSync, renameSync, rmSync } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -82,7 +85,7 @@ export async function* recordsIn(chunks) {
  * Builds the catalogue file from a stream of the download. Returns { records, books }.
  * When two records share an ISBN (a reprint), the later year stays.
  */
-export async function buildNkp(chunks, out, { log = () => {}, modified = null } = {}) {
+export async function buildNkp(chunks, out, { log = () => {}, modified = null, etag = null, least = 1 } = {}) {
   const tmp = out + '.building';
   rmSync(tmp, { force: true });
   const db = new DatabaseSync(tmp);
@@ -120,14 +123,56 @@ export async function buildNkp(chunks, out, { log = () => {}, modified = null } 
   db.exec('COMMIT');
   const books = db.prepare('SELECT count(*) n FROM books').get().n;
   const meta = db.prepare('INSERT INTO meta(key,value) VALUES(?,?)');
-  for (const [k, v] of Object.entries({ source: SOURCE, licence: 'CC0', built: new Date().toISOString(), modified: modified || '', records, books })) meta.run(k, String(v));
+  for (const [k, v] of Object.entries({ source: SOURCE, licence: 'CC0', built: new Date().toISOString(), modified: modified || '', etag: etag || '', records, books })) meta.run(k, String(v));
   db.close();
   if (!books) {
     rmSync(tmp, { force: true });
     throw new Error('no book with an ISBN in the input: nothing replaced');
   }
+  if (books < least) {
+    rmSync(tmp, { force: true });
+    throw new Error('only ' + books + ' ISBNs where at least ' + least + ' were expected: nothing replaced');
+  }
   renameSync(tmp, out);
   return { records, books };
+}
+
+/** What a catalogue file says about itself ({} when there is none or it cannot be read). */
+export function nkpMeta(file) {
+  if (!existsSync(file)) return {};
+  try {
+    const db = new DatabaseSync(file, { readOnly: true });
+    const meta = Object.fromEntries(db.prepare('SELECT key,value FROM meta').all().map((r) => [r.key, r.value]));
+    db.close();
+    return meta;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The weekly refresh: downloads the library's file only when it is newer than the one the
+ * catalogue at `out` was built from, and builds a new catalogue in its place. The old one stays
+ * when the library has nothing new, when the download or the build fails, and when the new
+ * catalogue has under nine tenths of the old one's books (a download cut short).
+ * Returns { unchanged: true } or { records, books }.
+ */
+export async function refreshNkp(out, { fetchImpl = fetch, log = () => {} } = {}) {
+  const old = nkpMeta(out);
+  const headers = { ...UA };
+  if (old.etag) headers['If-None-Match'] = old.etag;
+  if (old.modified) headers['If-Modified-Since'] = old.modified;
+  const res = await fetchImpl(SOURCE, { headers });
+  if (res.status === 304) return { unchanged: true };
+  if (!res.ok || !res.body) throw new Error('download failed: HTTP ' + res.status);
+  const modified = res.headers.get('last-modified');
+  const etag = res.headers.get('etag');
+  // A server that ignores the condition still says which file this is.
+  if ((etag && etag === old.etag) || (!etag && modified && modified === old.modified)) {
+    await res.body.cancel?.();
+    return { unchanged: true };
+  }
+  return buildNkp(Readable.fromWeb(res.body), out, { log, modified, etag, least: Math.floor((Number(old.books) || 0) * 0.9) });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -137,16 +182,24 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   };
   const out = arg('out') || (await import('../server/books-nkp.mjs')).nkpFile();
   const from = arg('from');
-  let chunks;
-  let modified = null;
-  if (from) chunks = createReadStream(from);
-  else {
-    const res = await fetch(SOURCE, { headers: UA });
-    if (!res.ok || !res.body) throw new Error('download failed: HTTP ' + res.status);
-    modified = res.headers.get('last-modified');
-    chunks = Readable.fromWeb(res.body);
-  }
+  const log = (m) => console.log(m);
   const t0 = Date.now();
-  const r = await buildNkp(chunks, out, { log: (m) => console.log(m), modified });
-  console.log(`${out}: ${r.books} ISBNs from ${r.records} records in ${Math.round((Date.now() - t0) / 1000)} s`);
+  let r;
+  if (process.argv.includes('--if-changed') && !from) r = await refreshNkp(out, { log });
+  else {
+    let chunks;
+    let modified = null;
+    let etag = null;
+    if (from) chunks = createReadStream(from);
+    else {
+      const res = await fetch(SOURCE, { headers: UA });
+      if (!res.ok || !res.body) throw new Error('download failed: HTTP ' + res.status);
+      modified = res.headers.get('last-modified');
+      etag = res.headers.get('etag');
+      chunks = Readable.fromWeb(res.body);
+    }
+    r = await buildNkp(chunks, out, { log, modified, etag });
+  }
+  if (r.unchanged) console.log(`${out}: the library has nothing newer, the catalogue stays`);
+  else console.log(`${out}: ${r.books} ISBNs from ${r.records} records in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
