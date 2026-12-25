@@ -43,3 +43,38 @@ export function sameView(a, b) {
   for (let i = 0; i < a.length; i++) c += a[i] * b[i];
   return c / a.length;
 }
+
+/**
+ * Follows a walk around an item for Auto: counts the views that are new (less alike than `step`
+ * to the last one counted and to every kept one) and says which of them to keep, so that at most
+ * `max` frames stay, evenly spread over a walk of any length: when one more would pass `max`,
+ * every other kept frame goes and from then on only every second new view is kept, and so on.
+ * Standing still, or looking again at a kept view, counts nothing.
+ */
+export function walkTracker({ step = 0.85, max = 16 } = {}) {
+  let kept = [];
+  let last = null;
+  let seen = 0;
+  let stride = 1;
+  return {
+    /** A view from the camera: null when it is not new, otherwise whether to keep its frame. */
+    see(sig) {
+      if (last && sameView(last, sig) > step) return null;
+      if (kept.some((x) => sameView(x, sig) > step)) return null;
+      last = sig;
+      return seen++ % stride === 0;
+    },
+    /** The frame of a kept view is stored: true when every other stored frame has to go now. */
+    stored(sig) {
+      kept.push(sig);
+      if (kept.length <= max) return false;
+      kept = kept.filter((_, i) => i % 2 === 0);
+      stride *= 2;
+      return true;
+    },
+    /** New views counted so far. */
+    get seen() {
+      return seen;
+    },
+  };
+}

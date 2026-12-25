@@ -11,9 +11,19 @@ import { api, e, t, icon, message, toast } from './ui.js';
 import { uploadPhoto } from './collections-photos.js';
 import { sharpness } from './scan-detect.js';
 import { pickBestCloseUpLens, listBackCameras, shortLensName } from './camera.js';
-import { viewSig, sameView } from './view-sig.js';
+import { viewSig, sameView, walkTracker } from './view-sig.js';
 
 const MAX_PHOTOS = 12;
+// A walk around the item, followed by Auto in the capture screen beside the photos (walkTracker in
+// view-sig.js) and offered in the item draft as a 360° spin: a view is new when it is less alike
+// than ORBIT_STEP to the views before it, ORBIT_SEEN new views make a walk, and at most ORBIT_MAX
+// frames of it are kept. Measured on two open sets of real walks around an object (mip-NeRF 360
+// "kitchen" and "garden"): photos 3 to 5 degrees apart are 0.84 to 0.88 alike, and one round
+// leaves 9 to 12 frames.
+const ORBIT_MIN = 8;
+const ORBIT_MAX = 16;
+const ORBIT_STEP = 0.85;
+const ORBIT_SEEN = 24;
 const MODEL_CHUNK_BYTES = 1800000; // ~2.4 MB base64 per JSON request (under 5 MB server body limit)
 const MAX_MODEL_BYTES = 50 * 1024 * 1024;
 const SPIN_SIZE = 960;
@@ -141,6 +151,16 @@ async function encodeCanvasFrame(canvas, maxSide = SPIN_SIZE, quality = 0.82) {
   return { blob, mime };
 }
 
+/** Saves frames as the item's 360° spin, in their order. */
+export async function saveSpinFrames(itemId, blobs, onStep) {
+  const started = await api('v2/items/capture-local-start', { item: itemId, mode: 'spin' });
+  for (let i = 0; i < blobs.length; i++) {
+    onStep?.(i, blobs.length);
+    await api('v2/items/capture-local-frame', { capture: started.capture, position: i, image: await fileToBase64(blobs[i]) }, { timeout: 60000 });
+  }
+  return started.capture;
+}
+
 async function fileToCanvas(file, maxSide = 1600) {
   let src;
   try {
@@ -235,6 +255,10 @@ export function openCaptureWizard(opts = {}) {
     reads: 0,
     views: [], // what each view already photographed looks like (viewSig), so none is taken twice
     viewNow: null,
+    orbit: [], // small frames of a walk around the item, in the order they came
+    walk: walkTracker({ step: ORBIT_STEP, max: ORBIT_MAX }),
+    orbitAt: 0,
+    orbitBusy: false,
     retake: false,
     has3d: false,
   };
@@ -254,6 +278,7 @@ export function openCaptureWizard(opts = {}) {
   const meterCtx = meterCanvas.getContext('2d', { willReadFrequently: true });
 
   const scoreCanvas = document.createElement('canvas');
+  const orbitCanvas = document.createElement('canvas');
   const burstA = document.createElement('canvas');
   const burstB = document.createElement('canvas');
   let meterTimer = 0;
@@ -480,6 +505,7 @@ export function openCaptureWizard(opts = {}) {
       if (state.capture && state.mode === 'photos') {
         // Auto: the picture has been good for a while and shows a view not photographed yet.
         state.viewNow = viewSig(luma, w, h);
+        if (state.autoShutter && lightOk && sharpOk) keepOrbitFrame(v, now);
         const fresh = state.autoShutter && allOk && now - state.lastShotAt > 1600 && !autoPaused() && !state.views.some((x) => sameView(x, state.viewNow) > SAME_VIEW);
         if (!fresh) state.steadySince = 0;
         else if (!state.steadySince) state.steadySince = now;
@@ -501,6 +527,47 @@ export function openCaptureWizard(opts = {}) {
         state.steadySince = 0;
       }
     }, 160);
+  }
+
+  /**
+   * Auto also watches for a walk around the item, once its first photo is taken: the new views
+   * are counted and some kept as small frames, in the order they came (walkTracker). The frames
+   * stay in the phone unless the collector ticks the offer in the item draft.
+   */
+  function keepOrbitFrame(v, now) {
+    if (state.orbitBusy || now - state.orbitAt < 350 || !state.steps.some((x) => x.file)) return;
+    if (state.found || state.popover || state.reading || root.classList.contains('is-finding')) return;
+    const sig = state.viewNow;
+    const had = orbitFrames().length;
+    const keep = state.walk.see(sig);
+    if (keep === null) return;
+    state.orbitAt = now;
+    const offer = () => {
+      const hud = !had && orbitFrames().length ? root.querySelector('.cw-hud-status') : null;
+      if (hud) hud.innerHTML = hudStatusHtml();
+    };
+    if (!keep) return offer();
+    state.orbitBusy = true;
+    const k = Math.min(1, SPIN_SIZE / Math.max(v.videoWidth, v.videoHeight));
+    orbitCanvas.width = Math.max(1, Math.round(v.videoWidth * k));
+    orbitCanvas.height = Math.max(1, Math.round(v.videoHeight * k));
+    orbitCanvas.getContext('2d').drawImage(v, 0, 0, orbitCanvas.width, orbitCanvas.height);
+    orbitCanvas.toBlob(
+      (blob) => {
+        state.orbitBusy = false;
+        if (!blob || state.closed) return;
+        state.orbit.push(blob);
+        if (state.walk.stored(sig)) state.orbit = state.orbit.filter((_, i) => i % 2 === 0);
+        offer();
+      },
+      webpOk ? 'image/webp' : 'image/jpeg',
+      0.8,
+    );
+  }
+
+  /** The frames of a walk around the item, once Auto has seen enough of one. */
+  function orbitFrames() {
+    return state.walk.seen >= ORBIT_SEEN && state.orbit.length >= ORBIT_MIN ? [...state.orbit] : [];
   }
 
   /**
@@ -778,13 +845,11 @@ export function openCaptureWizard(opts = {}) {
     setNote(t('Ukládám 360° záznam…', 'Saving 360° capture…'));
     try {
       const id = await ensureItemId();
-      const started = await api('v2/items/capture-local-start', { item: id, mode: 'spin' });
-      const cid = started.capture;
-      for (let i = 0; i < state.spinFrames.length; i++) {
-        setNote(t('Nahrávám snímek ', 'Uploading frame ') + (i + 1) + ' / ' + state.spinFrames.length + '…');
-        const image = await fileToBase64(state.spinFrames[i].blob);
-        await api('v2/items/capture-local-frame', { capture: cid, position: i, image }, { timeout: 60000 });
-      }
+      await saveSpinFrames(
+        id,
+        state.spinFrames.map((x) => x.blob),
+        (i, n) => setNote(t('Nahrávám snímek ', 'Uploading frame ') + (i + 1) + ' / ' + n + '…'),
+      );
       toast(t('360° záznam uložen.', '360° capture saved.'));
       const savedId = id;
       close();
@@ -1035,6 +1100,8 @@ export function openCaptureWizard(opts = {}) {
     state.retake = false;
     state.reads = 0;
     state.views = [];
+    state.orbit = [];
+    state.walk = walkTracker({ step: ORBIT_STEP, max: ORBIT_MAX });
   }
 
   /**
@@ -1237,6 +1304,8 @@ export function openCaptureWizard(opts = {}) {
       found: f ? f.items[f.idx] : null,
       via: f?.via || '',
       code: f?.code || state.unknownCode,
+      // A walk around the item, if Auto saw one: the draft offers it as a 360° spin.
+      spin: orbitFrames(),
     };
     close();
     opts.onPhotosReady(payload);
@@ -1468,8 +1537,10 @@ export function openCaptureWizard(opts = {}) {
           ? t('Přidáno {0}', 'Added {0}', [state.added])
           : ''
         : t('Hotovo ', 'Done ') + takenCount + '/' + state.steps.length + (state.autoShutter ? ' · Auto' : '');
-    if (!label) return '';
-    return '<span class="cw-glass-chip" data-cw-hud-pill><i class="cw-live-dot' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-live-dot></i>' + e(label) + '</span>';
+    // Auto has seen a walk around the item: Hotovo will offer it as a 360° spin.
+    const orbit = state.capture && !isSpin && orbitFrames().length ? '<span class="cw-glass-chip is-ok" data-cw-orbit>360°</span>' : '';
+    if (!label) return orbit;
+    return '<span class="cw-glass-chip" data-cw-hud-pill><i class="cw-live-dot' + (state.metrics.ok ? ' is-ok' : '') + '" data-cw-live-dot></i>' + e(label) + '</span>' + orbit;
   }
 
   function renderCameraShell() {
