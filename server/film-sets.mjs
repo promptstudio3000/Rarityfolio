@@ -6,7 +6,7 @@
 import { fail } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
-import { itemView, saveItem } from './collections.mjs';
+import { saveItem } from './collections.mjs';
 import { posterOf } from './films-lookup.mjs';
 import { seenSpace, holdings, statusOf, markSeen, seenDay } from './seen-sets.mjs';
 import { filmCatalogue, filmByRef, filmView, searchFilmSets, setKind, lifeOf, FILM_KINDS } from './film-catalogue.mjs';
@@ -154,53 +154,48 @@ function itemOf(w, lang, date) {
 }
 
 /**
- * POST film/mark { space, ref, state: 'owned'|'wanted', date, lang } — "Viděno" / "Chci vidět" on
- * a film of a set: a new item from the catalogue, or a wanted one moved to seen (with the day).
+ * The poster of a series, from TVmaze by the IMDb id the catalogue keeps, as the picture an item
+ * takes: by link, with TVmaze named and its page of the series linked, as its licence asks. One
+ * question for one series (TVmaze allows 20 in 10 s) and no longer than `wait`: null when there is
+ * none to take, undefined when TVmaze did not answer in time, which does not mean it has none.
  */
-export function markFilm(u, b = {}) {
-  const s = filmSpace(u, b.space);
-  const w = filmByRef(b.ref) || fail('work_not_found', 404);
-  const state = b.state === 'wanted' ? 'wanted' : 'owned';
-  return markSeen(u, s, w, state, itemOf(w, String(b.lang || 'en').slice(0, 5), state === 'owned' ? b.date : null));
+export async function posterFor(w, fetchImpl = fetch, wait = 2500) {
+  if (w?.kind !== 't' || !w.imdb || env('TVMAZE') === 'off') return null;
+  let timer;
+  const late = new Promise((ok) => (timer = setTimeout(ok, wait)));
+  const p = await Promise.race([posterOf('https://www.imdb.com/title/' + w.imdb + '/', fetchImpl), late]);
+  clearTimeout(timer);
+  return p ? { url: p.poster, via: 'TVmaze', page: p.poster_page } : p;
+}
+/**
+ * A series just saved as an item gets its poster before the answer leaves, so that the tick and
+ * its picture are one change in the history and "Vrátit" takes both back. Only then is the answer
+ * a promise: a film, an item that has a picture or one that was there already is handed back as
+ * it is. TVmaze being silent costs nothing but the wait.
+ */
+export function withPoster(u, it, ref, fetchImpl = fetch) {
+  const w = filmByRef(ref);
+  if (!it?.id || it.already || it.picture || w?.kind !== 't' || !w.imdb || env('TVMAZE') === 'off') return it;
+  return posterFor(w, fetchImpl).then(
+    (picture) => (picture ? saveItem(u, { id: it.id, picture }) : it),
+    () => it,
+  );
 }
 
 /**
- * The poster of a series ticked in a set, from TVmaze by the IMDb id the catalogue keeps: one
- * question once the item is saved (TVmaze allows 20 in 10 s), never one per work of a set. The
- * picture is kept by link, with TVmaze named and its page of the series linked, as its licence
- * asks. Answers the poster, null when there is none to take, and undefined when TVmaze did not
- * answer, which does not mean it has none.
+ * POST film/mark { space, ref, state: 'owned'|'wanted', date, lang } — "Viděno" / "Chci vidět" on
+ * a film of a set: a new item from the catalogue, or a wanted one moved to seen (with the day).
  */
-export async function posterFor(u, id, w, fetchImpl = fetch) {
-  if (w?.kind !== 't' || !w.imdb || env('TVMAZE') === 'off') return null;
-  const taken = () => {
-    try {
-      return !!itemView(u, id).picture;
-    } catch {
-      // The item is gone: the tick was taken back.
-      return true;
-    }
-  };
-  if (taken()) return null;
-  const p = await posterOf('https://www.imdb.com/title/' + w.imdb + '/', fetchImpl);
-  if (!p || taken()) return p;
-  saveItem(u, { id, picture: { url: p.poster, via: 'TVmaze', page: p.poster_page } });
-  return p;
-}
-/** After the answer to the tick has left: the poster, asked once more a minute later when TVmaze was silent. */
-export function posterLater(u, it, ref) {
-  const w = filmByRef(ref);
-  if (!it?.id || it.already || w?.kind !== 't') return it;
-  const ask = (again) =>
-    posterFor(u, it.id, w)
-      .then((p) => p === undefined && again && setTimeout(() => ask(false), 60000).unref())
-      .catch(() => {});
-  ask(true);
-  return it;
+export function markFilm(u, b = {}, { fetchImpl = fetch } = {}) {
+  const s = filmSpace(u, b.space);
+  const w = filmByRef(b.ref) || fail('work_not_found', 404);
+  const state = b.state === 'wanted' ? 'wanted' : 'owned';
+  const it = markSeen(u, s, w, state, itemOf(w, String(b.lang || 'en').slice(0, 5), state === 'owned' ? b.date : null));
+  return withPoster(u, it, w.ref, fetchImpl);
 }
 
 register({
   'GET film/sets': { auth: 'user', fn: ({ u, q }) => listFilmSets(u, { sp: q.sp, by: q.by, q: q.q, lang: String(q.lang || 'en').slice(0, 5) }) },
   'GET film/set': { auth: 'user', fn: ({ u, q }) => filmSetView(u, { sp: q.sp, key: q.key, lang: String(q.lang || 'en').slice(0, 5), only: q.only, kind: q.kind, page: q.page }) },
-  'POST film/mark': { auth: 'user', fn: ({ u, b }) => posterLater(u, markFilm(u, b), b.ref) },
+  'POST film/mark': { auth: 'user', fn: ({ u, b }) => markFilm(u, b) },
 });

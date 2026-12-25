@@ -34,7 +34,7 @@ import { numistaSearch, hitView, numistaAllowed } from './numista.mjs';
 import { searchLegoSets, foundSet } from './lego-catalogue.mjs';
 import { searchArt, workView, foundArtwork } from './art-catalogue.mjs';
 import { searchFilms, filmView, foundSeenFilm } from './film-catalogue.mjs';
-import { posterLater } from './film-sets.mjs';
+import { withPoster } from './film-sets.mjs';
 import { lookupLegoBarcode } from './lego.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupGame } from './games-lookup.mjs';
@@ -343,6 +343,6 @@ register({
     auth: 'user',
     fn: ({ u, q }) => (q.code != null ? findByCode(u, { sp: q.sp, code: q.code }) : findItems(u, { sp: q.sp, q: q.q, ask: q.ask === '1', lang: String(q.lang || 'en').slice(0, 5) })),
   },
-  // A series found in the film catalogue has no picture there: its poster is asked for once it is saved.
-  'POST items/found': { auth: 'user', fn: ({ u, b }) => posterLater(u, saveFound(u, b), b.item?.set?.catalog_ref) },
+  // A series found in the film catalogue has no picture there: its poster is asked for as it is saved.
+  'POST items/found': { auth: 'user', fn: ({ u, b }) => withPoster(u, saveFound(u, b), b.item?.set?.catalog_ref) },
 });

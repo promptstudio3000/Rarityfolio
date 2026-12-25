@@ -23,7 +23,7 @@ const { resetLookupLimit } = await import('../server/lookup-quota.mjs');
 // The capture screen is a browser module; where it cannot be loaded here its test is skipped.
 const { photoStepsFor } = await import('../public/item-capture-wizard.js').catch(() => ({ photoStepsFor: null }));
 const { findItems, saveFound } = await import('../server/find.mjs');
-const { posterFor } = await import('../server/film-sets.mjs');
+const { posterFor, withPoster, markFilm } = await import('../server/film-sets.mjs');
 const { PRESETS, BRIEF, findOf } = await import('../server/collection-presets.mjs');
 
 const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
@@ -252,7 +252,7 @@ test('sets: the started ones first, then the best known; directors, film series 
   assert.equal(call('GET film/sets', ann, {}, { sp: seen, by: 'studio' }).by, 'director', 'an unknown kind of set is the directors');
 });
 
-test('a set, and "Viděno" / "Chci vidět" on its films', () => {
+test('a set, and "Viděno" / "Chci vidět" on its films', async () => {
   const set = (q = {}) => call('GET film/set', ann, {}, { sp: seen, key: KUBRICK, lang: 'en', ...q });
   const first = set();
   assert.deepEqual({ name: first.set.name, life: first.set.life, seen: first.set.seen, url: first.set.url }, { name: 'Stanley Kubrick', life: '1928–1999', seen: 1, url: 'https://www.wikidata.org/wiki/Q2001' });
@@ -260,16 +260,16 @@ test('a set, and "Viděno" / "Chci vidět" on its films', () => {
   assert.deepEqual([first.set.kinds.film.total, first.set.kinds.film.seen, first.set.kinds.short.total], [13, 1, first.set.total - 13]);
   assert.equal(first.total, first.set.total);
   // Want to see, then seen: the wanted item moves, no second one.
-  const wanted = call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'wanted', lang: 'cs' });
+  const wanted = await call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'wanted', lang: 'cs' });
   assert.deepEqual({ title: wanted.title, state: wanted.state, date: wanted.fields.seen_date, ident: wanted.ident }, { title: '2001: Vesmírná odysea', state: 'wanted', date: undefined, ident: 'identified' });
-  assert.equal(call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'wanted' }).already, true);
+  assert.equal((await call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'wanted' })).already, true);
   assert.deepEqual([set().set.seen, set().set.wanted, set().works[0].wanted], [1, 1, 1]);
-  const done = call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'owned', date: '2026-12-25' });
+  const done = await call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'owned', date: '2026-12-25' });
   assert.deepEqual(
     { id: done.id, state: done.state, date: done.fields.seen_date, director: done.fields.director, year: done.year_from, link: done.fields.link },
     { id: wanted.id, state: 'owned', date: '2026-12-25', director: 'Stanley Kubrick', year: 1968, link: 'https://www.wikidata.org/wiki/Q103474' },
   );
-  const again = call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'owned' });
+  const again = await call('POST film/mark', ann, { space: seen, ref: ODYSSEY, state: 'owned' });
   assert.deepEqual([again.already, again.id], [true, wanted.id], 'seen is seen: a second tap makes no second item');
   const after = set();
   assert.deepEqual([after.set.seen, after.set.wanted, after.works[0].owned, after.works[0].item], [2, 0, 1, wanted.id]);
@@ -284,7 +284,7 @@ test('a set, and "Viděno" / "Chci vidět" on its films', () => {
   assert.equal(set({ page: '999' }).page, 1);
   // The same film counts in every set it belongs to: Goldfinger for James Bond and for its director.
   const goldfinger = filmCatalogue().sets.get(BOND).works.find((w) => w.title === 'Goldfinger');
-  call('POST film/mark', ann, { space: seen, ref: goldfinger.ref, state: 'owned', date: 'yesterday' });
+  await call('POST film/mark', ann, { space: seen, ref: goldfinger.ref, state: 'owned', date: 'yesterday' });
   const bond = call('GET film/set', ann, {}, { sp: seen, key: BOND, lang: 'en' });
   assert.deepEqual([bond.set.kind, bond.set.life, bond.set.seen], ['series', null, 1]);
   assert.ok(bond.works.find((w) => w.ref === goldfinger.ref).people[0].name, 'in a series every film names its director');
@@ -302,33 +302,41 @@ test('the sets belong to a collection of seen films and to its owner', () => {
 });
 
 /* ---------------- The poster of a series ---------------- */
-test('a series ticked as seen gets its poster from TVmaze: by link, named and with its page', async () => {
-  const show = titled('The Corridor Show');
+test('a series ticked as seen gets its poster from TVmaze: by link, named, with its page, in the same change', async () => {
+  const show = filmByRef(BREAKING_BAD);
   const asked = [];
   const tvmaze = (body, status = 200) => async (url) => (asked.push(String(url)), { ok: status === 200, status, json: async () => body });
-  const poster = { image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/2.jpg' }, url: 'https://www.tvmaze.com/shows/1/the-corridor-show' };
-  const picture = (id) => call('GET item', ann, {}, { id }).picture;
-  // (The made-up works have made-up ids; an item takes only a real form of reference.)
-  const item = call('POST items', ann, { space: seen, title: show.title, catalog_ref: 'wd:Q900001' });
-  assert.equal(item.ident, 'identified', 'an entry of a catalogue needs no country and year to count as identified');
-  assert.equal(await posterFor(ann, item.id, show, tvmaze(poster)), null, 'switched off: nobody is asked');
+  const poster = { image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/2.jpg' }, url: 'https://www.tvmaze.com/shows/169/breaking-bad' };
+  const picture = { url: poster.image.medium, via: 'TVmaze', page: poster.url };
+  const mark = (state, fetchImpl) => markFilm(ann, { space: seen, ref: BREAKING_BAD, state, date: '2026-12-25' }, { fetchImpl });
+  assert.equal(await posterFor(show, tvmaze(poster)), null, 'switched off: nobody is asked');
   assert.equal(asked.length, 0);
   delete process.env.RARITYFOLIO_TVMAZE;
   try {
-    // Silence is not "no poster": the item stays as it is and may be asked about again.
-    assert.equal(await posterFor(ann, item.id, show, tvmaze({}, 503)), undefined);
-    assert.equal(picture(item.id), null);
-    assert.equal(await posterFor(ann, item.id, show, tvmaze({}, 404)), null, 'TVmaze does not know the series');
-    assert.deepEqual(await posterFor(ann, item.id, show, tvmaze(poster)), { poster: poster.image.medium, poster_page: poster.url });
-    assert.equal(asked.at(-1), 'https://api.tvmaze.com/lookup/shows?imdb=tt0000001');
-    assert.deepEqual(picture(item.id), { url: poster.image.medium, via: 'TVmaze', credit: null, page: poster.url });
-    // It has its picture: nobody is asked again. A film is never asked about, an item taken back neither.
+    assert.equal(await posterFor(show, tvmaze({}, 503)), undefined, 'silence is not "no poster"');
+    assert.equal(await posterFor(show, tvmaze({}, 404)), null, 'TVmaze does not know the series');
+    assert.equal(await posterFor(show, () => new Promise(() => {}), 20), undefined, 'an answer that does not come is not waited for');
+    assert.deepEqual(await posterFor(show, tvmaze(poster)), picture);
+    assert.equal(asked.at(-1), 'https://api.tvmaze.com/lookup/shows?imdb=tt0903747');
+    assert.equal(await posterFor(filmByRef(ODYSSEY), tvmaze(poster)), null, 'a film has no poster to ask for');
+    // Kept for later while TVmaze is silent: the item is made all the same, without a picture.
+    const wanted = await mark('wanted', tvmaze({}, 503));
+    assert.deepEqual([wanted.state, wanted.picture], ['wanted', null]);
+    // Seen: the same item moves, and this time the poster comes with it.
+    const done = await mark('owned', tvmaze(poster));
+    assert.deepEqual([done.id, done.state, done.picture], [wanted.id, 'owned', { ...picture, credit: null }]);
+    // It is there: a second tap asks nobody.
     const before = asked.length;
-    assert.equal(await posterFor(ann, item.id, show, tvmaze(poster)), null);
-    const film = call('POST items', ann, { space: seen, title: 'The Long Corridor', catalog_ref: 'wd:Q900002' });
-    assert.equal(await posterFor(ann, film.id, titled('The Long Corridor'), tvmaze(poster)), null);
-    assert.equal(await posterFor(ann, 999999, show, tvmaze(poster)), null);
+    assert.equal((await mark('owned', tvmaze(poster))).already, true);
     assert.equal(asked.length, before);
+    // Found by name and saved from the list: the poster the same way, its own picture left alone.
+    call('POST items/remove', ann, { id: done.id });
+    const [hit] = (await call('GET items/find', ann, {}, { sp: seen, q: 'breaking bad' })).items;
+    assert.deepEqual([hit.ref, hit.image], [BREAKING_BAD, null]);
+    const found = await withPoster(ann, saveFound(ann, { space: seen, item: hit }), hit.set.catalog_ref, tvmaze(poster));
+    assert.deepEqual(found.picture, { ...picture, credit: null });
+    assert.equal((await withPoster(ann, found, hit.set.catalog_ref, tvmaze({ image: { medium: 'https://static.tvmaze.com/uploads/images/other.jpg' } }))).picture.url, poster.image.medium);
+    call('POST items/remove', ann, { id: found.id });
   } finally {
     process.env.RARITYFOLIO_TVMAZE = 'off';
   }
