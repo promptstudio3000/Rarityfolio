@@ -183,6 +183,11 @@ export function nounTitle(s = active) {
 /** Is the active collection one of the collector's own (custom screens instead of the Pokémon ones)? */
 export const isOwn = (s = active) => s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps';
 
+/** A collection of art seen in museums: there "owned" means seen and "wanted" means "want to see". */
+export const seesArt = (s = active) => s.preset === 'artseen';
+/** What the list of wanted items is called in this collection. */
+export const wantedTitle = (s = active) => (seesArt(s) ? t('Chci vidět', 'Want to see') : t('Hledám', 'Wanted'));
+
 /**
  * Navigation of an own collection (design §4): Přehled · Sbírka (Předměty, Hledám, Hodnota; Alba and
  * Nastavení behind ⋯). The same sections as Pokémon, only those it has; null for card games.
@@ -198,13 +203,17 @@ export function spaceSections() {
         name: t('Sbírka', 'Collection'),
         tabs: [
           ['c-items', nounTitle()],
-          ['c-wanted', t('Hledám', 'Wanted')],
+          // Art seen in museums: the catalogue's sets (an artist, a museum) against what was seen (server/art-sets.mjs).
+          ...(seesArt() ? [['c-sets', t('Sady', 'Art sets')]] : []),
+          ['c-wanted', wantedTitle()],
           // Coins: the catalogue's sets (ČNB commemoratives, €2) against the collection (server/coins-sets.mjs).
           ...(active.kind === 'coins' ? [['c-missing', t('Chybí mi', 'Missing')]] : []),
-          ['c-value', t('Hodnota', 'Value')],
+          // What was seen has no price: its value waits behind ⋯.
+          ...(seesArt() ? [] : [['c-value', t('Hodnota', 'Value')]]),
         ],
         // At most four tabs on a phone (like Pokémon): albums and settings are behind ⋯.
         more: [
+          ...(seesArt() ? [['c-value', t('Hodnota', 'Value')]] : []),
           ['c-albums', t('Alba', 'Albums')],
           ['c-settings', t('Nastavení', 'Settings')],
         ],
@@ -268,10 +277,11 @@ const OWN_ROUTES = {
 };
 /** Views app.js adds to its route table: "+ New collection" always, the rest in an own collection. */
 export function spaceViews(q) {
-  const lazy = (fn) => () => import('./collections-views.js').then((m) => m[fn](q));
+  const lazy = (fn, file = './collections-views.js') => () => import(file).then((m) => m[fn](q));
   // c-capture: the answer from Spacesnaiper (rarityfolio://capture, ios SceneDelegate), whichever collection is open.
   const out = state.user ? { 'c-new': lazy('newView'), 'c-interests': lazy('interestsView'), 'c-capture': lazy('captureReturnView') } : {};
   if (isOwn()) for (const [route, fn] of Object.entries(OWN_ROUTES)) out[route] = lazy(fn);
+  if (seesArt()) out['c-sets'] = lazy('artSetsView', './art-views.js');
   return out;
 }
 /** A c-… screen outside an own collection (an old link) has nothing to show. */
@@ -387,7 +397,7 @@ function menuHtml() {
 }
 /** One line of numbers under a collection's name; Pokémon shows its card count when known. */
 function rowLine(s) {
-  if (s.stats) return s.stats.pieces + ' ' + nounOf(s, s.stats.pieces) + (s.stats.wanted ? ' · ' + t('hledám ', 'wanted ') + s.stats.wanted : '');
+  if (s.stats) return s.stats.pieces + ' ' + nounOf(s, s.stats.pieces) + (s.stats.wanted ? ' · ' + (seesArt(s) ? t('chci vidět ', 'want to see ') : t('hledám ', 'wanted ')) + s.stats.wanted : '');
   if (s.kind === 'pokemon' && state.user?.member && state.user.cards != null)
     return state.user.cards + ' ' + t('karet', 'cards');
   return { pokemon: t('Karetní hra', 'Trading card game'), tcg: t('Karetní hra', 'Trading card game') }[s.kind] || '';
@@ -398,6 +408,7 @@ export function spaceHref(s) {
   const keep = ['dashboard', 'collection', 'missing', 'v2-value', 'v2-copies', 'v2-binder', 'v2-import', 'scanner', 'grades', 'trade', 'wishlist', 'sets', 'cards'];
   const own = ['c-items', 'c-wanted', 'c-value', 'c-albums', 'c-settings'];
   if (s.kind === 'coins') own.push('c-missing');
+  if (seesArt(s)) own.push('c-sets');
   const to = isOwn(s) ? (own.includes(name) && isOwn() ? name : 'dashboard') : keep.includes(name) && sameCaps(name, s) && !isOwn() ? name : 'dashboard';
   return '#' + to + (s.key === 'pokemon' ? '' : '?sp=' + encodeURIComponent(s.key));
 }
