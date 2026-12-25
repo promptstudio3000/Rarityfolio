@@ -10,7 +10,7 @@ const waiting = new Map();
 let canvas = null;
 let compositor = null;
 
-function segment(bitmap) {
+function theWorker() {
   if (!worker) {
     worker = new Worker('/lab-mask-worker.js', { type: 'module' });
     worker.onmessage = (ev) => {
@@ -25,10 +25,27 @@ function segment(bitmap) {
       worker = null;
     };
   }
+  return worker;
+}
+
+/**
+ * Loads the model ahead of the first photo. The first time a device fetches about 19 MB for it,
+ * which takes seconds: asked for when the collector picks something that will need the model
+ * ("Bez pozadí", "Víc kusů"), so the wait falls into the time they frame the shot.
+ */
+export function warmUp() {
+  try {
+    theWorker().postMessage({ type: 'init', id: 0 });
+  } catch {
+    // The first photo will try again.
+  }
+}
+
+function segment(bitmap) {
   return new Promise((done) => {
     const id = ++seq;
     waiting.set(id, done);
-    worker.postMessage({ type: 'segment', id, bitmap, threshold: 0.48, closeHoles: true }, [bitmap]);
+    theWorker().postMessage({ type: 'segment', id, bitmap, threshold: 0.48, closeHoles: true }, [bitmap]);
   });
 }
 

@@ -504,15 +504,17 @@ function marksOf(raw, s) {
  * The catalogue's own picture of an item (a book's cover, the box of a set), shown while the
  * collector has no photo of the item itself. Only the link is kept, never the file (most
  * catalogues allow no more), and only to the picture hosts of the catalogues the app asks.
- * It lives in items.ai_fields as { key: '@picture', source: 'catalog', url, via?, credit? } next
+ * It lives in items.ai_fields as { key: '@picture', source: 'catalog', url, via?, credit?, page? } next
  * to the marks of suggested values, and stays until a save sends `picture` again ('' removes it).
+ * `page` is the picture's page at its source, for sources that ask for a link back (TVmaze).
  */
 const PICTURE_KEY = '@picture';
 const PICTURE_HOSTS = new Set([
   'covers.openlibrary.org', 'cdn.rebrickable.com', 'books.google.com', 'coverartarchive.org', 'images.igdb.com',
   'images.openfoodfacts.org', 'images.openproductsfacts.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org',
-  'upload.wikimedia.org', 'commons.wikimedia.org',
+  'upload.wikimedia.org', 'commons.wikimedia.org', 'static.tvmaze.com',
 ]);
+const PICTURE_PAGES = new Set(['www.tvmaze.com']);
 const isPicture = (m) => m && m.key === PICTURE_KEY;
 /** { url, via?, credit? } (or its JSON) as the mark to keep; anything else, or '', is no picture. */
 export function pictureMark(raw) {
@@ -536,13 +538,23 @@ export function pictureMark(raw) {
   const short = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
   const via = short(p.via, 40);
   const credit = short(p.credit, 200);
-  return { key: PICTURE_KEY, source: 'catalog', url: url.href, ...(via ? { via } : {}), ...(credit ? { credit } : {}) };
+  let page = null;
+  try {
+    const u = typeof p.page === 'string' && p.page.length <= 300 ? new URL(p.page) : null;
+    if (u && u.protocol === 'https:' && !u.username && !u.port && PICTURE_PAGES.has(u.hostname)) page = u.href;
+  } catch {}
+  return { key: PICTURE_KEY, source: 'catalog', url: url.href, ...(via ? { via } : {}), ...(credit ? { credit } : {}), ...(page ? { page } : {}) };
 }
-const pictureView = (m) => (m ? { url: m.url, via: m.via || null, credit: m.credit || null } : null);
+const pictureView = (m) => (m ? { url: m.url, via: m.via || null, credit: m.credit || null, ...(m.page ? { page: m.page } : {}) } : null);
 /** SQL for the catalogue picture of the alias `i` as JSON text (parse with pictureIn). */
 const PICTURE_SQL =
-  "(SELECT json_object('url',json_extract(j.value,'$.url'),'via',json_extract(j.value,'$.via'),'credit',json_extract(j.value,'$.credit')) FROM json_each(i.ai_fields) j WHERE json_extract(j.value,'$.key')='@picture' LIMIT 1)";
-const pictureIn = (row) => ({ ...row, picture: row.picture ? JSON.parse(row.picture) : null });
+  "(SELECT json_object('url',json_extract(j.value,'$.url'),'via',json_extract(j.value,'$.via'),'credit',json_extract(j.value,'$.credit'),'page',json_extract(j.value,'$.page')) FROM json_each(i.ai_fields) j WHERE json_extract(j.value,'$.key')='@picture' LIMIT 1)";
+const pictureIn = (row) => {
+  const picture = row.picture ? JSON.parse(row.picture) : null;
+  // Like pictureView: a picture without a page to link back to carries no `page`.
+  if (picture && picture.page == null) delete picture.page;
+  return { ...row, picture };
+};
 
 /** Creates or updates an item (POST v2/items). Only the fields present in the body change. */
 export function saveItem(u, b) {

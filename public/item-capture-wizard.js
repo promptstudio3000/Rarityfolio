@@ -261,6 +261,8 @@ const cutPref = () => {
     return false;
   }
 };
+// The model behind "Bez pozadí" and "Víc kusů" is fetched once it is known to be needed, not at the first photo.
+const warmCutout = () => void import('./photo-cutout.js').then((m) => m.warmUp?.()).catch(() => {});
 // Above this two pictures count as one view. Measured on test pictures only, not on a phone in the hand.
 const SAME_VIEW = 0.8;
 
@@ -328,6 +330,13 @@ export function openCaptureWizard(opts = {}) {
     retake: false,
     has3d: false,
   };
+  // "Bez pozadí" left on from last time, or the screen opened straight in "Víc kusů": the model
+  // will be needed at the first photo, so it loads once the camera has had its start.
+  if (state.cutout || state.mode === 'multi') {
+    setTimeout(() => {
+      if (!state.closed) warmCutout();
+    }, 1500);
+  }
 
   const root = document.createElement('div');
   root.className = 'cw';
@@ -868,6 +877,7 @@ export function openCaptureWizard(opts = {}) {
     try {
       localStorage.setItem(CUT_KEY, state.cutout ? '1' : '0');
     } catch {}
+    if (state.cutout) warmCutout();
     for (const step of state.steps) {
       if (state.cutout) cutStep(step);
       else if (step.raw) {
@@ -2066,6 +2076,7 @@ export function openCaptureWizard(opts = {}) {
         state.codeNote = '';
         // Kód asks again about the code that is in view, also one it has asked about before.
         if (next === 'code') state.lastCode = '';
+        if (next === 'multi') warmCutout();
         if (next !== 'lab' && next !== 'hub') opts.onMode?.(next);
         renderAll();
       }

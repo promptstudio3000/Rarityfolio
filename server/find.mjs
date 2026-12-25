@@ -16,6 +16,8 @@
 //           { n, unit } ('pcs', 'mintage') and a country code as { country } (public/collections-views.js)
 //   set     form values that replace what the form holds (the name the collector searched by)
 //   fill    form values for fields that are still empty
+//   image_source, image_page   only when the picture comes from elsewhere than the facts (a
+//           series' poster from TVmaze): who to name under it and the page there to link
 // A coin instead carries `coin`, the catalogue coin the form already knows how to take (its link
 // to the catalogue, the Numista line).
 //
@@ -107,14 +109,19 @@ export function foundGame(g) {
   };
 }
 
-/** A film or a series from Wikidata (tidyFilm). No picture: the collector's own photo of the disc is the picture. */
+/**
+ * A film or a series from Wikidata (tidyFilm). A series may carry its poster from TVmaze, named
+ * as the picture's own source with a link to its page there; a film has no picture, the
+ * collector's own photo of the disc is one.
+ */
 export function foundFilm(f) {
   return {
     kind: 'film',
     ref: 'wd:' + f.id,
     title: f.title,
     sub: facts(f.original, f.year, f.directors.slice(0, 2).join(', ') || f.genres[0]),
-    image: null,
+    image: f.poster || null,
+    ...(f.poster ? { image_source: 'TVmaze', image_page: f.poster_page || null } : {}),
     source: 'Wikidata',
     url: f.url,
     set: { title: f.title },
@@ -146,7 +153,7 @@ export function foundTaxon(x) {
 }
 
 // Who a book's data came from, as the card and the form name it (server/isbn.mjs sets `source`).
-export const BOOK_SOURCE = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR' };
+export const BOOK_SOURCE = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', bnf: 'BnF', bnpl: 'BN Polska' };
 /** One edition of a book found by its ISBN (tidyEdition, tidyMarcBook, tidyGoogleBook). */
 export function foundEdition(b, code) {
   const authors = (b.authors || []).join(', ');
@@ -236,7 +243,7 @@ export function saveFound(u, b = {}) {
   const given = (k) => vals[k] != null && vals[k] !== '' && typeof vals[k] !== 'object';
   const body = { space: s.id, op: b.op, qty: 1, state: 'owned' };
   // The catalogue's picture goes with the item by link (pictureMark keeps only the hosts it knows).
-  if (typeof it.image === 'string' && it.image) body.picture = { url: it.image, via: it.source, credit: it.credit };
+  if (typeof it.image === 'string' && it.image) body.picture = { url: it.image, via: it.image_source || it.source, credit: it.credit, page: it.image_page };
   for (const k of COMMON) if (given(k)) body[k] = vals[k];
   if (!String(body.title || '').trim()) fail('title_required');
   for (const f of fieldsOf(s.id)) {

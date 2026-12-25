@@ -60,6 +60,13 @@ Zdroj: https://ygoprodeck.com/api-guide/
   zálohy; jde kdykoli postavit znovu). U položky uvádíme zdroj „NK ČR“ s odkazem na záznam. Obálky v datech nejsou.
 - **Deutsche Nationalbibliothek** (ISBN 978-3, když knihu Open Library nezná; `services.dnb.de/sru/dnb`):
   rozhraní SRU zdarma a bez registrace, metadata pod CC0. Obálky nenabízí. Odpověď držíme 30 dní.
+- **Bibliothèque nationale de France** (ISBN 978-2 a 979-10, když knihu Open Library nezná; `catalogue.bnf.fr/api/SRU`):
+  rozhraní SRU zdarma a bez registrace, záznamy pod Licence Ouverte 2.0 (volné i pro komerční užití, s uvedením
+  zdroje a data poslední aktualizace). U položky uvádíme zdroj „BnF“ s odkazem na záznam v katalogu knihovny.
+  Název a logo knihovny jinak než jako uvedení zdroje nepoužíváme. Obálky nenabízí. Odpověď držíme 30 dní.
+- **Biblioteka Narodowa** (Polsko; ISBN 978-83, když knihu Open Library nezná; `data.bn.org.pl`): rozhraní zdarma
+  a bez registrace, knihovna data vydává jako „nieodpłatne i gotowe do ponownego wykorzystania“, licenci jménem
+  neuvádí. U položky uvádíme zdroj „BN Polska“. Obálky nenabízí. Odpověď držíme 30 dní.
 - **Obrázek z katalogu u položky** (obálka knihy, krabice setu): ukládá se jen odkaz na obrázek u zdroje
   (seznam povolených adres je v `server/collections.mjs`), nikdy soubor. Jakmile má položka vlastní fotku
   předmětu, ukazuje se ta.
@@ -73,8 +80,12 @@ Zdroj: https://ygoprodeck.com/api-guide/
   uživatele; text Wikipedie nepřebíráme, jen na něj odkazujeme.
 - **IGDB a Wikidata** (hledání hry podle názvu, až po potvrzení): z Wikidat (CC0) bereme název, rok a popis.
 - **Wikidata** (hledání filmu nebo seriálu podle názvu, až po potvrzení, `server/films-lookup.mjs`): bereme název,
-  původní název, rok prvního uvedení, režii, žánr a délku (CC0) a odkaz na článek Wikipedie. Plakáty nebereme
+  původní název, rok prvního uvedení, režii, žánr a délku (CC0) a odkaz na článek Wikipedie. Plakáty filmů nebereme
   (plakáty na Wikipedii nejsou volně k užití), z IMDb nic nečteme a TMDB nepoužíváme (komerční užití jen s licencí).
+- **TVmaze** (plakát seriálu, `api.tvmaze.com`, bez klíče): na seriál se ptáme číslem IMDb, které drží Wikidata.
+  Data TVmaze jsou pod CC BY-SA a smějí se užít i komerčně s uvedením TVmaze jako zdroje; obrázky dovoluje
+  odkazovat přímo ze svého serveru (`static.tvmaze.com`). Bereme jen odkaz na plakát a adresu stránky seriálu,
+  plakát neukládáme. U obrázku uvádíme „TVmaze“ s odkazem na stránku seriálu. Limit 20 dotazů za 10 s na IP.
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.

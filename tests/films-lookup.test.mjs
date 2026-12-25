@@ -151,3 +151,62 @@ test('a film collection is searched by name only when asked, and a found film fi
   const bare = foundFilm({ id: 'Q1079', title: 'Breaking Bad', original: null, kind: 'series', year: 2008, directors: [], countries: [], genres: [], minutes: null, url: 'https://en.wikipedia.org/wiki/Breaking_Bad', imdb: null });
   assert.deepEqual([bare.sub, Object.keys(bare.fill)], [[2008], ['year_from', 'f_link']]);
 });
+
+// A series Wikidata holds an IMDb id for is asked of TVmaze for its poster (api.tvmaze.com).
+const BAD = { ...SERIES, claims: { ...SERIES.claims, P345: [text('tt0903747')] } };
+const SHOW = { id: 169, url: 'https://www.tvmaze.com/shows/169/breaking-bad', name: 'Breaking Bad', image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg', original: 'https://static.tvmaze.com/uploads/images/original_untouched/501/1253519.jpg' } };
+/** Wikidata as above, and TVmaze answering `tv(url)`; `asked` lists the TVmaze questions. */
+function withTvmaze(tv, entities = { Q25188: INCEPTION, Q1079: BAD }) {
+  const wd = wikidata(entities);
+  const asked = [];
+  const fetchImpl = async (url) => {
+    if (new URL(url).host !== 'api.tvmaze.com') return wd.fetchImpl(url);
+    asked.push(String(url));
+    return tv(url);
+  };
+  return { asked, fetchImpl };
+}
+
+test('a series gets its poster from TVmaze by its IMDb id; a film is not asked about', async () => {
+  resetLookupLimit?.();
+  const web = withTvmaze(async () => ({ ok: true, status: 200, json: async () => SHOW }));
+  const r = await lookupFilm('breaking bad poster', { fetchImpl: web.fetchImpl });
+  assert.deepEqual(web.asked, ['https://api.tvmaze.com/lookup/shows?imdb=tt0903747'], 'only the series, though the film has an IMDb id too');
+  const [film, series] = r.films;
+  assert.equal(film.poster, undefined);
+  assert.deepEqual([series.poster, series.poster_page], [SHOW.image.medium, SHOW.url]);
+  // The card names TVmaze as the picture's source next to Wikidata for the facts.
+  const hit = foundFilm(series);
+  assert.deepEqual([hit.image, hit.image_source, hit.image_page, hit.source], [SHOW.image.medium, 'TVmaze', SHOW.url, 'Wikidata']);
+  assert.equal(foundFilm(film).image_source, undefined);
+  // Saved from the card: the picture is kept by link, with TVmaze and its page to link back to.
+  const saved = saveFound(ann, { space: films, item: hit });
+  assert.deepEqual(call('GET item', ann, {}, { id: saved.id }).picture, { url: SHOW.image.medium, via: 'TVmaze', credit: null, page: SHOW.url });
+  // A page anywhere else is not kept.
+  const odd = saveFound(ann, { space: films, item: { ...hit, image_page: 'https://example.com/shows/169' } });
+  assert.equal(call('GET item', ann, {}, { id: odd.id }).picture.page, undefined);
+  // And the list of the collection carries the same picture as the item.
+  assert.deepEqual(call('GET items', ann, {}, { sp: films }).items.find((x) => x.id === saved.id)?.picture, { url: SHOW.image.medium, via: 'TVmaze', credit: null, page: SHOW.url });
+});
+
+test('TVmaze not knowing a series or not answering leaves the search as it is', async () => {
+  // 404: TVmaze has no such series. That is an answer, kept like any other.
+  const none = withTvmaze(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+  const a = await lookupFilm('series without poster', { fetchImpl: none.fetchImpl });
+  assert.deepEqual(a.films.map((f) => f.poster), [undefined, undefined]);
+  assert.equal((await lookupFilm('series without poster', { fetchImpl: down, now: new Date(Date.now() + 5 * 864e5) })).cached, true);
+  // No answer at all: the films are shown, and the poster is asked for again after a day.
+  const silent = withTvmaze(async () => {
+    throw new Error('timeout');
+  });
+  const b = await lookupFilm('series tvmaze down', { fetchImpl: silent.fetchImpl });
+  assert.deepEqual([b.films.length, b.failed, b.films[1].poster], [2, undefined, undefined]);
+  assert.equal((await lookupFilm('series tvmaze down', { fetchImpl: down })).cached, true, 'kept for the day');
+  const later = withTvmaze(async () => ({ ok: true, status: 200, json: async () => SHOW }));
+  const c = await lookupFilm('series tvmaze down', { fetchImpl: later.fetchImpl, now: new Date(Date.now() + 2 * 864e5) });
+  assert.deepEqual([c.cached, c.films[1].poster], [false, SHOW.image.medium]);
+  // A picture address that is not TVmaze's picture server is not taken.
+  const odd = withTvmaze(async () => ({ ok: true, status: 200, json: async () => ({ ...SHOW, image: { medium: 'https://example.com/x.jpg' } }) }));
+  assert.equal((await lookupFilm('series odd picture', { fetchImpl: odd.fetchImpl })).films[1].poster, undefined);
+});
+
