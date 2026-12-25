@@ -34,6 +34,7 @@ import { searchArt, workView, foundArtwork } from './art-catalogue.mjs';
 import { lookupLegoBarcode } from './lego.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupGame } from './games-lookup.mjs';
+import { lookupFilm } from './films-lookup.mjs';
 import { searchNatureTaxa } from './nature.mjs';
 import { searchBooks, lookupIsbn } from './isbn.mjs';
 import { searchRecords, lookupRecord } from './music.mjs';
@@ -103,6 +104,21 @@ export function foundGame(g) {
     url: g.url || null,
     set: { title: g.title },
     fill: { year_from: g.year, f_platform: igdb ? g.platform : null },
+  };
+}
+
+/** A film or a series from Wikidata (tidyFilm). No picture: the collector's own photo of the disc is the picture. */
+export function foundFilm(f) {
+  return {
+    kind: 'film',
+    ref: 'wd:' + f.id,
+    title: f.title,
+    sub: facts(f.original, f.year, f.directors.slice(0, 2).join(', ') || f.genres[0]),
+    image: null,
+    source: 'Wikidata',
+    url: f.url,
+    set: { title: f.title },
+    fill: known({ year_from: f.year, f_director: f.directors.join(', '), f_genre: f.genres.join(', '), f_runtime: f.minutes, f_link: f.url }),
   };
 }
 
@@ -278,10 +294,13 @@ export async function findItems(u, { sp, q, ask = false, lang = 'en' } = {}, { f
   if (key === 'books') items = (await searchBooks(query, { fetchImpl, now })).books.map(foundBook);
   else if (key === 'music') items = (await searchRecords(query, { fetchImpl, now })).records.map(foundRecord);
   else {
-    const r = key === 'games' ? await lookupGame(query, { fetchImpl, now }) : await searchNatureTaxa(query, { kind: key, lang, fetchImpl, now });
+    const r =
+      key === 'games' ? await lookupGame(query, { fetchImpl, now })
+      : key === 'films' ? await lookupFilm(query, { lang, fetchImpl, now })
+      : await searchNatureTaxa(query, { kind: key, lang, fetchImpl, now });
     // A service that did not answer is an error to show, not an empty catalogue.
     if (r.failed) fail('catalog_lookup_failed', 502);
-    items = key === 'games' ? r.games.map(foundGame) : r.taxa.map(foundTaxon);
+    items = key === 'games' ? r.games.map(foundGame) : key === 'films' ? r.films.map(foundFilm) : r.taxa.map(foundTaxon);
   }
   return { ...base, total: items.length, items, asked: true };
 }

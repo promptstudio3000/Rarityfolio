@@ -61,7 +61,7 @@ Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky k
   Obrázek setu načítá tvoje zařízení přímo z Rebrickable, které tak uvidí tvou IP adresu. Kód z krabice LEGO,
   ke kterému vybereš set, si zapamatujeme, aby ho příště poznal každý; s tvým účtem ho neukazujeme.
 - **Hledání podle názvu**: v mincích, v LEGO a ve viděných dílech hledáme při psaní jen ve vlastní kopii
-  katalogu, takže nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
+  katalogu, takže nic neodchází. V knihách, hudbě, hrách, filmech a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
   „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,
   iNaturalistu a GBIF, nic z tvého účtu. Když MusicBrainz serveru neodpoví, zeptá se ho přímo tvoje zařízení.
   Obrázky u výsledků (obálka knihy z Open Library, obal desky z Cover Art Archive, fotka druhu
