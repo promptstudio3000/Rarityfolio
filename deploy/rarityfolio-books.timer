@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly refresh of the Czech book catalogue (the library publishes a new file on Mondays)
+
+[Timer]
+OnCalendar=Tue *-*-* 03:20:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
