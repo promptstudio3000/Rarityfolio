@@ -945,7 +945,7 @@ async function openCapture(d, can) {
       const own = d.fields.find((x) => x.type === 'barcode' && !x.retired);
       const fill = own && code && item.fill?.['f_' + own.key] == null ? { ...item.fill, ['f_' + own.key]: code } : item.fill;
       // One operation key per card, so a second tap after a failed photo makes no second item.
-      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill, image: item.image, source: item.source, credit: item.credit } });
+      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill, image: item.image, source: item.source, credit: item.credit, image_source: item.image_source, image_page: item.image_page } });
       const { uploadPhoto } = await import('./collections-photos.js');
       item._sent ||= new WeakSet();
       for (let i = 0; i < files.length; i++) {
