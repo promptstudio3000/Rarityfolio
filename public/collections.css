@@ -4042,6 +4042,10 @@ button.c-add-opt {
   flex: 1 1 220px;
   min-width: 0;
 }
+/* Paintings, sculptures and prints of one set apart. */
+.a-kinds {
+  margin: var(--s-3) 0 var(--s-4);
+}
 .a-set {
   grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;

@@ -4,7 +4,8 @@
 // the app (the list, the item page, albums, export) works with it as with any other item.
 //
 // Data and pictures are not ours: the catalogue is Wikidata's (CC0) and every picture is a link to
-// Wikimedia Commons that opens the file's page with its author and licence.
+// Wikimedia Commons that opens the file's page with its author and licence. A photograph of a
+// sculpture also names its photographer and licence right under it.
 import { state, t, e, f, api, anchor, icon, pageHead, empty, toast, message, modal, close, pager, href } from './ui.js';
 import { activeSpace } from './collections.js';
 import { countryName } from './collections-views.js';
@@ -120,8 +121,11 @@ const markButtons = (w, big = false) => {
         icon('heart', 16) + (big ? '<span>' + WANT() + '</span>' : '') + '</button>')
   );
 };
+// A print is held by several museums at once: the one named stands for them, "+3" for the rest.
+const whereText = (w) => (w.museum ? w.museum + (w.more ? ' +' + w.more : '') : w.kind === 'print' ? t('grafika', 'print') : '');
+const KIND_NAMES = () => ({ painting: t('Obrazy', 'Paintings'), sculpture: t('Sochy', 'Sculptures'), print: t('Grafiky', 'Prints') });
 function workTile(w, kind, i) {
-  const sub = [w.year, kind === 'artist' ? w.museum : w.artist].filter(Boolean).join(' · ');
+  const sub = [w.year, kind === 'artist' ? whereText(w) : w.artist].filter(Boolean).join(' · ');
   return (
     '<article class="tile c-tile a-work' + (w.owned ? ' is-seen' : w.wanted ? ' is-wanted' : '') + '" style="--i:' + (i % 24) + '">' +
     '<button type="button" class="a-work-art" data-art-open="' + e(w.ref) + '" aria-label="' + e(w.title) + '">' + picture(w.image, w.title) +
@@ -131,24 +135,50 @@ function workTile(w, kind, i) {
   );
 }
 
+// Four kinds do not fit a phone and the bar scrolls sideways: the chosen kind must not start out of sight.
+// The page is put in place by the app a moment after this module hands it over, so the bar is awaited.
+let bars = 0;
+function showKind(bar, tries = 40) {
+  requestAnimationFrame(() => {
+    const nav = document.querySelector('.a-kinds[data-bar="' + bar + '"]');
+    const on = nav?.querySelector('.is-active');
+    if (!on) return void (tries > 0 && bar === bars && showKind(bar, tries - 1));
+    const box = nav.getBoundingClientRect();
+    const tab = on.getBoundingClientRect();
+    nav.scrollLeft += tab.left + tab.width / 2 - (box.left + box.width / 2);
+  });
+}
+
 async function setPage(q) {
   const only = q.only === 'missing';
-  const r = await api('v2/art/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + state.lang + (only ? '&only=missing' : '') + (q.page ? '&page=' + encodeURIComponent(q.page) : ''));
+  const r = await api(
+    'v2/art/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + state.lang + (only ? '&only=missing' : '') +
+      (q.kind ? '&kind=' + encodeURIComponent(q.kind) : '') + (q.page ? '&page=' + encodeURIComponent(q.page) : ''),
+  );
   const s = r.set;
   shown = new Map(r.works.map((w) => [w.ref, w]));
+  // Paintings, sculptures and prints apart, where the set has more than one of them.
+  const names = KIND_NAMES();
+  const kinds = Object.keys(names).filter((k) => s.kinds?.[k]);
+  const kindTab = (k, name, n) => anchor('c-sets', { set: s.key, kind: k || undefined, only: only ? 'missing' : undefined }, e(name) + ' <b>' + f(n) + '</b>', (r.kind || '') === k ? 'is-active' : '');
+  const bar = ++bars;
+  const kindBar = kinds.length > 1 ? '<nav class="segmented a-kinds" data-bar="' + bar + '">' + kindTab('', t('Vše', 'All'), s.total) + kinds.map((k) => kindTab(k, names[k], s.kinds[k].total)).join('') + '</nav>' : '';
+  if (kindBar && r.kind) showKind(bar);
   return (
     pageHead({
       title: s.name,
       // One short line beside the button: the bar under it and the ticks say the rest.
       sub: e([s.kind === 'artist' ? s.life : countryName(s.country), s.seen + ' / ' + f(s.total)].filter(Boolean).join(' · ')),
       back: ['c-sets', s.kind === 'museum' ? { by: 'museum' } : {}, t('Sady', 'Art sets')],
-      actions: anchor('c-sets', { set: s.key, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen neviděná', 'Unseen only')) + '</span>', 'btn btn-ghost'),
+      actions: anchor('c-sets', { set: s.key, kind: r.kind || undefined, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen neviděná', 'Unseen only')) + '</span>', 'btn btn-ghost'),
     }) +
     progress(s.seen, s.total) +
+    kindBar +
     (r.works.length
-      ? '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, s.kind, i)).join('') + '</div>' + pager('c-sets', { set: s.key, only: only ? 'missing' : undefined }, r.page, r.pages)
+      ? '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, s.kind, i)).join('') + '</div>' +
+        pager('c-sets', { set: s.key, kind: r.kind || undefined, only: only ? 'missing' : undefined }, r.page, r.pages)
       : empty(t('Všechno už jsi tu viděl', 'You have seen it all'), '', '', 'check')) +
-    '<p class="muted c-source"><small>' + e(t('Díla, která mají muzeum a jsou ve Wikidatech. Co je zrovna vystavené, katalog neví.', 'Works that have a museum and are in Wikidata. The catalogue does not know what is on show right now.')) +
+    '<p class="muted c-source"><small>' + e(t('Obrazy a sochy, které mají muzeum, a známé grafiky. Co je zrovna vystavené, katalog neví.', 'Paintings and sculptures that have a museum, and well-known prints. The catalogue does not know what is on show right now.')) +
     ' <a href="' + e(s.url) + '" target="_blank" rel="noopener">Wikidata</a></small></p>' +
     sourceLine()
   );
@@ -161,14 +191,24 @@ function openWork(w) {
     '<div class="a-view">' +
       (w.picture
         ? '<a class="a-view-pic" href="' + e(w.picture_page) + '" target="_blank" rel="noopener">' + picture(w.picture, w.title) + '</a>'
-        : '<p class="muted a-view-none">' + e(w.kind === 'sculpture' ? t('Obrázky soch přidáme později.', 'Pictures of sculptures come later.') : t('Volný obrázek tohoto díla není.', 'There is no free picture of this work.')) + '</p>') +
+        : '<p class="muted a-view-none">' + e(t('Volný obrázek tohoto díla není.', 'There is no free picture of this work.')) + '</p>') +
       '<dl class="a-facts">' +
       row(t('Autor / dílna', 'Artist / maker'), anchor('c-sets', { set: w.artist_key }, e(w.artist), '', 'data-art-close')) +
       row(t('Rok', 'Year'), w.year ? e(String(w.year)) : '') +
-      row(t('Kde je', 'Where'), anchor('c-sets', { set: w.museum_key }, e(w.museum), '', 'data-art-close') + (w.country ? ' · ' + e(countryName(w.country)) : '')) +
+      row(
+        t('Kde je', 'Where'),
+        w.museum
+          ? anchor('c-sets', { set: w.museum_key }, e(w.museum), '', 'data-art-close') + (w.country ? ' · ' + e(countryName(w.country)) : '') +
+            (w.more ? ' · ' + e(t('a další ({0})', 'and others ({0})', [w.more])) : '')
+          : '',
+      ) +
       row(t('Inventární číslo', 'Inventory number'), w.inventory ? e(w.inventory) : '') +
       '</dl><p class="muted a-view-src"><small>' + t('Údaje: ', 'Data: ') + '<a href="' + e(w.url) + '" target="_blank" rel="noopener">Wikidata</a>' +
-      (w.picture ? ' · ' + t('Obrázek: ', 'Picture: ') + '<a href="' + e(w.picture_page) + '" target="_blank" rel="noopener">Wikimedia Commons</a>' : '') + '</small></p>' +
+      (w.picture
+        ? ' · ' + t('Obrázek: ', 'Picture: ') + '<a href="' + e(w.picture_page) + '" target="_blank" rel="noopener">Wikimedia Commons</a>' +
+          // A photograph of a sculpture is its photographer's: the name and the licence stand by it.
+          (w.picture_credit ? ' · ' + e(t('Foto: {0}', 'Photo: {0}', [w.picture_credit])) : '')
+        : '') + '</small></p>' +
       '<div class="sheet-foot a-view-act">' + markButtons(w, true) + '</div></div>',
     { title: w.title },
   );

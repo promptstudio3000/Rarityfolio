@@ -92,8 +92,17 @@ Zdroj: https://ygoprodeck.com/api-guide/
 - **Wikidata a Wikimedia Commons** (katalog viděných děl, `data/art-catalog.json.gz` ze `scripts/art-catalog.mjs`):
   autoři, díla a muzea jsou z Wikidat (CC0, bez klíče, stahuje se jen při sestavení katalogu). Obrázky neukládáme,
   jen odkazujeme soubor na Wikimedia Commons ve standardní šířce náhledu; každý obrázek vede na stránku souboru
-  s autorem a licencí. Ukazujeme jen obrazy (reprodukce volných děl); fotky soch zatím ne, protože jejich licence
-  žádá jméno fotografa, které katalog nenese. Aplikace uvádí, že není aplikací žádného muzea.
+  s autorem a licencí a tu stránku si s obrázkem nese i položka sbírky. Pravidla zobrazení:
+  - Obrázek ukazujeme jen u děl autorů, kteří zemřeli před více než 70 lety. Commons drží soubor, když je volný
+    v USA a v zemi původu, což neplatí všude (americký obraz z roku 1925, nástěnná malba v Mexiku).
+  - Obrazy a grafiky: reprodukce volného díla, fotografovi nevzniká vlastní právo.
+  - Sochy: fotka je dílem fotografa. Při sestavení katalogu se z Commons načte jméno autora fotky a licence
+    (`extmetadata`, 50 souborů na dotaz) a fotka se ukáže jen s licencí, která žádá nejvýš uvedení autora
+    (CC BY, CC BY-SA, CC0, volné dílo). Jméno a licence stojí přímo u obrázku, v náhledu díla i u položky.
+    Commons v poli autora u části souborů uvádí sochaře místo fotografa; tam jméno vynecháváme a u obrázku
+    stojí licence s odkazem na stránku souboru, kde je autor fotky uveden.
+    Fotky jen pod GFDL neukazujeme, protože ta žádá u obrázku celý text licence.
+  Aplikace uvádí, že není aplikací žádného muzea.
 - **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
 - **Tithies card-scanner** (obrazové rozpoznání Magic, `deploy/scan-service/mtg_print.py`):
   https://huggingface.co/tithies/card-scanner, Apache-2.0. Běží jen na našem serveru, LICENSE leží u modelů

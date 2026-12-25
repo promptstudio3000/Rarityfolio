@@ -506,7 +506,8 @@ function marksOf(raw, s) {
  * catalogues allow no more), and only to the picture hosts of the catalogues the app asks.
  * It lives in items.ai_fields as { key: '@picture', source: 'catalog', url, via?, credit?, page? } next
  * to the marks of suggested values, and stays until a save sends `picture` again ('' removes it).
- * `page` is the picture's page at its source, for sources that ask for a link back (TVmaze).
+ * `page` is the picture's page at its source, for sources that ask for a link back (TVmaze) or
+ * keep the author and the licence there (a file on Wikimedia Commons).
  */
 const PICTURE_KEY = '@picture';
 const PICTURE_HOSTS = new Set([
@@ -514,7 +515,7 @@ const PICTURE_HOSTS = new Set([
   'images.openfoodfacts.org', 'images.openproductsfacts.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org',
   'upload.wikimedia.org', 'commons.wikimedia.org', 'static.tvmaze.com',
 ]);
-const PICTURE_PAGES = new Set(['www.tvmaze.com']);
+const PICTURE_PAGES = new Set(['www.tvmaze.com', 'commons.wikimedia.org']);
 const isPicture = (m) => m && m.key === PICTURE_KEY;
 /** { url, via?, credit? } (or its JSON) as the mark to keep; anything else, or '', is no picture. */
 export function pictureMark(raw) {
