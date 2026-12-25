@@ -1534,16 +1534,19 @@ window.addEventListener('error', (ev) => {
     box.innerHTML = icon(activeSpace().mark, box.classList.contains('c-thumb-row') ? 20 : 34);
   }
 }, true);
-/** Fills empty fields of the form from Open Library; what the collector already wrote stays. */
+/** Fills empty fields of the form from the book catalogues (server/isbn.mjs); what the collector already wrote stays. */
 async function fillFromIsbn(box) {
   const form = box.closest('form');
   const note = box.querySelector('.c-barcode-note');
   const code = box.querySelector('input.input').value;
-  note.textContent = t('Hledám knihu v Open Library…', 'Looking the book up in Open Library…');
+  note.textContent = t('Hledám knihu…', 'Looking the book up…');
   const r = await api('v2/lookup/isbn?code=' + encodeURIComponent(code));
   const b = r.book;
   if (!b) {
-    note.textContent = t('Open Library tuto knihu nezná. Vyplň ji ručně.', 'Open Library does not know this book. Fill it in by hand.');
+    // `unsure`: a catalogue did not answer, so "no such book" is not known yet.
+    note.textContent = r.unsure
+      ? t('Katalog teď neodpověděl. Zkus to později.', 'A catalogue did not answer. Try again later.')
+      : t('Tuhle knihu žádný katalog nezná. Vyplň ji ručně.', 'No catalogue knows this book. Fill it in by hand.');
     return;
   }
   const filled = [];
@@ -1577,9 +1580,36 @@ document.addEventListener('change', (ev) => {
     el.closest('[data-c-barcode]').querySelector('.c-barcode-note').textContent = message(err);
   });
 }, true);
+/**
+ * A whole code written or pasted by hand is looked up by itself, once, a moment after the last
+ * key: nobody has to find the button under the field. Enter asks at once.
+ */
+function lookupSoon(box, now = false) {
+  clearTimeout(box._soon);
+  const btn = [...box.querySelectorAll('[data-c-isbn], [data-c-music], [data-c-product]')].find((x) => !x.hidden && !x.disabled);
+  const code = box.querySelector('input.input').value.replace(/[^0-9Xx]/g, '');
+  if (!btn || box._asked === code) return false;
+  box._soon = setTimeout(
+    () => {
+      if (!btn.isConnected || btn.hidden || btn.disabled) return;
+      box._asked = code;
+      btn.click();
+    },
+    now ? 0 : 700,
+  );
+  return true;
+}
 document.addEventListener('input', (ev) => {
   const box = ev.target.closest?.('[data-c-barcode]');
-  if (box && ev.target.matches('input.input')) barcodeChanged(box);
+  if (!box || !ev.target.matches('input.input')) return;
+  barcodeChanged(box);
+  // Only what a person writes: a code the camera put in was asked about already.
+  if (ev.isTrusted) lookupSoon(box);
+});
+document.addEventListener('keydown', (ev) => {
+  const box = ev.key === 'Enter' && ev.target.closest?.('[data-c-barcode]');
+  // Enter on a code not asked about yet asks the catalogue instead of saving a half-filled item.
+  if (box && ev.target.matches('input.input') && lookupSoon(box, true)) ev.preventDefault();
 });
 document.addEventListener('click', (ev) => {
   const liveBtn = ev.target.closest('[data-c-barcode-live]');
