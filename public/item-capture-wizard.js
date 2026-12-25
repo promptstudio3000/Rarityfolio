@@ -115,6 +115,31 @@ export function photoStepsFor(preset, kind) {
       { id: 'doc', role: 'document', title: ['Doklady / krabička', 'Papers / box'], tip: ['Vyfoť záruční kartu, návod nebo originální balení (volitelné).', 'Photograph warranty card, papers or box (optional).'] },
     ];
   }
+  // Art seen in a museum: the work, the wall label that names it, and a detail worth keeping.
+  if (preset === 'artseen') {
+    return [
+      { id: 'front', role: 'front', title: ['Celé dílo', 'The whole work'], tip: ['Stoupni si rovně před dílo. Odlesk ze skla zmizí, když ustoupíš o krok stranou.', 'Stand straight in front of the work. A step to the side takes the glare off the glass.'] },
+      { id: 'doc', role: 'document', title: ['Popiska na stěně', 'The wall label'], tip: ['Vyfoť štítek s autorem a názvem, ať se dílo dá dohledat.', 'Photograph the label with the artist and the title, so the work can be found.'] },
+      { id: 'detail', role: 'detail', title: ['Detail díla', 'A detail'], tip: ['Přibliž na to, co tě zaujalo: tah štětce, tvář, podpis.', 'Move closer to what caught your eye: a brushstroke, a face, the signature.'] },
+    ];
+  }
+  // Art you own or made: the front without glare, the back with its labels, the signature, the papers.
+  if (preset === 'art' || preset === 'myart') {
+    return [
+      { id: 'front', role: 'front', title: ['Dílo zepředu', 'The work from the front'], tip: ['Foť kolmo a bez blesku, světlo ať jde ze strany. U sochy vezmi hlavní pohled.', 'Shoot square-on without flash, with the light from the side. For a sculpture take its main view.'] },
+      { id: 'back', role: 'back', title: ['Zadní strana', 'The back'], tip: ['Rub plátna nebo rámu: štítky, razítka a čísla říkají, kudy dílo prošlo.', 'The back of the canvas or frame: labels, stamps and numbers tell where the work has been.'] },
+      { id: 'detail', role: 'detail', title: ['Signatura a značení', 'Signature and marks'], tip: ['Přibliž na podpis, dataci nebo místo, kde je vidět stav povrchu.', 'Move closer to the signature, the date or a spot that shows the state of the surface.'] },
+      { id: 'doc', role: 'document', title: ['Certifikát / doklad', 'Certificate / papers'], tip: ['Vyfoť certifikát, posudek nebo účtenku (volitelné).', 'Photograph the certificate, appraisal or receipt (optional).'] },
+    ];
+  }
+  if (preset === 'antiques') {
+    return [
+      { id: 'front', role: 'front', title: ['Celý kus', 'The whole piece'], tip: ['Postav ho na klidné pozadí a foť v měkkém světle bez blesku.', 'Stand it against a calm background and shoot in soft light without flash.'] },
+      { id: 'back', role: 'back', title: ['Spodek / zadní strana', 'Underside / back'], tip: ['Otoč ho: na spodku nebo vzadu bývá značka výrobce.', 'Turn it over: the maker\'s mark is usually underneath or at the back.'] },
+      { id: 'detail', role: 'detail', title: ['Značka / punc', 'Mark / hallmark'], tip: ['Přibliž na značku, punc nebo opravu.', 'Move closer to the mark, the hallmark or a repair.'] },
+      { id: 'doc', role: 'document', title: ['Certifikát / doklad', 'Certificate / papers'], tip: ['Vyfoť certifikát, posudek nebo účtenku (volitelné).', 'Photograph the certificate, appraisal or receipt (optional).'] },
+    ];
+  }
   if (preset === 'plants' || preset === 'animals' || preset === 'mushrooms') {
     return [
       { id: 'front', role: 'front', title: ['Celkový pohled', 'Whole specimen'], tip: ['Vyfoť celý druh v jeho prostředí s dobrým zaostřením.', 'Capture the whole specimen in its surroundings sharply.'] },

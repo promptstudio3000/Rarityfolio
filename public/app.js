@@ -400,7 +400,7 @@ function ensureShell() {
     // (F1b), so the bar never changes shape.
     (can('market')
       ? anchor('trade', {}, icon('trade', 22) + badgeHtml('market') + '<span>Market</span>', 'tab', 'data-tab="market"')
-      : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + t('Hledám', 'Wanted') + '</span>', 'tab', 'data-tab="market"')) +
+      : anchor(isOwn() ? 'c-wanted' : 'dashboard', {}, icon('heart', 22) + '<span>' + (activeSpace().preset === 'artseen' ? t('Chci vidět', 'Want to see') : t('Hledám', 'Wanted')) + '</span>', 'tab', 'data-tab="market"')) +
     '<button type="button" class="tab" data-action="menu" data-tab="menu" aria-controls="app-navigation" aria-expanded="false">' +
     icon('menu', 22) +
     '<span>' +

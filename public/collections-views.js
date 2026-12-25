@@ -10,7 +10,7 @@ import {
 } from './ui.js';
 import { homeSpec, markSvg } from './rf-mark.js';
 import { pickSheet } from './picker.js';
-import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle, builtinSpaces, spaceName } from './collections.js';
+import { activeSpace, loadSpaces, spaceMark, nounOf, nounTitle, builtinSpaces, spaceName, seesArt, wantedTitle } from './collections.js';
 import { PALETTES, CUSTOM_PALETTES } from './collections-palettes.js';
 import { offerUndo } from './journal.js';
 import { chartBlock } from './chart.js';
@@ -41,11 +41,16 @@ const label = (list, key) => {
 const PRESET_GROUPS = [
   ['toys', ['Hračky a modely', 'Toys and models']],
   ['media', ['Hudba, knihy a hry', 'Music, books and games']],
+  ['art', ['Umění a starožitnosti', 'Art and antiques']],
   ['nature', ['Příroda a nálezy', 'Nature and sightings']],
   ['paper', ['Karty, pohlednice a samolepky', 'Cards, postcards and stickers']],
   ['other', ['Cokoliv dalšího', 'Anything else']],
 ];
 const NATURE_PRESETS = new Set(['plants', 'animals', 'mushrooms']);
+// A collection of art seen in museums says "seen" and "want to see" where the others say "have"
+// and "wanted" (collections.js seesArt); the states stay the same two.
+const gotText = (long = false) => (seesArt() ? t('Viděno', 'Seen') : long ? t('Mám ho', 'Got it') : t('Mám', 'Got it'));
+const wantedCount = (n) => (seesArt() ? t('chci vidět ', 'want to see ') : t('hledám ', 'wanted ')) + f(n);
 // The caution server/nature.mjs asks for with every identification of a plant or a mushroom.
 const NATURE_CAUTION = {
   plants: [
@@ -231,7 +236,7 @@ function tile(it, i, run) {
       '<span class="tile-price' + (value ? '' : ' is-none') + '">' + e(value || '—') + '</span>' +
       '<span class="tile-num">' + e(metaShort(it)) + '</span></span></span>', 'tile-link') +
     (it.state === 'wanted'
-      ? '<button type="button" class="btn btn-sm btn-ghost c-got" data-c-action="got" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + t('Mám', 'Got it') + '</span></button>'
+      ? '<button type="button" class="btn btn-sm btn-ghost c-got" data-c-action="got" data-id="' + it.id + '">' + icon('check', 16) + '<span>' + gotText() + '</span></button>'
       : '') +
     '</article>'
   );
@@ -273,7 +278,7 @@ export async function homeView() {
   const hero =
     '<section class="c-hero"><div class="hero-top">' + spaceMark(activeSpace(), 56) +
     '<div><span class="hero-greet">' + e(t('Moje sbírka', 'My collection')) + '</span><h1>' + e(s.name) + '</h1><p>' +
-    e(count(s.pieces)) + (s.wanted ? ' · ' + e(t('hledám ', 'wanted ') + f(s.wanted)) : '') +
+    e(count(s.pieces)) + (s.wanted ? ' · ' + e(wantedCount(s.wanted)) : '') +
     '</p></div></div><div class="stats">' +
     statBox(v.priced ? money(v.amount, v.currency, 100) : '—', t('Hodnota', 'Value'), ['c-value', {}]) +
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
@@ -324,7 +329,7 @@ export async function itemsView(q, wanted = false) {
         : empty(t('Sbírka je prázdná', 'The collection is empty'), '', addButton(), activeSpace().mark);
   return (
     pageHead({
-      title: wanted ? t('Hledám', 'Wanted') : nounTitle(),
+      title: wanted ? wantedTitle() : nounTitle(),
       // While a filter is on, the count line under the bar says how many match.
       sub: anyFilter(q) ? '' : e(count(r.total)),
       // On a phone the + in the tab bar adds to the collection, so only Wanted keeps its button.
@@ -467,7 +472,7 @@ export async function itemView(q) {
           '<button type="button" class="icon-btn sm" data-c-reveal aria-label="' + e(t('Ukázat soukromé pole', 'Show private field')) + '">' + icon('eye', 16) + '</button></span>' + chip('f_' + x.key)];
       return [x.label, tplValue(x, v) + chip('f_' + x.key)];
     });
-  const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, nounTitle()];
+  const back = it.state === 'wanted' ? ['c-wanted', {}, wantedTitle()] : ['c-items', {}, nounTitle()];
   return (
     pageHead({
       title: titleOf(it),
@@ -475,7 +480,7 @@ export async function itemView(q) {
       back,
       actions:
         anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit')) + '</span>', 'btn btn-primary') +
-        (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
+        (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + gotText(true) + '</span></button>' : ''),
     }) +
     '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big') + pictureSource(it)) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
     (sugg.size
@@ -852,7 +857,9 @@ export async function addView() {
       ? file('coin', 'image', t('Nahrát fotky mince', 'Upload photos of the coin'), t('Líc a rub, najde se v katalogu.', 'Both sides, found in the catalogue.'))
       : file('photo', 'image', t('Nahrát fotky', 'Upload photos'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'))) +
     link({}, 'edit', t('Zadat ručně', 'Enter by hand'), t('Prázdný formulář.', 'An empty form.')) +
-    link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.')) +
+    (seesArt()
+      ? link({ state: 'wanted' }, 'heart', t('Přidat, co chci vidět', 'Add one to see'), t('Bez fotky, jen do seznamu.', 'No photo, just on the list.'))
+      : link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.'))) +
     (coins || NATURE_PRESETS.has(preset) ? '' : model) +
     '</div><p class="form-error c-add-note" role="alert"></p></section>'
   );
@@ -1223,6 +1230,8 @@ export async function editView(q) {
     '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + (run ? ' data-run="1"' : '') + (find === 'title' ? findAttrs(d.find) : '') + ' novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
+    // A work picked from the art catalogue keeps its link to it: the sets count it as seen.
+    (seesArt() ? '<input type="hidden" name="catalog_ref" value="' + e(it.catalog_ref || '') + '">' : '') +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
     // An item that waits for its name is known by its photo alone: show which one is being named.

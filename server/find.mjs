@@ -3,7 +3,8 @@
 // line of facts and where it comes from — and picking one fills the item form.
 //
 // Which collections can be searched, and how, is the table FIND (server/collection-presets.mjs):
-//   live  our own catalogue on the server (coins, LEGO), asked while the collector types;
+//   live  our own catalogue on the server (coins, LEGO, art seen in museums), asked while the
+//         collector types;
 //   ask   somebody else's free service (Open Library, MusicBrainz, IGDB/Wikidata, iNaturalist/
 //         GBIF), asked only when the collector confirms the search, counted by lookupLimit and
 //         cached by each lookup for 30 days.
@@ -31,6 +32,7 @@ import { lookupLimit } from './lookup-quota.mjs';
 import { searchCoins, coinView } from './coins-catalogue.mjs';
 import { numistaSearch, hitView, numistaAllowed } from './numista.mjs';
 import { searchLegoSets, foundSet } from './lego-catalogue.mjs';
+import { searchArt, workView, foundArtwork } from './art-catalogue.mjs';
 import { lookupLegoBarcode } from './lego.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupGame } from './games-lookup.mjs';
@@ -291,6 +293,10 @@ export async function findItems(u, { sp, q, ask = false, lang = 'en' } = {}, { f
   if (key === 'lego') {
     const r = searchLegoSets({ q: query.slice(0, 80), limit: 8 });
     return { ...base, total: r.total, items: r.sets.map(foundSet) };
+  }
+  if (key === 'artseen') {
+    const r = searchArt({ q: query.slice(0, 80), limit: 12 });
+    return { ...base, total: r.total, items: r.works.map((w) => foundArtwork(workView(w, lang))) };
   }
   if (!ask) return { ...base, ask: find.ask };
   lookupLimit(u);

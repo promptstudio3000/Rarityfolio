@@ -89,6 +89,11 @@ Zdroj: https://ygoprodeck.com/api-guide/
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.
+- **Wikidata a Wikimedia Commons** (katalog viděných děl, `data/art-catalog.json.gz` ze `scripts/art-catalog.mjs`):
+  autoři, díla a muzea jsou z Wikidat (CC0, bez klíče, stahuje se jen při sestavení katalogu). Obrázky neukládáme,
+  jen odkazujeme soubor na Wikimedia Commons ve standardní šířce náhledu; každý obrázek vede na stránku souboru
+  s autorem a licencí. Ukazujeme jen obrazy (reprodukce volných děl); fotky soch zatím ne, protože jejich licence
+  žádá jméno fotografa, které katalog nenese. Aplikace uvádí, že není aplikací žádného muzea.
 - **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
 - **Tithies card-scanner** (obrazové rozpoznání Magic, `deploy/scan-service/mtg_print.py`):
   https://huggingface.co/tithies/card-scanner, Apache-2.0. Běží jen na našem serveru, LICENSE leží u modelů

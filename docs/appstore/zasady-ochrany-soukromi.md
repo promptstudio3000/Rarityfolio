@@ -43,12 +43,13 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server
   národní knihovny podle začátku ISBN (978-3 Deutsche Nationalbibliothek, Německo; 978-2 a 979-10 Bibliothèque
   nationale de France, Francie; 978-83 Biblioteka Narodowa, Polsko) a potom Google Books (Google, USA). Posíláme jen samotný kód, nic z tvého účtu.
-- **Hledání podle názvu**: v mincích a v LEGO hledáme při psaní jen ve vlastní kopii katalogu, takže
-  nic neodchází. V knihách, hudbě, hrách, filmech a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
+- **Hledání podle názvu**: v mincích, v LEGO a ve viděných dílech hledáme při psaní jen ve vlastní kopii
+  katalogu, takže nic neodchází. V knihách, hudbě, hrách, filmech a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
   „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,
   iNaturalistu a GBIF, nic z tvého účtu. Když MusicBrainz serveru neodpoví, zeptá se ho přímo tvoje zařízení.
   Obrázky u výsledků (obálka knihy z Open Library, obal desky z Cover Art Archive, fotka druhu
-  z iNaturalistu, set z Rebrickable) načítá tvoje zařízení přímo od zdroje, který tak uvidí tvou IP adresu.
+  z iNaturalistu, set z Rebrickable, obraz z Wikimedia Commons) načítá tvoje zařízení přímo od zdroje, který
+  tak uvidí tvou IP adresu. Stejně se načítají obrázky děl v sadách sbírky Viděná díla.
   Na Numistu se u mincí ptáme jen tlačítkem.
   U seriálu se server zeptá služby TVmaze na plakát, a to jen číslem seriálu z databáze IMDb. Plakát pak načítá
   tvoje zařízení přímo z TVmaze.
