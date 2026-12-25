@@ -1,9 +1,11 @@
 // Books by ISBN for own collections (Knihy a komiksy, field type barcode):
 // Cascading strategy:
 //   1. SQLite cache (catalog_refs, 30 days hit / 1 day miss)
-//   2. Open Library (openlibrary.org, 100% free, no key)
-//   3. The German National Library for 978-3 (services.dnb.de/sru, free, no key, CC0 metadata)
-//   4. Google Books API fallback (googleapis.com/books/v1; without a key it often refuses a server)
+//   2. Our own copy of the Czech National Library's catalogue (server/books-nkp.mjs, CC0), when
+//      the server has one: Czech books at once, with Open Library asked only for the cover
+//   3. Open Library (openlibrary.org, 100% free, no key)
+//   4. The German National Library for 978-3 (services.dnb.de/sru, free, no key, CC0 metadata)
+//   5. Google Books API fallback (googleapis.com/books/v1; without a key it often refuses a server)
 // "Not found" is remembered only when every source asked really answered.
 import { one, run, fail } from './db.mjs';
 import { env } from './env.mjs';
@@ -11,6 +13,7 @@ import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 import { lookupLimit } from './lookup-quota.mjs';
 import { marcRecords, tidyMarcBook } from './marc.mjs';
+import { nkpBook } from './books-nkp.mjs';
 
 const API = 'https://openlibrary.org';
 const GOOGLE_API = 'https://www.googleapis.com/books/v1/volumes';
@@ -77,8 +80,9 @@ function keep(isbn, data) {
 // A source answers { book }, { missing: true } (it knows no such book) or null (it did not answer:
 // an error, a refusal, a timeout). Only the first two are facts.
 
-async function fromOpenLibrary(isbn, fetchImpl) {
-  const get = (path) => fetchImpl(API + path, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+/** `brief` leaves the authors' records alone: only the edition is wanted (for its cover). */
+async function fromOpenLibrary(isbn, fetchImpl, { brief = false } = {}) {
+  const get = (path) => fetchImpl(API + path, { headers: HEADERS, signal: AbortSignal.timeout(brief ? 6000 : 10000) });
   let res = null;
   try {
     res = await get(`/isbn/${isbn}.json`);
@@ -95,7 +99,7 @@ async function fromOpenLibrary(isbn, fetchImpl) {
   }
   // Authors are separate records; at most three more requests, each one optional.
   const authors = [];
-  for (const a of (Array.isArray(ed.authors) ? ed.authors : []).slice(0, 3)) {
+  for (const a of (brief ? [] : Array.isArray(ed.authors) ? ed.authors : []).slice(0, 3)) {
     if (typeof a?.key !== 'string' || !/^\/authors\/OL\d+A$/.test(a.key)) continue;
     try {
       const r = await get(a.key + '.json');
@@ -168,6 +172,15 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
     const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
     const miss = !!hit.data.missing;
     if (miss ? hit.data.v === MISS_MARK && age < MISS_DAYS : age < KEEP_DAYS) return { isbn: n.code, book: miss ? null : hit.data, cached: true };
+  }
+  // Our own copy of the Czech National Library's catalogue answers at once and asks nobody. It
+  // has no covers, so Open Library is still asked for one; no answer there changes nothing.
+  const own = nkpBook(n.code);
+  if (own) {
+    const ol = await fromOpenLibrary(n.code, fetchImpl, { brief: true });
+    const book = ol?.book?.cover ? { ...own, cover: ol.book.cover } : own;
+    keep(n.code, book);
+    return { isbn: n.code, book, cached: false };
   }
   let silent = 0;
   let asked = 0;
