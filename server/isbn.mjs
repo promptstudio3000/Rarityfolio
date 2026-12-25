@@ -135,6 +135,54 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
   return { isbn: n.code, book, cached: false };
 }
 
+/** A work from Open Library's search (search.json) as the search by name shows it. */
+export function tidyWork(d) {
+  const title = text([d?.title, d?.subtitle].filter(Boolean).join(': '), 200);
+  if (!title || typeof d.key !== 'string' || !/^\/works\/OL\d+W$/.test(d.key)) return null;
+  return {
+    key: d.key,
+    title,
+    authors: (Array.isArray(d.author_name) ? d.author_name : []).map((a) => text(a, 120)).filter(Boolean).slice(0, 3),
+    // The year the work first came out, not the year of the collector's edition.
+    year: Number.isInteger(d.first_publish_year) ? d.first_publish_year : null,
+    editions: Number.isInteger(d.edition_count) ? d.edition_count : null,
+    cover: Number.isInteger(d.cover_i) && d.cover_i > 0 ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
+    url: API + d.key,
+  };
+}
+
+const WORK_FIELDS = 'key,title,subtitle,author_name,first_publish_year,edition_count,cover_i';
+/**
+ * Books by title and author (the search by name, server/find.mjs): the cache first (30 days,
+ * a miss one day), then one question to Open Library. Works, not editions: the collector's own
+ * edition (publisher, year, ISBN) still comes from the ISBN or from the book itself.
+ */
+export async function searchBooks(raw, { fetchImpl = fetch, now = new Date(), limit = 8 } = {}) {
+  const q = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (q.length < 2) fail('query_too_short');
+  const key = 'q:' + q.toLowerCase();
+  const hit = cached(key);
+  if (hit) {
+    const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
+    if (age < (hit.data.missing ? MISS_DAYS : KEEP_DAYS)) return { query: q, books: hit.data.missing ? [] : hit.data.books, cached: true };
+  }
+  let res = null;
+  try {
+    res = await fetchImpl(`${API}/search.json?${new URLSearchParams({ q, limit: String(limit), fields: WORK_FIELDS })}`, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {}
+  if (!res?.ok) {
+    if (hit && !hit.data.missing) return { query: q, books: hit.data.books, cached: true, stale: true };
+    fail('isbn_lookup_failed', 502);
+  }
+  const body = await res.json();
+  const books = (Array.isArray(body?.docs) ? body.docs : []).map(tidyWork).filter(Boolean).slice(0, limit);
+  keep(key, books.length ? { books } : { missing: true });
+  return { query: q, books, cached: false };
+}
+
 register({
   'GET lookup/isbn': {
     auth: 'user',

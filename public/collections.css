@@ -3346,13 +3346,13 @@ button.c-add-opt {
   }
 }
 
-/* LEGO set finder (collections-views.js legoSetList): a picture, the number with the name, one line under it. */
-.c-lego-hit {
+/* A hit of the search by name (collections-views.js foundList): a picture, the title, one line under it. */
+.c-found-hit {
   grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   gap: var(--s-3);
 }
-.c-lego-art {
+.c-found-art {
   width: 48px;
   height: 48px;
   border-radius: var(--r-sm, 6px);
@@ -3360,19 +3360,19 @@ button.c-add-opt {
   background: #fff;
   flex: none;
 }
-.c-lego-art.is-none {
+.c-found-art.is-none {
   display: grid;
   place-items: center;
   background: var(--surface-2);
   color: var(--text-3);
 }
-.c-lego-text {
+.c-found-text {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-.c-lego-text b,
-.c-lego-text small {
+.c-found-text b,
+.c-found-text small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3550,4 +3550,77 @@ button.c-add-opt {
 .c-thumb-big.has-photo img {
   height: auto;
   max-height: min(70vh, 560px);
+}
+
+/* One search by name (collections-views.js findBox, foundList, foundCard): the field on top of
+   "Přidat" and in the form of an item that has its name; under the title of a new item only the
+   list shows. */
+.c-find {
+  display: grid;
+  gap: var(--s-2);
+}
+.panel > .c-find {
+  margin-bottom: var(--s-3);
+}
+.c-find-field {
+  position: relative;
+  display: block;
+}
+.c-find-field > .i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.c-find-field > .input {
+  width: 100%;
+  padding-left: 38px;
+}
+.c-find-field > .input::placeholder,
+[data-c-find-q]::placeholder {
+  text-overflow: ellipsis;
+}
+.c-find-out {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.c-find-out:empty {
+  display: none;
+}
+.c-find-out > p {
+  margin: 0;
+}
+.c-found-text .c-found-credit {
+  font-size: 0.68rem;
+  opacity: 0.75;
+}
+.c-found-foot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* "Hledat v katalogu…" and "Přidat bez katalogu: …": rows of the answer, one line each. */
+.c-find-more {
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+.c-find-more > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-found-picked {
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface-2, var(--surface));
+  min-width: 0;
+}
+.c-found-picked > .c-found-text {
+  flex: 1;
 }

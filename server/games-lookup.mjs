@@ -81,7 +81,8 @@ async function searchWikidataGames(query, fetchImpl) {
       format: 'json',
     });
     const res = await fetchImpl(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return [];
+    // null: Wikidata did not answer (it turns busy addresses away), which is not "no such game".
+    if (!res.ok) return null;
     const data = await res.json();
     return (data.search || [])
       .filter((x) => /video game|computer game|console|game/i.test(String(x.description || '')))
@@ -98,7 +99,7 @@ async function searchWikidataGames(query, fetchImpl) {
         };
       });
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -114,11 +115,15 @@ export async function lookupGame(raw, { fetchImpl = fetch, now = new Date() } = 
     }
   }
   let games = await searchIgdb(q, fetchImpl);
+  let answered = games !== null;
   if (games === null || !games.length) {
     const wd = await searchWikidataGames(q, fetchImpl);
-    if (wd.length) games = wd;
+    if (wd !== null) answered = true;
+    if (wd?.length) games = wd;
     else games = games || [];
   }
+  // Nothing is remembered when nobody answered, so the next try asks again.
+  if (!games.length && !answered) return { query: q, games, cached: false, failed: true };
   keep(key, games.length ? { games } : { missing: true });
   return { query: q, games, cached: false };
 }

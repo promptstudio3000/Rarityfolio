@@ -835,11 +835,9 @@ export async function addView() {
   const rows = coins
     ? [
         file('coin', 'camera', t('Vyfotit minci a rozpoznat ✦', 'Photograph a coin and recognise it ✦'), t('Najde ji v katalogu a doplní údaje.', 'Finds it in the catalogue and fills in the details.'), 'multiple'),
-        link({ via: 'find' }, 'search', t('Najít v katalogu', 'Find in the catalogue'), t('Podle nominálu, roku a země.', 'By face value, year and country.')),
       ]
     : isNature
       ? [
-          link({ via: 'nature-find' }, 'search', t('Najít druh v katalogu (zdarma)', 'Find species in catalogue (free)'), t('Vyhledání v iNaturalist a GBIF podle českého nebo latinského názvu.', 'Search iNaturalist and GBIF by common or scientific name.')),
           can.nature ? file('nature', 'camera', t('Vyfotit a určit druh ✦', 'Photograph and identify species ✦'), t('Druh se určí z fotky a ověří v katalogu.', 'The species is identified from the photo and checked against the catalogue.')) : '',
           file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
         ]
@@ -852,15 +850,14 @@ export async function addView() {
           preset === 'lego' ? '' : file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
           can.item ? file('ai-item', 'sparkles', t('Vyfotit a rozpoznat ✦', 'Photograph and identify ✦'), t('Nejdřív přečte kód a text v zařízení, AI jen když to nestačí.', 'Reads the code and text on the device first, AI only when that is not enough.')) : '',
           preset === 'lego' ? file('photo', 'camera', t('Vyfotit krabici nebo set', 'Photograph the box or the set'), t('Číslo na krabici najde set.', 'The box number finds the set.'), 'multiple') : '',
-          preset === 'lego' ? link({ via: 'lego-find' }, 'search', t('Najít set podle názvu', 'Find a set by name'), t('Název nebo číslo setu.', 'Name or set number.')) : '',
-          preset === 'games' ? link({ via: 'game-find' }, 'search', t('Najít hru v katalogu', 'Find a game in the catalogue'), t('Název, platforma a rok vydání.', 'Title, platform and release year.')) : '',
           preset === 'lego' ? '' : file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
           capture,
           model,
         ];
   return (
     pageHead({ title: t('Přidat do sbírky', 'Add to the collection'), sub: e(t('Vyber, jak chceš začít.', 'Choose how to start.')), back: ['c-items', {}, nounTitle()] }) +
-    '<section class="panel"><div class="list c-add">' +
+    // The third way in, next to recognising and recording: the name or the number, straight away.
+    '<section class="panel">' + (d.find ? findBox(d.find) : '') + '<div class="list c-add">' +
     rows.join('') +
     link({}, 'edit', t('Zadat ručně', 'Enter by hand'), t('Prázdný formulář.', 'An empty form.')) +
     link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.')) +
@@ -930,11 +927,13 @@ function applyHandoff(via) {
   const tick = () => {
     const form = document.querySelector('form[data-form=c-item]');
     if (!form) return Date.now() < until && requestAnimationFrame(tick);
-    if (via === 'find') return form.querySelector('[data-c-coin-q]')?.focus();
-    if (via === 'nature-find') return form.querySelector('[data-c-nature-q]')?.focus();
-    if (via === 'game-find') return form.querySelector('[data-c-game-q]')?.focus();
-    if (via === 'lego-find') return form.querySelector('[data-c-lego-q]')?.focus();
     if (!h) return;
+    // Picked in the search of #c-add, or typed there and added without the catalogue.
+    if (via === 'found' && h.item) return useFound(form, h.item);
+    if (via === 'typed' && h.title) {
+      form.elements.title.value = h.title;
+      return void form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     if (via === 'barcode-code' && h.code && activeSpace()?.preset === 'lego')
       return void runLegoBarcode(form, h.code.code).catch((err) => toast(message(err), { tone: 'error' }));
     if (via === 'barcode-code' && h.code) {
@@ -1039,29 +1038,34 @@ export async function editView(q) {
     return out.join('') + wait;
   };
   const rest = d.fields.filter((x) => !inBrief(x.key));
+  // One search by name: the title of a new item is the search itself, an item that already has
+  // its name gets a search field of its own (to link it to the catalogue afterwards).
+  const find = !d.find ? '' : !editing || it.todo ? 'title' : 'box';
   draftReady(it.ai_fields);
   return (
     pageHead({
       title: editing ? (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit') + ' · ' + it.title) : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
       back: editing ? ['c-item', { id: it.id }, titleOf(it)] : ['c-items', {}, nounTitle()],
     }) +
-    '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + ' novalidate>' +
+    '<form class="panel form-grid c-form" data-form="c-item"' + (editing && it.todo ? ' data-todo="1"' : '') + (find === 'title' ? findAttrs(d.find) : '') + ' novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
     (editing ? '' : coins ? '<div class="c-form-photo c-sides">' + sideSlot('front', t('Líc', 'Obverse')) + sideSlot('back', t('Rub', 'Reverse')) + '</div>' : photoDrop()) +
+    (find === 'box' ? findBox(d.find) : '') +
     (coins ? coinFinder(it, !editing) : '') +
-    (isNature ? natureFinder(preset, can.nature) : '') +
+    (isNature && can.nature ? natureFinder(preset) : '') +
     (preset === 'lego' ? legoTools() : '') +
-    (preset === 'games' ? gameFinder() : '') +
     labelReader(d.fields, preset, !coins && can.item) +
     // Filled in by a tool and not confirmed yet (suggest() below); empty and hidden otherwise.
     '<p class="c-sugg-bar" hidden><span data-c-sugg-text></span><button type="button" class="btn btn-ghost sm" data-c-sugg-ok>' + icon('check', 16) + '<span>' + t('Potvrdit', 'Confirm') + '</span></button></p>' +
     '<div class="c-form-quick">' +
     // No star: a new item may be saved from its photos alone and named later (save() below).
-    field(t('Název', 'Title'), inp('title', 'text', 'maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing && !it.todo ? '' : ' autofocus'))) +
+    field(t('Název', 'Title'), inp('title', 'text', 'maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing && !it.todo ? '' : ' autofocus') + (find === 'title' ? ' data-c-find-q' : ''))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
     '</div>' +
+    // What the catalogue offers for the name being typed, and the item picked from it.
+    (find === 'title' ? '<div class="c-find-out" aria-live="polite"></div>' : '') +
     (brief.length ? '<div class="c-brief">' + briefFields() + '</div>' : '') +
     '<details class="c-rest"><summary><span>' + t('Více údajů', 'More details') + '</span><small class="muted" data-c-rest-count></small>' + icon('down', 16) + '</summary><div class="c-rest-body">' +
     (rest.length ? '<div class="c-rest-fields">' + rest.map(tplField).join('') + '</div>' : '') +
@@ -1148,14 +1152,15 @@ async function readLabelInto(box, file, turn = 0) {
     const numbers = text.match(/(?<!\d)\d{3,7}(?!\d)/g) || [];
     const words = [...new Set(text.split(/[^\p{L}]+/u).filter((w) => w.length >= 3))].slice(0, 300);
     const { pieceCount, barcodesIn } = await import('./label-parse.js');
-    const sets = (await api('v2/lookup/lego/box', { numbers: numbers.slice(0, 80), words, pieces: pieceCount(text) }).catch(() => null))?.sets || [];
+    const sets = (await api('v2/lookup/lego/box', { numbers: numbers.slice(0, 80), words, pieces: pieceCount(text) }).catch(() => null))?.items || [];
     if (sets[0]?.sure) {
-      useLegoSet(form, sets[0], out, 'photo');
-      if (sets.length > 1) out.insertAdjacentHTML('beforeend', '<details class="c-label-text"><summary>' + e(t('Je to jiný set?', 'Is it another set?')) + '</summary>' + legoSetList(sets.slice(1)) + '</details>');
+      // Found by the reader, not picked: the values are suggestions until the collector confirms them.
+      useFound(form, sets[0], out, { source: 'photo', via: 'Rebrickable' });
+      if (sets.length > 1) out.insertAdjacentHTML('beforeend', '<details class="c-label-text"><summary>' + e(t('Je to jiný set?', 'Is it another set?')) + '</summary>' + foundList(sets.slice(1)) + '</details>');
       return;
     }
     if (sets.length) {
-      out.innerHTML = '<p class="c-label-head">' + e(t('Který set to je?', 'Which set is it?')) + '</p>' + legoSetList(sets) + tail;
+      out.innerHTML = '<p class="c-label-head">' + e(t('Který set to je?', 'Which set is it?')) + '</p>' + foundList(sets) + tail;
       return;
     }
     const code = barcodesIn(text)[0];
@@ -1470,8 +1475,6 @@ function coinRef(c, ref) {
 function coinFinder(it, fresh = false) {
   return (
     '<section class="c-coin-find" data-c-coin>' +
-    field(t('Najít v katalogu', 'Find in the catalogue'),
-      '<input class="input" type="search" data-c-coin-q autocomplete="off" placeholder="' + e(t('např. 2 € 2024 Litva · 1 dollar Kanada · 100 yen', 'e.g. €2 2024 Lithuania · 1 dollar Canada · 100 yen')) + '">') +
     '<div class="c-coin-scan">' +
     // A new coin is read from the photos taken above; an existing one from photos picked here.
     (fresh
@@ -1487,40 +1490,8 @@ function coinFinder(it, fresh = false) {
     '</section>'
   );
 }
+/* What the coin scanner offers (the search by name has its own list, foundList). */
 let coinHits = [];
-let coinTimer = 0;
-async function findCoins(el) {
-  const box = el.closest('[data-c-coin]').querySelector('.c-coin-results');
-  const q = el.value.trim();
-  if (q.length < 2) return (box.innerHTML = '');
-  const r = await api('v2/coins/catalog?q=' + encodeURIComponent(q) + '&lang=' + state.lang);
-  if (el.value.trim() !== q) return; // a newer search is on its way
-  if (r.total || q.length < 3) return (box.innerHTML = hitList(r.coins, r.total));
-  // Nothing offline (the United States, the UK, Switzerland… are thin on Wikidata): what Numista
-  // answered to the same query before costs nothing; a new query only on a click (server/numista.mjs).
-  const n = await api('v2/coins/numista/search?q=' + encodeURIComponent(q)).catch(() => null);
-  if (el.value.trim() !== q) return;
-  box.innerHTML = n?.coins.length ? numistaHits(n) : hitList([], 0, noCoin(n?.can ? q : ''));
-}
-const noCoin = (q) =>
-  '<p class="muted">' + t('V offline katalogu nic.', 'Nothing in the offline catalogue.') + '</p>' +
-  (q
-    ? '<button type="button" class="btn btn-ghost sm" data-c-coin-numista="' + e(q) + '">' + icon('search', 16) + '<span>' + t('Hledat v Numistě', 'Search Numista') + '</span></button>'
-    : '<p class="muted">' + t('Zkus jinak napsat zemi nebo nominál, případně minci vyplň ručně.', 'Try another spelling of the country or face value, or fill the coin in by hand.') + '</p>');
-const numistaHits = (n) =>
-  hitList(n.coins, n.total) + '<p class="muted"><small>' + t('Výsledky z ', 'Results from ') + '<a href="https://en.numista.com/" target="_blank" rel="noopener">Numista</a></small></p>';
-async function searchNumista(b) {
-  const box = b.closest('.c-coin-results');
-  b.disabled = true;
-  try {
-    const n = await api('v2/coins/numista/search?fetch=1&q=' + encodeURIComponent(b.dataset.cCoinNumista));
-    box.innerHTML = n.coins.length ? numistaHits(n) : '<p class="muted">' + t('Numista nic nenašla. Minci vyplň ručně.', 'Numista found nothing. Fill the coin in by hand.') + '</p>';
-  } catch (err) {
-    box.innerHTML = '<p class="form-error">' + e(err.message === 'numista_budget' || err.message === 'try_later'
-      ? t('Na Numistu se dnes už ptát nemůžu (šetříme limit dotazů). Zkus to zítra, nebo minci vyplň ručně.', 'Numista can\'t be asked again today (we save its request quota). Try tomorrow or fill the coin in by hand.')
-      : message(err)) + '</p>';
-  }
-}
 function hitList(coins, total = coins.length, none = '') {
   coinHits = coins;
   return coins.length
@@ -1634,28 +1605,13 @@ function pickCoin(form, c) {
   form.elements.catalog_ref.value = c.ref;
   const find = form.querySelector('[data-c-coin]');
   find.querySelector('.c-coin-results').innerHTML = '';
-  find.querySelector('[data-c-coin-q]').value = '';
   find.querySelector('.c-coin-ref').innerHTML =
     e(t('Z katalogu: ', 'From the catalogue: ') + c.title) + (c.numista ? ' · <a href="' + e(c.numista_url) + '" target="_blank" rel="noopener">N# ' + c.numista + '</a>' : '') +
     ' <button type="button" class="btn btn-ghost sm" data-c-coin-unlink>' + t('Zrušit vazbu', 'Unlink') + '</button>';
   for (const d of form.querySelectorAll('details.c-group')) if (d.querySelector('[name=year_from],[name=face_value]')) d.open = true;
   refreshDraft(form);
 }
-document.addEventListener('input', (ev) => {
-  const el = ev.target;
-  if (!el.matches?.('[data-c-coin-q]')) return;
-  clearTimeout(coinTimer);
-  coinTimer = setTimeout(() => findCoins(el).catch((err) => toast(message(err), { tone: 'error' })), 250);
-});
-document.addEventListener('keydown', (ev) => {
-  // Enter in the catalogue search picks the first hit instead of saving the form.
-  if (ev.key !== 'Enter' || !ev.target.matches?.('[data-c-coin-q]')) return;
-  ev.preventDefault();
-  if (coinHits[0]) pickCoin(ev.target.form, coinHits[0]);
-});
 document.addEventListener('click', (ev) => {
-  const nm = ev.target.closest('[data-c-coin-numista]');
-  if (nm) return searchNumista(nm);
   const pick = ev.target.closest('[data-c-coin-pick]');
   if (pick) return pickCoin(pick.form || pick.closest('form'), coinHits[Number(pick.dataset.cCoinPick)]);
   const use = ev.target.closest('[data-c-coin-use]');
@@ -1794,6 +1750,251 @@ for (const type of ['input', 'change'])
     refreshDraft(form);
   });
 
+/* ---------------- One search by name (server/find.mjs) ---------------- */
+/**
+ * "Jedno hledání": a collection with a catalogue (d.find) is searched the same way wherever the
+ * collector types — the field on top of #c-add, the title of a new item, the search field of an
+ * item that already has its name. Every answer is a row with a picture, a title, one line of
+ * facts and its source, and picking one fills the form (useFound). Our own catalogues answer
+ * while typing; somebody else's service waits for Enter or its button, so no keystroke leaves
+ * for it.
+ */
+const FIND_HINT = {
+  coins: ['např. 2 € 2024 Litva · 100 yen', 'e.g. €2 2024 Lithuania · 100 yen'],
+  lego: ['Název nebo číslo, např. 10258', 'Name or number, e.g. 10258'],
+  books: ['Název nebo autor', 'Title or author'],
+  music: ['Interpret, album nebo číslo', 'Artist, album or number'],
+  games: ['např. Metal Gear Solid', 'e.g. Metal Gear Solid'],
+  plants: ['např. dub letní, Quercus robur', 'e.g. English oak, Quercus robur'],
+  mushrooms: ['např. hřib smrkový, Boletus edulis', 'e.g. penny bun, Boletus edulis'],
+  animals: ['např. liška obecná, Vulpes vulpes', 'e.g. red fox, Vulpes vulpes'],
+};
+const findKey = () => (activeSpace()?.kind === 'coins' ? 'coins' : activeSpace()?.preset || '');
+/** How the collection is searched, on the element the search lives in (runFind reads it). */
+const findAttrs = (find) => ' data-c-find="' + e(find.mode) + '"' + (find.ask ? ' data-c-find-source="' + e(find.ask) + '"' : '');
+/** The search field of #c-add and of an item that already has its name. */
+function findBox(find) {
+  const hint = FIND_HINT[findKey()];
+  const label = t('Hledat podle názvu', 'Search by name');
+  return (
+    '<div class="c-find"' + findAttrs(find) + '>' +
+    '<label class="c-find-field">' + icon('search', 18) +
+    '<input class="input" type="search" data-c-find-q autocomplete="off" enterkeyhint="search" aria-label="' + e(label) + '" placeholder="' + e(hint ? t(...hint) : label) + '"></label>' +
+    '<div class="c-find-out" aria-live="polite"></div>' +
+    '</div>'
+  );
+}
+const FOUND_ICON = { coin: 'coin', lego: 'box', book: 'book', record: 'disc', game: 'gamepad', taxon: 'image' };
+/** One fact of the line under a hit: text as it is, a count with its word, a country by its name. */
+const foundFact = (x) =>
+  x == null || typeof x !== 'object'
+    ? String(x ?? '')
+    : x.unit === 'pcs'
+      ? f(x.n) + ' ' + t('dílků', 'pcs')
+      : x.unit === 'mintage'
+        ? t('náklad ', 'mintage ') + f(x.n)
+        : x.country === 'XE'
+          ? t('Evropa', 'Europe')
+          : x.country === 'XW'
+            ? t('Svět', 'Worldwide')
+            : x.country
+              ? countryName(x.country)
+              : '';
+const foundLine = (item) => (item.sub || []).map(foundFact).filter(Boolean).join(' · ');
+const foundNoArt = (kind) => '<span class="c-found-art is-none">' + icon(FOUND_ICON[kind] || 'box', 20) + '</span>';
+const foundArt = (item) =>
+  item.image
+    ? '<img class="c-found-art" src="' + e(item.image) + '" alt="" loading="lazy" data-c-found-art="' + e(item.kind || '') + '"' + (item.credit ? ' title="' + e(item.credit) + '"' : '') + '>'
+    : foundNoArt(item.kind);
+const foundSource = (item) => (item.url ? '<a href="' + e(item.url) + '" target="_blank" rel="noopener">' + e(item.source) + '</a>' : e(item.source || ''));
+// A list remembers its items, so a click finds the one it means; only the last few lists are kept.
+const foundLists = new Map();
+let foundSeq = 0;
+/** Hits to pick from: a picture, the title and one line of facts each, their source underneath. */
+function foundList(items, total = items.length) {
+  const id = String(++foundSeq);
+  foundLists.set(id, items);
+  if (foundLists.size > 12) foundLists.delete(foundLists.keys().next().value);
+  const sources = [...new Set(items.map((x) => x.source).filter(Boolean))].join(', ');
+  const foot = [sources ? t('Zdroj: ', 'Source: ') + sources : '', total > items.length ? t('{0} z {1}', '{0} of {1}', [items.length, f(total)]) : ''].filter(Boolean).join(' · ');
+  return (
+    '<ul class="c-coin-list c-found-list" data-c-found-list="' + id + '">' +
+    items
+      .map((x, i) => {
+        const line = foundLine(x);
+        return (
+          '<li><button type="button" class="c-coin-hit c-found-hit" data-c-found="' + i + '">' + foundArt(x) +
+          '<span class="c-found-text"><b>' + e(x.title) + '</b>' + (line ? '<small>' + e(line) + '</small>' : '') +
+          // A photo under a licence that asks for its author's name carries it in the row.
+          (x.image && x.credit ? '<small class="c-found-credit">' + e(x.credit) + '</small>' : '') + '</span></button></li>'
+        );
+      })
+      .join('') +
+    '</ul>' +
+    (foot ? '<small class="muted c-found-foot">' + e(foot) + '</small>' : '')
+  );
+}
+/** What a picked or found item leaves in place of the list: the item, what happened, its source. */
+function foundCard(item, n) {
+  const line = foundLine(item);
+  return (
+    '<div class="c-smart-hit c-found-picked">' + foundArt(item) +
+    '<span class="c-found-text"><b>' + e(item.title) + '</b>' + (line ? '<small class="muted">' + e(line) + '</small>' : '') +
+    '<small class="muted">' + e(n ? t('Doplněno', 'Filled in') : t('Už vyplněno', 'Already filled')) + (item.source ? ' · ' + foundSource(item) : '') + '</small>' +
+    (item.credit ? '<small class="muted">' + e(item.credit) + '</small>' : '') +
+    '</span></div>'
+  );
+}
+/**
+ * Puts a catalogue item into the form. Picked by the collector (no mark): the name they searched
+ * by gives way to the catalogue's (`set`), so do values a tool only suggested, and the rest fills
+ * what is empty. Found by a tool (a mark: the box reader, a code): only empty fields are filled,
+ * as suggestions.
+ */
+function useFound(form, item, out = null, mark = null) {
+  const root = form.matches('[data-c-find]') ? form : form.querySelector('[data-c-find]');
+  const own = root?.querySelector('.c-find-out') || null;
+  out ||= own;
+  if (item.coin) {
+    pickCoin(form, item.coin);
+    if (out) out.innerHTML = '';
+  } else {
+    let n = 0;
+    if (!mark) {
+      for (const k of Object.keys({ ...item.set, ...item.fill })) {
+        const el = form.elements[k];
+        if (!el?.dataset?.sugg) continue;
+        el.value = '';
+        confirmSuggested(form, el);
+      }
+      for (const [k, v] of Object.entries(item.set || {})) {
+        const el = form.elements[k];
+        if (!el || v == null || v === '' || el.value === String(v)) continue;
+        el.value = String(v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        n++;
+      }
+    }
+    n += applyFormMap(form, mark ? { ...item.set, ...item.fill } : item.fill, mark);
+    // A LEGO code scanned before its set was known: remember the pair, so the code alone finds the set next time.
+    if (item.kind === 'lego' && form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: item.ref.slice(5) }).catch(() => {});
+    form._legoCode = null;
+    if (out) out.innerHTML = foundCard(item, n);
+  }
+  if (!root) return;
+  // After a pick the name is the collector's to finish: the search waits until it is cleared.
+  root.dataset.picked = '1';
+  const q = root.querySelector('input[type=search][data-c-find-q]');
+  if (q) q.value = '';
+  if (own && own !== out) own.innerHTML = '';
+}
+/** MusicBrainz sometimes turns the server's address away (503): this device asks it instead. */
+async function recordsFromBrowser(q) {
+  const { tidyRelease, recordSearchUrl, foundRecord } = await import('./music-release.js');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(recordSearchUrl(q), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (res.ok) {
+        const items = ((await res.json()).releases || []).map(tidyRelease).filter((x) => x.title).map(foundRecord);
+        return { mode: 'ask', q, items, total: items.length, ask: null, asked: true };
+      }
+    } catch {}
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+  return null;
+}
+const findError = (err) =>
+  err.message === 'numista_budget' || err.message === 'numista_unavailable' || (err.message === 'try_later' && findKey() === 'coins')
+    ? t('Na Numistu se dnes už ptát nemůžu (šetříme limit dotazů). Zkus to zítra, nebo minci vyplň ručně.', 'Numista can\'t be asked again today (we save its request quota). Try tomorrow or fill the coin in by hand.')
+    : message(err);
+/**
+ * What the search shows for an answer; on #c-add the last row adds the typed name as it is
+ * (the fixed words first, so a long name is what gets cut).
+ */
+function foundHtml(r, q, adding) {
+  const none = !r.items.length;
+  return (
+    (none ? '' : foundList(r.items, r.total)) +
+    (none && !r.ask ? '<p class="muted">' + e(t('Nic jsme nenašli. Zkus to napsat jinak.', 'Nothing found. Try other words.')) + '</p>' : '') +
+    (none && r.ask && r.mode === 'live' ? '<p class="muted">' + e(t('V offline katalogu nic.', 'Nothing in the offline catalogue.')) + '</p>' : '') +
+    (r.ask ? '<button type="button" class="btn btn-ghost c-find-more" data-c-find-ask>' + icon('search', 16) + '<span>' + e(t('Hledat v katalogu {0}', 'Search {0}', [r.ask])) + '</span></button>' : '') +
+    (adding ? '<button type="button" class="btn btn-ghost c-find-more" data-c-find-typed="' + e(q) + '">' + icon('plus', 16) + '<span>' + e(t('Přidat bez katalogu: {0}', 'Add without catalogue: {0}', [q])) + '</span></button>' : '')
+  );
+}
+let findTimer = 0;
+let findRun = 0;
+/** Searches for what the field holds; `ask` is a confirmed search, which may go to an outside service. */
+async function runFind(input, ask = false) {
+  const root = input.closest('[data-c-find]');
+  const out = root?.querySelector('.c-find-out');
+  if (!out) return;
+  const q = input.value.trim();
+  const run = ++findRun;
+  if (root.dataset.picked) {
+    if (q) return;
+    delete root.dataset.picked;
+  }
+  if (q.length < 2) return void (out.innerHTML = '');
+  // An outside catalogue is asked only on a confirmed search: until then the answer is its button,
+  // and what is being typed does not leave the device.
+  if (!ask && root.dataset.cFind === 'ask') return void (out.innerHTML = foundHtml({ mode: 'ask', items: [], ask: root.dataset.cFindSource }, q, !input.form));
+  if (ask) out.innerHTML = '<p class="muted">' + e(t('Hledám…', 'Searching…')) + '</p>';
+  let r = null;
+  try {
+    r = await api('v2/items/find?sp=' + sp() + '&q=' + encodeURIComponent(q) + '&lang=' + encodeURIComponent(state.lang) + (ask ? '&ask=1' : ''));
+  } catch (err) {
+    if (err.message === 'music_lookup_failed') r = await recordsFromBrowser(q);
+    if (!r) return void (run === findRun && (out.innerHTML = '<p class="form-error">' + e(findError(err)) + '</p>'));
+  }
+  if (run !== findRun || input.value.trim() !== q) return; // a newer search is on its way
+  out.innerHTML = foundHtml(r, q, !input.form);
+}
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  // Only what the collector types: a value a tool or a pick put in does not search again.
+  if (!ev.isTrusted || !el.matches?.('[data-c-find-q]')) return;
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => runFind(el).catch(() => {}), 250);
+});
+document.addEventListener('keydown', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-find-q]')) return;
+  const root = el.closest('[data-c-find]');
+  if (ev.key === 'Escape' && !root.dataset.picked) return void (root.querySelector('.c-find-out').innerHTML = '');
+  // Enter in a search field searches and never saves the form; in the title it saves, as before.
+  if (ev.key !== 'Enter' || el.type !== 'search') return;
+  ev.preventDefault();
+  clearTimeout(findTimer);
+  // Our own catalogue has answered already; an outside service is asked now. (Numista, the coins'
+  // second source, costs a request of a small budget and is asked by its button only.)
+  runFind(el, root.dataset.cFind === 'ask').catch(() => {});
+});
+document.addEventListener('click', (ev) => {
+  const hit = ev.target.closest?.('[data-c-found]');
+  if (hit) {
+    const item = foundLists.get(hit.closest('[data-c-found-list]')?.dataset.cFoundList)?.[Number(hit.dataset.cFound)];
+    if (!item) return;
+    const form = hit.closest('form[data-form=c-item]');
+    if (form) return useFound(form, item, hit.closest('.c-find-out, .c-smart-out, .c-label-out'));
+    // On #c-add: the item form opens with the pick in it (applyHandoff).
+    handoff = { via: 'found', item };
+    location.hash = href('c-edit', { via: 'found' });
+    return;
+  }
+  const ask = ev.target.closest?.('[data-c-find-ask]');
+  if (ask) {
+    ask.disabled = true;
+    return void runFind(ask.closest('[data-c-find]').querySelector('[data-c-find-q]'), true).catch(() => {});
+  }
+  const typed = ev.target.closest?.('[data-c-find-typed]');
+  if (typed) {
+    handoff = { via: 'typed', title: typed.dataset.cFindTyped };
+    location.hash = href('c-edit', { via: 'typed' });
+  }
+});
+// A picture that does not load gives way to the icon of its kind, so the row keeps its shape.
+document.addEventListener('error', (ev) => ev.target.matches?.('[data-c-found-art]') && (ev.target.outerHTML = foundNoArt(ev.target.dataset.cFoundArt)), true);
+
 function aiGateMessage(err) {
   if (err?.message === 'member_required') return t('Rozpoznávání pomocí AI je pro členy. Založ si účet zdarma, nebo zatím přečti štítek.', 'AI recognition is for members. Create a free account, or read the label for now.');
   if (err?.message === 'ai_consent_required') return t('Zapni souhlas s AI rozpoznáváním v Profilu → Nastavení.', 'Turn on AI recognition consent in Profile → Settings.');
@@ -1805,8 +2006,6 @@ function aiGateMessage(err) {
 function legoTools() {
   return (
     '<section class="c-smart-box" data-c-lego>' +
-    field(t('Najít set', 'Find a set'),
-      '<input class="input" type="search" data-c-lego-q autocomplete="off" enterkeyhint="search" placeholder="' + e(t('Název nebo číslo, např. 10258', 'Name or number, e.g. 10258')) + '">') +
     '<div class="c-smart-out" aria-live="polite"></div>' +
     '<div class="c-smart-row">' +
     '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Rozpoznat kostku ✦', 'Identify a brick ✦') + '</span>' +
@@ -1816,57 +2015,12 @@ function legoTools() {
   );
 }
 let legoHits = [];
-let legoSets = [];
-let legoTimer = 0;
-const legoSetLine = (s) => [s.theme, s.year, s.pieces ? f(s.pieces) + ' ' + t('dílků', 'pcs') : ''].filter(Boolean).join(' · ');
-const legoSetArt = (s) =>
-  s.image ? '<img class="c-lego-art" src="' + e(s.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '<span class="c-lego-art is-none">' + icon('box', 20) + '</span>';
-/** Sets to pick from: picture, number and name, one line of theme, year and pieces. */
-function legoSetList(sets, total = sets.length) {
-  legoSets = sets;
-  return (
-    '<ul class="c-coin-list">' +
-    sets
-      .map((s, i) =>
-        '<li><button type="button" class="c-coin-hit c-lego-hit" data-c-lego-set="' + i + '">' + legoSetArt(s) +
-        '<span class="c-lego-text"><b>' + e(s.set_number + ' · ' + s.title) + '</b><small>' + e(legoSetLine(s)) + '</small></span></button></li>')
-      .join('') +
-    '</ul>' +
-    (total > sets.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + sets.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
-  );
-}
-/** Fills the form's empty fields from a catalogue set and shows what was picked. */
-function useLegoSet(form, s, out, found = '') {
-  // Found by the box reader or the code, not picked from a list: the values are suggestions.
-  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_minifigs: s.minifigs, f_theme: s.theme, f_link: s.url },
-    found ? { source: found, via: 'Rebrickable' } : null);
-  // A code scanned before its set was known: remember the pair, so the code alone finds the set next time.
-  if (form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: s.set_num }).catch(() => {});
-  form._legoCode = null;
-  const q = form.querySelector('[data-c-lego-q]');
-  if (q) q.value = '';
-  out.innerHTML =
-    '<div class="c-smart-hit">' + legoSetArt(s) +
-    '<span class="c-lego-text"><b>' + e(s.set_number + ' · ' + s.title) + '</b><small class="muted">' + e(legoSetLine(s)) + '</small>' +
-    '<small class="muted">' + e(n ? t('Doplněno z katalogu', 'Filled in from the catalogue') : t('Pole už jsou vyplněná', 'Fields are already filled')) +
-    ' · <a href="' + e(s.url) + '" target="_blank" rel="noopener">Rebrickable</a></small></span></div>';
-}
-async function findLegoSets(el) {
-  const out = el.closest('[data-c-lego]').querySelector('.c-smart-out');
-  const q = el.value.trim();
-  if (q.length < 2) return (out.innerHTML = '');
-  const r = await api('v2/lego/catalog?limit=8&q=' + encodeURIComponent(q));
-  if (el.value.trim() !== q) return; // a newer search is on its way
-  out.innerHTML = r.sets.length
-    ? legoSetList(r.sets, r.total)
-    : '<p class="muted">' + e(t('Takový set v katalogu není. Zkus jiný název nebo číslo z krabice.', 'No such set in the catalogue. Try another name or the number on the box.')) + '</p>';
-}
 /** A set number typed into its field offers the set it belongs to. */
 async function offerLegoSet(box, number) {
   const out = box.querySelector('.c-smart-out');
   const r = await api('v2/lookup/lego?set=' + encodeURIComponent(number));
-  out.innerHTML = r.set
-    ? legoSetList([r.set])
+  out.innerHTML = r.item
+    ? foundList([r.item])
     : '<p class="muted">' + e(t('Set {0} v katalogu není. Zkontroluj číslo, nebo údaje vyplň ručně.', 'Set {0} is not in the catalogue. Check the number or fill in the details by hand.', [r.set_number])) + '</p>';
 }
 /** The code on the box: the set it belongs to, or a way on when nobody knows the code yet. */
@@ -1877,13 +2031,13 @@ async function runLegoBarcode(form, code) {
   if (own && !own.value) own.value = formatBarcode(code);
   out.innerHTML = '<p class="muted">' + e(t('Hledám set podle kódu…', 'Looking up the set from the code…')) + '</p>';
   const r = await api('v2/lookup/lego/barcode?code=' + encodeURIComponent(code));
-  if (r.set) return useLegoSet(form, r.set, out, 'barcode');
+  if (r.item) return useFound(form, r.item, out, { source: 'barcode', via: 'Rebrickable' });
   form._legoCode = r.code;
   out.innerHTML =
     '<p class="muted">' +
     e(t('Kód {0} ještě neznáme. Najdi set podle názvu nebo čísla z krabice a příště ho poznáme i podle kódu.', 'We do not know the code {0} yet. Find the set by its name or the number on the box, and next time the code will be enough.', [formatBarcode(r.code)])) +
     '</p>';
-  box.querySelector('[data-c-lego-q]')?.focus();
+  form.querySelector('[data-c-find-q]')?.focus();
 }
 async function runLegoVisual(box, file) {
   const out = box.querySelector('.c-smart-out');
@@ -1903,57 +2057,20 @@ async function runLegoVisual(box, file) {
     '</ul>';
 }
 
-/* ---- Video Games: IGDB / Wikidata lookup ---- */
-function gameFinder() {
-  return (
-    '<section class="c-smart-box" data-c-game>' +
-    field(t('Najít hru v katalogu (IGDB / Wikidata)', 'Find game in catalogue (IGDB / Wikidata)'),
-      '<div class="c-barcode-row"><input class="input" type="search" data-c-game-q autocomplete="off" placeholder="' + e(t('Např. Zelda Ocarina of Time, Metal Gear Solid', 'e.g. Zelda Ocarina of Time, Metal Gear Solid')) + '">' +
-      '<button type="button" class="btn btn-ghost" data-c-game-go>' + icon('search', 16) + '<span>' + t('Najít', 'Find') + '</span></button></div>') +
-    '<div class="c-smart-out" aria-live="polite"></div>' +
-    '</section>'
-  );
-}
-let gameHits = [];
-async function runGameLookup(box) {
-  const q = box.querySelector('[data-c-game-q]')?.value?.trim() || '';
-  const out = box.querySelector('.c-smart-out');
-  if (q.length < 2) return;
-  out.innerHTML = '<p class="muted">' + e(t('Hledám hru…', 'Searching games…')) + '</p>';
-  const r = await api('v2/lookup/game?q=' + encodeURIComponent(q));
-  gameHits = r.games || [];
-  out.innerHTML = gameHits.length
-    ? '<ul class="c-coin-list">' +
-      gameHits.map((g, i) => '<li><button type="button" class="c-coin-hit" data-c-game-pick="' + i + '"><b>' + e(g.title) + '</b><small>' + e([g.year, g.platform, g.source].filter(Boolean).join(' · ')) + '</small></button></li>').join('') +
-      '</ul>'
-    : '<p class="muted">' + e(t('Hra nebyla nalezena. Vyplň údaje ručně.', 'No game found. Fill in details by hand.')) + '</p>';
-}
-
 /* ---- Nature (Plants, Animals, Mushrooms): Free iNaturalist/GBIF first → local → Pl@ntNet → AI ---- */
-function natureFinder(preset, photoOn = true) {
-  const placeholder =
-    preset === 'plants'
-      ? t('Např. Dub letní, Quercus robur, kopřiva', 'e.g. English oak, Quercus robur, nettle')
-      : preset === 'mushrooms'
-        ? t('Např. Hřib smrkový, Boletus edulis, muchomůrka', 'e.g. Penny bun, Boletus edulis, fly agaric')
-        : t('Např. Červenka obecná, Erithacus rubecula, liška', 'e.g. European robin, Erithacus rubecula, fox');
+function natureFinder(preset) {
   const organSel =
     preset === 'plants'
       ? select('nature_organ', [['auto', t('Celá rostlina (auto)', 'Whole plant (auto)')], ['leaf', t('List', 'Leaf')], ['flower', t('Květ', 'Flower')], ['fruit', t('Plod', 'Fruit')], ['bark', t('Kůra', 'Bark')]], 'auto', '', t('Část rostliny', 'Plant organ'))
       : '';
   return (
     '<section class="c-smart-box" data-c-nature data-kind="' + e(preset) + '">' +
-    field(t('Najít druh podle názvu', 'Find a species by name'),
-      '<div class="c-barcode-row"><input class="input" type="search" data-c-nature-q autocomplete="off" placeholder="' + e(placeholder) + '">' +
-      '<button type="button" class="btn btn-ghost" data-c-nature-search>' + icon('search', 16) + '<span>' + t('Najít', 'Find') + '</span></button></div>') +
     '<div class="c-smart-row">' +
     organSel +
-    (photoOn
-      ? '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Určit z fotky ✦', 'Identify from a photo ✦') + '</span>' +
-        '<input type="file" accept="image/*" capture="environment" data-c-nature-file hidden></label>'
-      : '') +
+    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Určit z fotky ✦', 'Identify from a photo ✦') + '</span>' +
+    '<input type="file" accept="image/*" capture="environment" data-c-nature-file hidden></label>' +
     '</div>' +
-    (photoOn ? '<small class="muted">' + e(t('Vyhledání podle názvu je zdarma. Určení z fotky pošle fotku k rozpoznání a druh ověří v katalogu.', 'Searching by name is free. Identifying from a photo sends it for recognition and checks the species against the catalogue.')) + '</small>' : '') +
+    '<small class="muted">' + e(t('Vyhledání podle názvu je zdarma. Určení z fotky pošle fotku k rozpoznání a druh ověří v katalogu.', 'Searching by name is free. Identifying from a photo sends it for recognition and checks the species against the catalogue.')) + '</small>' +
     '<div class="c-smart-out" aria-live="polite"></div>' +
     '</section>'
   );
@@ -1961,25 +2078,11 @@ function natureFinder(preset, photoOn = true) {
 let natureHits = [];
 let natureForm = null;
 let natureVia = '';
-async function runNatureSearch(box) {
-  const q = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
-  const kind = box.dataset.kind || 'plants';
-  const out = box.querySelector('.c-smart-out');
-  if (q.length < 2) return;
-  out.innerHTML = '<p class="muted">' + e(t('Hledám v iNaturalist / GBIF…', 'Searching iNaturalist / GBIF…')) + '</p>';
-  const r = await api('v2/lookup/nature?q=' + encodeURIComponent(q) + '&kind=' + encodeURIComponent(kind) + '&lang=' + encodeURIComponent(state.lang));
-  natureHits = r.taxa || [];
-  out.innerHTML = natureHits.length
-    ? '<ul class="c-coin-list">' +
-      natureHits.map((tx, i) => '<li><button type="button" class="c-coin-hit" data-c-nature-pick="' + i + '"><b>' + e(tx.common || tx.latin) + '</b><small>' + e([tx.latin, tx.family, tx.source].filter(Boolean).join(' · ')) + '</small></button></li>').join('') +
-      '</ul>'
-    : '<p class="muted">' + e(t('Druh nebyl nalezen. Zkus latinský název nebo určení z fotky.', 'No species found. Try the scientific name or photo identification.')) + '</p>';
-}
 async function runNatureIdentify(box, file) {
   const out = box.querySelector('.c-smart-out');
   const kind = box.dataset.kind || 'plants';
   const organ = box.querySelector('[name=nature_organ]')?.value || 'auto';
-  const hint = box.querySelector('[data-c-nature-q]')?.value?.trim() || '';
+  const hint = box.closest('form')?.elements.title?.value.trim() || '';
   out.innerHTML = '<p class="muted">' + e(t('Určuji druh z fotky…', 'Identifying the species…')) + '</p>';
   const image = await shrink(file);
   const r = await api('v2/nature/identify', { space: sp(), kind, organ, hint, image, forceVisual: true, lang: state.lang });
@@ -2041,12 +2144,6 @@ async function runAiItemScan(box, file) {
     '</div>';
 }
 
-document.addEventListener('input', (ev) => {
-  const el = ev.target;
-  if (!el.matches?.('[data-c-lego-q]')) return;
-  clearTimeout(legoTimer);
-  legoTimer = setTimeout(() => findLegoSets(el).catch((err) => (el.closest('[data-c-lego]').querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>')), 200);
-});
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.name !== 'f_set_number' || !el.value.trim() || !legoCode()) return;
@@ -2054,21 +2151,6 @@ document.addEventListener('change', (ev) => {
   // A number that cannot be a set number is simply left as typed.
   if (box && !el.form.elements.title?.value.trim()) offerLegoSet(box, el.value.trim()).catch(() => {});
 });
-document.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Enter') return;
-  // Enter in the set finder must not save the form.
-  if (ev.target.matches?.('[data-c-lego-q]')) return ev.preventDefault();
-  if (ev.target.matches?.('[data-c-game-q]')) {
-    ev.preventDefault();
-    const box = ev.target.closest('[data-c-game]');
-    runGameLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
-  } else if (ev.target.matches?.('[data-c-nature-q]')) {
-    ev.preventDefault();
-    const box = ev.target.closest('[data-c-nature]');
-    runNatureSearch(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
-  }
-});
-
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.matches?.('[data-c-ai-item-file]') && el.files?.[0]) {
@@ -2097,12 +2179,6 @@ document.addEventListener('change', (ev) => {
 }, true);
 
 document.addEventListener('click', (ev) => {
-  const legoSet = ev.target.closest('[data-c-lego-set]');
-  if (legoSet) {
-    const s = legoSets[Number(legoSet.dataset.cLegoSet)];
-    if (s) useLegoSet(legoSet.closest('form'), s, legoSet.closest('.c-smart-out, .c-label-out'));
-    return;
-  }
   const legoPick = ev.target.closest('[data-c-lego-pick]');
   if (legoPick) {
     const it = legoHits[Number(legoPick.dataset.cLegoPick)];
@@ -2110,26 +2186,6 @@ document.addEventListener('click', (ev) => {
     const n = applyFormMap(legoPick.closest('form'), { title: it.name, f_set_number: it.type === 'set' ? it.id.replace(/-\d+$/, '') : '', f_theme: it.category, f_link: it.url });
     toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Pole už jsou vyplněná.', 'Fields are already filled.'));
     return;
-  }
-  const gameGo = ev.target.closest('[data-c-game-go]');
-  if (gameGo) {
-    const box = gameGo.closest('[data-c-game]');
-    return void runGameLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
-  }
-  const gamePick = ev.target.closest('[data-c-game-pick]');
-  if (gamePick) {
-    const g = gameHits[Number(gamePick.dataset.cGamePick)];
-    if (!g) return;
-    const form = gamePick.closest('form');
-    if (form.elements.title) form.elements.title.value = g.title;
-    applyFormMap(form, { year_from: g.year, f_platform: g.platform });
-    gamePick.closest('.c-smart-out').innerHTML = '<p class="muted">' + e(t('Vybráno: ', 'Selected: ') + g.title) + '</p>';
-    return;
-  }
-  const natSearch = ev.target.closest('[data-c-nature-search]');
-  if (natSearch) {
-    const box = natSearch.closest('[data-c-nature]');
-    return void runNatureSearch(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
   }
   const natPick = ev.target.closest('[data-c-nature-pick]');
   if (natPick) {

@@ -12,7 +12,7 @@ import { photoOf } from './scan-ai.mjs';
 import { ownSpace } from './collections.mjs';
 import { lookupLimit, spendUserDay } from './lookup-quota.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
-import { catalogue, setByNumber, setView, searchLegoSets, matchLegoText } from './lego-catalogue.mjs';
+import { catalogue, setByNumber, setView, searchLegoSets, matchLegoText, foundSet } from './lego-catalogue.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 
 const REBRICKABLE = 'https://rebrickable.com/api/v3/lego';
@@ -196,8 +196,12 @@ export async function lookupLegoBarcode(raw, { fetchImpl = fetch, now = new Date
   return { code: n.code, set: null, source: null };
 }
 
+// The same sets in the shape every search answers with (foundSet): the form shows and takes those.
+const withItem = (r) => ({ ...r, item: r.set ? foundSet(r.set) : null });
+const withItems = (r) => ({ ...r, items: r.sets.map((s) => ({ ...foundSet(s), sure: !!s.sure })) });
+
 register({
-  // What the collector types into "Najít set": a number, a name or both.
+  // The set search before "Jedno hledání" (GET items/find): kept for app shells that are still cached.
   'GET lego/catalog': {
     auth: 'user',
     fn: ({ q }) => searchLegoSets({ q: str(String(q.q || ''), 80, false), limit: q.limit }),
@@ -208,14 +212,14 @@ register({
     fn: ({ u, b }) => {
       lookupLimit(u);
       const list = (v, max) => (Array.isArray(v) ? v : []).slice(0, max).map((x) => String(x).slice(0, 40));
-      return matchLegoText({ numbers: list(b.numbers, 80), words: list(b.words, 300), pieces: b.pieces });
+      return withItems(matchLegoText({ numbers: list(b.numbers, 80), words: list(b.words, 300), pieces: b.pieces }));
     },
   },
   'GET lookup/lego/barcode': {
     auth: 'user',
     fn: ({ u, q }) => {
       lookupLimit(u);
-      return lookupLegoBarcode(q.code);
+      return lookupLegoBarcode(q.code).then(withItem);
     },
   },
   // Only members teach the shared table, so a throwaway guest cannot point a code at a wrong set.
@@ -230,7 +234,7 @@ register({
     auth: 'user',
     fn: ({ u, q }) => {
       lookupLimit(u);
-      return lookupLegoSet(q.set);
+      return lookupLegoSet(q.set).then(withItem);
     },
   },
   'GET lookup/lego/visual': {

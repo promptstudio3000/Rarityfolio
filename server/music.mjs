@@ -7,8 +7,8 @@ import { one, run, fail, str } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 import { lookupLimit } from './lookup-quota.mjs';
-import { tidyRelease, barcodeVariants, searchUrl, matching } from '../public/music-release.js';
-export { tidyRelease, formatOf } from '../public/music-release.js';
+import { tidyRelease, barcodeVariants, searchUrl, matching, recordQuery, recordSearchUrl } from '../public/music-release.js';
+export { tidyRelease, formatOf, recordQuery } from '../public/music-release.js';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
@@ -163,6 +163,44 @@ export async function lookupMusicCatno(raw, { fetchImpl = fetch, now = new Date(
   if (!record) record = await discogsLookup({ catno }, fetchImpl);
   keep(key, record || { missing: true });
   return { catno, record, cached: false };
+}
+
+/**
+ * Records by name (the search by name, server/find.mjs): the cache first (30 days, a miss one
+ * day), then one question to MusicBrainz in the same one-a-second queue as the barcodes. The
+ * answers are releases, so the collector picks the very pressing: format, label, catalogue number.
+ */
+export async function searchRecords(raw, { fetchImpl = fetch, now = new Date(), limit = 10 } = {}) {
+  const q = str(raw, 120);
+  if (q.length < 2 || !recordQuery(q)) fail('query_too_short');
+  const key = 'q:' + q.toLowerCase().replace(/\s+/g, ' ');
+  const hit = cached(key);
+  if (hit) {
+    const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
+    if (age < (hit.data.missing ? MISS_DAYS : KEEP_DAYS)) return { query: q, records: hit.data.missing ? [] : hit.data.records, cached: true };
+  }
+  // MusicBrainz turns a busy moment away with 503: one more try, then the browser asks it itself.
+  let res = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await inTurn(() => fetchImpl(recordSearchUrl(q, limit), { headers: HEADERS, signal: AbortSignal.timeout(10000) }));
+    } catch {
+      res = null;
+    }
+    if (res?.ok || (res && res.status !== 503 && res.status !== 429)) break;
+    await new Promise((r) => setTimeout(r, 1200 * pace.backoff));
+  }
+  if (!res?.ok) {
+    if (hit && !hit.data.missing) return { query: q, records: hit.data.records, cached: true, stale: true };
+    fail('music_lookup_failed', 502);
+  }
+  const body = await res.json();
+  const records = (Array.isArray(body?.releases) ? body.releases : [])
+    .map((r) => ({ ...tidyRelease(r), source: 'musicbrainz' }))
+    .filter((r) => r.title)
+    .slice(0, limit);
+  keep(key, records.length ? { records } : { missing: true });
+  return { query: q, records, cached: false };
 }
 
 register({

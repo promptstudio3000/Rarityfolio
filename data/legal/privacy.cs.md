@@ -58,6 +58,13 @@ Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky k
   takže číslo ani název setu nikam neposíláme; Rebrickable se zeptáme jen na set, který v kopii ještě není.
   Obrázek setu načítá tvoje zařízení přímo z Rebrickable, které tak uvidí tvou IP adresu. Kód z krabice LEGO,
   ke kterému vybereš set, si zapamatujeme, aby ho příště poznal každý; s tvým účtem ho neukazujeme.
+- **Hledání podle názvu**: v mincích a v LEGO hledáme při psaní jen ve vlastní kopii katalogu, takže
+  nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
+  „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,
+  iNaturalistu a GBIF, nic z tvého účtu. Když MusicBrainz serveru neodpoví, zeptá se ho přímo tvoje zařízení.
+  Obrázky u výsledků (obálka knihy z Open Library, obal desky z Cover Art Archive, fotka druhu
+  z iNaturalistu, set z Rebrickable) načítá tvoje zařízení přímo od zdroje, který tak uvidí tvou IP adresu.
+  Na Numistu se u mincí ptáme jen tlačítkem.
 - **Spacesnaiper** (aplikace téhož provozovatele): když spustíš záznam 3D nebo videa, předá se název
   předmětu a hotový náhled se z jeho serveru stáhne k tvé položce.
 - **Ostatní uživatelé**: vidí tvůj veřejný profil, nabídky a hodnocení, pokud je zveřejníš, a při výměně

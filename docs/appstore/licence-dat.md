@@ -51,10 +51,16 @@ Zdroj: https://ygoprodeck.com/api-guide/
 - **Otevřené**: podmínky TCGdex (licence dat) a TCGCSV / TCGplayer API.
 
 ### Vlastní sbírky – knihy, hudba, 3D
-- **Open Library** (ISBN): data volně k užití, API bez klíče; žádají User-Agent a nízkou frekvenci dotazů.
-- **MusicBrainz** (čárový kód nosiče): základní data CC0. Limit 1 dotaz/s na IP, User-Agent s kontaktem
+- **Open Library** (ISBN a hledání podle názvu, `search.json`): data volně k užití, API bez klíče; žádají
+  User-Agent a nízkou frekvenci dotazů, proto se ptáme až po potvrzení hledání a odpověď držíme 30 dní.
+  Obálky jen odkazem podle čísla obálky (`covers.openlibrary.org/b/id/…`), neukládáme je.
+- **MusicBrainz** (čárový kód nosiče a hledání podle názvu, až po potvrzení): základní data CC0. Limit 1 dotaz/s na IP, User-Agent s kontaktem
   (`Rarityfolio/1.0 ( https://rarityfolio.com )`). Obaly z **Cover Art Archive** mají licenci
   podle nahrávajícího, zobrazujeme je jen jako náhled s odkazem na zdroj, neukládáme je.
+- **iNaturalist a GBIF** (hledání druhu podle názvu, až po potvrzení): náhled druhu z iNaturalistu ukazujeme
+  jen u fotek s licencí CC0, CC BY nebo CC BY-SA (`OPEN_PHOTO` v `server/find.mjs`), s řádkem autora
+  a odkazem na druh; fotky s licencí NC ani bez licence se nezobrazují a žádnou neukládáme.
+- **IGDB a Wikidata** (hledání hry podle názvu, až po potvrzení): z Wikidat (CC0) bereme název, rok a popis.
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.
