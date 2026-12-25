@@ -612,8 +612,9 @@ export function saveItem(u, b) {
     ident: has('ident') && b.ident ? pick(b.ident, ['unknown', 'identified', 'verified']) : before?.ident ?? 'unknown',
   };
   if (row.year_from != null && row.year_to != null && row.year_to < row.year_from) fail('invalid_years');
-  // "Určeno" once country and year are filled, unless the collector chose otherwise.
-  if (!b.ident && row.ident === 'unknown' && row.country && row.year_from != null) row.ident = 'identified';
+  // "Určeno" once the item is an entry of a catalogue, or once country and year are filled, unless
+  // the collector chose otherwise.
+  if (!b.ident && row.ident === 'unknown' && (row.catalog_ref || (row.country && row.year_from != null))) row.ident = 'identified';
   const was = before ? JSON.parse(before.fields) : {};
   const values = templateValues(s, b, was);
   const fields = JSON.stringify(values);

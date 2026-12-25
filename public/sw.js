@@ -24,6 +24,7 @@ const shell = [
   '/skins.css',
   '/collections-views.js',
   '/art-views.js',
+  '/film-views.js',
   '/collections-photos.js',
   '/barcode.js',
   '/barcode-scan.js',

@@ -86,6 +86,11 @@ Zdroj: https://ygoprodeck.com/api-guide/
   Data TVmaze jsou pod CC BY-SA a smějí se užít i komerčně s uvedením TVmaze jako zdroje; obrázky dovoluje
   odkazovat přímo ze svého serveru (`static.tvmaze.com`). Bereme jen odkaz na plakát a adresu stránky seriálu,
   plakát neukládáme. U obrázku uvádíme „TVmaze“ s odkazem na stránku seriálu. Limit 20 dotazů za 10 s na IP.
+- **Wikidata** (katalog viděných filmů, `data/film-catalog.json.gz` ze `scripts/film-catalog.mjs`): režiséři a
+  jejich filmy, tvůrci seriálů, filmové série a vítězové hlavních cen jsou z Wikidat (CC0, bez klíče, stahuje se
+  jen při sestavení katalogu). Katalog nemá žádné obrázky. Na IMDb jen odkazujeme číslem, které drží Wikidata
+  (u seriálů), jeho data nečteme. Film, který katalog nezná, se po potvrzení hledá ve Wikidatech stejně jako
+  u sbírky filmů na nosičích. Aplikace uvádí, že není aplikací žádného studia ani filmové databáze.
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.
