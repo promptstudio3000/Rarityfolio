@@ -43,12 +43,13 @@ Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
   desky se načítá z Cover Art Archive stejným způsobem. Když Open Library knihu nezná, zeptá se server
   u knih z německé jazykové oblasti (ISBN 978-3) katalogu Německé národní knihovny (Deutsche Nationalbibliothek,
   Německo) a potom Google Books (Google, USA). Posíláme jen samotný kód, nic z tvého účtu.
-- **Hledání podle názvu**: v mincích a v LEGO hledáme při psaní jen ve vlastní kopii katalogu, takže
-  nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
+- **Hledání podle názvu**: v mincích, v LEGO a ve viděných dílech hledáme při psaní jen ve vlastní kopii
+  katalogu, takže nic neodchází. V knihách, hudbě, hrách a přírodě se cizí katalog zeptáme, až hledání potvrdíš (Enter nebo
   „Hledat v katalogu“): hledaný text pošle server do Open Library, MusicBrainz, IGDB nebo Wikidat,
   iNaturalistu a GBIF, nic z tvého účtu. Když MusicBrainz serveru neodpoví, zeptá se ho přímo tvoje zařízení.
   Obrázky u výsledků (obálka knihy z Open Library, obal desky z Cover Art Archive, fotka druhu
-  z iNaturalistu, set z Rebrickable) načítá tvoje zařízení přímo od zdroje, který tak uvidí tvou IP adresu.
+  z iNaturalistu, set z Rebrickable, obraz z Wikimedia Commons) načítá tvoje zařízení přímo od zdroje, který
+  tak uvidí tvou IP adresu. Stejně se načítají obrázky děl v sadách sbírky Viděná díla.
   Na Numistu se u mincí ptáme jen tlačítkem.
 - **Spacesnaiper** (aplikace téhož provozovatele): když spustíš záznam 3D nebo videa, předá se název
   předmětu a hotový náhled se z jeho serveru stáhne k tvé položce.
