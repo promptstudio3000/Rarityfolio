@@ -200,6 +200,8 @@ const metaShort = (it) => {
   const title = it.title.toLowerCase();
   return [years(it), countryName(it.country), it.condition].filter((x) => x && !title.includes(String(x).toLowerCase())).join(' · ');
 };
+/** An item saved from its photos alone has no name yet (server/collections.mjs UNTITLED): say so in the viewer's language. */
+const titleOf = (it) => (it.todo ? t('Bez názvu', 'Untitled') : it.title);
 /** The same shape as a card tile (ui.js cardTile): picture, name, one line with the estimate and the rest. */
 function tile(it, i) {
   const value = est(it);
@@ -208,8 +210,10 @@ function tile(it, i) {
     anchor('c-item', { id: it.id },
       '<span class="c-tile-art">' + thumb(it) +
       (it.qty > 1 ? '<span class="tile-qty" title="' + e(t('Počet kusů', 'Quantity')) + '">' + f(it.qty) + '×</span>' : '') +
-      (it.ident === 'unknown' ? '<span class="tile-prints c-unknown">' + t('Neurčeno', 'Unidentified') + '</span>' : '') +
-      '</span><span class="c-tile-body"><b>' + e(it.title) + '</b><span class="tile-line">' +
+      (it.todo
+        ? '<span class="tile-prints c-unknown c-todo">' + t('K doplnění', 'To complete') + '</span>'
+        : it.ident === 'unknown' ? '<span class="tile-prints c-unknown">' + t('Neurčeno', 'Unidentified') + '</span>' : '') +
+      '</span><span class="c-tile-body"><b>' + e(titleOf(it)) + '</b><span class="tile-line">' +
       '<span class="tile-price' + (value ? '' : ' is-none') + '">' + e(value || '—') + '</span>' +
       '<span class="tile-num">' + e(metaShort(it)) + '</span></span></span>', 'tile-link') +
     (it.state === 'wanted'
@@ -222,8 +226,9 @@ function row(it) {
   return anchor(
     'c-item',
     { id: it.id },
-    '<span class="row-thumb c-row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(it.title) +
-      (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span>' + (metaShort(it) ? '<span class="row-sub">' + e(metaShort(it)) + '</span>' : '') +
+    '<span class="row-thumb c-row-thumb">' + thumb(it, 'row') + '</span><span class="row-main"><span class="row-title">' + e(titleOf(it)) +
+      (it.qty > 1 ? ' <small class="muted">' + f(it.qty) + '×</small>' : '') + '</span>' +
+      (it.todo ? '<span class="row-sub">' + e(t('K doplnění', 'To complete')) + '</span>' : metaShort(it) ? '<span class="row-sub">' + e(metaShort(it)) + '</span>' : '') +
       '</span><span class="row-end">' + e(est(it)) + '</span>',
     'row',
   );
@@ -315,7 +320,7 @@ export async function itemsView(q, wanted = false) {
   );
 }
 const clean = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v !== '' && v != null && k !== 'sp' && k !== 'view'));
-const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced', 'face', 'decade'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
+const anyFilter = (q) => ['q', 'album', 'tag', 'country', 'ident', 'unpriced', 'todo', 'face', 'decade'].some((k) => q[k]) || Object.keys(q).some((k) => k.startsWith('f_') && q[k]);
 
 const SORT_NAMES = () => [
   ['', t('Nejnovější', 'Newest')],
@@ -386,6 +391,12 @@ function filterRow(d, q, route_, total) {
     '<div class="filter-chips chip-scroll">' +
     '<button type="button" data-action="filter-search" class="pill-link filter-chip only-phone" aria-label="' + e(t('Hledat v seznamu', 'Search this list')) + '">' + icon('search', 18) + '</button>' +
     pick('sort', icon('sort', 16) + '<span>' + e(sortName) + '</span>' + icon('down', 14), 'class="pill-link filter-chip' + (q.sort ? ' is-set' : '') + '" aria-label="' + e(t('Řazení', 'Sort') + ': ' + sortName) + '"') +
+    // Items saved from photos alone that still wait for their name: one tap lists them.
+    (route_ === 'c-items' && (d.todo || q.todo)
+      ? anchor(route_, { ...q, todo: q.todo ? undefined : 1, page: undefined },
+          '<span>' + e(t('K doplnění', 'To complete')) + (q.todo ? '' : ' · ' + f(d.todo)) + '</span>' + (q.todo ? icon('x', 14) : ''),
+          'pill-link filter-chip' + (q.todo ? ' is-on' : ''), 'aria-pressed="' + (q.todo ? 'true' : 'false') + '"')
+      : '') +
     // What is switched on comes first, so it stays in sight on a phone.
     [...barFilters.filter((x) => q[x.key]), ...barFilters.filter((x) => !q[x.key])].map(chip).join('') +
     anchor(route_, { ...q, view: view === 'list' ? 'grid' : 'list' }, icon(view === 'list' ? 'grid' : 'menu', 16) + '<span>' + (view === 'list' ? t('Mřížka', 'Grid') : t('Seznam', 'List')) + '</span>',
@@ -440,11 +451,11 @@ export async function itemView(q) {
   const back = it.state === 'wanted' ? ['c-wanted', {}, t('Hledám', 'Wanted')] : ['c-items', {}, nounTitle()];
   return (
     pageHead({
-      title: it.title,
-      sub: e([meta(it), it.qty > 1 ? f(it.qty) + ' ' + t('ks', 'pcs') : ''].filter(Boolean).join(' · ')),
+      title: titleOf(it),
+      sub: e([it.todo ? t('K doplnění', 'To complete') : '', meta(it), it.qty > 1 ? f(it.qty) + ' ' + t('ks', 'pcs') : ''].filter(Boolean).join(' · ')),
       back,
       actions:
-        anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + t('Upravit', 'Edit') + '</span>', 'btn btn-primary') +
+        anchor('c-edit', { id: it.id }, icon('edit', 18) + '<span>' + (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit')) + '</span>', 'btn btn-primary') +
         (it.state === 'wanted' ? '<button type="button" class="btn btn-ghost" data-c-action="got" data-id="' + it.id + '">' + icon('check', 18) + '<span>' + t('Mám ho', 'Got it') + '</span></button>' : ''),
     }) +
     '<div class="c-detail"><div class="c-detail-art">' + (activeSpace().kind === 'coins' ? coinSides(it) : thumb(it, 'big')) + gallery(it) + capturesBox(it) + '</div><div class="c-detail-body">' +
@@ -797,15 +808,15 @@ export async function addView() {
   const preset = activeSpace().preset || '';
   const isNature = NATURE_PRESETS.has(preset);
   const labelSub =
-    preset === 'lego'
-      ? t('Číslo setu, počet dílků, rok a název. Čte se v zařízení.', 'Set number, piece count, year and title. Read on the device.')
-      : preset === 'books'
-        ? t('ISBN, název a rok z tiráže nebo obálky. Čte se v zařízení.', 'ISBN, title and year from the cover or copyright page. Read on the device.')
-        : preset === 'drinks'
-          ? t('Objem, alkohol, ročník a název z etikety. Čte se v zařízení.', 'Volume, ABV, vintage and name from the label. Read on the device.')
-          : t('Čárový kód, rok a text ze štítku nebo obalu. Čte se v zařízení.', 'Barcode, year and text from a label or box. Read on the device.');
-  const barcodeSub =
     preset === 'books'
+      ? t('ISBN, název a rok z tiráže nebo obálky. Čte se v zařízení.', 'ISBN, title and year from the cover or copyright page. Read on the device.')
+      : preset === 'drinks'
+        ? t('Objem, alkohol, ročník a název z etikety. Čte se v zařízení.', 'Volume, ABV, vintage and name from the label. Read on the device.')
+        : t('Čárový kód, rok a text ze štítku nebo obalu. Čte se v zařízení.', 'Barcode, year and text from a label or box. Read on the device.');
+  const barcodeSub =
+    preset === 'lego'
+      ? t('Kód na krabici najde set.', 'The code on the box finds the set.')
+      : preset === 'books'
       ? t('Kniha se doplní podle ISBN (Open Library / Google Books).', 'The book is filled in from the ISBN (Open Library / Google Books).')
       : preset === 'music'
         ? t('Nahrávka se doplní podle EAN (MusicBrainz / Discogs).', 'The record is filled in from the EAN (MusicBrainz / Discogs).')
@@ -827,12 +838,17 @@ export async function addView() {
           file('photo', 'image', t('Vyfotit nález', 'Photograph the sighting'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
         ]
       : [
-          code ? button('data-c-add-barcode-live', 'scan', t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub) : '',
-          file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
+          // A LEGO box is found by its code whether or not the collection keeps the code in a field.
+          code || preset === 'lego'
+            ? button('data-c-add-barcode-live', 'scan', preset === 'lego' ? t('Načíst kód z krabice', 'Scan the code on the box') : t('Načíst čárový kód nebo ISBN', 'Scan a barcode or ISBN'), barcodeSub)
+            : '',
+          // LEGO: the photo row below keeps the photo and reads the box, so there is no separate row for it.
+          preset === 'lego' ? '' : file('label', 'scan', t('Přečíst štítek nebo krabici', 'Read a label or box'), labelSub),
           can.item ? file('ai-item', 'sparkles', t('Vyfotit a rozpoznat ✦', 'Photograph and identify ✦'), t('Nejdřív přečte kód a text v zařízení, AI jen když to nestačí.', 'Reads the code and text on the device first, AI only when that is not enough.')) : '',
-          preset === 'lego' ? link({ via: 'lego-find' }, 'search', t('Najít set podle čísla', 'Find a set by its number'), t('Název, téma, rok a počet dílků z Rebrickable.', 'Title, theme, year and piece count from Rebrickable.')) : '',
+          preset === 'lego' ? file('photo', 'camera', t('Vyfotit krabici nebo set', 'Photograph the box or the set'), t('Číslo na krabici najde set.', 'The box number finds the set.'), 'multiple') : '',
+          preset === 'lego' ? link({ via: 'lego-find' }, 'search', t('Najít set podle názvu', 'Find a set by name'), t('Název nebo číslo setu.', 'Name or set number.')) : '',
           preset === 'games' ? link({ via: 'game-find' }, 'search', t('Najít hru v katalogu', 'Find a game in the catalogue'), t('Název, platforma a rok vydání.', 'Title, platform and release year.')) : '',
-          file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
+          preset === 'lego' ? '' : file('photo', 'camera', t('Vyfotit předmět', 'Photograph the item'), t('Nejdřív fotky, údaje doplníš potom.', 'Photos first, details afterwards.'), 'multiple'),
           capture,
           model,
         ];
@@ -842,7 +858,7 @@ export async function addView() {
     rows.join('') +
     link({}, 'edit', t('Zadat ručně', 'Enter by hand'), t('Prázdný formulář.', 'An empty form.')) +
     link({ state: 'wanted' }, 'heart', t('Přidat hledaný kus', 'Add a wanted one'), t('Bez fotky, jen do seznamu Hledám.', 'No photo, just on the wanted list.')) +
-    '</div></section>'
+    '</div><p class="form-error c-add-note" role="alert"></p></section>'
   );
 }
 document.addEventListener('click', async (ev) => {
@@ -861,7 +877,10 @@ document.addEventListener('click', async (ev) => {
       location.hash = href('c-edit', { via: 'barcode-code' });
     }
   } catch (err) {
-    toast(message(err), { tone: 'error' });
+    // Not a toast: the reason (no camera, permission refused) has to stay readable.
+    const note = btn.closest('.panel')?.querySelector('.c-add-note');
+    if (note) note.textContent = message(err);
+    else toast(message(err), { tone: 'error' });
   } finally {
     btn.disabled = false;
   }
@@ -908,16 +927,10 @@ function applyHandoff(via) {
     if (via === 'find') return form.querySelector('[data-c-coin-q]')?.focus();
     if (via === 'nature-find') return form.querySelector('[data-c-nature-q]')?.focus();
     if (via === 'game-find') return form.querySelector('[data-c-game-q]')?.focus();
-    if (via === 'lego-find') {
-      const inp = form.elements.f_set_number || form.elements.title;
-      if (inp) {
-        const grp = inp.closest('details.c-group');
-        if (grp) grp.open = true;
-        inp.focus();
-      }
-      return;
-    }
+    if (via === 'lego-find') return form.querySelector('[data-c-lego-q]')?.focus();
     if (!h) return;
+    if (via === 'barcode-code' && h.code && activeSpace()?.preset === 'lego')
+      return void runLegoBarcode(form, h.code.code).catch((err) => toast(message(err), { tone: 'error' }));
     if (via === 'barcode-code' && h.code) {
       const box = form.querySelector('[data-c-barcode]');
       if (box) {
@@ -953,7 +966,8 @@ export async function editView(q) {
   const [d, can] = await Promise.all([collectionData(), photoRecognition()]);
   const src = q.id || q.copy ? await api('v2/item?id=' + encodeURIComponent(q.id || q.copy)) : null;
   const it = src || { state: q.state === 'wanted' ? 'wanted' : 'owned', qty: 1, fields: {}, tags: [] };
-  const val = (k) => (it[k] == null ? '' : e(String(it[k])));
+  // An item that waits for its name shows an empty title to fill in, not the stand-in.
+  const val = (k) => (it[k] == null || (k === 'title' && it.todo) ? '' : e(String(it[k])));
   const inp = (name, type = 'text', extra = '') => input(name, type, 'value="' + val(name) + '" ' + extra);
   const curSel = (name) => select(name, CURRENCIES.map((c) => [c, c]), it[name] || 'CZK', '', t('Měna', 'Currency'));
   const tplField = (x) => {
@@ -992,10 +1006,10 @@ export async function editView(q) {
     '<input type="file" accept="image/*" multiple data-c-photo="" hidden></label><div class="c-picked" aria-live="polite"></div></div>';
   return (
     pageHead({
-      title: editing ? t('Upravit', 'Edit') + ' · ' + it.title : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
-      back: editing ? ['c-item', { id: it.id }, it.title] : ['c-items', {}, nounTitle()],
+      title: editing ? (it.todo ? t('Doplnit', 'Add details') : t('Upravit', 'Edit') + ' · ' + it.title) : it.state === 'wanted' ? t('Přidat hledaný', 'Add a wanted one') : t('Přidat do sbírky', 'Add to the collection'),
+      back: editing ? ['c-item', { id: it.id }, titleOf(it)] : ['c-items', {}, nounTitle()],
     }) +
-    '<form class="panel form-grid c-form" data-form="c-item" novalidate>' +
+    '<form class="panel form-grid c-form" data-form="c-item"' + (it.todo ? ' data-todo="1"' : '') + ' novalidate>' +
     (editing ? '<input type="hidden" name="id" value="' + it.id + '">' : '') +
     '<input type="hidden" name="state" value="' + e(it.state) + '">' +
     // A new one starts with its photo: a coin with both sides, anything else with as many as needed.
@@ -1006,7 +1020,8 @@ export async function editView(q) {
     (preset === 'games' ? gameFinder() : '') +
     labelReader(d.fields, preset, !coins && can.item) +
     '<div class="c-form-quick">' +
-    field(t('Název', 'Title') + ' *', inp('title', 'text', 'required maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing ? '' : ' autofocus'))) +
+    // No star: a new item may be saved from its photos alone and named later (save() below).
+    field(t('Název', 'Title'), inp('title', 'text', 'maxlength="200" autocomplete="off" placeholder="' + e(titleHint) + '"' + (editing && !it.todo ? '' : ' autofocus'))) +
     field(t('Počet', 'Quantity'), inp('qty', 'number', 'min="1" max="999999" inputmode="numeric"')) +
     '</div>' +
     (d.fields.length ? box(t('Pole sbírky', 'Collection fields'), d.fields.map(tplField).join(''), true) : '') +
@@ -1052,14 +1067,14 @@ function labelReader(fields, preset = '', aiOn = true) {
   const isNature = NATURE_PRESETS.has(preset);
   const ocrTip =
     preset === 'lego'
-      ? t('Vyfoť krabici nebo štítek. Číslo setu a počet dílků se přečtou v zařízení.', 'Photograph the box or label. The set number and piece count are read on the device.')
+      ? t('Set se najde podle čísla na krabici.', 'The set is found by the number on its box.')
       : preset === 'books'
         ? t('Vyfoť obálku nebo tiráž. ISBN, název a rok se přečtou v zařízení.', 'Photograph the cover or copyright page. The ISBN, title and year are read on the device.')
         : t('Text se čte v zařízení, AI jen na požádání.', 'Read on your device, AI only when you ask.');
   return (
     '<div class="c-label" data-c-label data-fields="' + e(JSON.stringify(spec)) + '">' +
     '<div class="c-label-btns">' +
-    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + t('Přečíst štítek', 'Read a label') + '</span>' +
+    '<label class="btn btn-ghost c-photo-btn">' + icon('scan', 18) + '<span>' + (preset === 'lego' ? t('Přečíst krabici', 'Read the box') : t('Přečíst štítek', 'Read a label')) + '</span>' +
     '<input type="file" accept="image/*" capture="environment" data-c-label-file hidden></label>' +
     (!isNature && aiOn
       ? '<label class="btn btn-ghost c-photo-btn">' + icon('sparkles', 18) + '<span>' + t('Rozpoznat předmět ✦', 'Identify the item ✦') + '</span>' +
@@ -1078,6 +1093,35 @@ async function readLabelInto(box, file, turn = 0) {
   const [{ readLabel }, { proposals }] = await Promise.all([import('./label-scan.js'), import('./label-parse.js')]);
   const text = await readLabel(file, turn);
   const form = box.closest('form');
+  box._text = text.trim();
+  const tail =
+    '<div class="form-actions c-label-actions">' +
+    '<button type="button" class="btn btn-ghost sm" data-c-label-turn>' + icon('refresh', 16) + '<span>' + t('Otočit a přečíst znovu', 'Turn and read again') + '</span></button>' +
+    '</div>';
+  // A LEGO box: the numbers and words read from it are matched against the set catalogue, so the
+  // name, theme, year and pieces come from there and never from the read text.
+  if (legoCode() && text.trim()) {
+    const numbers = text.match(/(?<!\d)\d{3,7}(?!\d)/g) || [];
+    const words = [...new Set(text.split(/[^\p{L}]+/u).filter((w) => w.length >= 3))].slice(0, 300);
+    const { pieceCount, barcodesIn } = await import('./label-parse.js');
+    const sets = (await api('v2/lookup/lego/box', { numbers: numbers.slice(0, 80), words, pieces: pieceCount(text) }).catch(() => null))?.sets || [];
+    if (sets[0]?.sure) {
+      useLegoSet(form, sets[0], out);
+      if (sets.length > 1) out.insertAdjacentHTML('beforeend', '<details class="c-label-text"><summary>' + e(t('Je to jiný set?', 'Is it another set?')) + '</summary>' + legoSetList(sets.slice(1)) + '</details>');
+      return;
+    }
+    if (sets.length) {
+      out.innerHTML = '<p class="c-label-head">' + e(t('Který set to je?', 'Which set is it?')) + '</p>' + legoSetList(sets) + tail;
+      return;
+    }
+    const code = barcodesIn(text)[0];
+    if (code) return runLegoBarcode(form, code.code);
+  }
+  if (legoCode()) {
+    out.innerHTML =
+      '<p class="muted">' + e(t('Číslo setu jsem na fotce nenašel. Vyfoť přední stranu krabice zblízka, nebo set najdi podle názvu.', 'No set number found in the photo. Photograph the front of the box up close, or find the set by name.')) + '</p>' + tail;
+    return;
+  }
   const list = proposals(text, JSON.parse(box.dataset.fields || '[]'), activeSpace()?.preset, t);
   const current = (name) => form.elements[name]?.value?.trim() || '';
   out.innerHTML =
@@ -1087,7 +1131,8 @@ async function readLabelInto(box, file, turn = 0) {
         list.filter((x) => form.elements[x.name]).map((x) => {
           const now = current(x.name);
           const same = now && now.replace(/\s/g, '') === x.value;
-          return '<label class="c-check c-label-row"><input type="checkbox" data-c-label-pick="' + e(x.name) + '" value="' + e(x.value) + '"' + (!now ? ' checked' : '') + (same ? ' disabled' : '') + '>' +
+          // The read title is offered unticked: the longest line on a box is rarely its name.
+          return '<label class="c-check c-label-row"><input type="checkbox" data-c-label-pick="' + e(x.name) + '" value="' + e(x.value) + '"' + (!now && x.name !== 'title' ? ' checked' : '') + (same ? ' disabled' : '') + '>' +
             '<span><b>' + e(x.label) + ':</b> ' + e(x.shown) + '<small class="muted"> · ' + e(same ? t('už vyplněno', 'already filled') : now ? t('teď: ', 'now: ') + now : x.why) + '</small></span></label>';
         }).join('') + '</div>'
       : '<p class="muted">' + e(t('Ze štítku jsem nic nepoznal. Zkus fotku otočit, přiblížit, nebo vyplň údaje ručně.', 'Nothing recognised on the label. Try turning or closing in on the photo, or fill in the details by hand.')) + '</p>') +
@@ -1097,7 +1142,6 @@ async function readLabelInto(box, file, turn = 0) {
     (text.trim() && form.elements.note ? '<button type="button" class="btn btn-ghost sm" data-c-label-note>' + icon('edit', 16) + '<span>' + t('Text do poznámky', 'Text to the note') + '</span></button>' : '') +
     '</div>' +
     (text.trim() ? '<details class="c-label-text"><summary>' + e(t('Přečtený text', 'Text read')) + '</summary><pre>' + e(text.trim()) + '</pre></details>' : '');
-  box._text = text.trim();
 }
 document.addEventListener('change', (ev) => {
   const el = ev.target;
@@ -1175,6 +1219,8 @@ function applyScannedBarcode(box, n) {
   else if (isRecordCode(n.code)) fillFromMusic(box);
   else if (isProductCode(n.code)) fillFromProduct(box);
 }
+/** In a LEGO collection the box's code finds the set (server/lego.mjs), not a product in a general database. */
+const legoCode = () => activeSpace()?.preset === 'lego';
 async function scanBarcode(fileInput) {
   const box = fileInput.closest('[data-c-barcode]');
   const note = box.querySelector('.c-barcode-note');
@@ -1194,19 +1240,25 @@ async function scanBarcodeWithCamera(btn) {
   const box = btn.closest('[data-c-barcode]');
   const note = box.querySelector('.c-barcode-note');
   const { scanBarcodeLive } = await import('./barcode-scan.js');
-  const n = await scanBarcodeLive({
-    title: t('Načíst čárový kód', 'Scan barcode'),
-    closeLabel: t('Zavřít', 'Close'),
-    hint: t('Namiř kameru na čárový kód nebo ISBN — načte se sám.', 'Point the camera at a barcode or ISBN — it reads automatically.'),
-  });
+  let n = null;
+  try {
+    n = await scanBarcodeLive({
+      title: t('Načíst čárový kód', 'Scan barcode'),
+      closeLabel: t('Zavřít', 'Close'),
+      hint: t('Namiř kameru na čárový kód nebo ISBN — načte se sám.', 'Point the camera at a barcode or ISBN — it reads automatically.'),
+    });
+  } catch (err) {
+    note.textContent = message(err);
+    return;
+  }
   if (n) applyScannedBarcode(box, n);
-  else if (!note.textContent) note.textContent = t('Skenování zrušeno nebo kamera není dostupná. Můžeš nahrát fotku.', 'Scan cancelled or camera unavailable. You can upload a photo.');
 }
 /** Fills empty fields of a product/bottle/toy from Open Food/Products Facts → UPCitemdb. */
 async function fillFromProduct(box) {
   const form = box.closest('form');
   const note = box.querySelector('.c-barcode-note');
   const code = box.querySelector('input.input').value;
+  if (legoCode()) return runLegoBarcode(form, normalizeBarcode(code).code);
   note.textContent = t('Hledám produkt podle čárového kódu…', 'Looking up the product from the barcode…');
   const r = await api('v2/lookup/barcode?code=' + encodeURIComponent(code) + '&preset=' + encodeURIComponent(activeSpace()?.preset || ''));
   const p = r.product;
@@ -1612,44 +1664,87 @@ function aiGateMessage(err) {
   return message(err);
 }
 
-/* ---- LEGO: Rebrickable set lookup + Brickognize visual recognition ---- */
+/* ---- LEGO: offline set catalogue (server/lego-catalogue.mjs) + Brickognize visual recognition ---- */
 function legoTools() {
   return (
     '<section class="c-smart-box" data-c-lego>' +
+    field(t('Najít set', 'Find a set'),
+      '<input class="input" type="search" data-c-lego-q autocomplete="off" enterkeyhint="search" placeholder="' + e(t('Název nebo číslo, např. 10258', 'Name or number, e.g. 10258')) + '">') +
+    '<div class="c-smart-out" aria-live="polite"></div>' +
     '<div class="c-smart-row">' +
-    '<button type="button" class="btn btn-ghost sm" data-c-lego-lookup>' + icon('search', 16) + '<span>' + t('Doplnit set podle čísla (Rebrickable)', 'Look up set by number (Rebrickable)') + '</span></button>' +
-    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Rozpoznat kostku / minifigurku (Brickognize ✦)', 'Identify brick / minifig (Brickognize ✦)') + '</span>' +
+    '<label class="btn btn-ghost sm c-photo-btn">' + icon('camera', 16) + '<span>' + t('Rozpoznat kostku ✦', 'Identify a brick ✦') + '</span>' +
     '<input type="file" accept="image/*" capture="environment" data-c-lego-visual hidden></label>' +
     '</div>' +
-    '<div class="c-smart-out" aria-live="polite"></div>' +
     '</section>'
   );
 }
 let legoHits = [];
-async function runLegoSetLookup(box) {
-  const form = box.closest('form');
-  const out = box.querySelector('.c-smart-out');
-  const setNum = form.elements.f_set_number?.value?.trim() || form.elements.title?.value?.match(/\b(\d{4,6})\b/)?.[1] || '';
-  if (!setNum) {
-    out.innerHTML = '<p class="muted">' + e(t('Nejdřív zadej číslo setu (např. 75192) nebo přečti štítek na krabici.', 'Enter the set number first (e.g. 75192) or read the label on the box.')) + '</p>';
-    return;
-  }
-  out.innerHTML = '<p class="muted">' + e(t('Hledám LEGO set…', 'Looking up LEGO set…')) + '</p>';
-  const r = await api('v2/lookup/lego?set=' + encodeURIComponent(setNum));
-  if (!r.set) {
-    out.innerHTML =
-      '<p class="muted">' +
-      e(r.configured === false ? t('Podrobnosti setu teď načíst nejde. Odkazy pro set ', 'Set details cannot be loaded right now. Links for set ') : t('Set nebyl nalezen. Odkazy pro set ', 'Set not found. Links for set ')) +
-      e(r.set_number) +
-      ': <a href="' + e(r.links.brickset) + '" target="_blank" rel="noopener">Brickset</a> · <a href="' + e(r.links.bricklink) + '" target="_blank" rel="noopener">BrickLink</a></p>';
-    return;
-  }
-  const s = r.set;
-  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_theme: s.theme, f_link: s.url });
+let legoSets = [];
+let legoTimer = 0;
+const legoSetLine = (s) => [s.theme, s.year, s.pieces ? f(s.pieces) + ' ' + t('dílků', 'pcs') : ''].filter(Boolean).join(' · ');
+const legoSetArt = (s) =>
+  s.image ? '<img class="c-lego-art" src="' + e(s.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '<span class="c-lego-art is-none">' + icon('box', 20) + '</span>';
+/** Sets to pick from: picture, number and name, one line of theme, year and pieces. */
+function legoSetList(sets, total = sets.length) {
+  legoSets = sets;
+  return (
+    '<ul class="c-coin-list">' +
+    sets
+      .map((s, i) =>
+        '<li><button type="button" class="c-coin-hit c-lego-hit" data-c-lego-set="' + i + '">' + legoSetArt(s) +
+        '<span class="c-lego-text"><b>' + e(s.set_number + ' · ' + s.title) + '</b><small>' + e(legoSetLine(s)) + '</small></span></button></li>')
+      .join('') +
+    '</ul>' +
+    (total > sets.length ? '<small class="muted">' + t('Zobrazeno ', 'Showing ') + sets.length + t(' z ', ' of ') + f(total) + t('. Upřesni hledání.', '. Refine the search.') + '</small>' : '')
+  );
+}
+/** Fills the form's empty fields from a catalogue set and shows what was picked. */
+function useLegoSet(form, s, out) {
+  const n = applyFormMap(form, { title: s.title, year_from: s.year, f_set_number: s.set_number, f_pieces: s.pieces, f_minifigs: s.minifigs, f_theme: s.theme, f_link: s.url });
+  // A code scanned before its set was known: remember the pair, so the code alone finds the set next time.
+  if (form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: s.set_num }).catch(() => {});
+  form._legoCode = null;
+  const q = form.querySelector('[data-c-lego-q]');
+  if (q) q.value = '';
   out.innerHTML =
-    '<div class="c-smart-hit">' +
-    (s.image ? '<img class="c-isbn-cover" src="' + e(s.image) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
-    '<span><b>' + e(s.set_number + ' · ' + s.title) + '</b><br><small class="muted">' + e([s.theme, s.year, s.pieces ? s.pieces + ' pcs' : ''].filter(Boolean).join(' · ')) + (n ? ' · ' + t('Doplněno z Rebrickable', 'Filled from Rebrickable') : '') + '</small></span></div>';
+    '<div class="c-smart-hit">' + legoSetArt(s) +
+    '<span class="c-lego-text"><b>' + e(s.set_number + ' · ' + s.title) + '</b><small class="muted">' + e(legoSetLine(s)) + '</small>' +
+    '<small class="muted">' + e(n ? t('Doplněno z katalogu', 'Filled in from the catalogue') : t('Pole už jsou vyplněná', 'Fields are already filled')) +
+    ' · <a href="' + e(s.url) + '" target="_blank" rel="noopener">Rebrickable</a></small></span></div>';
+}
+async function findLegoSets(el) {
+  const out = el.closest('[data-c-lego]').querySelector('.c-smart-out');
+  const q = el.value.trim();
+  if (q.length < 2) return (out.innerHTML = '');
+  const r = await api('v2/lego/catalog?limit=8&q=' + encodeURIComponent(q));
+  if (el.value.trim() !== q) return; // a newer search is on its way
+  out.innerHTML = r.sets.length
+    ? legoSetList(r.sets, r.total)
+    : '<p class="muted">' + e(t('Takový set v katalogu není. Zkus jiný název nebo číslo z krabice.', 'No such set in the catalogue. Try another name or the number on the box.')) + '</p>';
+}
+/** A set number typed into its field offers the set it belongs to. */
+async function offerLegoSet(box, number) {
+  const out = box.querySelector('.c-smart-out');
+  const r = await api('v2/lookup/lego?set=' + encodeURIComponent(number));
+  out.innerHTML = r.set
+    ? legoSetList([r.set])
+    : '<p class="muted">' + e(t('Set {0} v katalogu není. Zkontroluj číslo, nebo údaje vyplň ručně.', 'Set {0} is not in the catalogue. Check the number or fill in the details by hand.', [r.set_number])) + '</p>';
+}
+/** The code on the box: the set it belongs to, or a way on when nobody knows the code yet. */
+async function runLegoBarcode(form, code) {
+  const box = form.querySelector('[data-c-lego]');
+  const out = box.querySelector('.c-smart-out');
+  const own = form.elements.f_code;
+  if (own && !own.value) own.value = formatBarcode(code);
+  out.innerHTML = '<p class="muted">' + e(t('Hledám set podle kódu…', 'Looking up the set from the code…')) + '</p>';
+  const r = await api('v2/lookup/lego/barcode?code=' + encodeURIComponent(code));
+  if (r.set) return useLegoSet(form, r.set, out);
+  form._legoCode = r.code;
+  out.innerHTML =
+    '<p class="muted">' +
+    e(t('Kód {0} ještě neznáme. Najdi set podle názvu nebo čísla z krabice a příště ho poznáme i podle kódu.', 'We do not know the code {0} yet. Find the set by its name or the number on the box, and next time the code will be enough.', [formatBarcode(r.code)])) +
+    '</p>';
+  box.querySelector('[data-c-lego-q]')?.focus();
 }
 async function runLegoVisual(box, file) {
   const out = box.querySelector('.c-smart-out');
@@ -1803,8 +1898,23 @@ async function runAiItemScan(box, file) {
     '</div>';
 }
 
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.('[data-c-lego-q]')) return;
+  clearTimeout(legoTimer);
+  legoTimer = setTimeout(() => findLegoSets(el).catch((err) => (el.closest('[data-c-lego]').querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>')), 200);
+});
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el.name !== 'f_set_number' || !el.value.trim() || !legoCode()) return;
+  const box = el.form?.querySelector('[data-c-lego]');
+  // A number that cannot be a set number is simply left as typed.
+  if (box && !el.form.elements.title?.value.trim()) offerLegoSet(box, el.value.trim()).catch(() => {});
+});
 document.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Enter') return;
+  // Enter in the set finder must not save the form.
+  if (ev.target.matches?.('[data-c-lego-q]')) return ev.preventDefault();
   if (ev.target.matches?.('[data-c-game-q]')) {
     ev.preventDefault();
     const box = ev.target.closest('[data-c-game]');
@@ -1844,10 +1954,11 @@ document.addEventListener('change', (ev) => {
 }, true);
 
 document.addEventListener('click', (ev) => {
-  const legoBtn = ev.target.closest('[data-c-lego-lookup]');
-  if (legoBtn) {
-    const box = legoBtn.closest('[data-c-lego]');
-    return void runLegoSetLookup(box).catch((err) => (box.querySelector('.c-smart-out').innerHTML = '<p class="form-error">' + e(message(err)) + '</p>'));
+  const legoSet = ev.target.closest('[data-c-lego-set]');
+  if (legoSet) {
+    const s = legoSets[Number(legoSet.dataset.cLegoSet)];
+    if (s) useLegoSet(legoSet.closest('form'), s, legoSet.closest('.c-smart-out, .c-label-out'));
+    return;
   }
   const legoPick = ev.target.closest('[data-c-lego-pick]');
   if (legoPick) {
@@ -2311,6 +2422,15 @@ async function save(form) {
     delete b.next;
     const picked = [...form.querySelectorAll('[data-c-photo]')].filter((x) => x.files?.length);
     for (const [key, v] of Object.entries(b)) if (v instanceof File) delete b[key];
+    // No name: fine with photos (the item waits as "K doplnění"), and for an item that already
+    // waits. Otherwise say what is missing instead of sending it to the server.
+    if (!String(b.title || '').trim()) {
+      if (!b.id && picked.length) b.untitled = '1';
+      else if (!form.dataset.todo) {
+        form.elements.title?.focus();
+        throw new Error(b.id ? 'title_required' : 'title_or_photo');
+      }
+    }
     if (!b.id) {
       b.space = sp();
       // One operation key per new item: saving again after a failed photo upload returns the
@@ -2331,7 +2451,7 @@ async function save(form) {
     }
     form._op = form._sent = null;
     state.lastChange = saved;
-    offerUndo(b.id ? t('Uloženo', 'Saved') : t('Přidáno: ', 'Added: ') + it.title, ctx);
+    offerUndo(b.id ? t('Uloženo', 'Saved') : it.todo ? t('Přidáno, název doplníš později', 'Added, name it later') : t('Přidáno: ', 'Added: ') + it.title, ctx);
     if (next === 'again') {
       form.reset();
       for (const x of form.querySelectorAll('[data-c-photo]')) showPicked(x);
@@ -2422,7 +2542,13 @@ document.addEventListener('change', (ev) => {
     ev.stopImmediatePropagation();
     const n = el.files.length;
     // In the new-item form the photos wait for Save; on the detail they upload at once.
-    if (!el.dataset.cPhoto) return showPicked(el);
+    if (!el.dataset.cPhoto) {
+      showPicked(el);
+      // LEGO: the first photo of a set that has no name yet is read for the number on its box.
+      const box = legoCode() && n && !el.form?.elements.title?.value.trim() ? el.form.querySelector('[data-c-label]') : null;
+      if (box) readLabelInto(box, el.files[0]).catch(() => (box.querySelector('.c-label-out').innerHTML = ''));
+      return;
+    }
     return uploadHere(el);
   }
   if (el.name === 'palette' && el.closest('[data-form=c-new],[data-form=c-space]'))

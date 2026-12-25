@@ -1,5 +1,9 @@
-// LEGO set lookup (Rebrickable API, cached in catalog_refs) + visual brick/minifig/set recognition
-// (Brickognize API, free community vision API; requires member auth + AI consent + rate limit).
+// LEGO set lookup + visual brick/minifig/set recognition.
+// A set is found in the offline catalogue first (server/lego-catalogue.mjs: by number, by name, from
+// the numbers and words read off a box, from the box's barcode), so none of it needs an API key.
+// The Rebrickable API (cached in catalog_refs) is only asked for a number the catalogue does not
+// have yet, when REBRICKABLE_API_KEY is set. Brickognize (free community vision API) recognises a
+// brick or a minifigure from a photo; it requires member auth + AI consent + rate limit.
 import { one, run, fail, str } from './db.mjs';
 import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
@@ -7,6 +11,9 @@ import { requireAiConsent, hasAiConsent } from './account.mjs';
 import { photoOf } from './scan-ai.mjs';
 import { ownSpace } from './collections.mjs';
 import { lookupLimit, spendUserDay } from './lookup-quota.mjs';
+import { normalizeBarcode } from '../public/barcode.js';
+import { catalogue, setByNumber, setView, searchLegoSets, matchLegoText } from './lego-catalogue.mjs';
+import { lookupBarcode } from './products-lookup.mjs';
 
 const REBRICKABLE = 'https://rebrickable.com/api/v3/lego';
 const BRICKOGNIZE = 'https://api.brickognize.com/predict/';
@@ -35,10 +42,12 @@ function keep(key, data) {
   );
 }
 
-/** Looks up a LEGO set by set number (e.g. "75192" or "75192-1"): cache → Rebrickable API. */
+/** Looks up a LEGO set by set number (e.g. "75192" or "75192-1"): offline catalogue → cache → Rebrickable API. */
 export async function lookupLegoSet(raw, { fetchImpl = fetch, now = new Date() } = {}) {
   const s = normalizeLegoSet(raw);
   if (!s) fail('invalid_set_number');
+  const own = setByNumber(String(raw).trim());
+  if (own) return { set_number: s.base, set: setView(own), cached: true, configured: true };
   const hit = cached(s.full);
   if (hit) {
     const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
@@ -53,7 +62,8 @@ export async function lookupLegoSet(raw, { fetchImpl = fetch, now = new Date() }
   };
   const key = rebrickableKey();
   if (!key) {
-    return { set_number: s.base, set: null, cached: false, configured: false, links };
+    // With the catalogue on board the number simply is not a known set; without it nothing can be looked up.
+    return { set_number: s.base, set: null, cached: false, configured: catalogue().sets.length > 0, links };
   }
   const res = await fetchImpl(`${REBRICKABLE}/sets/${encodeURIComponent(s.full)}/`, {
     headers: { ...HEADERS, Authorization: 'key ' + key },
@@ -135,7 +145,87 @@ export async function recognizeLegoVisual(u, b, { fetchImpl = fetch, now = new D
   return { items, source: 'brickognize' };
 }
 
+/* ---- The box's barcode → the set ---- */
+// LEGO prints an EAN/UPC on the box, and no free database maps it to the set number. So the answer
+// comes from (1) what collectors taught the app: someone scanned the code and then picked the set,
+// and (2) an open product database whose product name carries the set number. A code that nobody
+// knows yet is learned the first time its set is picked.
+const eanRow = (code) => {
+  const r = one("SELECT data FROM catalog_refs WHERE source='lego-ean' AND external_id=?", code);
+  return r ? JSON.parse(r.data) : null;
+};
+/** The set most collectors named for this code (the earliest wins a tie). */
+function learnedSet(code) {
+  const votes = eanRow(code)?.votes || {};
+  let best = null;
+  for (const [num, users] of Object.entries(votes)) if (!best || users.length > best[1]) best = [num, users.length];
+  return best ? setByNumber(best[0]) : null;
+}
+/** One member's word that this code is on the box of this set; a member has one vote per code. */
+export function learnLegoBarcode(u, raw, setNum) {
+  const n = normalizeBarcode(raw);
+  if (!n || n.kind === 'isbn') fail('invalid_barcode');
+  const set = setByNumber(setNum) || fail('invalid_set_number');
+  const data = eanRow(n.code) || { votes: {} };
+  for (const k of Object.keys(data.votes)) {
+    data.votes[k] = data.votes[k].filter((x) => x !== u);
+    if (!data.votes[k].length) delete data.votes[k];
+  }
+  (data.votes[set.num] ||= []).push(u);
+  run(
+    `INSERT INTO catalog_refs(source,external_id,data,fetched) VALUES('lego-ean',?,?,datetime('now'))
+     ON CONFLICT(source,external_id) DO UPDATE SET data=excluded.data,fetched=excluded.fetched`,
+    n.code,
+    JSON.stringify(data),
+  );
+  return { ok: true };
+}
+/** The set a box's barcode belongs to, or null with the code, so the form can ask for the number. */
+export async function lookupLegoBarcode(raw, { fetchImpl = fetch, now = new Date() } = {}) {
+  const n = normalizeBarcode(raw);
+  if (!n || n.kind === 'isbn') fail('invalid_barcode');
+  const known = learnedSet(n.code);
+  if (known) return { code: n.code, set: setView(known), source: 'collectors' };
+  const p = (await lookupBarcode(n.code, { preset: 'lego', fetchImpl, now }).catch(() => null))?.product;
+  if (p) {
+    const text = [p.brand, p.title].filter(Boolean).join(' ');
+    const hit = matchLegoText({ numbers: text.match(/\d{3,7}/g) || [], words: text.split(/\s+/) }).sets[0];
+    // The product's name must agree with the set's name, not only carry some number.
+    if (hit && hit.score >= 4) return { code: n.code, set: hit, source: p.source };
+  }
+  return { code: n.code, set: null, source: null };
+}
+
 register({
+  // What the collector types into "Najít set": a number, a name or both.
+  'GET lego/catalog': {
+    auth: 'user',
+    fn: ({ q }) => searchLegoSets({ q: str(String(q.q || ''), 80, false), limit: q.limit }),
+  },
+  // Numbers and words read off a box on the device (public/label-scan.js): which set is it?
+  'POST lookup/lego/box': {
+    auth: 'user',
+    fn: ({ u, b }) => {
+      lookupLimit(u);
+      const list = (v, max) => (Array.isArray(v) ? v : []).slice(0, max).map((x) => String(x).slice(0, 40));
+      return matchLegoText({ numbers: list(b.numbers, 80), words: list(b.words, 300), pieces: b.pieces });
+    },
+  },
+  'GET lookup/lego/barcode': {
+    auth: 'user',
+    fn: ({ u, q }) => {
+      lookupLimit(u);
+      return lookupLegoBarcode(q.code);
+    },
+  },
+  // Only members teach the shared table, so a throwaway guest cannot point a code at a wrong set.
+  'POST lookup/lego/barcode': {
+    auth: 'member',
+    fn: ({ u, b }) => {
+      lookupLimit(u);
+      return learnLegoBarcode(u, b.code, b.set);
+    },
+  },
   'GET lookup/lego': {
     auth: 'user',
     fn: ({ u, q }) => {

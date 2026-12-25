@@ -159,10 +159,11 @@ test('General barcode lookup cascades Open Food/Products Facts → UPCitemdb and
 });
 
 test('LEGO Rebrickable lookup & Brickognize visual recognition (with AI consent guard)', async () => {
-  const r = await lookupLegoSet('75192', {
+  // A number the offline catalogue does not have (a set newer than the snapshot) is asked of the API.
+  const r = await lookupLegoSet('999001', {
     fetchImpl: async (url) => {
       if (String(url).includes('/sets/')) {
-        return new Response(JSON.stringify({ set_num: '75192-1', name: 'Millennium Falcon', year: 2017, num_parts: 7541, theme_id: 158, set_url: 'https://rebrickable.com/sets/75192-1/' }), { status: 200 });
+        return new Response(JSON.stringify({ set_num: '999001-1', name: 'Millennium Falcon', year: 2017, num_parts: 7541, theme_id: 158, set_url: 'https://rebrickable.com/sets/999001-1/' }), { status: 200 });
       }
       return new Response(JSON.stringify({ id: 158, name: 'Star Wars' }), { status: 200 });
     },
