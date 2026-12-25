@@ -4,7 +4,10 @@
 //   2. Our own copy of the Czech National Library's catalogue (server/books-nkp.mjs, CC0), when
 //      the server has one: Czech books at once, with Open Library asked only for the cover
 //   3. Open Library (openlibrary.org, 100% free, no key)
-//   4. The German National Library for 978-3 (services.dnb.de/sru, free, no key, CC0 metadata)
+//   4. The national library of the book's language area, by the start of the ISBN: the German one
+//      for 978-3 (services.dnb.de/sru, CC0 metadata), the French one for 978-2 and 979-10
+//      (catalogue.bnf.fr/api/SRU, Licence Ouverte 2.0), the Polish one for 978-83
+//      (data.bn.org.pl, free to reuse). All free and without a key.
 //   5. Google Books API fallback (googleapis.com/books/v1; without a key it often refuses a server)
 // "Not found" is remembered only when every source asked really answered.
 import { one, run, fail } from './db.mjs';
@@ -12,12 +15,14 @@ import { env } from './env.mjs';
 import { register } from './v2/routes.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
 import { lookupLimit } from './lookup-quota.mjs';
-import { marcRecords, tidyMarcBook } from './marc.mjs';
+import { marcRecords, marcFromJson, tidyMarcBook, tidyUnimarcBook } from './marc.mjs';
 import { nkpBook } from './books-nkp.mjs';
 
 const API = 'https://openlibrary.org';
 const GOOGLE_API = 'https://www.googleapis.com/books/v1/volumes';
 const DNB_API = 'https://services.dnb.de/sru/dnb';
+const BNF_API = 'https://catalogue.bnf.fr/api/SRU';
+const BNPL_API = 'https://data.bn.org.pl/api/institutions/bibs.json';
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
 const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (collection app; book lookup)', Accept: 'application/json' };
@@ -132,6 +137,85 @@ async function fromDnb(isbn, fetchImpl) {
   }
 }
 
+/** 978… as the ten-digit number books carried until 2007 (older records hold only that one); null for 979. */
+export function isbn10(isbn) {
+  if (!/^978\d{10}$/.test(isbn)) return null;
+  const core = isbn.slice(3, 12);
+  const sum = [...core].reduce((a, d, i) => a + Number(d) * (10 - i), 0);
+  const check = (11 - (sum % 11)) % 11;
+  return core + (check === 10 ? 'X' : String(check));
+}
+
+/**
+ * The French National Library's catalogue (SRU, no key; its records are free to reuse under the
+ * Licence Ouverte 2.0 when the source is named, which the link to the record does): books of the
+ * French-language area. Its records are UNIMARC. It can take several seconds to answer.
+ */
+async function fromBnf(isbn, fetchImpl) {
+  // The catalogue is slow at times: all its questions together get twelve seconds.
+  const until = Date.now() + 12000;
+  const ask = async (index, code) => {
+    const left = until - Date.now();
+    if (left < 500) return null;
+    const res = await fetchImpl(`${BNF_API}?version=1.2&operation=searchRetrieve&query=${encodeURIComponent(`${index} adj "${code}"`)}&recordSchema=unimarcXchange&maximumRecords=3`, {
+      headers: { ...HEADERS, Accept: 'text/xml' },
+      signal: AbortSignal.timeout(left),
+    });
+    if (!res?.ok) return null;
+    const xml = await res.text();
+    const count = xml.match(/<(?:\w+:)?numberOfRecords>\s*(\d+)\s*</)?.[1];
+    return count == null ? null : { count: Number(count), rec: marcRecords(xml)[0] };
+  };
+  try {
+    // Some records hold the number only as the code under the bars, and one made before 2007 only
+    // the ten-digit number: each is asked when the one before finds nothing. "Nothing" comes back
+    // at once, while one question for "any of these" takes the catalogue several times longer.
+    const old = isbn10(isbn);
+    for (const [index, code] of [['bib.isbn', isbn], ['bib.ean', isbn], ...(old ? [['bib.isbn', old]] : [])]) {
+      const r = await ask(index, code);
+      if (!r) return null;
+      const book = r.rec ? tidyUnimarcBook(r.rec) : null;
+      if (book) {
+        const ark = r.rec.control['003']?.trim().match(/^https?:\/\/catalogue\.bnf\.fr\/(ark:\/12148\/cb[0-9a-z]+)$/)?.[1];
+        return { book: { ...book, url: ark ? 'https://catalogue.bnf.fr/' + ark : null, source: 'bnf' } };
+      }
+      if (r.count) return null;
+    }
+    return { missing: true };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Polish National Library's catalogue (data.bn.org.pl, JSON, no key, "free and ready to be
+ * reused"): Polish books. A record holds the number as its book printed it, so a book from before
+ * 2007 is found only by the ten-digit one: both are asked at once.
+ */
+async function fromBnPl(isbn, fetchImpl) {
+  const ask = async (code) => {
+    const res = await fetchImpl(`${BNPL_API}?isbnIssn=${encodeURIComponent(code)}&limit=5`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+    if (!res?.ok) return null;
+    const body = await res.json();
+    return Array.isArray(body?.bibs) ? body.bibs.filter((b) => b && !b.deleted && b.marc) : null;
+  };
+  try {
+    const codes = [isbn, isbn10(isbn)].filter(Boolean);
+    const lists = await Promise.all(codes.map((c) => ask(c).catch(() => null)));
+    if (lists.some((l) => !l)) return null;
+    const bibs = lists.flat();
+    // A translation or another edition may name this number too, after its own: the record that
+    // names it first is the book itself.
+    const first = (b) => String(b.isbnIssn || '').replace(/-/g, '').split(/\s+/)[0];
+    const bib = bibs.find((b) => codes.includes(first(b))) || bibs[0];
+    const book = bib ? tidyMarcBook(marcFromJson(bib.marc)) : null;
+    if (!book) return bibs.length ? null : { missing: true };
+    return { book: { ...book, source: 'bnpl' } };
+  } catch {
+    return null;
+  }
+}
+
 async function fromGoogleBooks(isbn, fetchImpl) {
   try {
     const key = process.env.GOOGLE_BOOKS_API_KEY ? `&key=${encodeURIComponent(process.env.GOOGLE_BOOKS_API_KEY)}` : '';
@@ -149,10 +233,13 @@ async function fromGoogleBooks(isbn, fetchImpl) {
   }
 }
 
-// Who is asked, in this order, and for which books. 978-3 and 3-… are the German-language area.
+// Who is asked, in this order, and for which books. The start of an ISBN is its language area:
+// 978-3 German, 978-2 and 979-10 French, 978-83 Poland.
 const SOURCES = [
   { ask: fromOpenLibrary, takes: () => true },
   { ask: fromDnb, takes: (isbn) => env('DNB') !== 'off' && /^9783/.test(isbn) },
+  { ask: fromBnf, takes: (isbn) => env('BNF') !== 'off' && /^(?:9782|97910)/.test(isbn) },
+  { ask: fromBnPl, takes: (isbn) => env('BNPL') !== 'off' && /^97883/.test(isbn) },
   { ask: fromGoogleBooks, takes: () => env('GOOGLE_BOOKS') !== 'off' },
 ];
 // A miss kept before every source had to answer (a refused Google counted as "no such book")

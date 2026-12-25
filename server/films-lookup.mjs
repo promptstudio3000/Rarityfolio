@@ -5,13 +5,18 @@
 //   3. the names of the people, countries and genres those entities point to.
 // What was found is kept for 30 days in catalog_refs (source 'films-lookup'), "nothing found"
 // for a day; nothing is kept when Wikidata did not answer (it turns busy addresses away).
-// Posters are not taken: Wikidata's picture of a film is rarely one, and the posters on Wikipedia
-// are not free to reuse. IMDb is linked by its id only, its data are not read.
+// Posters: Wikidata's picture of a film is rarely one, and the posters on Wikipedia are not free
+// to reuse, so films have none. A series gets its poster from TVmaze (api.tvmaze.com, no key),
+// asked by the IMDb id Wikidata holds: TVmaze lets its pictures be linked straight from its
+// picture server and asks to be named as the source (CC BY-SA). Only the link is kept.
+// IMDb is linked by its id only, its data are not read.
 import { one, run, fail, str } from './db.mjs';
+import { env } from './env.mjs';
 
 const KEEP_DAYS = 30;
 const MISS_DAYS = 1;
 const API = 'https://www.wikidata.org/w/api.php?';
+const TVMAZE = 'https://api.tvmaze.com/lookup/shows?imdb=';
 const HEADERS = { 'User-Agent': 'Rarityfolio/1.0 (https://rarityfolio.com)', Accept: 'application/json' };
 // "Instance of" for what a film collection holds: film, short film, animated film, television
 // film, television series, miniseries, anime television series.
@@ -83,6 +88,28 @@ export function tidyFilm(entity, names, lang = 'en') {
 }
 
 /**
+ * The poster of a series at TVmaze, by the IMDb address tidyFilm gives: { poster, poster_page },
+ * null when TVmaze has no such series or no picture of it, undefined when it did not answer.
+ */
+async function posterOf(imdb, fetchImpl) {
+  const id = imdb?.match(/\/title\/(tt\d{6,10})\//)?.[1];
+  if (!id) return null;
+  try {
+    // The answer is a redirect to the series, which fetch follows.
+    const res = await fetchImpl(TVMAZE + id, { headers: HEADERS, signal: AbortSignal.timeout(5000) });
+    if (res.status === 404) return null;
+    if (!res.ok) return undefined;
+    const show = await res.json();
+    const poster = show?.image?.medium;
+    if (typeof poster !== 'string' || !/^https:\/\/static\.tvmaze\.com\/uploads\/images\/[\w/.-]+$/.test(poster)) return null;
+    const page = typeof show.url === 'string' && /^https:\/\/www\.tvmaze\.com\/shows\/\d+(?:\/[\w-]*)?$/.test(show.url) ? show.url : null;
+    return { poster, poster_page: page };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Films and series whose name matches `raw`, with labels in `lang` where Wikidata has them.
  * Returns { query, films, cached } and `failed: true` when Wikidata did not answer.
  */
@@ -94,7 +121,8 @@ export async function lookupFilm(raw, { lang = 'en', fetchImpl = fetch, now = ne
   const hit = cached(key);
   if (hit) {
     const age = (now - new Date(hit.fetched.replace(' ', 'T') + 'Z')) / 864e5;
-    if (age < (hit.data.missing ? MISS_DAYS : KEEP_DAYS)) return { query: q, films: hit.data.missing ? [] : hit.data.films, cached: true };
+    // An answer whose posters could not be asked for is kept only as long as "nothing found".
+    if (age < (hit.data.missing || hit.data.partial ? MISS_DAYS : KEEP_DAYS)) return { query: q, films: hit.data.missing ? [] : hit.data.films, cached: true };
   }
   const failed = { query: q, films: [], cached: false, failed: true };
   // The words as written; search operators in them would change the question.
@@ -125,6 +153,18 @@ export async function lookupFilm(raw, { lang = 'en', fetchImpl = fetch, now = ne
     }
   }
   const films = entities.map((x) => tidyFilm(x, names, lg)).filter(Boolean);
-  keep(key, films.length ? { films } : { missing: true });
+  // Posters of the series among them, all asked at once (TVmaze allows 20 questions in 10 seconds).
+  let partial = false;
+  if (env('TVMAZE') !== 'off') {
+    await Promise.all(
+      films.map(async (f) => {
+        if (f.kind !== 'series' || !f.imdb) return;
+        const p = await posterOf(f.imdb, fetchImpl);
+        if (p === undefined) partial = true;
+        else if (p) Object.assign(f, p);
+      }),
+    );
+  }
+  keep(key, films.length ? { films, ...(partial ? { partial: true } : {}) } : { missing: true });
   return { query: q, films, cached: false };
 }

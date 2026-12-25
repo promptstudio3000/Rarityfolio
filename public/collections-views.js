@@ -544,7 +544,9 @@ function coinSides(it) {
 function pictureSource(it) {
   const p = it.picture;
   if (!p?.url || (it.photos.length && it.photos[0].role !== 'document')) return '';
-  return '<p class="c-pic-src muted">' + e(t('Obrázek: {0}', 'Picture: {0}', [[p.via, p.credit].filter(Boolean).join(' · ') || t('katalog', 'catalogue')])) + '</p>';
+  const line = e(t('Obrázek: {0}', 'Picture: {0}', [[p.via, p.credit].filter(Boolean).join(' · ') || t('katalog', 'catalogue')]));
+  // A source that asks for a link back (TVmaze) gets the line as a link to the picture's page there.
+  return '<p class="c-pic-src muted">' + (p.page ? '<a href="' + e(p.page) + '" target="_blank" rel="noopener">' + line + '</a>' : line) + '</p>';
 }
 function gallery(it) {
   const ROLE = { front: t('Líc / přední', 'Front'), back: t('Rub / zadní', 'Back'), detail: t('Detail', 'Detail'), document: t('Doklad', 'Document') };
@@ -1618,7 +1620,7 @@ async function fillFromIsbn(box) {
   set('f_series', b.series);
   set('f_pages', b.pages);
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
-  const srcLabel = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR' }[b.source] || 'Open Library';
+  const srcLabel = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', bnf: 'BnF', bnpl: 'BN Polska' }[b.source] || 'Open Library';
   suggest(form, filled, { source: 'barcode', via: srcLabel });
   note.innerHTML =
     (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
@@ -1898,7 +1900,7 @@ const SUGGESTED_BY = { photo: () => t('podle fotky', 'from the photo'), barcode:
 const suggestedBy = (m) => m.via || (SUGGESTED_BY[m.source] || SUGGESTED_BY.catalog)();
 const suggestedText = (marks) => '✦ ' + t('Navrženo', 'Suggested') + ' · ' + [...new Set(marks.map(suggestedBy))].join(', ');
 /** How a scan answer names its source (server/item-scan.mjs, server/nature.mjs `via`) → the mark of what it filled in. */
-const VIA_NAMES = { openlibrary: 'Open Library', googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', musicbrainz: 'MusicBrainz', discogs: 'Discogs', openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts', upcitemdb: 'UPCitemdb', rebrickable: 'Rebrickable', plantnet: 'Pl@ntNet', taxonomy: 'iNaturalist' };
+const VIA_NAMES = { openlibrary: 'Open Library', googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', bnf: 'BnF', bnpl: 'BN Polska', musicbrainz: 'MusicBrainz', discogs: 'Discogs', openfoodfacts: 'Open Food Facts', openproductsfacts: 'Open Products Facts', upcitemdb: 'UPCitemdb', rebrickable: 'Rebrickable', plantnet: 'Pl@ntNet', taxonomy: 'iNaturalist' };
 const markOfVia = (via) => (!via || via === 'ai' || via === 'local-model' ? { source: 'ai' } : { source: 'photo', via: VIA_NAMES[via] || '' });
 const suggestedOf = (it) => (it.ai_fields || []).filter((m) => m.source !== 'placeholder');
 const fieldBox = (el) => el.closest('.field, .switch-row') || el;
@@ -2035,7 +2037,8 @@ function foundList(items, total = items.length) {
   const id = String(++foundSeq);
   foundLists.set(id, items);
   if (foundLists.size > 12) foundLists.delete(foundLists.keys().next().value);
-  const sources = [...new Set(items.map((x) => x.source).filter(Boolean))].join(', ');
+  // A picture may come from elsewhere than the facts (a series' poster): both are named.
+  const sources = [...new Set(items.flatMap((x) => [x.source, x.image && x.image_source]).filter(Boolean))].join(', ');
   const foot = [sources ? t('Zdroj: ', 'Source: ') + sources : '', total > items.length ? t('{0} z {1}', '{0} of {1}', [items.length, f(total)]) : ''].filter(Boolean).join(' · ');
   return (
     '<ul class="c-coin-list c-found-list" data-c-found-list="' + id + '">' +
@@ -2062,6 +2065,12 @@ function foundCard(item, n) {
     '<span class="c-found-text"><b>' + e(item.title) + '</b>' + (line ? '<small class="muted">' + e(line) + '</small>' : '') +
     '<small class="muted">' + e(n ? t('Doplněno', 'Filled in') : t('Už vyplněno', 'Already filled')) + (item.source ? ' · ' + foundSource(item) : '') + '</small>' +
     (item.credit ? '<small class="muted">' + e(item.credit) + '</small>' : '') +
+    // A picture from another source than the facts names it, with the link back that source asks for.
+    (item.image && item.image_source
+      ? '<small class="muted">' +
+        (item.image_page ? '<a href="' + e(item.image_page) + '" target="_blank" rel="noopener">' : '') +
+        e(t('Obrázek: {0}', 'Picture: {0}', [item.image_source])) + (item.image_page ? '</a>' : '') + '</small>'
+      : '') +
     '</span></div>'
   );
 }
@@ -2097,7 +2106,7 @@ function useFound(form, item, out = null, mark = null) {
     }
     n += applyFormMap(form, mark ? { ...item.set, ...item.fill } : item.fill, mark);
     // The catalogue's picture goes with the item by link (the server keeps only hosts it knows).
-    if (item.image) form._picture = { url: item.image, via: item.source, credit: item.credit };
+    if (item.image) form._picture = { url: item.image, via: item.image_source || item.source, credit: item.credit, page: item.image_page };
     // A LEGO code scanned before its set was known: remember the pair, so the code alone finds the set next time.
     if (item.kind === 'lego' && form._legoCode && state.user?.member) api('v2/lookup/lego/barcode', { code: form._legoCode, set: item.ref.slice(5) }).catch(() => {});
     form._legoCode = null;
