@@ -915,6 +915,27 @@ body.interest-welcome .workspace { margin-left:0 }
   gap: var(--s-3);
   min-width: 0;
 }
+/* A walk around the item seen by Auto: offered in the draft as a 360° spin, with a small preview. */
+.c-check.c-spin-offer {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.c-spin-offer img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.c-spin-offer span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* New item: the photo comes first, one large place to tap. */
 .c-drop {
   display: grid;
