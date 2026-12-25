@@ -200,7 +200,7 @@ const autoPref = () => {
     return true;
   }
 };
-// "Bez pozadí" in the capture screen: the photos get a plain background (photo-cutout.js).
+// "Bez pozadí" in the capture screen: photos and 360° frames get a plain background (photo-cutout.js).
 const CUT_KEY = 'rf-capture-cutout';
 const cutPref = () => {
   try {
@@ -364,7 +364,7 @@ export function openCaptureWizard(opts = {}) {
     } catch {}
     stopCamera();
     for (const s of state.steps) if (s.url) URL.revokeObjectURL(s.url);
-    for (const f of state.spinFrames) if (f.url) URL.revokeObjectURL(f.url);
+    for (const f of state.spinFrames) for (const u of [f.url, f.rawUrl]) if (u) URL.revokeObjectURL(u);
     document.documentElement.classList.remove('cw-open');
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
@@ -729,9 +729,28 @@ export function openCaptureWizard(opts = {}) {
       });
   }
 
+  /** The same for a frame of the 360° mode, which holds a blob instead of a file. */
+  function cutFrame(fr) {
+    if (!state.cutout || !fr?.blob || fr.raw || fr.cutting) return;
+    const blob = fr.blob;
+    fr.cutting = import('./photo-cutout.js')
+      .then((m) => m.cutOut(new File([blob], 'frame.' + (blob.type === 'image/webp' ? 'webp' : 'jpg'), { type: blob.type })))
+      .catch(() => null)
+      .then((cut) => {
+        fr.cutting = null;
+        if (!cut || state.closed || !state.cutout || fr.blob !== blob || !state.spinFrames.includes(fr)) return;
+        // The frame as taken stays for the ghost over the camera: a white one would wash the picture out.
+        fr.raw = blob;
+        fr.rawUrl = fr.url;
+        fr.blob = cut;
+        fr.url = URL.createObjectURL(cut);
+        if (state.mode === 'spin') renderBody();
+      });
+  }
+
   /** Before the photos leave the screen: the ones still being redone are waited for. */
   async function settleCuts() {
-    const pending = state.steps.map((x) => x.cutting).filter(Boolean);
+    const pending = [...state.steps, ...state.spinFrames].map((x) => x.cutting).filter(Boolean);
     if (!pending.length) return;
     state.busy = true;
     setNote(t('Odstraňuji pozadí…', 'Removing the background…'));
@@ -754,6 +773,16 @@ export function openCaptureWizard(opts = {}) {
         step.raw = null;
       }
     }
+    for (const fr of state.spinFrames) {
+      if (state.cutout) cutFrame(fr);
+      else if (fr.raw) {
+        if (fr.url) URL.revokeObjectURL(fr.url);
+        fr.blob = fr.raw;
+        fr.url = fr.rawUrl;
+        fr.raw = null;
+        fr.rawUrl = '';
+      }
+    }
     renderBody();
     toast(state.cutout ? t('Bez pozadí: fotky budou na bílé.', 'No background: photos go on white.') : t('Fotky zůstanou, jak jsou.', 'Photos stay as taken.'));
   }
@@ -768,6 +797,7 @@ export function openCaptureWizard(opts = {}) {
       const { blob } = await encodeCanvasFrame(canvas, SPIN_SIZE, 0.82);
       const angle = Math.round((state.spinFrames.length / state.spinTarget) * 360);
       state.spinFrames.push({ blob, url: URL.createObjectURL(blob), angle });
+      cutFrame(state.spinFrames[state.spinFrames.length - 1]);
       state.spinPreviewIdx = state.spinFrames.length - 1;
       // Lock exposure & white balance after Frame #1 for uniform 360° lighting
       if (state.spinFrames.length === 1) await setExposureLock(true);
@@ -906,6 +936,7 @@ export function openCaptureWizard(opts = {}) {
       toast(t('Vyfoť alespoň 4 úhly kolem předmětu (doporučeno 8–16).', 'Capture at least 4 angles around the item (8–16 recommended).'));
       return;
     }
+    await settleCuts();
     state.busy = true;
     setNote(t('Ukládám 360° záznam…', 'Saving 360° capture…'));
     try {
@@ -1531,7 +1562,7 @@ export function openCaptureWizard(opts = {}) {
         ? '<button type="button" class="cw-pop-item is-danger" data-cw-act="spin-undo">' + icon('undo', 18) + '<span>' + t('Vrátit poslední úhel', 'Undo last angle') + '</span><i>' + state.spinFrames.length + '</i></button>'
         : '') +
       // What the tabs on top and the first screen used to offer: one tap further, out of the way.
-      (state.capture && !isSpin
+      (state.capture
         ? '<button type="button" class="cw-pop-item' + (state.cutout ? ' is-on' : '') + '" data-cw-act="cutout">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>' + (state.cutout ? t('ZAP', 'ON') : t('VYP', 'OFF')) + '</i></button>'
         : '<button type="button" class="cw-pop-item" data-cw-mode="lab">' + icon('sparkles', 18) + '<span>' + t('Bez pozadí', 'No background') + '</span><i>BETA</i></button>') +
       '<button type="button" class="cw-pop-item" data-cw-sn="video">' + icon('camera', 18) + '<span>' + t('Video', 'Video') + '</span></button>' +
@@ -1622,7 +1653,7 @@ export function openCaptureWizard(opts = {}) {
     return (
       '<div class="cw-stage">' +
       '<video class="cw-video" playsinline autoplay muted></video>' +
-      (lastSpin ? '<img class="cw-onion" src="' + lastSpin.url + '" alt="" aria-hidden="true">' : '') +
+      (lastSpin ? '<img class="cw-onion" src="' + (lastSpin.rawUrl || lastSpin.url) + '" alt="" aria-hidden="true">' : '') +
       '<div class="cw-reticle' + (isSpin ? ' is-spin' : state.mode === 'code' ? ' is-code' : '') + '" aria-hidden="true"><span></span></div>' +
       '<div class="cw-flash" aria-hidden="true"></div>' +
       '<div class="cw-hud-top">' +
@@ -1983,7 +2014,7 @@ export function openCaptureWizard(opts = {}) {
       }
       if (act === 'spin-undo' && state.spinFrames.length) {
         const removed = state.spinFrames.pop();
-        if (removed?.url) URL.revokeObjectURL(removed.url);
+        for (const u of [removed?.url, removed?.rawUrl]) if (u) URL.revokeObjectURL(u);
         state.spinPreviewIdx = Math.max(0, state.spinFrames.length - 1);
         if (!state.spinFrames.length && state.exposureLocked) {
           await setExposureLock(false);
