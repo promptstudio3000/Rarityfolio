@@ -170,8 +170,19 @@ function thumb(it, size = 'tile') {
     );
   if (id)
     return '<span class="c-thumb c-thumb-' + size + ' has-photo"><img src="' + photoUrl(id, size !== 'big') + '" alt="' + e(it.title) + '" loading="' + (size === 'big' ? 'eager' : 'lazy') + '" decoding="async"></span>';
-  const face = coinFace(it, size);
+  const face = coinFace(it, size) || titleFace(it, size);
   return '<span class="c-thumb c-thumb-' + size + (face ? ' is-face' : '') + '">' + (face || icon(activeSpace().mark, size === 'tile' ? 34 : 20)) + '</span>';
+}
+/**
+ * A film or a work of art one has seen, without a picture, shows its name like a title card: the
+ * catalogue had no picture to give, so nothing is missing. Other collections keep the icon, which
+ * says a photo is still to be taken.
+ */
+function titleFace(it, size = 'tile') {
+  if (size === 'row' || !seesArt() || !it.title) return '';
+  const year = years(it);
+  // A film's card has the shape of a poster, so it sits level with the series that have one.
+  return '<span class="c-title-face' + (activeSpace().preset === 'filmseen' ? ' is-poster' : '') + '"><b>' + e(titleOf(it)) + '</b>' + (year ? '<i>' + e(year) + '</i>' : '') + '</span>';
 }
 /** A coin without a photo shows what is struck on it: the face value, and the year under it. */
 function coinFace(it, size = 'tile') {
@@ -264,13 +275,19 @@ export async function homeView() {
       lego: t('Zadej číslo setu z krabice nebo návodu. Stav a kompletnost doplníš později.', 'Use the set number on the box or instructions. Add condition and completeness later.'),
       books: t('Zkus ISBN ze zadní strany knihy. Knihu můžeš přidat i podle názvu.', 'Try the ISBN on the back of your book or enter the title.'),
       music: t('Začni čárovým kódem na obalu nebo napiš název alba.', 'Start with the barcode on the sleeve or enter the album title.'),
+      artseen: t('Vyber si v Sadách autora nebo muzeum a odškrtávej, co už znáš.', 'Pick an artist or a museum in the sets and tick what you have seen.'),
+      filmseen: t('Vyber si v Sadách režiséra, sérii nebo cenu a odškrtávej, co už znáš.', 'Pick a director, a series or an award in the sets and tick what you have seen.'),
     }[activeSpace().preset];
     return (
       pageHead({ title: s.name }) +
       '<section class="panel c-first">' + spaceMark(activeSpace(), 64) +
       '<h2>' + e(t('Sbírka je prázdná', 'The collection is empty')) + '</h2><p class="muted">' +
       e(hint || t('Stačí název. Rok, země, odhad hodnoty a další údaje doplníš kdykoli později.', 'A name is enough. Year, country, estimate and the rest can follow any time.')) +
-      '</p><div class="form-actions">' + addButton() + anchor('c-settings', {}, icon('settings', 18) + '<span>' + t('Upravit pole sbírky', 'Edit fields') + '</span>', 'btn btn-ghost') +
+      // A collection of things seen starts in its sets; any other with its first item.
+      '</p><div class="form-actions">' +
+      (seesArt()
+        ? anchor('c-sets', {}, icon('check', 18) + '<span>' + t('Otevřít sady', 'Open the sets') + '</span>', 'btn btn-primary') + addButton('owned', 'btn btn-ghost')
+        : addButton() + anchor('c-settings', {}, icon('settings', 18) + '<span>' + t('Upravit pole sbírky', 'Edit fields') + '</span>', 'btn btn-ghost')) +
       '</div></section>'
     );
   }
@@ -1259,7 +1276,7 @@ export async function editView(q) {
     box(t('Určení', 'Identity'),
       (inBrief('@year') ? yearTo() : '<div class="c-pair">' + field(t('Rok od', 'Year from'), inp('year_from', 'number', 'inputmode="numeric"')) + yearTo() + '</div>') +
       (inBrief('@country') ? '' : countryField()) +
-      // Empty = automatic: identified once country and year are filled (server/collections.mjs).
+      // Empty = automatic: identified once the item is a catalogue's entry, or once country and year are filled (server/collections.mjs).
       field(t('Určení', 'Identification'), select('ident', IDENT.map(([k, l]) => [k, t(...l)]), editing ? it.ident : '', t('Automaticky', 'Automatic'), t('Určení', 'Identification'))),
       filled(...(inBrief('@year') ? ['year_to'] : ['year_from']), ...(inBrief('@country') ? [] : ['country']))) +
     box(t('Kus', 'Piece'),

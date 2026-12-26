@@ -91,7 +91,7 @@ export function tidyFilm(entity, names, lang = 'en') {
  * The poster of a series at TVmaze, by the IMDb address tidyFilm gives: { poster, poster_page },
  * null when TVmaze has no such series or no picture of it, undefined when it did not answer.
  */
-async function posterOf(imdb, fetchImpl) {
+export async function posterOf(imdb, fetchImpl = fetch) {
   const id = imdb?.match(/\/title\/(tt\d{6,10})\//)?.[1];
   if (!id) return null;
   try {

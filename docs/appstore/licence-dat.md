@@ -86,14 +86,28 @@ Zdroj: https://ygoprodeck.com/api-guide/
   Data TVmaze jsou pod CC BY-SA a smějí se užít i komerčně s uvedením TVmaze jako zdroje; obrázky dovoluje
   odkazovat přímo ze svého serveru (`static.tvmaze.com`). Bereme jen odkaz na plakát a adresu stránky seriálu,
   plakát neukládáme. U obrázku uvádíme „TVmaze“ s odkazem na stránku seriálu. Limit 20 dotazů za 10 s na IP.
+- **Wikidata** (katalog viděných filmů, `data/film-catalog.json.gz` ze `scripts/film-catalog.mjs`): režiséři a
+  jejich filmy, tvůrci seriálů, filmové série a vítězové hlavních cen jsou z Wikidat (CC0, bez klíče, stahuje se
+  jen při sestavení katalogu). Katalog nemá žádné obrázky. Na IMDb jen odkazujeme číslem, které drží Wikidata
+  (u seriálů), jeho data nečteme. Film, který katalog nezná, se po potvrzení hledá ve Wikidatech stejně jako
+  u sbírky filmů na nosičích. Aplikace uvádí, že není aplikací žádného studia ani filmové databáze.
 - **Rebrickable** (katalog LEGO setů, `data/lego-catalog.json.gz` ze `scripts/lego-catalog.mjs`): denní CSV ke
   stažení bez klíče, podmínky dovolují užití „for any purpose, including commercial“. Obrázky setů se smějí
   odkazovat; neukládáme je, zobrazují se z jejich CDN s odkazem na stránku setu. Čárové kódy Rebrickable nemá.
 - **Wikidata a Wikimedia Commons** (katalog viděných děl, `data/art-catalog.json.gz` ze `scripts/art-catalog.mjs`):
   autoři, díla a muzea jsou z Wikidat (CC0, bez klíče, stahuje se jen při sestavení katalogu). Obrázky neukládáme,
   jen odkazujeme soubor na Wikimedia Commons ve standardní šířce náhledu; každý obrázek vede na stránku souboru
-  s autorem a licencí. Ukazujeme jen obrazy (reprodukce volných děl); fotky soch zatím ne, protože jejich licence
-  žádá jméno fotografa, které katalog nenese. Aplikace uvádí, že není aplikací žádného muzea.
+  s autorem a licencí a tu stránku si s obrázkem nese i položka sbírky. Pravidla zobrazení:
+  - Obrázek ukazujeme jen u děl autorů, kteří zemřeli před více než 70 lety. Commons drží soubor, když je volný
+    v USA a v zemi původu, což neplatí všude (americký obraz z roku 1925, nástěnná malba v Mexiku).
+  - Obrazy a grafiky: reprodukce volného díla, fotografovi nevzniká vlastní právo.
+  - Sochy: fotka je dílem fotografa. Při sestavení katalogu se z Commons načte jméno autora fotky a licence
+    (`extmetadata`, 50 souborů na dotaz) a fotka se ukáže jen s licencí, která žádá nejvýš uvedení autora
+    (CC BY, CC BY-SA, CC0, volné dílo). Jméno a licence stojí přímo u obrázku, v náhledu díla i u položky.
+    Commons v poli autora u části souborů uvádí sochaře místo fotografa; tam jméno vynecháváme a u obrázku
+    stojí licence s odkazem na stránku souboru, kde je autor fotky uveden.
+    Fotky jen pod GFDL neukazujeme, protože ta žádá u obrázku celý text licence.
+  Aplikace uvádí, že není aplikací žádného muzea.
 - **three.js** a **Spark** (3D prohlížeč, `public/assets/3d`): MIT, licence přiložena.
 - **Tithies card-scanner** (obrazové rozpoznání Magic, `deploy/scan-service/mtg_print.py`):
   https://huggingface.co/tithies/card-scanner, Apache-2.0. Běží jen na našem serveru, LICENSE leží u modelů

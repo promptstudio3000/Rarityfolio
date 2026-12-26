@@ -33,6 +33,8 @@ import { searchCoins, coinView } from './coins-catalogue.mjs';
 import { numistaSearch, hitView, numistaAllowed } from './numista.mjs';
 import { searchLegoSets, foundSet } from './lego-catalogue.mjs';
 import { searchArt, workView, foundArtwork } from './art-catalogue.mjs';
+import { searchFilms, filmView, foundSeenFilm } from './film-catalogue.mjs';
+import { withPoster } from './film-sets.mjs';
 import { lookupLegoBarcode } from './lego.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupGame } from './games-lookup.mjs';
@@ -298,6 +300,19 @@ export async function findItems(u, { sp, q, ask = false, lang = 'en' } = {}, { f
     const r = searchArt({ q: query.slice(0, 80), limit: 12 });
     return { ...base, total: r.total, items: r.works.map((w) => foundArtwork(workView(w, lang))) };
   }
+  if (key === 'filmseen') {
+    // The catalogue holds the films of its directors and the ones everybody knows; any other film
+    // Wikidata is asked for when the collector confirms. Found there, it keeps its reference.
+    if (!ask) {
+      const r = searchFilms({ q: query.slice(0, 80), limit: 12 });
+      return { ...base, total: r.total, items: r.works.map((w) => foundSeenFilm(filmView(w, lang))), ask: find.ask };
+    }
+    lookupLimit(u);
+    const r = await lookupFilm(query, { lang, fetchImpl, now });
+    if (r.failed) fail('catalog_lookup_failed', 502);
+    const items = r.films.map(foundFilm).map((it) => ({ ...it, set: { ...it.set, catalog_ref: it.ref } }));
+    return { ...base, total: items.length, items, asked: true };
+  }
   if (!ask) return { ...base, ask: find.ask };
   lookupLimit(u);
   let items;
@@ -328,5 +343,6 @@ register({
     auth: 'user',
     fn: ({ u, q }) => (q.code != null ? findByCode(u, { sp: q.sp, code: q.code }) : findItems(u, { sp: q.sp, q: q.q, ask: q.ask === '1', lang: String(q.lang || 'en').slice(0, 5) })),
   },
-  'POST items/found': { auth: 'user', fn: ({ u, b }) => saveFound(u, b) },
+  // A series found in the film catalogue has no picture there: its poster is asked for as it is saved.
+  'POST items/found': { auth: 'user', fn: ({ u, b }) => withPoster(u, saveFound(u, b), b.item?.set?.catalog_ref) },
 });
