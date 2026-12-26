@@ -1,3 +1,4 @@
 "NSCameraUsageDescription" = "Rarityfolio usa la cámara para escanear tus cartas y fotografiarlas para evaluar su estado.";
 "NSPhotoLibraryUsageDescription" = "Rarityfolio te permite elegir fotos de tus cartas de la fototeca para escanearlas o adjuntarlas.";
 "NSPhotoLibraryAddUsageDescription" = "Rarityfolio puede guardar fotos de cartas y exportaciones en tu fototeca.";
+"NSLocationWhenInUseUsageDescription" = "Rarityfolio usa tu ubicación para encontrar los museos que tienes cerca. No sale de tu dispositivo.";

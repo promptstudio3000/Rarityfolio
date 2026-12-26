@@ -175,6 +175,34 @@ export function searchArt({ q = '', limit = 12 } = {}, c = catalogue()) {
   return { total: out.length, works: out.slice(0, limit).map(([w]) => w) };
 }
 
+// An inventory number as a label prints it and as somebody types it: "SK-C-5", "sk c 5", "SKC5".
+const invKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
+/**
+ * Within one set, what a visitor reads off a wall label: the inventory number, or words of the
+ * title, of the artist's name and of the museum's ("prado" in an artist's set). The work with
+ * that very number comes first. Null when `q` is nothing to look for.
+ */
+export function searchInSet(set, q) {
+  const terms = termsOf(q);
+  const code = invKey(q);
+  if (!terms && code.length < 2) return null;
+  const exact = [];
+  const rest = [];
+  for (const w of set.works) {
+    if (code.length >= 2 && w.inv && invKey(w.inv) === code) exact.push(w);
+    else if (terms && terms.every((t) => has(titleHay(w), t) || has(setHay(w.artist), t) || (w.museum && has(setHay(w.museum), t)))) rest.push(w);
+  }
+  return [...exact, ...rest];
+}
+
+/**
+ * Where every museum of the catalogue stands: [q, lat, lon, works]. The app finds the museums
+ * around the visitor by itself with this, so a position never has to be sent anywhere.
+ */
+export function museumPlaces(c = catalogue()) {
+  return (c.places ??= c.museums.map((m) => [m.q, Math.round(m.lat * 1e4) / 1e4, Math.round(m.lon * 1e4) / 1e4, m.works.length]));
+}
+
 /** Artists or museums by name; without a name the best known ones. */
 export function searchSets({ q = '', by = 'artist', limit = 40 } = {}, c = catalogue()) {
   const list = by === 'museum' ? c.museums : c.artists;

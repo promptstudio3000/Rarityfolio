@@ -75,6 +75,13 @@ Skener používá `getUserMedia`, které WKWebView umí od iOS 14.3. Capacitor p
 webu a iOS se zeptá uživatele textem z `NSCameraUsageDescription` (česky a anglicky
 v `App/App/*.lproj/InfoPlist.strings`). Výběr fotky z knihovny jde přes `<input type="file">`.
 
+## Poloha
+
+„V muzeu“ ve sbírce viděných děl čte polohu přes `navigator.geolocation`. iOS se zeptá textem
+z `NSLocationWhenInUseUsageDescription` (ve všech osmi jazycích v `App/App/*.lproj/InfoPlist.strings`).
+Poloha neopouští zařízení: muzea v okolí hledá aplikace sama v seznamu míst, který server dává
+všem stejný (`public/art-near.js`).
+
 ## Ikona a úvodní obrazovka
 
 `node ios/scripts/make-icons.mjs [mark.svg]` vykreslí ikonu 1024 px (bez průhlednosti, jak chce Apple)

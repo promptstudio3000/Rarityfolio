@@ -4,15 +4,19 @@
 // work ("wd:Q…"). In such a collection "owned" means seen and "wanted" means "want to see": there
 // is no third state, only other words (public/art-views.js).
 // "Viděno" and "Chci vidět" create the item from the catalogue (or move a wanted one to seen).
-import { fail } from './db.mjs';
+import { fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { seenSpace, holdings, statusOf, markSeen, seenDay } from './seen-sets.mjs';
-import { catalogue, workByRef, workView, nameIn, pictureOf, creditOf, searchSets, KINDS } from './art-catalogue.mjs';
+import { catalogue, workByRef, workView, nameIn, pictureOf, creditOf, searchSets, searchInSet, museumPlaces, KINDS } from './art-catalogue.mjs';
 
 export const ART_SEEN = 'artseen';
 const PAGE = 60;
 // How many sets one answer lists: the started ones and the best known (or found) ones.
 const LISTED = 40;
+// How many museums an artist's set names for the works still to be seen, and how many works one
+// tap ticks after a visit.
+const PLACES = 8;
+const MANY = 100;
 
 const artSpace = (u, sp) => seenSpace(u, sp, ART_SEEN, 'not_an_art_collection');
 
@@ -95,11 +99,15 @@ export function listSets(u, { sp, by, q, lang = 'en' } = {}) {
 }
 
 /**
- * GET art/set?sp=&key=&lang=&only=missing|seen&kind=painting|sculpture|print&page= — one set, its
- * works the best known first. `kinds` says how much of each kind the set has and how much of it
- * is seen; `kind` narrows the list, never the set's own numbers.
+ * GET art/set?sp=&key=&lang=&only=missing|seen&kind=painting|sculpture|print&q=&also=&order=visit&page=
+ * — one set, its works the best known first. `kinds` says how much of each kind the set has and
+ * how much of it is seen; `kind`, `only`, `q` and `also` narrow the list, never the set's own
+ * numbers. `q` is what a wall label says (searchInSet). `also` is the key of a second set the
+ * works must be in as well: an artist's works in one museum. `order=visit` is for standing in the
+ * museum: what the visitor came to see first, then the rest still unseen, the seen last. An
+ * artist's set also says in `places` where the works still to be seen hang.
  */
-export function setView(u, { sp, key, lang = 'en', only, kind, page } = {}) {
+export function setView(u, { sp, key, lang = 'en', only, kind, q, also, order, page } = {}) {
   const s = artSpace(u, sp);
   const c = catalogue();
   const set = c.sets.get(String(key || '')) || fail('set_not_found', 404);
@@ -108,7 +116,12 @@ export function setView(u, { sp, key, lang = 'en', only, kind, page } = {}) {
   let wanted = 0;
   const rows = [];
   const kinds = {};
+  const left = new Map();
   const one = Object.values(KINDS).includes(kind) ? kind : null;
+  const query = String(q || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const found = query ? searchInSet(set, query) : null;
+  const hits = found && new Map(found.map((w, i) => [w, i]));
+  const other = (also && also !== set.key && c.sets.get(String(also))) || null;
   for (const w of set.works) {
     const st = statusOf(w, map);
     if (st.owned) seen++;
@@ -116,9 +129,17 @@ export function setView(u, { sp, key, lang = 'en', only, kind, page } = {}) {
     const k = (kinds[KINDS[w.kind]] ||= { total: 0, seen: 0 });
     k.total++;
     if (st.owned) k.seen++;
+    if (!st.owned && w.museum && set.kind === 'artist') left.set(w.museum, (left.get(w.museum) || 0) + 1);
     if (one && KINDS[w.kind] !== one) continue;
+    if (hits && !hits.has(w)) continue;
+    if (other && w.artist !== other && w.museum !== other) continue;
     if (only === 'missing' ? !st.owned : only === 'seen' ? st.owned : true) rows.push([w, st]);
   }
+  // The label's own number first; in the museum what one came for; otherwise the set's order.
+  if (hits) rows.sort((a, b) => hits.get(a[0]) - hits.get(b[0]));
+  const rank = ([, st]) => (st.owned ? 2 : st.wanted ? 0 : 1);
+  if (order === 'visit') rows.sort((a, b) => rank(a) - rank(b));
+  const places = [...left].sort((a, b) => b[1] - a[1] || b[0].fame - a[0].fame || a[0].q.localeCompare(b[0].q));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const at = Math.min(Math.max(1, Number(page) || 1), pages);
   return {
@@ -133,13 +154,39 @@ export function setView(u, { sp, key, lang = 'en', only, kind, page } = {}) {
       wanted,
       kinds,
       url: 'https://www.wikidata.org/wiki/' + set.q,
+      // Where a museum stands, for a link to a map.
+      ...(set.kind === 'museum' ? { lat: set.lat, lon: set.lon } : {}),
     },
     kind: one,
+    q: query,
+    also: other && { key: other.key, kind: other.kind, name: nameIn(other, lang) },
+    order: order === 'visit' ? 'visit' : null,
     works: rows.slice((at - 1) * PAGE, at * PAGE).map(([w, st]) => ({ ...workView(w, lang, c), ...st })),
     total: rows.length,
     page: at,
     pages,
+    // Where the rest hangs: the museums with the most of it first.
+    places: places.slice(0, PLACES).map(([m, n]) => ({ key: m.key, name: nameIn(m, lang), country: m.country || null, left: n })),
+    places_total: places.length,
   };
+}
+
+/**
+ * GET art/places — every museum's place, for "V muzeu": the app looks for the nearest ones on
+ * the device (public/art-near.js) and the position stays there.
+ */
+export const placesView = () => ({ places: museumPlaces() });
+
+/**
+ * GET art/sets/pick?sp=&keys=m:Q1,m:Q2&lang= — the sets of the given keys as the list of sets
+ * shows them, in the order asked for; what the catalogue does not know is left out.
+ */
+export function pickSets(u, { sp, keys, lang = 'en' } = {}) {
+  const s = artSpace(u, sp);
+  const c = catalogue();
+  const { counts } = countsOf(holdings(u, s), c);
+  const asked = [...new Set(String(keys || '').split(',').filter(Boolean))].slice(0, LISTED);
+  return { sets: asked.map((key) => c.sets.get(key)).filter(Boolean).map((x) => setRow(x, counts, lang, c)) };
 }
 
 /** What a work gives an item, in the collector's language; `date` is the day it was seen. */
@@ -172,8 +219,39 @@ export function markWork(u, b = {}) {
   return markSeen(u, s, w, state, itemOf(w, String(b.lang || 'en').slice(0, 5), state === 'owned' ? b.date : null));
 }
 
+/**
+ * POST art/mark-many { space, refs: [...], date, lang } — after a visit: every work of the list
+ * is seen, on the given day. One request, so one change in the history and one "Vrátit" for all
+ * of them. A work already seen is left as it is, a wanted one moves; what the catalogue does not
+ * know is skipped.
+ */
+export function markMany(u, b = {}) {
+  const s = artSpace(u, b.space);
+  const refs = [...new Set(Array.isArray(b.refs) ? b.refs.map(String) : [])];
+  if (!refs.length || refs.length > MANY) fail('invalid_refs');
+  const lang = String(b.lang || 'en').slice(0, 5);
+  return transaction(() => {
+    const out = { ok: true, marked: 0, already: 0, unknown: 0, items: [] };
+    for (const ref of refs) {
+      const w = workByRef(ref);
+      if (!w) {
+        out.unknown++;
+        continue;
+      }
+      const it = markSeen(u, s, w, 'owned', itemOf(w, lang, b.date));
+      if (it.already) out.already++;
+      else out.marked++;
+      out.items.push(it.id);
+    }
+    return out;
+  });
+}
+
 register({
   'GET art/sets': { auth: 'user', fn: ({ u, q }) => listSets(u, { sp: q.sp, by: q.by, q: q.q, lang: String(q.lang || 'en').slice(0, 5) }) },
-  'GET art/set': { auth: 'user', fn: ({ u, q }) => setView(u, { sp: q.sp, key: q.key, lang: String(q.lang || 'en').slice(0, 5), only: q.only, kind: q.kind, page: q.page }) },
+  'GET art/set': { auth: 'user', fn: ({ u, q }) => setView(u, { sp: q.sp, key: q.key, lang: String(q.lang || 'en').slice(0, 5), only: q.only, kind: q.kind, q: q.q, also: q.also, order: q.order, page: q.page }) },
   'POST art/mark': { auth: 'user', fn: ({ u, b }) => markWork(u, b) },
+  'POST art/mark-many': { auth: 'user', fn: ({ u, b }) => markMany(u, b) },
+  'GET art/places': { auth: 'user', fn: () => placesView() },
+  'GET art/sets/pick': { auth: 'user', fn: ({ u, q }) => pickSets(u, { sp: q.sp, keys: q.keys, lang: String(q.lang || 'en').slice(0, 5) }) },
 });

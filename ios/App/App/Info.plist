@@ -59,6 +59,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Rarityfolio uses the camera to scan your cards and photograph them for grading.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Rarityfolio uses your location to find the museums around you. It stays on your device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Rarityfolio can save card photos and exports to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

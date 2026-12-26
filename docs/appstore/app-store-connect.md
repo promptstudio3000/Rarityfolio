@@ -55,6 +55,10 @@ Sbírané údaje, všechny **propojené s uživatelem**, **nepoužité ke sledov
 
 [Ověřit, zda region zadaný textem Apple považuje za Coarse Location. Bezpečnější je ho uvést.]
 
+Přesná poloha (Precise Location) se **nesbírá**: „V muzeu“ ji čte jen v zařízení a nic z ní neodchází
+na server (Apple za sběr počítá jen údaje odeslané ze zařízení). Aplikace kvůli tomu žádá oprávnění
+k poloze při používání (`NSLocationWhenInUseUsageDescription`).
+
 ## Poznámky pro review (Review Notes)
 
 ```
@@ -65,6 +69,8 @@ Demo account: reviewer / [heslo]   (předvyplněná sbírka, 2 nabídky a 1 rozp
 - User-generated content: every public profile, offer and review has Report and Block actions (… menu).
   Reports are reviewed within 24 hours in the admin queue. Users accept the Terms (zero tolerance) at sign-up.
 - Trades happen directly between users for physical cards. The app takes no payment and holds no funds.
+- Location: asked only when the user taps "At a museum" in a collection of art they have seen. It is used on the
+  device to list the museums nearby and is never sent to our server.
 - Card images and names belong to their publishers; the app is unofficial, free and states this in About.
 ```
 
