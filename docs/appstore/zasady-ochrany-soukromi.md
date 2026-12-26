@@ -27,7 +27,8 @@ Správcem je Promptstudio3000 s.r.o., [IČO, adresa] („my“). Kontakt pro ot�
 | Technické logy serveru (IP adresa, čas, požadavek) | Provoz a ochrana proti zneužití | oprávněný zájem; mažeme po [30] dnech |
 
 Nepoužíváme reklamní identifikátory, nesledujeme tě napříč aplikacemi ani weby a údaje neprodáváme.
-Nezjišťujeme přesnou polohu zařízení. Region zadáváš ručně.
+Přesnou polohu zařízení nezískáváme. Funkce „V muzeu“ ji po tvém povolení přečte jen v zařízení,
+najde podle ní muzea v okolí a nikam ji neposílá ani neukládá. Region zadáváš ručně.
 
 ## 3. Komu údaje předáváme
 

@@ -6,16 +6,23 @@
 // Data and pictures are not ours: the catalogue is Wikidata's (CC0) and every picture is a link to
 // Wikimedia Commons that opens the file's page with its author and licence. A photograph of a
 // sculpture also names its photographer and licence right under it.
+//
+// At a museum ("V muzeu"): the museums around are found on the device (art-near.js), so the
+// position is never sent anywhere. In a set several works are tapped and ticked at once, which is
+// one change and one "Vrátit"; a set is searched by what a wall label says.
 import { state, t, e, f, api, anchor, icon, pageHead, empty, toast, message, modal, close, pager, href } from './ui.js';
 import { activeSpace } from './collections.js';
 import { countryName } from './collections-views.js';
 import { offerUndo } from './journal.js';
+import { museumsAround, distanceText } from './art-near.js';
 
 export const ART_SEEN = 'artseen';
 const sp = () => activeSpace().id;
 const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
 const ctx = { refresh: async () => refresh() };
 const SEEN = () => t('Viděno', 'Seen');
+const AT_MUSEUM = () => t('V muzeu', 'At a museum');
+const LABEL = () => t('Vyfotit popisku', 'Photograph the label');
 const WANT = () => t('Chci vidět', 'Want to see');
 /** Today as the collector's calendar has it (the server's day may already be tomorrow). */
 function today() {
@@ -73,7 +80,8 @@ export async function artSetsView(q) {
       sub: e(t('Všechno od jednoho autora nebo z jednoho muzea. Odškrtávej, co už znáš naživo.', 'Everything by one artist or in one museum. Tick what you have seen in person.')),
     }) +
     '<p class="a-count"><span class="chip ok">' + icon('check', 14) + e(SEEN() + ' ' + f(r.seen)) + '</span>' +
-    (r.wanted ? anchor('c-wanted', {}, icon('heart', 14) + e(WANT() + ' ' + f(r.wanted)), 'chip') : '') + '</p>' +
+    (r.wanted ? anchor('c-wanted', {}, icon('heart', 14) + e(WANT() + ' ' + f(r.wanted)), 'chip') : '') +
+    '<button type="button" class="chip a-near" data-art-near>' + icon('map', 14) + e(AT_MUSEUM()) + '</button></p>' +
     '<div class="a-bar"><nav class="segmented">' + tab('artist', t('Autoři', 'Artists'), r.artists) + tab('museum', t('Muzea', 'Museums'), r.museums) + '</nav>' +
     '<form class="searchbox a-search" data-art-find="' + by + '" role="search">' + icon('search', 18) +
     '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + e(q.q || '') + '" aria-label="' + e(t('Hledat sadu', 'Search sets')) +
@@ -106,9 +114,60 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('submit', (ev) => ev.target.matches?.('[data-art-find]') && ev.preventDefault());
 
+/* ---------------- At a museum: the sets of the museums around ---------------- */
+// Where every museum of the catalogue stands, asked for once: the same list for everybody.
+let places = null;
+const position = () =>
+  new Promise((ok, no) =>
+    navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 }) : no({ code: 2 }),
+  );
+const byName = () => '<div class="sheet-foot">' + anchor('c-sets', { by: 'museum' }, icon('search', 16) + '<span>' + e(t('Najít muzeum podle jména', 'Find a museum by name')) + '</span>', 'btn btn-ghost', 'data-art-close') + '</div>';
+// The museum one stands in opens ready for ticking; one further away is only looked at.
+const nearRow = (x, metres, here) =>
+  anchor('c-sets', { set: x.key, pick: here ? 1 : undefined },
+    '<span class="f-row-text"><b>' + e(x.name) + '</b><small>' + e(distanceText(metres, f) + ' · ' + x.seen + ' / ' + f(x.total)) + '</small></span>' + icon('right', 16),
+    'f-row a-near-row', 'data-art-close');
+async function nearMe() {
+  let spot;
+  try {
+    spot = (await position()).coords;
+  } catch {
+    // Refused, switched off or not found in time: the museum is one search away.
+    return modal('<p class="muted">' + e(t('Polohu se nepodařilo zjistit. Povol ji v nastavení, nebo najdi muzeum podle jména.', 'Your position could not be found. Allow it in the settings, or find the museum by name.')) + '</p>' + byName(), { title: AT_MUSEUM() });
+  }
+  places ||= (await api('v2/art/places')).places;
+  const around = museumsAround(places, spot.latitude, spot.longitude);
+  const metres = new Map([...around.here, ...around.near].map(([q, d]) => ['m:' + q, d]));
+  const rows = metres.size ? (await api('v2/art/sets/pick?sp=' + sp() + '&lang=' + state.lang + '&keys=' + encodeURIComponent([...metres.keys()].join(',')))).sets : [];
+  const list = (title, part, here) => {
+    const mine = rows.filter((x) => part.some(([q]) => 'm:' + q === x.key));
+    return mine.length ? '<h3 class="c-subhead">' + e(title) + '</h3><div class="f-list">' + mine.map((x) => nearRow(x, metres.get(x.key), here)).join('') + '</div>' : '';
+  };
+  modal(
+    '<div class="a-near-sheet">' +
+      (rows.length
+        ? list(t('Tady', 'Here'), around.here, true) + list(t('V okolí', 'Nearby'), around.near, false)
+        : '<p class="muted">' + e(t('Do 30 km odsud katalog žádné muzeum nemá.', 'The catalogue has no museum within 30 km of here.')) + '</p>') +
+      '<p class="muted a-near-note"><small>' + e(t('Poloha zůstává v tomto zařízení.', 'Your position stays on this device.')) + '</small></p>' +
+      byName() + '</div>',
+    { title: AT_MUSEUM() },
+  );
+}
+
 /* ---------------- One set ---------------- */
 // The works on the screen, for the preview (no second question to the server).
 let shown = new Map();
+// The set on the screen and how it is narrowed, for its search box and its links.
+let at = null;
+const setQuery = (a, more = {}) => ({ set: a.set, kind: a.kind || undefined, only: a.only ? 'missing' : undefined, pick: a.pick ? 1 : undefined, also: a.also || undefined, q: a.q || undefined, ...more });
+const setUrl = (a, page) =>
+  'v2/art/set?sp=' + sp() + '&key=' + encodeURIComponent(a.set) + '&lang=' + state.lang + (a.only ? '&only=missing' : '') + (a.kind ? '&kind=' + encodeURIComponent(a.kind) : '') +
+  (a.q ? '&q=' + encodeURIComponent(a.q) : '') + (a.also ? '&also=' + encodeURIComponent(a.also) : '') + (a.pick ? '&order=visit' : '') + (page ? '&page=' + encodeURIComponent(page) : '');
+// What has been tapped for "Viděno" so far, and the day it was seen: it lasts over the pages and
+// the searches of one set. The server takes a hundred works in one change.
+const picks = { set: '', refs: new Set(), day: '' };
+const MANY = 100;
+const pickLabel = () => (picks.refs.size ? SEEN() + ' (' + f(picks.refs.size) + ')' : t('Ťukni na díla', 'Tap the works'));
 const markButtons = (w, big = false) => {
   const cls = big ? 'btn' : 'btn btn-sm';
   if (w.owned)
@@ -124,16 +183,28 @@ const markButtons = (w, big = false) => {
 // A print is held by several museums at once: the one named stands for them, "+3" for the rest.
 const whereText = (w) => (w.museum ? w.museum + (w.more ? ' +' + w.more : '') : w.kind === 'print' ? t('grafika', 'print') : '');
 const KIND_NAMES = () => ({ painting: t('Obrazy', 'Paintings'), sculpture: t('Sochy', 'Sculptures'), print: t('Grafiky', 'Prints') });
-function workTile(w, kind, i) {
+// While picking, a tap on an unseen work chooses it and the tile has no buttons of its own: more
+// works fit the screen, and "Viděno" for all of them is in the bar below.
+function workTile(w, kind, i, pick) {
   const sub = [w.year, kind === 'artist' ? whereText(w) : w.artist].filter(Boolean).join(' · ');
+  const free = pick && !w.owned;
+  const on = free && picks.refs.has(w.ref);
   return (
-    '<article class="tile c-tile a-work' + (w.owned ? ' is-seen' : w.wanted ? ' is-wanted' : '') + '" style="--i:' + (i % 24) + '">' +
-    '<button type="button" class="a-work-art" data-art-open="' + e(w.ref) + '" aria-label="' + e(w.title) + '">' + picture(w.image, w.title) +
-    (w.owned ? '<span class="a-tick">' + icon('check', 14) + '</span>' : '') + '</button>' +
+    '<article class="tile c-tile a-work' + (w.owned ? ' is-seen' : w.wanted ? ' is-wanted' : '') + (on ? ' is-picked' : '') + '" style="--i:' + (i % 24) + '">' +
+    '<button type="button" class="a-work-art" ' + (free ? 'data-art-pick="' + e(w.ref) + '" aria-pressed="' + on + '"' : 'data-art-open="' + e(w.ref) + '"') + ' aria-label="' + e(w.title) + '">' +
+    picture(w.image, w.title) +
+    (w.owned ? '<span class="a-tick">' + icon('check', 14) + '</span>' : free ? '<span class="a-pick">' + icon('check', 14) + '</span>' : '') +
+    (free && w.wanted ? '<span class="a-heart" title="' + e(WANT()) + '">' + icon('heart', 12) + '</span>' : '') + '</button>' +
     '<span class="c-tile-body"><b>' + e(w.title) + '</b><span class="a-work-sub">' + e(sub) + '</span></span>' +
-    '<span class="a-work-act">' + markButtons(w) + '</span></article>'
+    (pick ? '' : '<span class="a-work-act">' + markButtons(w) + '</span>') + '</article>'
   );
 }
+const worksHtml = (r, a) =>
+  r.works.length
+    ? '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, r.set.kind, i, a.pick)).join('') + '</div>' + pager('c-sets', setQuery(a), r.page, r.pages)
+    : r.q || r.also
+      ? empty(t('Nic takového v katalogu není', 'Nothing like that in the catalogue'), '', '', 'search')
+      : empty(t('Všechno už jsi tu viděl', 'You have seen it all'), '', '', 'check');
 
 // Four kinds do not fit a phone and the bar scrolls sideways: the chosen kind must not start out of sight.
 // The page is put in place by the app a moment after this module hands it over, so the bar is awaited.
@@ -150,39 +221,138 @@ function showKind(bar, tries = 40) {
 }
 
 async function setPage(q) {
-  const only = q.only === 'missing';
-  const r = await api(
-    'v2/art/set?sp=' + sp() + '&key=' + encodeURIComponent(q.set) + '&lang=' + state.lang + (only ? '&only=missing' : '') +
-      (q.kind ? '&kind=' + encodeURIComponent(q.kind) : '') + (q.page ? '&page=' + encodeURIComponent(q.page) : ''),
-  );
+  const a = { set: q.set, kind: q.kind || '', only: q.only === 'missing', pick: q.pick === '1', also: q.also || '', q: q.q || '' };
+  const r = await api(setUrl(a, q.page));
   const s = r.set;
+  a.of = s.kind;
+  if (picks.set !== s.key || !a.pick) Object.assign(picks, { set: s.key, refs: new Set(), day: '' });
+  at = a;
   shown = new Map(r.works.map((w) => [w.ref, w]));
+  // The links of the page keep what is typed into its search box (see the box below).
+  const carry = 'data-art-carry';
   // Paintings, sculptures and prints apart, where the set has more than one of them.
   const names = KIND_NAMES();
   const kinds = Object.keys(names).filter((k) => s.kinds?.[k]);
-  const kindTab = (k, name, n) => anchor('c-sets', { set: s.key, kind: k || undefined, only: only ? 'missing' : undefined }, e(name) + ' <b>' + f(n) + '</b>', (r.kind || '') === k ? 'is-active' : '');
+  const kindTab = (k, name, n) => anchor('c-sets', setQuery(a, { kind: k || undefined }), e(name) + ' <b>' + f(n) + '</b>', (r.kind || '') === k ? 'is-active' : '', carry);
   const bar = ++bars;
   const kindBar = kinds.length > 1 ? '<nav class="segmented a-kinds" data-bar="' + bar + '">' + kindTab('', t('Vše', 'All'), s.total) + kinds.map((k) => kindTab(k, names[k], s.kinds[k].total)).join('') + '</nav>' : '';
   if (kindBar && r.kind) showKind(bar);
+  // An artist's works in one museum (from "Kde visí zbytek"): the chip takes the museum off again.
+  const alsoChip = r.also ? '<p class="a-count a-also">' + anchor('c-sets', setQuery(a, { also: undefined }), icon('x', 14) + '<span>' + e(r.also.name) + '</span>', 'chip', carry) + '</p>' : '';
+  // The search by what a wall label says, and "Vybrat": tap several works, tick them at once.
+  const find =
+    s.total > 12 || r.q
+      ? '<form class="searchbox a-search" data-art-in role="search">' + icon('search', 18) +
+        '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + e(r.q || '') + '" aria-label="' + e(t('Hledat v sadě', 'Search this set')) +
+        '" placeholder="' + e(s.kind === 'museum' ? t('Název, autor, číslo', 'Title, artist, number') : t('Název nebo muzeum', 'Title or museum')) + '"></form>' +
+        // A photograph of the wall label: read on the device, only its text is asked about.
+        '<label class="icon-btn a-label" title="' + e(LABEL()) + '"><input type="file" accept="image/*" capture="environment" hidden data-art-label aria-label="' + e(LABEL()) + '">' + icon('camera', 18) + '</label>'
+      : '';
+  const picking = anchor('c-sets', setQuery(a, { pick: a.pick ? undefined : 1 }), icon('check', 16) + '<span>' + e(t('Vybrat', 'Select')) + '</span>',
+    'btn btn-sm a-picking ' + (a.pick ? 'btn-primary' : 'btn-ghost'), carry + ' aria-pressed="' + a.pick + '"');
+  // Where the works still to be seen hang, the museum with the most of them first.
+  const rest =
+    r.places.length && !r.also
+      ? '<details class="a-places"><summary>' + icon('map', 16) + '<span>' + e(t('Kde visí zbytek', 'Where the rest hangs')) + '</span><b>' + f(r.places_total) + '</b></summary><div class="f-list">' +
+        r.places
+          .map((p) =>
+            anchor('c-sets', { set: s.key, also: p.key, only: 'missing' },
+              '<span class="f-row-text"><b>' + e(p.name) + '</b><small>' + e(countryName(p.country)) + '</small></span><b class="a-left">' + f(p.left) + '</b>' + icon('right', 16), 'f-row a-near-row'))
+          .join('') +
+        '</div>' +
+        (r.places_total > r.places.length ? '<p class="muted a-more"><small>' + e(t('A dalších {0} míst.', 'And {0} more places.', [f(r.places_total - r.places.length)])) + '</small></p>' : '') +
+        '</details>'
+      : '';
+  const day = picks.day || today();
   return (
     pageHead({
       title: s.name,
       // One short line beside the button: the bar under it and the ticks say the rest.
       sub: e([s.kind === 'artist' ? s.life : countryName(s.country), s.seen + ' / ' + f(s.total)].filter(Boolean).join(' · ')),
       back: ['c-sets', s.kind === 'museum' ? { by: 'museum' } : {}, t('Sady', 'Art sets')],
-      actions: anchor('c-sets', { set: s.key, kind: r.kind || undefined, ...(only ? {} : { only: 'missing' }) }, icon(only ? 'menu' : 'missing', 18) + '<span>' + (only ? t('Ukázat vše', 'Show all') : t('Jen neviděná', 'Unseen only')) + '</span>', 'btn btn-ghost'),
+      actions: anchor('c-sets', setQuery(a, { only: a.only ? undefined : 'missing' }), icon(a.only ? 'menu' : 'missing', 18) + '<span>' + (a.only ? t('Ukázat vše', 'Show all') : t('Jen neviděná', 'Unseen only')) + '</span>', 'btn btn-ghost', carry),
     }) +
     progress(s.seen, s.total) +
     kindBar +
-    (r.works.length
-      ? '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, s.kind, i)).join('') + '</div>' +
-        pager('c-sets', { set: s.key, kind: r.kind || undefined, only: only ? 'missing' : undefined }, r.page, r.pages)
-      : empty(t('Všechno už jsi tu viděl', 'You have seen it all'), '', '', 'check')) +
+    alsoChip +
+    '<div class="a-bar a-in">' + find + picking + '</div>' +
+    rest +
+    '<div data-art-works>' + worksHtml(r, a) + '</div>' +
+    (a.pick
+      ? '<div class="a-visit"><input class="input a-visit-day" type="date" data-art-day value="' + e(day) + '" max="' + today() + '" aria-label="' + e(t('Den návštěvy', 'Day of the visit')) + '">' +
+        '<button type="button" class="btn btn-primary" data-art-seen-all' + (picks.refs.size ? '' : ' disabled') + '>' + icon('check', 18) + '<span data-art-n>' + e(pickLabel()) + '</span></button></div>'
+      : '') +
     '<p class="muted c-source"><small>' + e(t('Obrazy a sochy, které mají muzeum, a známé grafiky. Co je zrovna vystavené, katalog neví.', 'Paintings and sculptures that have a museum, and well-known prints. The catalogue does not know what is on show right now.')) +
-    ' <a href="' + e(s.url) + '" target="_blank" rel="noopener">Wikidata</a></small></p>' +
+    ' <a href="' + e(s.url) + '" target="_blank" rel="noopener">Wikidata</a>' +
+    (s.lat != null
+      ? ' · <a href="https://www.openstreetmap.org/?mlat=' + s.lat + '&amp;mlon=' + s.lon + '#map=17/' + s.lat + '/' + s.lon + '" target="_blank" rel="noopener">' + e(t('Mapa', 'Map')) + '</a>'
+      : '') +
+    '</small></p>' +
     sourceLine()
   );
 }
+// Typing narrows the works in place; the address and the page's links keep the word.
+let inTimer = 0;
+let inSeq = 0;
+document.addEventListener('input', (ev) => {
+  if (!ev.target.closest?.('[data-art-in]') || !at) return;
+  clearTimeout(inTimer);
+  inTimer = setTimeout(async () => {
+    const a = { ...at, q: ev.target.value.trim() };
+    const seq = ++inSeq;
+    try {
+      const r = await api(setUrl(a));
+      const box = document.querySelector('[data-art-works]');
+      if (seq !== inSeq || !box || at.set !== a.set) return;
+      at = a;
+      shown = new Map(r.works.map((w) => [w.ref, w]));
+      box.innerHTML = worksHtml(r, a);
+      history.replaceState(history.state, '', href('c-sets', setQuery(a)));
+      for (const link of document.querySelectorAll('a[data-art-carry]')) {
+        const [name, query = ''] = link.getAttribute('href').split('?');
+        const params = new URLSearchParams(query);
+        if (a.q) params.set('q', a.q);
+        else params.delete('q');
+        link.setAttribute('href', name + '?' + params);
+      }
+    } catch (err) {
+      toast(message(err), { tone: 'error' });
+    }
+  }, 250);
+});
+document.addEventListener('submit', (ev) => ev.target.matches?.('[data-art-in]') && ev.preventDefault());
+document.addEventListener('change', (ev) => ev.target.matches?.('[data-art-day]') && (picks.day = ev.target.value));
+// The wall label: the photograph is read here (label-scan.js, as "Přečíst štítek" does), the
+// server gets its text and answers with the works of the set it names. They take the place of
+// the list until "Ukázat vše".
+document.addEventListener('change', async (ev) => {
+  const input = ev.target.closest?.('[data-art-label]');
+  const file = input?.files?.[0];
+  if (!file || !at) return;
+  input.value = '';
+  const a = at;
+  const button = input.closest('label');
+  button.classList.add('is-busy');
+  toast(t('Čtu popisku…', 'Reading the label…'));
+  try {
+    const { readLabel } = await import('./label-scan.js');
+    const text = (await readLabel(file)).trim();
+    const r = text ? await api('v2/art/label', { space: sp(), key: a.set, text, lang: state.lang }) : { works: [] };
+    const box = document.querySelector('[data-art-works]');
+    if (at !== a || !box) return;
+    if (!r.works.length) return void toast(t('Na popisce jsem nic z této sady nenašel', 'Nothing of this set found on the label'));
+    for (const w of r.works) shown.set(w.ref, w);
+    box.innerHTML =
+      '<p class="a-count"><span class="chip">' + icon('camera', 14) + e(t('Z popisky', 'From the label')) + '</span>' +
+      '<button type="button" class="chip a-near" data-art-all>' + icon('x', 14) + e(t('Ukázat vše', 'Show all')) + '</button></p>' +
+      '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, a.of, i, a.pick)).join('') + '</div>';
+    toast(t('Na popisce: {0}', 'On the label: {0}', [r.works[0].title]));
+  } catch (err) {
+    toast(message(err), { tone: 'error' });
+  } finally {
+    button.classList.remove('is-busy');
+  }
+});
 
 /** A work up close: the bigger picture, what the catalogue knows and the two buttons. */
 function openWork(w) {
@@ -222,6 +392,48 @@ document.addEventListener('click', async (ev) => {
     return void (w && openWork(w));
   }
   if (ev.target.closest('[data-art-close]')) close();
+  if (ev.target.closest('[data-art-all]')) return void refresh();
+  const near = ev.target.closest('[data-art-near]');
+  if (near && !near.disabled) {
+    near.disabled = true;
+    try {
+      await nearMe();
+    } catch (err) {
+      toast(message(err), { tone: 'error' });
+    }
+    return void (near.disabled = false);
+  }
+  const pick = ev.target.closest('[data-art-pick]');
+  if (pick) {
+    const ref = pick.dataset.artPick;
+    if (!picks.refs.delete(ref)) {
+      if (picks.refs.size >= MANY) return void toast(t('Najednou nejvýš {0} děl', 'At most {0} works at once', [MANY]));
+      picks.refs.add(ref);
+    }
+    const on = picks.refs.has(ref);
+    pick.setAttribute('aria-pressed', on);
+    pick.closest('.a-work').classList.toggle('is-picked', on);
+    const n = document.querySelector('[data-art-n]');
+    if (n) {
+      n.textContent = pickLabel();
+      n.closest('button').disabled = !picks.refs.size;
+    }
+    return;
+  }
+  const all = ev.target.closest('[data-art-seen-all]');
+  if (all && !all.disabled && picks.refs.size) {
+    all.disabled = true;
+    try {
+      const r = await api('v2/art/mark-many', { space: sp(), refs: [...picks.refs], date: document.querySelector('[data-art-day]')?.value || today(), lang: state.lang });
+      picks.refs.clear();
+      offerUndo(SEEN() + ' (' + f(r.marked) + ')', ctx);
+      refresh();
+    } catch (err) {
+      toast(message(err), { tone: 'error' });
+      all.disabled = false;
+    }
+    return;
+  }
   const b = ev.target.closest('[data-art-mark]');
   if (!b || b.disabled) return;
   ev.preventDefault();

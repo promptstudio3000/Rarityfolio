@@ -1,3 +1,4 @@
 "NSCameraUsageDescription" = "Rarityfolioはカードをスキャンし、状態を鑑定するための撮影にカメラを使用します。";
 "NSPhotoLibraryUsageDescription" = "Rarityfolioでは、ライブラリからカードの写真を選んでスキャンや添付ができます。";
 "NSPhotoLibraryAddUsageDescription" = "Rarityfolioはカードの写真やエクスポートを写真ライブラリに保存できます。";
+"NSLocationWhenInUseUsageDescription" = "Rarityfolioは近くの美術館を探すために位置情報を使用します。位置情報は端末の外に出ません。";

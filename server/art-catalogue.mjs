@@ -10,7 +10,7 @@
 //   workByRef      one work by its reference ("wd:Q219831")
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { fold, hay, termsOf, has, nameIn } from './catalogue-text.mjs';
+import { fold, hay, termsOf, has, nameIn, wordsOf } from './catalogue-text.mjs';
 
 const FILE = new URL('../data/art-catalog.json.gz', import.meta.url);
 // The sizes Wikimedia keeps ready (its thumbnail steps); any other width is made on request and
@@ -173,6 +173,115 @@ export function searchArt({ q = '', limit = 12 } = {}, c = catalogue()) {
   }
   out.sort((a, b) => b[1] - a[1] || (a[0].year ?? 9999) - (b[0].year ?? 9999) || a[0].q.localeCompare(b[0].q));
   return { total: out.length, works: out.slice(0, limit).map(([w]) => w) };
+}
+
+// An inventory number as a label prints it and as somebody types it: "SK-C-5", "sk c 5", "SKC5".
+const invKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
+/**
+ * Within one set, what a visitor reads off a wall label: the inventory number, or words of the
+ * title, of the artist's name and of the museum's ("prado" in an artist's set). The work with
+ * that very number comes first. Null when `q` is nothing to look for.
+ */
+export function searchInSet(set, q) {
+  const terms = termsOf(q);
+  const code = invKey(q);
+  if (!terms && code.length < 2) return null;
+  const exact = [];
+  const rest = [];
+  for (const w of set.works) {
+    if (code.length >= 2 && w.inv && invKey(w.inv) === code) exact.push(w);
+    else if (terms && terms.every((t) => has(titleHay(w), t) || has(setHay(w.artist), t) || (w.museum && has(setHay(w.museum), t)))) rest.push(w);
+  }
+  return [...exact, ...rest];
+}
+
+// A work's own titles, without those of the cycle it belongs to: a label names the work.
+const ownHay = (w) => (w.own ??= hay(w.title, w.titles));
+// Words of a title that say nothing by themselves.
+const SMALL = new Set('with from into over under near after before and avec dans pour sous chez mit von und einem einer eines con per por para sobre della delle degli nella pred nad pod przed oraz'.split(' '));
+const telling = (word) => word.length >= 4 && !SMALL.has(word);
+// The reader mistakes a letter now and then: a long word may differ by one.
+function almost(a, b) {
+  if (a === b) return true;
+  if (a.length < 6 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return Math.max(a.length, b.length) - i - j <= 1;
+}
+/**
+ * A wall label read from a photograph (the text is whatever the reader made of it): which works
+ * of the set it names, the likeliest first.
+ *  - The inventory number settles it where the label has one.
+ *  - Otherwise the works whose title stands on the label, whole or nearly so; a title of one word
+ *    ("Venus") counts only together with its artist.
+ *  - Where the label names an artist of the set, only that artist's works are offered, also those
+ *    that merely share words with it ("Self-portrait" for "Self-portrait as the Apostle Paul").
+ */
+export function worksOnLabel(set, text, limit = 6) {
+  const lines = String(text || '').slice(0, 2000).split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  // A number as invKey writes it: a whole line, a word, or two or three words side by side ("RF 1234").
+  const codes = new Set();
+  for (const line of lines) {
+    const parts = line.split(/\s+/);
+    codes.add(invKey(line));
+    for (let i = 0; i < parts.length; i++) for (let n = 1; n <= 3 && i + n <= parts.length; n++) codes.add(invKey(parts.slice(i, i + n).join('')));
+  }
+  const words = wordsOf(lines.join(' '));
+  const all = ' ' + words.join(' ') + ' ';
+  const known = new Map();
+  const there = (word) => {
+    if (!known.has(word)) known.set(word, words.some((x) => almost(word, x)));
+    return known.get(word);
+  };
+  const named = new Map();
+  const byName = (a) => {
+    if (!named.has(a)) {
+      const last = wordsOf(a.name).at(-1) || '';
+      named.set(a, setHay(a).split('\n').some((n) => n.trim() && all.includes(n)) || (last.length >= 4 && there(last)));
+    }
+    return named.get(a);
+  };
+  const exact = [];
+  const out = [];
+  for (const w of set.works) {
+    const code = w.inv ? invKey(w.inv) : '';
+    if (code.length >= 3 && /\d/.test(code) && codes.has(code)) {
+      exact.push(w);
+      continue;
+    }
+    const by = byName(w.artist);
+    let best = 0;
+    for (const line of ownHay(w).split('\n')) {
+      const title = line.trim();
+      if (!title) continue;
+      const parts = title.split(' ');
+      const main = parts.filter(telling);
+      const hit = main.filter(there).length;
+      // The whole title is there (a longer one says more), or the reader got its words nearly right.
+      if (all.includes(' ' + title + ' ')) best = Math.max(best, parts.length > 1 || by ? 100 + parts.length * 10 : 0);
+      else if (main.length >= 2 && hit === main.length) best = Math.max(best, 60 + hit * 5);
+      else if (main.length >= 4 && hit / main.length >= 0.75) best = Math.max(best, 40 + hit * 5);
+      else if (by && hit) best = Math.max(best, 10 + hit * 5);
+    }
+    if (best) out.push([w, best + (w.year && there(String(w.year)) ? 10 : 0), by]);
+  }
+  if (exact.length) return exact.slice(0, limit);
+  const theirs = out.filter(([, , by]) => by);
+  return (theirs.length ? theirs : out)
+    .sort((a, b) => b[1] - a[1] || b[0].fame - a[0].fame || a[0].q.localeCompare(b[0].q))
+    .slice(0, limit)
+    .map(([w]) => w);
+}
+
+/**
+ * Where every museum of the catalogue stands: [q, lat, lon, works]. The app finds the museums
+ * around the visitor by itself with this, so a position never has to be sent anywhere.
+ */
+export function museumPlaces(c = catalogue()) {
+  return (c.places ??= c.museums.map((m) => [m.q, Math.round(m.lat * 1e4) / 1e4, Math.round(m.lon * 1e4) / 1e4, m.works.length]));
 }
 
 /** Artists or museums by name; without a name the best known ones. */
