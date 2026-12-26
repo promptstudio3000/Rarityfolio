@@ -1,6 +1,7 @@
 // "V muzeu": which museums of the art catalogue stand around the visitor. Worked out here, on the
 // device, from the list of places the server gives to everybody alike (GET v2/art/places), so the
-// position is never sent anywhere. No imports: the tests run this file as it is.
+// position is never sent anywhere, and neither is the list of museums found near it (that list
+// would give the position away just as well). No imports: the tests run this file as it is.
 
 /** Metres between two places on the globe. */
 export function metresBetween(lat1, lon1, lat2, lon2) {
@@ -16,7 +17,7 @@ export const HERE = 600;
 export const AROUND = 30000;
 
 /**
- * The museums around a place. `places` are [q, lat, lon, works] rows.
+ * The museums around a place. `places` are [q, lat, lon, works, …] rows.
  *  - here: the nearest ones within HERE metres, the nearest first (at most `hereMax`);
  *  - near: of the others within AROUND metres those with the most works (at most `nearMax`),
  *    again the nearest first.

@@ -191,21 +191,37 @@ test('an artist\'s set says where the rest hangs, the museum with the most of it
   assert.deepEqual(set(RIJKS).places, []);
 });
 
-test('where the museums stand: one list for everybody, and the rows of the ones picked from it', () => {
-  const { places } = call('GET art/places', ann);
+test('where the museums stand and what they are called: one list for everybody, in the collector\'s language', () => {
+  const { places } = call('GET art/places', ann, {}, {});
   assert.equal(places.length, catalogue().museums.length);
   assert.equal(places, museumPlaces());
-  const rijks = places.find(([q]) => q === 'Q190804');
-  assert.deepEqual(rijks, ['Q190804', 52.36, 4.8853, catalogue().sets.get(RIJKS).works.length]);
-  assert.ok(places.every(([, lat, lon, works]) => Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && works > 0));
+  const works = catalogue().sets.get(RIJKS).works.length;
+  assert.deepEqual(places.find(([q]) => q === 'Q190804'), ['Q190804', 52.36, 4.8853, works, 'Rijksmuseum']);
+  assert.ok(places.every(([, lat, lon, n, name]) => Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && n > 0 && name));
+  // The name in the language asked for; an unknown language gets the English list.
+  const cs = call('GET art/places', ann, {}, { lang: 'cs' }).places;
+  assert.equal(cs.find(([q]) => q === 'Q224124')[4], 'Van Goghovo muzeum');
+  assert.equal(places.find(([q]) => q === 'Q224124')[4], 'Van Gogh Museum');
+  assert.equal(call('GET art/places', ann, {}, { lang: 'xx' }).places, places);
+  // The list does not depend on who asks or from where: the route takes no collection and no place.
+  assert.equal(call('GET art/places', ben, {}, { lang: 'cs', lat: 52.36, lon: 4.88 }).places, cs);
+});
 
-  const picked = call('GET art/sets/pick', ann, {}, { sp: seen, keys: [VAN_GOGH_MUSEUM, 'm:Q0', RIJKS, RIJKS].join(','), lang: 'cs' });
-  assert.deepEqual(picked.sets.map((x) => x.key), [VAN_GOGH_MUSEUM, RIJKS]);
-  assert.equal(picked.sets[1].seen, 1);
-  assert.equal(picked.sets[1].wanted, 1);
-  assert.equal(picked.sets[1].total, rijks[3]);
-  assert.deepEqual(call('GET art/sets/pick', ann, {}, { sp: seen }).sets, []);
-  assert.throws(() => call('GET art/sets/pick', ben, {}, { sp: seen, keys: RIJKS }), /collection_not_found/);
+test('how much of every museum is begun: all of them at once, so no list of nearby museums is ever asked for', () => {
+  // From the tests above: The Milkmaid is seen and The Little Street is kept for later, both in the Rijksmuseum.
+  const { museums } = call('GET art/sets/started', ann, {}, { sp: seen });
+  assert.deepEqual(museums, { [RIJKS]: [1, 1] });
+  // A work seen elsewhere adds its museum; artists' sets are not part of this answer.
+  const pearl = call('POST art/mark', ann, { space: seen, ref: 'wd:Q185372', state: 'owned' });
+  const more = call('GET art/sets/started', ann, {}, { sp: seen }).museums;
+  assert.deepEqual(Object.keys(more).sort(), [RIJKS, 'm:Q221092'].sort());
+  assert.deepEqual(more['m:Q221092'], [1, 0]);
+  assert.ok(Object.keys(more).every((key) => key.startsWith('m:')));
+  call('POST items/remove', ann, { id: pearl.id });
+  assert.throws(() => call('GET art/sets/started', ben, {}, { sp: seen }), /collection_not_found/);
+  assert.throws(() => call('GET art/sets/started', ann, {}, { sp: owned }), /not_an_art_collection/);
+  // The request that named the museums near the visitor is gone.
+  assert.equal(routes.get('GET art/sets/pick'), undefined);
 });
 
 test('on the device: the museum one stands in comes first, the big ones around after it', () => {

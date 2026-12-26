@@ -79,8 +79,11 @@ v `App/App/*.lproj/InfoPlist.strings`). Výběr fotky z knihovny jde přes `<inp
 
 „V muzeu“ ve sbírce viděných děl čte polohu přes `navigator.geolocation`. iOS se zeptá textem
 z `NSLocationWhenInUseUsageDescription` (ve všech osmi jazycích v `App/App/*.lproj/InfoPlist.strings`).
-Poloha neopouští zařízení: muzea v okolí hledá aplikace sama v seznamu míst, který server dává
-všem stejný (`public/art-near.js`).
+Poloha neopouští zařízení: muzea v okolí hledá aplikace sama v seznamu míst a názvů, který server
+dává všem stejný (`public/art-near.js`, `GET v2/art/places`). Neodchází ani seznam nalezených muzeí,
+protože z něj jde poloha odvodit: stav sad se stahuje pro celou sbírku najednou
+(`GET v2/art/sets/started`). Žádný dotaz „V muzeu“ proto nesmí záviset na tom, kde člověk stojí;
+server se o muzeu dozví, až když si člověk jeho sadu sám otevře.
 
 ## Ikona a úvodní obrazovka
 

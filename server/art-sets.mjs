@@ -185,22 +185,27 @@ export function labelView(u, b = {}) {
   return { works: worksOnLabel(set, b.text).map((w) => ({ ...workView(w, lang, c), ...statusOf(w, map) })) };
 }
 
+// The app's languages; anything else is answered in English (a list is kept for each).
+const PLACE_LANGS = new Set(['en', 'cs', 'de', 'es', 'fr', 'it', 'pl', 'ja']);
 /**
- * GET art/places — every museum's place, for "V muzeu": the app looks for the nearest ones on
- * the device (public/art-near.js) and the position stays there.
+ * GET art/places?lang= — every museum's place, number of works and name, for "V muzeu": the same
+ * list for everybody. The app looks for the nearest ones on the device (public/art-near.js), so
+ * the position stays there.
  */
-export const placesView = () => ({ places: museumPlaces() });
+export const placesView = ({ lang } = {}) => ({ places: museumPlaces(PLACE_LANGS.has(lang) ? lang : 'en') });
 
 /**
- * GET art/sets/pick?sp=&keys=m:Q1,m:Q2&lang= — the sets of the given keys as the list of sets
- * shows them, in the order asked for; what the catalogue does not know is left out.
+ * GET art/sets/started?sp= — how much of every museum the collection has begun is seen and
+ * wanted: { 'm:Q…': [seen, wanted] }. All of them, wherever the visitor is: "V muzeu" puts these
+ * numbers beside the museums it found on the device, so the server is never asked about the
+ * museums near somebody, which would give the position away as well as the position itself.
  */
-export function pickSets(u, { sp, keys, lang = 'en' } = {}) {
+export function startedMuseums(u, { sp } = {}) {
   const s = artSpace(u, sp);
-  const c = catalogue();
-  const { counts } = countsOf(holdings(u, s), c);
-  const asked = [...new Set(String(keys || '').split(',').filter(Boolean))].slice(0, LISTED);
-  return { sets: asked.map((key) => c.sets.get(key)).filter(Boolean).map((x) => setRow(x, counts, lang, c)) };
+  const { counts } = countsOf(holdings(u, s), catalogue());
+  const museums = {};
+  for (const [key, n] of counts) if (key.startsWith('m:')) museums[key] = [n.seen, n.wanted];
+  return { museums };
 }
 
 /** What a work gives an item, in the collector's language; `date` is the day it was seen. */
@@ -267,6 +272,6 @@ register({
   'POST art/mark': { auth: 'user', fn: ({ u, b }) => markWork(u, b) },
   'POST art/mark-many': { auth: 'user', fn: ({ u, b }) => markMany(u, b) },
   'POST art/label': { auth: 'user', fn: ({ u, b }) => labelView(u, b) },
-  'GET art/places': { auth: 'user', fn: () => placesView() },
-  'GET art/sets/pick': { auth: 'user', fn: ({ u, q }) => pickSets(u, { sp: q.sp, keys: q.keys, lang: String(q.lang || 'en').slice(0, 5) }) },
+  'GET art/places': { auth: 'user', fn: ({ q }) => placesView({ lang: q.lang }) },
+  'GET art/sets/started': { auth: 'user', fn: ({ u, q }) => startedMuseums(u, { sp: q.sp }) },
 });

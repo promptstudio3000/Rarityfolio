@@ -155,16 +155,25 @@ function itemOf(w, lang, date) {
 
 /**
  * The poster of a series, from TVmaze by the IMDb id the catalogue keeps, as the picture an item
- * takes: by link, with TVmaze named and its page of the series linked, as its licence asks. One
- * question for one series (TVmaze allows 20 in 10 s) and no longer than `wait`: null when there is
- * none to take, undefined when TVmaze did not answer in time, which does not mean it has none.
+ * takes: by link, with TVmaze named and its page of the series linked, as its licence asks. No
+ * longer than `wait` altogether: null when there is none to take, undefined when TVmaze did not
+ * answer in time, which does not mean it has none.
+ *
+ * The first question of a while pays for a new connection and a redirect (1.2 to 1.4 s measured,
+ * 0.3 s after it), and a refusal or a broken connection comes at once, so the wait is 4 s and a
+ * question that failed is asked once more inside it. Two questions for one series at most
+ * (TVmaze allows 20 in 10 s).
  */
-export async function posterFor(w, fetchImpl = fetch, wait = 2500) {
+export async function posterFor(w, fetchImpl = fetch, wait = 4000) {
   if (w?.kind !== 't' || !w.imdb || env('TVMAZE') === 'off') return null;
+  const address = 'https://www.imdb.com/title/' + w.imdb + '/';
   let timer;
-  const late = new Promise((ok) => (timer = setTimeout(ok, wait)));
-  const p = await Promise.race([posterOf('https://www.imdb.com/title/' + w.imdb + '/', fetchImpl), late]);
+  let over = false;
+  const late = new Promise((ok) => (timer = setTimeout(() => ((over = true), ok()), wait)));
+  const asked = posterOf(address, fetchImpl).then((p) => (p === undefined && !over ? posterOf(address, fetchImpl) : p));
+  const p = await Promise.race([asked, late]);
   clearTimeout(timer);
+  over = true;
   return p ? { url: p.poster, via: 'TVmaze', page: p.poster_page } : p;
 }
 /**
