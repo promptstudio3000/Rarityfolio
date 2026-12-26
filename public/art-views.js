@@ -7,8 +7,8 @@
 // Wikimedia Commons that opens the file's page with its author and licence. A photograph of a
 // sculpture also names its photographer and licence right under it.
 //
-// At a museum ("V muzeu"): the museums around are found on the device (art-near.js), so the
-// position is never sent anywhere. In a set several works are tapped and ticked at once, which is
+// At a museum ("V muzeu"): the museums around are found on the device (art-near.js) in a list
+// everybody gets alike, so neither the position nor the museums near it are ever sent anywhere. In a set several works are tapped and ticked at once, which is
 // one change and one "Vrátit"; a set is searched by what a wall label says.
 import { state, t, e, f, api, anchor, icon, pageHead, empty, toast, message, modal, close, pager, href } from './ui.js';
 import { activeSpace } from './collections.js';
@@ -115,7 +115,8 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('submit', (ev) => ev.target.matches?.('[data-art-find]') && ev.preventDefault());
 
 /* ---------------- At a museum: the sets of the museums around ---------------- */
-// Where every museum of the catalogue stands, asked for once: the same list for everybody.
+// Where every museum of the catalogue stands and what it is called, asked for once in each
+// language: the same list for everybody.
 let places = null;
 const position = () =>
   new Promise((ok, no) =>
@@ -135,17 +136,24 @@ async function nearMe() {
     // Refused, switched off or not found in time: the museum is one search away.
     return modal('<p class="muted">' + e(t('Polohu se nepodařilo zjistit. Povol ji v nastavení, nebo najdi muzeum podle jména.', 'Your position could not be found. Allow it in the settings, or find the museum by name.')) + '</p>' + byName(), { title: AT_MUSEUM() });
   }
-  places ||= (await api('v2/art/places')).places;
-  const around = museumsAround(places, spot.latitude, spot.longitude);
-  const metres = new Map([...around.here, ...around.near].map(([q, d]) => ['m:' + q, d]));
-  const rows = metres.size ? (await api('v2/art/sets/pick?sp=' + sp() + '&lang=' + state.lang + '&keys=' + encodeURIComponent([...metres.keys()].join(',')))).sets : [];
-  const list = (title, part, here) => {
-    const mine = rows.filter((x) => part.some(([q]) => 'm:' + q === x.key));
-    return mine.length ? '<h3 class="c-subhead">' + e(title) + '</h3><div class="f-list">' + mine.map((x) => nearRow(x, metres.get(x.key), here)).join('') + '</div>' : '';
-  };
+  // Nothing asked of the server depends on where the visitor is: the list of all places, and how
+  // much of every museum this collection has begun. Which museums are near is worked out here
+  // and stays here; the server learns of a museum only when the visitor opens its set.
+  const [all, begun] = await Promise.all([
+    places?.lang === state.lang ? places : api('v2/art/places?lang=' + state.lang).then((r) => (places = { lang: state.lang, rows: r.places })),
+    api('v2/art/sets/started?sp=' + sp()),
+  ]);
+  const around = museumsAround(all.rows, spot.latitude, spot.longitude);
+  const known = new Map(all.rows.map((p) => [p[0], p]));
+  const list = (title, part, here) =>
+    part.length
+      ? '<h3 class="c-subhead">' + e(title) + '</h3><div class="f-list">' +
+        part.map(([q, metres]) => nearRow({ key: 'm:' + q, name: known.get(q)[4], total: known.get(q)[3], seen: begun.museums['m:' + q]?.[0] || 0 }, metres, here)).join('') +
+        '</div>'
+      : '';
   modal(
     '<div class="a-near-sheet">' +
-      (rows.length
+      (around.here.length || around.near.length
         ? list(t('Tady', 'Here'), around.here, true) + list(t('V okolí', 'Nearby'), around.near, false)
         : '<p class="muted">' + e(t('Do 30 km odsud katalog žádné muzeum nemá.', 'The catalogue has no museum within 30 km of here.')) + '</p>') +
       '<p class="muted a-near-note"><small>' + e(t('Poloha zůstává v tomto zařízení.', 'Your position stays on this device.')) + '</small></p>' +
@@ -333,7 +341,13 @@ document.addEventListener('change', async (ev) => {
   const a = at;
   const button = input.closest('label');
   button.classList.add('is-busy');
-  toast(t('Čtu popisku…', 'Reading the label…'));
+  // Reading takes a second on a new phone and over ten on an old one: the line stays above the
+  // works until it is done, so the wait never looks like nothing happened.
+  const reading = document.createElement('p');
+  reading.className = 'a-reading';
+  reading.setAttribute('role', 'status');
+  reading.innerHTML = '<span class="a-reading-dot"></span>' + e(t('Čtu popisku…', 'Reading the label…'));
+  document.querySelector('[data-art-works]')?.before(reading);
   try {
     const { readLabel } = await import('./label-scan.js');
     const text = (await readLabel(file)).trim();
@@ -351,6 +365,7 @@ document.addEventListener('change', async (ev) => {
     toast(message(err), { tone: 'error' });
   } finally {
     button.classList.remove('is-busy');
+    reading.remove();
   }
 });
 

@@ -277,11 +277,15 @@ export function worksOnLabel(set, text, limit = 6) {
 }
 
 /**
- * Where every museum of the catalogue stands: [q, lat, lon, works]. The app finds the museums
- * around the visitor by itself with this, so a position never has to be sent anywhere.
+ * Where every museum of the catalogue stands, with its name in the collector's language:
+ * [q, lat, lon, works, name]. The app finds the museums around the visitor by itself with this
+ * and has their names at hand, so neither a position nor a list of the museums near it ever has
+ * to be sent anywhere.
  */
-export function museumPlaces(c = catalogue()) {
-  return (c.places ??= c.museums.map((m) => [m.q, Math.round(m.lat * 1e4) / 1e4, Math.round(m.lon * 1e4) / 1e4, m.works.length]));
+export function museumPlaces(lang = 'en', c = catalogue()) {
+  const made = (c.places ??= new Map());
+  if (!made.has(lang)) made.set(lang, c.museums.map((m) => [m.q, Math.round(m.lat * 1e4) / 1e4, Math.round(m.lon * 1e4) / 1e4, m.works.length, nameIn(m, lang)]));
+  return made.get(lang);
 }
 
 /** Artists or museums by name; without a name the best known ones. */

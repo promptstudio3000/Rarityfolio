@@ -314,8 +314,21 @@ test('a series ticked as seen gets its poster from TVmaze: by link, named, with 
   delete process.env.RARITYFOLIO_TVMAZE;
   try {
     assert.equal(await posterFor(show, tvmaze({}, 503)), undefined, 'silence is not "no poster"');
+    assert.equal(asked.length, 2, 'a question that failed is asked once more, and no more than that');
     assert.equal(await posterFor(show, tvmaze({}, 404)), null, 'TVmaze does not know the series');
+    assert.equal(asked.length, 3, '"no such series" is an answer: nothing to ask again');
     assert.equal(await posterFor(show, () => new Promise(() => {}), 20), undefined, 'an answer that does not come is not waited for');
+    // A refusal or a broken connection the first time: the second question brings the poster.
+    let tries = 0;
+    const shaky = (url) => (++tries === 1 ? Promise.reject(new Error('socket hang up')) : tvmaze(poster)(url));
+    assert.deepEqual(await posterFor(show, shaky), picture);
+    assert.equal(tries, 2);
+    // A failure that comes after the wait is over is not followed by another question.
+    let slow = 0;
+    const tardy = () => (slow++, new Promise((ok) => setTimeout(() => ok({ ok: false, status: 503, json: async () => ({}) }), 40)));
+    assert.equal(await posterFor(show, tardy, 10), undefined);
+    await new Promise((ok) => setTimeout(ok, 60));
+    assert.equal(slow, 1);
     assert.deepEqual(await posterFor(show, tvmaze(poster)), picture);
     assert.equal(asked.at(-1), 'https://api.tvmaze.com/lookup/shows?imdb=tt0903747');
     assert.equal(await posterFor(filmByRef(ODYSSEY), tvmaze(poster)), null, 'a film has no poster to ask for');

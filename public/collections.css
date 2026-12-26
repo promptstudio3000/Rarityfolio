@@ -4143,6 +4143,33 @@ button.c-add-opt {
   opacity: 0.5;
   pointer-events: none;
 }
+/* While the label is being read: a line above the works that stays until the reading is done. */
+.a-reading {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.a-reading-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .a-reading-dot {
+    animation: a-reading 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes a-reading {
+  from {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
 .a-also .chip {
   max-width: 100%;
 }
