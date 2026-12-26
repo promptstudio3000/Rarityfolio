@@ -22,6 +22,7 @@ const refresh = () => dispatchEvent(new HashChangeEvent('hashchange'));
 const ctx = { refresh: async () => refresh() };
 const SEEN = () => t('Viděno', 'Seen');
 const AT_MUSEUM = () => t('V muzeu', 'At a museum');
+const LABEL = () => t('Vyfotit popisku', 'Photograph the label');
 const WANT = () => t('Chci vidět', 'Want to see');
 /** Today as the collector's calendar has it (the server's day may already be tomorrow). */
 function today() {
@@ -223,6 +224,7 @@ async function setPage(q) {
   const a = { set: q.set, kind: q.kind || '', only: q.only === 'missing', pick: q.pick === '1', also: q.also || '', q: q.q || '' };
   const r = await api(setUrl(a, q.page));
   const s = r.set;
+  a.of = s.kind;
   if (picks.set !== s.key || !a.pick) Object.assign(picks, { set: s.key, refs: new Set(), day: '' });
   at = a;
   shown = new Map(r.works.map((w) => [w.ref, w]));
@@ -242,7 +244,9 @@ async function setPage(q) {
     s.total > 12 || r.q
       ? '<form class="searchbox a-search" data-art-in role="search">' + icon('search', 18) +
         '<input class="input" type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + e(r.q || '') + '" aria-label="' + e(t('Hledat v sadě', 'Search this set')) +
-        '" placeholder="' + e(s.kind === 'museum' ? t('Název, autor, číslo', 'Title, artist, number') : t('Název nebo muzeum', 'Title or museum')) + '"></form>'
+        '" placeholder="' + e(s.kind === 'museum' ? t('Název, autor, číslo', 'Title, artist, number') : t('Název nebo muzeum', 'Title or museum')) + '"></form>' +
+        // A photograph of the wall label: read on the device, only its text is asked about.
+        '<label class="icon-btn a-label" title="' + e(LABEL()) + '"><input type="file" accept="image/*" capture="environment" hidden data-art-label aria-label="' + e(LABEL()) + '">' + icon('camera', 18) + '</label>'
       : '';
   const picking = anchor('c-sets', setQuery(a, { pick: a.pick ? undefined : 1 }), icon('check', 16) + '<span>' + e(t('Vybrat', 'Select')) + '</span>',
     'btn btn-sm a-picking ' + (a.pick ? 'btn-primary' : 'btn-ghost'), carry + ' aria-pressed="' + a.pick + '"');
@@ -318,6 +322,37 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('submit', (ev) => ev.target.matches?.('[data-art-in]') && ev.preventDefault());
 document.addEventListener('change', (ev) => ev.target.matches?.('[data-art-day]') && (picks.day = ev.target.value));
+// The wall label: the photograph is read here (label-scan.js, as "Přečíst štítek" does), the
+// server gets its text and answers with the works of the set it names. They take the place of
+// the list until "Ukázat vše".
+document.addEventListener('change', async (ev) => {
+  const input = ev.target.closest?.('[data-art-label]');
+  const file = input?.files?.[0];
+  if (!file || !at) return;
+  input.value = '';
+  const a = at;
+  const button = input.closest('label');
+  button.classList.add('is-busy');
+  toast(t('Čtu popisku…', 'Reading the label…'));
+  try {
+    const { readLabel } = await import('./label-scan.js');
+    const text = (await readLabel(file)).trim();
+    const r = text ? await api('v2/art/label', { space: sp(), key: a.set, text, lang: state.lang }) : { works: [] };
+    const box = document.querySelector('[data-art-works]');
+    if (at !== a || !box) return;
+    if (!r.works.length) return void toast(t('Na popisce jsem nic z této sady nenašel', 'Nothing of this set found on the label'));
+    for (const w of r.works) shown.set(w.ref, w);
+    box.innerHTML =
+      '<p class="a-count"><span class="chip">' + icon('camera', 14) + e(t('Z popisky', 'From the label')) + '</span>' +
+      '<button type="button" class="chip a-near" data-art-all>' + icon('x', 14) + e(t('Ukázat vše', 'Show all')) + '</button></p>' +
+      '<div class="card-grid c-grid a-grid">' + r.works.map((w, i) => workTile(w, a.of, i, a.pick)).join('') + '</div>';
+    toast(t('Na popisce: {0}', 'On the label: {0}', [r.works[0].title]));
+  } catch (err) {
+    toast(message(err), { tone: 'error' });
+  } finally {
+    button.classList.remove('is-busy');
+  }
+});
 
 /** A work up close: the bigger picture, what the catalogue knows and the two buttons. */
 function openWork(w) {
@@ -357,6 +392,7 @@ document.addEventListener('click', async (ev) => {
     return void (w && openWork(w));
   }
   if (ev.target.closest('[data-art-close]')) close();
+  if (ev.target.closest('[data-art-all]')) return void refresh();
   const near = ev.target.closest('[data-art-near]');
   if (near && !near.disabled) {
     near.disabled = true;

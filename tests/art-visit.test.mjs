@@ -1,7 +1,7 @@
 // At a museum: the museums around the visitor worked out on the device (public/art-near.js) from
 // the catalogue's places, a museum's set in the order of a visit, the search by what a wall label
-// says, several works ticked at once as one change, and where the rest of an artist's work hangs
-// (server/art-sets.mjs, server/art-catalogue.mjs).
+// says, a label read from a photograph, several works ticked at once as one change, and where
+// the rest of an artist's work hangs (server/art-sets.mjs, server/art-catalogue.mjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ const { db, run, one } = await import('../server/db.mjs');
 const { routes } = await import('../server/v2/routes.mjs');
 await import('../server/v2/index.mjs');
 const { installJournal, asChange, undoLast } = await import('../server/journal.mjs');
-const { catalogue, searchInSet, museumPlaces } = await import('../server/art-catalogue.mjs');
+const { catalogue, searchInSet, worksOnLabel, museumPlaces } = await import('../server/art-catalogue.mjs');
 const { metresBetween, museumsAround, distanceText, HERE, AROUND } = await import('../public/art-near.js');
 
 const call = (key, u, b = {}, q = {}) => routes.get(key).fn({ u, b, q });
@@ -59,6 +59,50 @@ test('a wall label: the inventory number however it is typed, the title, the art
   assert.equal(searchInSet(rijks, 'x'), null);
   assert.equal(searchInSet(rijks, '  '), null);
   assert.deepEqual(searchInSet(rijks, 'zzzz no such thing'), []);
+});
+
+test('a label read from a photograph: the number settles it, else the title, the named artist\'s works first', () => {
+  const c = catalogue();
+  const rijks = c.sets.get(RIJKS);
+  const on = (text, set = rijks) => worksOnLabel(set, text).map((w) => w.ref);
+  // As the reader gives it: lines of the label, the number among them.
+  assert.deepEqual(on('Rembrandt van Rijn (1606-1669)\nThe Night Watch\n1642\noil on canvas\nSK-C-5'), [NIGHT_WATCH]);
+  assert.deepEqual(on('Inv. no. SK C 5'), [NIGHT_WATCH]);
+  // No number: the title and its artist; no other work of his is dragged in by "the".
+  assert.deepEqual(on('Johannes Vermeer (1632-1675)\nThe Milkmaid\nc. 1660\noil on canvas'), [MILKMAID]);
+  // A title in the collector's language, read without its accents.
+  assert.deepEqual(on('Jan Vermeer\nDojicka\nkolem 1660\nolej na platne'), [MILKMAID]);
+  // A letter misread here and there in long words.
+  assert.equal(c.byRef.get(on('the threatned swan\njan asseliin 1650')[0]).title, 'The Threatened Swan');
+  // Only the artist and a word of the title: that artist's works with the word, nobody else's.
+  const selfPortraits = worksOnLabel(rijks, 'Rembrandt\nSelf-portrait\n1628');
+  assert.ok(selfPortraits.length > 1 && selfPortraits.length <= 6);
+  assert.ok(selfPortraits.every((w) => w.artist.key === REMBRANDT));
+  assert.match(selfPortraits[0].title, /self-portrait/i);
+  // Without an artist the works of that very title.
+  assert.ok(worksOnLabel(rijks, 'Self-portrait').every((w) => /^self.portrait$/i.test(w.title)));
+  // A title of one word alone is no reason, and neither is a sign on the wall.
+  assert.deepEqual(on('Cloakroom\nPlease leave bags here'), []);
+  assert.deepEqual(on('Exit'), []);
+  assert.deepEqual(on(''), []);
+  assert.deepEqual(on(null), []);
+  // In an artist's set the same label finds the work too, the one everybody knows before a copy of that name.
+  assert.equal(on('The Night Watch 1642', c.sets.get(REMBRANDT))[0], NIGHT_WATCH);
+});
+
+test('the label\'s text asks the server about one set of one\'s own collection, and nothing is saved', () => {
+  const items = () => one('SELECT count(*) n FROM items').n;
+  const before = items();
+  const r = call('POST art/label', ann, { space: seen, key: RIJKS, text: 'The Night Watch\nSK-C-5', lang: 'cs' });
+  assert.equal(r.works.length, 1);
+  assert.equal(r.works[0].ref, NIGHT_WATCH);
+  assert.equal(r.works[0].title, 'Noční hlídka');
+  assert.equal(r.works[0].owned, 0);
+  assert.deepEqual(call('POST art/label', ann, { space: seen, key: RIJKS, text: '' }).works, []);
+  assert.deepEqual(call('POST art/label', ann, { space: seen, key: RIJKS }).works, []);
+  assert.equal(items(), before);
+  assert.throws(() => call('POST art/label', ann, { space: seen, key: 'm:Q0', text: 'x' }), /set_not_found/);
+  assert.throws(() => call('POST art/label', ben, { space: seen, key: RIJKS, text: 'x' }), /collection_not_found/);
 });
 
 test('a museum\'s set answers the search, and narrows to one artist with "also"', () => {

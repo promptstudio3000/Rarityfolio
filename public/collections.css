@@ -4124,6 +4124,7 @@ button.c-add-opt {
 /* A set's own search box and "Vybrat" stay on one line of a phone. */
 .a-in {
   flex-wrap: nowrap;
+  gap: var(--s-2);
   margin: var(--s-3) 0 var(--s-4);
 }
 .a-in .a-search {
@@ -4132,6 +4133,15 @@ button.c-add-opt {
 .a-picking {
   flex: none;
   margin-left: auto;
+}
+/* The camera for a wall label, beside the search box. */
+.a-label {
+  flex: none;
+  cursor: pointer;
+}
+.a-label.is-busy {
+  opacity: 0.5;
+  pointer-events: none;
 }
 .a-also .chip {
   max-width: 100%;

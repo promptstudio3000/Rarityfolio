@@ -7,7 +7,7 @@
 import { fail, transaction } from './db.mjs';
 import { register } from './v2/routes.mjs';
 import { seenSpace, holdings, statusOf, markSeen, seenDay } from './seen-sets.mjs';
-import { catalogue, workByRef, workView, nameIn, pictureOf, creditOf, searchSets, searchInSet, museumPlaces, KINDS } from './art-catalogue.mjs';
+import { catalogue, workByRef, workView, nameIn, pictureOf, creditOf, searchSets, searchInSet, worksOnLabel, museumPlaces, KINDS } from './art-catalogue.mjs';
 
 export const ART_SEEN = 'artseen';
 const PAGE = 60;
@@ -172,6 +172,20 @@ export function setView(u, { sp, key, lang = 'en', only, kind, q, also, order, p
 }
 
 /**
+ * POST art/label { space, key, text, lang } — a wall label the app read from a photograph on the
+ * device (only its text comes here): the works of the set it names, as the set lists them.
+ * Nothing is saved.
+ */
+export function labelView(u, b = {}) {
+  const s = artSpace(u, b.space);
+  const c = catalogue();
+  const set = c.sets.get(String(b.key || '')) || fail('set_not_found', 404);
+  const map = holdings(u, s);
+  const lang = String(b.lang || 'en').slice(0, 5);
+  return { works: worksOnLabel(set, b.text).map((w) => ({ ...workView(w, lang, c), ...statusOf(w, map) })) };
+}
+
+/**
  * GET art/places — every museum's place, for "V muzeu": the app looks for the nearest ones on
  * the device (public/art-near.js) and the position stays there.
  */
@@ -252,6 +266,7 @@ register({
   'GET art/set': { auth: 'user', fn: ({ u, q }) => setView(u, { sp: q.sp, key: q.key, lang: String(q.lang || 'en').slice(0, 5), only: q.only, kind: q.kind, q: q.q, also: q.also, order: q.order, page: q.page }) },
   'POST art/mark': { auth: 'user', fn: ({ u, b }) => markWork(u, b) },
   'POST art/mark-many': { auth: 'user', fn: ({ u, b }) => markMany(u, b) },
+  'POST art/label': { auth: 'user', fn: ({ u, b }) => labelView(u, b) },
   'GET art/places': { auth: 'user', fn: () => placesView() },
   'GET art/sets/pick': { auth: 'user', fn: ({ u, q }) => pickSets(u, { sp: q.sp, keys: q.keys, lang: String(q.lang || 'en').slice(0, 5) }) },
 });
