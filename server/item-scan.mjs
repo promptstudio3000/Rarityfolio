@@ -6,6 +6,8 @@
 //      (Ollama Cloud / Gemini Flash / OpenRouter via server/vision-ai.mjs) reads the photo together
 //      with any on-device OCR text and maps visible details onto the collection's actual fields.
 // Guarded by member auth + requireAiConsent(u) + per-member rate limits. Nothing is saved here.
+// Books: the model only reads what the cover prints (title, author, ISBN); the facts then come from
+// the catalogues the app already has: the edition by that ISBN, or the work by title and author.
 // Only for the member's own custom collections: coins have their own scanner (coins-scan.mjs) and
 // nature collections theirs (nature.mjs), so a request for one of those is refused.
 import { all, fail, str } from './db.mjs';
@@ -14,12 +16,13 @@ import { ownSpace } from './collections.mjs';
 import { requireAiConsent, hasAiConsent } from './account.mjs';
 import { photoOf } from './scan-ai.mjs';
 import { visionEnabled, activeVisionProvider, visionJson } from './vision-ai.mjs';
-import { lookupIsbn } from './isbn.mjs';
+import { lookupIsbn, searchBooks } from './isbn.mjs';
+import { foundBook, foundEdition } from './find.mjs';
 import { lookupRecord } from './music.mjs';
 import { lookupBarcode } from './products-lookup.mjs';
 import { lookupLegoSet } from './lego.mjs';
 import { normalizeBarcode } from '../public/barcode.js';
-import { legoSetNumber } from '../public/label-parse.js';
+import { legoSetNumber, barcodesIn } from '../public/label-parse.js';
 import { lookupLimit } from './lookup-quota.mjs';
 import { LANG_NAMES, NATURE_KINDS } from './nature.mjs';
 
@@ -110,7 +113,8 @@ function mapForm(read, fields) {
 
 /** Tries zero-AI free catalog APIs from barcode / OCR before calling Vision AI. */
 async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
-  const code = barcode ? normalizeBarcode(barcode) : null;
+  // A book's ISBN printed as digits (the back cover, the copyright page) is as good as its barcode.
+  const code = (barcode ? normalizeBarcode(barcode) : null) || (space.preset === 'books' && ocrText ? barcodesIn(ocrText).find((c) => c.kind === 'isbn') : null) || null;
   if (code) {
     if (code.kind === 'isbn') {
       const r = await lookupIsbn(code.code, { fetchImpl }).catch(() => null);
@@ -127,6 +131,8 @@ async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
             f_series: r.book.series,
           },
           summary: [r.book.title, r.book.authors?.join(', '), r.book.year].filter(Boolean).join(' · '),
+          // The same book as the search by code gives it, so its cover and source come along.
+          item: foundEdition(r.book, code.code),
         };
       }
     } else if (space.preset === 'music') {
@@ -191,6 +197,88 @@ async function tryFreeCascade(space, barcode, ocrText, fetchImpl) {
   return null;
 }
 
+const BOOK_SYSTEM =
+  'You read book covers for a library catalogue. Report only what is printed on the book in the photo(s): its cover, spine, back or title page. Never complete anything from memory of the book. Reply with one JSON object and nothing else.';
+
+// Short on purpose: a short question and a short answer are a cheap call.
+function bookPrompt(ocrText) {
+  return `${ocrText ? `Text read on device (OCR, may contain typos): ${JSON.stringify(ocrText.slice(0, 600))}\n` : ''}Return this JSON object:
+{
+  "is_book": boolean,       // false when the photo shows no book, comic or magazine
+  "title": string | null,   // the main title as printed, in its own language
+  "subtitle": string | null,
+  "authors": [string],      // as printed, "First Last"; [] when none is visible
+  "isbn": string | null,    // only digits clearly printed on the book (often above the barcode)
+  "publisher": string | null,
+  "year": number | null,    // only when printed
+  "series": string | null,  // series and number when printed
+  "edition": string | null  // e.g. "2nd edition" when printed
+}
+Rules: never guess; use null for anything unreadable.`;
+}
+
+const said = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// Titles and names compared without case, accents and punctuation.
+const plain = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** The same title, or one of them with a subtitle the other leaves out. */
+function sameTitle(a, b) {
+  const x = plain(a);
+  const y = plain(b);
+  if (x.length < 2 || y.length < 2) return false;
+  return x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ');
+}
+/** One surname in common ("J. R. R. Tolkien" and "John Ronald Reuel Tolkien"). */
+function sharesAuthor(a, b) {
+  const last = (list) => new Set(list.map((n) => plain(n).split(' ').filter((w) => w.length > 1).pop()).filter(Boolean));
+  const mine = last(a);
+  return [...last(b)].some((n) => mine.has(n));
+}
+
+/**
+ * What the model read on a book, and what the catalogues know of it. `items` are found items as
+ * the search by name gives them (server/find.mjs): the edition when the ISBN was on the photo and
+ * a catalogue has it (`sure`), otherwise the works whose title and author fit what was read. A
+ * translated edition whose work is listed under the original title is not offered: its title
+ * would replace the one on the cover.
+ */
+async function bookRead(read, fields, fetchImpl) {
+  const title = said(read.title, 160);
+  const authors = (Array.isArray(read.authors) ? read.authors : []).map((a) => said(a, 80)).filter(Boolean).slice(0, 4);
+  const code = normalizeBarcode(said(read.isbn, 32));
+  const isbn = code?.kind === 'isbn' ? code.code : null;
+  const year = Number(read.year);
+  const codeField = fields.find((f) => f.type === 'barcode' && !f.retired);
+  const own = new Set(fields.filter((f) => !f.retired).map((f) => 'f_' + f.key));
+  const seen = {
+    title: [title, said(read.subtitle, 160)].filter(Boolean).join(': ').slice(0, 200),
+    year_from: Number.isInteger(year) && year >= 1400 && year <= new Date().getFullYear() + 1 ? year : null,
+    f_author: authors.join(', '),
+    f_publisher: said(read.publisher, 120),
+    f_series: said(read.series, 120),
+    f_edition: said(read.edition, 80),
+    ...(codeField && isbn ? { ['f_' + codeField.key]: isbn } : {}),
+  };
+  const form = Object.fromEntries(Object.entries(seen).filter(([k, v]) => v != null && v !== '' && (!k.startsWith('f_') || own.has(k))));
+  let items = [];
+  if (isbn) {
+    const book = (await lookupIsbn(isbn, { fetchImpl }).catch(() => null))?.book;
+    if (book) {
+      const it = foundEdition(book, isbn);
+      items = [{ ...it, fill: { ...it.fill, ...(codeField ? { ['f_' + codeField.key]: isbn } : {}) }, sure: true }];
+    }
+  }
+  if (!items.length && title) {
+    let works = (await searchBooks([title, authors[0]].filter(Boolean).join(' '), { fetchImpl, limit: 6 }).catch(() => null))?.books || [];
+    // A name the catalogue spells otherwise can hide the book: the title alone, once.
+    if (!works.length && authors.length) works = (await searchBooks(title, { fetchImpl, limit: 6 }).catch(() => null))?.books || [];
+    const fits = works.filter((w) => sameTitle(w.title, title) && (!authors.length || !w.authors.length || sharesAuthor(w.authors, authors)));
+    // The very title first; one that only begins the same way (a box set, a companion) when there is none.
+    const exact = fits.filter((w) => plain(w.title) === plain(title));
+    items = (exact.length ? exact : fits).slice(0, 3).map(foundBook);
+  }
+  return { form, items };
+}
+
 export async function scanItem(u, b, { fetchImpl = fetch } = {}) {
   const space = ownSpace(u, b.space);
   if (space.kind === 'coins' || NATURE_KINDS.includes(space.preset)) fail('wrong_collection', 409);
@@ -203,7 +291,16 @@ export async function scanItem(u, b, { fetchImpl = fetch } = {}) {
   if (!b.forceAi && (barcode || ocrText)) {
     const free = await tryFreeCascade(space, barcode, ocrText, fetchImpl);
     if (free) {
-      return { status: 'read', via: free.via, provider: null, form: free.form, summary: free.summary, read: null, ms: Date.now() - started };
+      return {
+        status: 'read',
+        via: free.via,
+        provider: null,
+        form: free.form,
+        ...(free.item ? { items: [{ ...free.item, sure: true }] } : {}),
+        summary: free.summary,
+        read: null,
+        ms: Date.now() - started,
+      };
     }
   }
 
@@ -213,14 +310,33 @@ export async function scanItem(u, b, { fetchImpl = fetch } = {}) {
   const images = [photoOf(b.image), ...(b.image2 ? [photoOf(b.image2)] : [])];
   limit(u);
   const fields = all('SELECT key,label,type,unit,options,private,retired FROM space_fields WHERE space_id=? ORDER BY position,key', space.id);
+  const book = space.preset === 'books';
   let read = null;
   try {
-    read = await visionJson(ITEM_SYSTEM, buildPrompt(space, fields, lang, ocrText, barcode), images, { fetchImpl, timeout: 40000 });
+    read = await visionJson(book ? BOOK_SYSTEM : ITEM_SYSTEM, book ? bookPrompt(ocrText) : buildPrompt(space, fields, lang, ocrText, barcode), images, {
+      fetchImpl,
+      timeout: 40000,
+      // What each call cost, so the price of a photo can be read from the server's log (no content, no member).
+      usage: (x) => console.log('item-scan ai', activeVisionProvider(), x.model, 'in=' + x.input, 'out=' + x.output, 'preset=' + (space.preset || 'custom')),
+    });
   } catch (err) {
     console.error('item-scan', err.message);
   }
+  if (!read) return { status: 'failed', via: 'ai', provider: activeVisionProvider(), form: {}, read: null, ms: Date.now() - started };
+  if (book) {
+    const { form, items } = await bookRead(read, fields, fetchImpl);
+    return {
+      status: Object.keys(form).length || items.length ? 'read' : 'empty',
+      via: 'ai',
+      provider: activeVisionProvider(),
+      form,
+      items,
+      summary: [form.title, form.f_author, form.year_from].filter(Boolean).join(' · '),
+      read,
+      ms: Date.now() - started,
+    };
+  }
   const ms = Date.now() - started;
-  if (!read) return { status: 'failed', via: 'ai', provider: activeVisionProvider(), form: {}, read: null, ms };
   const form = mapForm(read, fields);
   return {
     status: Object.keys(form).length ? 'read' : 'empty',

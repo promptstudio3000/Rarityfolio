@@ -40,6 +40,7 @@ Na iPhonu se pro práci bez připojení ukládají odpovědi serveru, obrázky k
 
 - **Ollama (Ollama Inc., USA)**: jen pokud k tomu dáš souhlas, posíláme fotku karty, mince nebo předmětu
   z vlastní sbírky, fotku rostliny, zvířete či houby nebo text importu k rozpoznání a k hodnocení stavu.
+  U knihy pak server název a autora přečtené z fotky vyhledá v Open Library, stejně jako při hledání podle názvu.
   [Podle zásad Ollama](https://ollama.com/privacy) cloud zpracuje obsah pouze po dobu vyřízení požadavku. Provozní metadata mohou být uchována déle. [Ověřit skutečnou konfiguraci a mechanismus předání mimo EU.]
 - **Brickognize**: jen se souhlasem s AI rozpoznáním a jen když v LEGO sbírce zvolíš „Rozpoznat
   kostku / minifigurku“, posíláme tu jednu fotku. [Doplnit provozovatele, podmínky a dobu uchování.]

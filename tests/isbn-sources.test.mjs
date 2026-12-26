@@ -162,12 +162,13 @@ test('a French book Open Library does not know comes from the French National Li
   assert.deepEqual(w.asked, ['ol', 'bnf'], 'neither the German library nor Google is asked');
   assert.deepEqual(questions, ['bib.isbn adj "9782070612758"']);
   assert.equal(foundEdition(r.book, r.isbn).source, 'BnF');
-  // A record from before 2007 holds only the ten-digit number: asked last, when the others find nothing.
+  // A record from before 2007 holds only the ten-digit number: asked when the first question finds
+  // nothing. The slow question by the code under the bars (bib.ean) is not asked at all.
   questions.length = 0;
   const old = web({ ol: () => json({}, 404), bnf: bnf((q) => (q.includes('"2253004227"') ? [PETIT_PRINCE] : [])), google: () => json({ totalItems: 0 }) });
   assert.equal((await lookupIsbn('9782253004226', { fetchImpl: old.fetchImpl })).book.source, 'bnf');
-  assert.deepEqual(questions, ['bib.isbn adj "9782253004226"', 'bib.ean adj "9782253004226"', 'bib.isbn adj "2253004227"']);
-  assert.deepEqual(old.asked, ['ol', 'bnf', 'bnf', 'bnf']);
+  assert.deepEqual(questions, ['bib.isbn adj "9782253004226"', 'bib.isbn adj "2253004227"']);
+  assert.deepEqual(old.asked, ['ol', 'bnf', 'bnf']);
 });
 
 test('979-10 goes to the French library too, and its silence is not "no such book"', async () => {
@@ -175,8 +176,8 @@ test('979-10 goes to the French library too, and its silence is not "no such boo
   let question = '';
   const none = web({ ol: () => json({}, 404), bnf: (url) => ((question = new URL(url).searchParams.get('query')), xml(bnfAnswer([]))), google: () => json({ totalItems: 0 }) });
   assert.deepEqual(await lookupIsbn(isbn, { fetchImpl: none.fetchImpl }), { isbn, book: null, cached: false });
-  assert.deepEqual(none.asked, ['ol', 'bnf', 'bnf', 'google'], 'a 979 number has no ten-digit form: two questions');
-  assert.equal(question, `bib.ean adj "${isbn}"`);
+  assert.deepEqual(none.asked, ['ol', 'bnf', 'google'], 'a 979 number has no ten-digit form: one question');
+  assert.equal(question, `bib.isbn adj "${isbn}"`);
   // The library refuses the connection (no `bnf` answer): nothing is remembered.
   const silent = web({ ol: () => json({}, 404), google: () => json({ totalItems: 0 }) });
   const r = await lookupIsbn('9782070360024', { fetchImpl: silent.fetchImpl });

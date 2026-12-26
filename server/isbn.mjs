@@ -152,8 +152,9 @@ export function isbn10(isbn) {
  * French-language area. Its records are UNIMARC. It can take several seconds to answer.
  */
 async function fromBnf(isbn, fetchImpl) {
-  // The catalogue is slow at times: all its questions together get twelve seconds.
-  const until = Date.now() + 12000;
+  // The catalogue is slow at times (a find took 4 to 10 s from our server): its questions together
+  // get eight seconds, so a book it does not answer for costs the collector no longer wait.
+  const until = Date.now() + 8000;
   const ask = async (index, code) => {
     const left = until - Date.now();
     if (left < 500) return null;
@@ -167,11 +168,12 @@ async function fromBnf(isbn, fetchImpl) {
     return count == null ? null : { count: Number(count), rec: marcRecords(xml)[0] };
   };
   try {
-    // Some records hold the number only as the code under the bars, and one made before 2007 only
-    // the ten-digit number: each is asked when the one before finds nothing. "Nothing" comes back
-    // at once, while one question for "any of these" takes the catalogue several times longer.
+    // A record made before 2007 holds only the ten-digit number: it is asked when the first
+    // question finds nothing. "Nothing" comes back at once, while one question for "any of these"
+    // takes the catalogue several times longer. The few records that hold the number only as the
+    // code under the bars (bib.ean) are not asked for: that question took 29 to 36 s from our server.
     const old = isbn10(isbn);
-    for (const [index, code] of [['bib.isbn', isbn], ['bib.ean', isbn], ...(old ? [['bib.isbn', old]] : [])]) {
+    for (const [index, code] of [['bib.isbn', isbn], ...(old ? [['bib.isbn', old]] : [])]) {
       const r = await ask(index, code);
       if (!r) return null;
       const book = r.rec ? tidyUnimarcBook(r.rec) : null;

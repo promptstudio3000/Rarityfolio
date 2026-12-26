@@ -962,7 +962,7 @@ async function openCapture(d, can) {
       const own = d.fields.find((x) => x.type === 'barcode' && !x.retired);
       const fill = own && code && item.fill?.['f_' + own.key] == null ? { ...item.fill, ['f_' + own.key]: code } : item.fill;
       // One operation key per card, so a second tap after a failed photo makes no second item.
-      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill, image: item.image, source: item.source, credit: item.credit } });
+      const it = await api('v2/items/found', { space: s.id, op: (item._op ||= newOp()), item: { set: item.set, fill, image: item.image, source: item.source, credit: item.credit, image_source: item.image_source, image_page: item.image_page } });
       const { uploadPhoto } = await import('./collections-photos.js');
       item._sent ||= new WeakSet();
       for (let i = 0; i < files.length; i++) {
@@ -2257,7 +2257,14 @@ document.addEventListener('click', (ev) => {
   }
 });
 // A picture that does not load gives way to the icon of its kind, so the row keeps its shape.
-document.addEventListener('error', (ev) => ev.target.matches?.('[data-c-found-art]') && (ev.target.outerHTML = foundNoArt(ev.target.dataset.cFoundArt)), true);
+// On window, so it comes before the app's placeholder for any broken picture (app.js), which is
+// sized for a card and pushes the text out of the row.
+window.addEventListener('error', (ev) => {
+  const img = ev.target;
+  if (!img?.matches?.('[data-c-found-art]')) return;
+  ev.stopImmediatePropagation();
+  img.outerHTML = foundNoArt(img.dataset.cFoundArt);
+}, true);
 
 function aiGateMessage(err) {
   if (err?.message === 'member_required') return t('Rozpoznávání pomocí AI je pro členy. Založ si účet zdarma, nebo zatím přečti štítek.', 'AI recognition is for members. Create a free account, or read the label for now.');
@@ -2378,8 +2385,7 @@ async function runNatureIdentify(box, file) {
 }
 
 /* ---- Universal OCR + AI Item Scanner ---- */
-let aiItemForm = null;
-let aiItemVia = '';
+/** What the photo says goes straight into the empty fields, as suggestions the collector can change. */
 async function runAiItemScan(box, file) {
   const out = box.querySelector('.c-label-out');
   out.innerHTML = '<p class="muted">' + e(t('Čtu čárový kód a text v zařízení…', 'Reading the barcode and text on the device…')) + '</p>';
@@ -2394,18 +2400,28 @@ async function runAiItemScan(box, file) {
   out.innerHTML = '<p class="muted">' + e(t('Hledám v katalozích, případně se ptám AI…', 'Checking the catalogues, then AI if needed…')) + '</p>';
   const image = await shrink(file);
   const r = await api('v2/items/scan', { space: sp(), image, ocrText, barcode, lang: state.lang });
-  aiItemForm = r.form || {};
-  aiItemVia = r.via || '';
-  if (r.status === 'failed' || !Object.keys(aiItemForm).length) {
+  const read = r.form || {};
+  const items = r.items || [];
+  if (r.status === 'failed' || (!Object.keys(read).length && !items.length)) {
     out.innerHTML = '<p class="form-error">' + e(t('Předmět se nepodařilo rozpoznat. Zkus lepší světlo nebo zadej údaje ručně.', 'Could not identify the item. Try better lighting or enter details by hand.')) + '</p>';
     return;
   }
-  const via = r.via === 'ai' ? 'AI' : r.via;
+  const form = box.closest('form');
+  const mark = markOfVia(r.via);
+  // A book whose ISBN was on the photo: the catalogue's edition goes in first, as found by a tool,
+  // and what was read fills the rest. Everything lands in empty fields only, marked as suggested.
+  if (items[0]?.sure) {
+    useFound(form, items[0], out, { source: 'photo', via: items[0].source });
+    applyFormMap(form, read, mark);
+    return;
+  }
+  const n = applyFormMap(form, read, mark);
+  const via = r.via === 'ai' ? 'AI' : VIA_NAMES[r.via] || r.via;
   out.innerHTML =
     '<p class="c-coin-read">✦ ' + e((r.summary || t('Údaje přečteny', 'Details read')) + ' · ' + via) + '</p>' +
-    '<div class="form-actions c-label-actions">' +
-    '<button type="button" class="btn btn-primary sm" data-c-ai-item-use>' + icon('check', 16) + '<span>' + t('Doplnit prázdná pole', 'Fill empty fields') + '</span></button>' +
-    '</div>';
+    // Books the catalogue has under the title and author that were read: a pick takes its name and cover.
+    (items.length ? '<p class="c-label-head">' + e(t('Je to některá z nich?', 'Is it one of these?')) + '</p>' + foundList(items) : '');
+  toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Všechna rozpoznaná pole už byla vyplněná.', 'All recognised fields were already filled.'));
 }
 
 document.addEventListener('change', (ev) => {
@@ -2468,12 +2484,6 @@ document.addEventListener('click', (ev) => {
     natUse.remove();
     toast(t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.'));
     return;
-  }
-  const aiUse = ev.target.closest('[data-c-ai-item-use]');
-  if (aiUse && aiItemForm) {
-    const n = applyFormMap(aiUse.closest('form'), aiItemForm, markOfVia(aiItemVia));
-    aiUse.remove();
-    toast(n ? t('Údaje doplněny. Zkontroluj a ulož.', 'Details filled in. Check and save.') : t('Všechna rozpoznaná pole už byla vyplněná.', 'All recognised fields were already filled.'));
   }
 });
 
