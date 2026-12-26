@@ -123,6 +123,13 @@ export function photoStepsFor(preset, kind) {
       { id: 'detail', role: 'detail', title: ['Detail díla', 'A detail'], tip: ['Přibliž na to, co tě zaujalo: tah štětce, tvář, podpis.', 'Move closer to what caught your eye: a brushstroke, a face, the signature.'] },
     ];
   }
+  // A film seen: nothing to turn over, only what the evening leaves behind.
+  if (preset === 'filmseen') {
+    return [
+      { id: 'front', role: 'front', title: ['Plakát nebo lístek', 'The poster or the ticket'], tip: ['Vyfoť plakát u kina nebo vstupenku, ať si ten večer vybavíš.', 'Photograph the poster at the cinema or your ticket, to remember the evening by.'] },
+      { id: 'detail', role: 'detail', title: ['Kde se promítalo', 'Where it was shown'], tip: ['Sál, plátno nebo lidi, se kterými na film jdeš.', 'The hall, the screen or the people you went with.'] },
+    ];
+  }
   // Art you own or made: the front without glare, the back with its labels, the signature, the papers.
   if (preset === 'art' || preset === 'myart') {
     return [

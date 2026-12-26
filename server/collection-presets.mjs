@@ -433,6 +433,25 @@ export const PRESETS = {
       ['code', { cs: 'Čárový kód', en: 'Barcode' }, 'barcode'],
     ],
   },
+  // Films one has seen (a catalogue with sets, server/film-sets.mjs): like art seen in museums,
+  // "owned" means seen there and "wanted" means "want to see". The discs on the shelf are "films".
+  filmseen: {
+    group: 'media',
+    capture: 'photo',
+    name: ['Viděné filmy', 'Films I have seen'],
+    palette: 'indigo',
+    mark: 'film',
+    noun: { cs: ['film', 'filmy', 'filmů'], en: ['film', 'films'] },
+    fields: [
+      ['director', { cs: 'Režie', en: 'Director' }, 'text'],
+      ['seen_date', { cs: 'Viděno dne', en: 'Date seen' }, 'date'],
+      ['rating', { cs: 'Moje hodnocení', en: 'My rating' }, 'select', null, { cs: ['★', '★★', '★★★', '★★★★', '★★★★★'], en: ['★', '★★', '★★★', '★★★★', '★★★★★'] }],
+      // What the search by name fills in from Wikidata (server/films-lookup.mjs).
+      ['genre', { cs: 'Žánr', en: 'Genre' }, 'text'],
+      ['runtime', { cs: 'Délka', en: 'Length' }, 'number', 'min'],
+      ['link', { cs: 'Odkaz', en: 'Link' }, 'url'],
+    ],
+  },
   plants: {
     group: 'nature',
     capture: 'photo',
@@ -515,6 +534,7 @@ export const BRIEF = {
   cameras: ['brand', 'model', 'type', 'working'],
   memorabilia: ['person', 'event', 'autograph', 'coa'],
   films: ['director', 'format', '@year'],
+  filmseen: ['director', 'seen_date', 'rating', '@year'],
   plants: ['latin', 'place', 'found_date'],
   animals: ['latin', 'place', 'found_date'],
   mushrooms: ['latin', 'edibility', 'place', 'found_date'],
@@ -535,6 +555,8 @@ export const FIND = {
   music: { mode: 'ask', ask: 'MusicBrainz' },
   games: { mode: 'ask', ask: 'IGDB · Wikidata' },
   films: { mode: 'ask', ask: 'Wikidata' },
+  // Our own catalogue while the collector types; a film it does not hold is asked of Wikidata.
+  filmseen: { mode: 'live', ask: 'Wikidata' },
   plants: { mode: 'ask', ask: 'iNaturalist' },
   animals: { mode: 'ask', ask: 'iNaturalist' },
   mushrooms: { mode: 'ask', ask: 'iNaturalist' },

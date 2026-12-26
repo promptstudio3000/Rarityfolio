@@ -359,6 +359,54 @@
   letter-spacing: 0.14em;
   opacity: 0.75;
 }
+/* A seen film or work of art without a picture: its name as a title card, two lines at most. */
+.c-title-face {
+  display: grid;
+  gap: 5cqw;
+  justify-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 9cqw;
+  color: color-mix(in srgb, var(--accent) 62%, var(--text));
+  font-family: var(--font-serif);
+  text-align: center;
+}
+.c-title-face b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5cqw;
+  font-weight: 700;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.c-title-face i {
+  font-size: 7.5cqw;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  opacity: 0.75;
+}
+.c-thumb-tile:has(> .c-title-face.is-poster) {
+  aspect-ratio: 210 / 295;
+}
+.c-title-face.is-poster b {
+  -webkit-line-clamp: 4;
+}
+/* On the item's own page the card is a frame of film, not a square that fills the screen. */
+.c-thumb-big:has(> .c-title-face) {
+  aspect-ratio: 16 / 9;
+}
+.c-thumb-big .c-title-face {
+  gap: 3cqw;
+}
+.c-thumb-big .c-title-face b {
+  font-size: 7.5cqw;
+}
+.c-thumb-big .c-title-face i {
+  font-size: 4.2cqw;
+}
 /* Rows of own collections: a square picture (the card shape of .row-thumb would crop it); a coin
    without a photo stays round. */
 .c-row-thumb {
@@ -4041,6 +4089,59 @@ button.c-add-opt {
 .a-search {
   flex: 1 1 220px;
   min-width: 0;
+}
+/* Paintings, sculptures and prints of one set apart. */
+.a-kinds {
+  margin: var(--s-3) 0 var(--s-4);
+}
+/* Films seen (film-views.js): a set and a film are lines of text, the catalogue has no pictures. */
+.f-set .c-set-text b,
+.f-set .c-set-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.f-list {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.f-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px var(--s-2) 6px var(--s-3);
+}
+.f-row + .f-row {
+  border-top: 1px solid var(--border);
+}
+.f-row.is-seen {
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+}
+.f-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 4px 0;
+  text-align: left;
+}
+.f-row-text b,
+.f-row-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.f-row-text small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.f-row-act {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 .a-set {
   grid-template-columns: 52px minmax(0, 1fr);

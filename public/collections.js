@@ -183,8 +183,13 @@ export function nounTitle(s = active) {
 /** Is the active collection one of the collector's own (custom screens instead of the Pokémon ones)? */
 export const isOwn = (s = active) => s.kind === 'custom' || s.kind === 'coins' || s.kind === 'stamps';
 
-/** A collection of art seen in museums: there "owned" means seen and "wanted" means "want to see". */
-export const seesArt = (s = active) => s.preset === 'artseen';
+/**
+ * A collection of what one has seen rather than owns, art in museums ('art') or films ('film'):
+ * there "owned" means seen and "wanted" means "want to see", and the catalogue has sets to tick.
+ */
+export const seenKind = (s = active) => (s.preset === 'artseen' ? 'art' : s.preset === 'filmseen' ? 'film' : null);
+/** Is it such a collection? (The name is from when art was the only one.) */
+export const seesArt = (s = active) => seenKind(s) != null;
 /** What the list of wanted items is called in this collection. */
 export const wantedTitle = (s = active) => (seesArt(s) ? t('Chci vidět', 'Want to see') : t('Hledám', 'Wanted'));
 
@@ -203,8 +208,9 @@ export function spaceSections() {
         name: t('Sbírka', 'Collection'),
         tabs: [
           ['c-items', nounTitle()],
-          // Art seen in museums: the catalogue's sets (an artist, a museum) against what was seen (server/art-sets.mjs).
-          ...(seesArt() ? [['c-sets', t('Sady', 'Art sets')]] : []),
+          // Art seen in museums, films seen: the catalogue's sets (an artist, a museum; a director, a film
+          // series) against what was seen (server/art-sets.mjs, server/film-sets.mjs).
+          ...(seesArt() ? [['c-sets', seenKind() === 'film' ? t('Sady', 'Film sets') : t('Sady', 'Art sets')]] : []),
           ['c-wanted', wantedTitle()],
           // Coins: the catalogue's sets (ČNB commemoratives, €2) against the collection (server/coins-sets.mjs).
           ...(active.kind === 'coins' ? [['c-missing', t('Chybí mi', 'Missing')]] : []),
@@ -281,7 +287,8 @@ export function spaceViews(q) {
   // c-capture: the answer from Spacesnaiper (rarityfolio://capture, ios SceneDelegate), whichever collection is open.
   const out = state.user ? { 'c-new': lazy('newView'), 'c-interests': lazy('interestsView'), 'c-capture': lazy('captureReturnView') } : {};
   if (isOwn()) for (const [route, fn] of Object.entries(OWN_ROUTES)) out[route] = lazy(fn);
-  if (seesArt()) out['c-sets'] = lazy('artSetsView', './art-views.js');
+  if (seenKind() === 'art') out['c-sets'] = lazy('artSetsView', './art-views.js');
+  if (seenKind() === 'film') out['c-sets'] = lazy('filmSetsView', './film-views.js');
   return out;
 }
 /** A c-… screen outside an own collection (an old link) has nothing to show. */
