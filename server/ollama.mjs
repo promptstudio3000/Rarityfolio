@@ -30,7 +30,7 @@ export function extractJson(text) {
   return null;
 }
 
-export async function ollamaChat(model, messages, { fetchImpl = fetch, timeout = 30000 } = {}) {
+export async function ollamaChat(model, messages, { fetchImpl = fetch, timeout = 30000, usage = null } = {}) {
   const res = await fetchImpl(ollamaBase() + '/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OLLAMA_API_KEY },
@@ -39,6 +39,8 @@ export async function ollamaChat(model, messages, { fetchImpl = fetch, timeout =
   });
   if (!res.ok) throw Object.assign(new Error('ollama_http_' + res.status), { status: res.status });
   const data = await res.json();
+  // Tokens in and out, for a caller that keeps count of what a call cost.
+  usage?.({ model, input: data.prompt_eval_count ?? null, output: data.eval_count ?? null });
   return data.message?.content || '';
 }
 
