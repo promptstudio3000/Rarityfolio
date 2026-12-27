@@ -74,17 +74,31 @@ test('the German library is asked only about 978-3', async () => {
   assert.deepEqual(de.asked, ['ol', 'dnb', 'google']);
 });
 
-test('"not found" is not remembered when a source did not answer', async () => {
+test('Google turning the server away is a plain "not found" that is not remembered', async () => {
   const isbn = '9788020406958';
-  // Open Library has no such book and Google refuses the server (429), as on the live site.
+  // Open Library has no such book and Google refuses the server (429), as on the live site, where
+  // it does so for every book: "a catalogue did not answer, try later" would never come true.
   const refused = web({ ol: () => json({}, 404), google: () => json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }, 429) });
-  assert.deepEqual(await lookupIsbn(isbn, { fetchImpl: refused.fetchImpl }), { isbn, book: null, cached: false, unsure: true });
+  assert.deepEqual(await lookupIsbn(isbn, { fetchImpl: refused.fetchImpl }), { isbn, book: null, cached: false });
   assert.equal(one("SELECT 1 FROM catalog_refs WHERE source='openlibrary' AND external_id=?", isbn), undefined, 'nothing kept');
   // The next reading asks again, and this time Google answers.
   const ok = web({ ol: () => json({}, 404), google: () => json({ items: [{ volumeInfo: { title: 'Saturnin', authors: ['Zdeněk Jirotka'] } }] }) });
   const r = await lookupIsbn(isbn, { fetchImpl: ok.fetchImpl });
   assert.equal(r.book.title, 'Saturnin');
   assert.equal(r.cached, false);
+});
+
+test('a source that fails for a moment still leaves the answer unsure', async () => {
+  const isbn = '9788072033805';
+  // Google down (503) is not Google refusing: it may know the book in a minute.
+  const down = web({ ol: () => json({}, 404), google: () => json({}, 503) });
+  assert.deepEqual(await lookupIsbn(isbn, { fetchImpl: down.fetchImpl }), { isbn, book: null, cached: false, unsure: true });
+  // Open Library silent and Google refusing: nobody answered at all.
+  const none = web({ google: () => json({}, 429) });
+  await assert.rejects(lookupIsbn(isbn, { fetchImpl: none.fetchImpl }), /isbn_lookup_failed/);
+  // A national library that did not answer keeps the answer unsure, whatever Google does.
+  const de = web({ ol: () => json({}, 404), google: () => json({}, 429) });
+  assert.equal((await lookupIsbn('9783499228308', { fetchImpl: de.fetchImpl })).unsure, true);
 });
 
 test('a miss kept by the older lookup is asked again; a new one holds for a day', async () => {

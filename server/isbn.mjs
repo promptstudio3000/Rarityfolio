@@ -225,7 +225,9 @@ async function fromGoogleBooks(isbn, fetchImpl) {
       headers: HEADERS,
       signal: AbortSignal.timeout(8000),
     });
-    // Without a key Google often refuses a server's address (429): that is no answer, not "no such book".
+    // Without a key Google turns a server's address away (429, 403), for days on end: that is no
+    // answer, but no reason to tell the collector to try later either (lookupIsbn).
+    if (res?.status === 429 || res?.status === 403) return { refused: true };
     if (!res?.ok) return null;
     const body = await res.json();
     const book = tidyGoogleBook(body?.items?.[0]);
@@ -251,7 +253,8 @@ const MISS_MARK = 2;
 /**
  * One book by ISBN: { book } or { book: null } when no source knows it. "Not found" is kept for a
  * day only when every source asked really answered; when one of them did not (unsure: true), the
- * next reading of the same code asks again.
+ * next reading of the same code asks again. Google turning the server away is neither: the answer
+ * is a plain "not found", which is not kept.
  */
 export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = {}) {
   const n = normalizeBarcode(raw);
@@ -273,6 +276,7 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
   }
   let silent = 0;
   let asked = 0;
+  let refused = false;
   for (const s of SOURCES) {
     if (!s.takes(n.code)) continue;
     asked++;
@@ -281,10 +285,15 @@ export async function lookupIsbn(raw, { fetchImpl = fetch, now = new Date() } = 
       keep(n.code, r.book);
       return { isbn: n.code, book: r.book, cached: false };
     }
-    if (!r) silent++;
+    // The last resort turned us away: it counts as not asked, so the others' "no such book" stands.
+    if (r?.refused) {
+      refused = true;
+      asked--;
+    } else if (!r) silent++;
   }
   if (!silent) {
-    keep(n.code, { missing: true, v: MISS_MARK });
+    // After a refusal the miss is not remembered: the book is found as soon as that source answers again.
+    if (!refused) keep(n.code, { missing: true, v: MISS_MARK });
     return { isbn: n.code, book: null, cached: false };
   }
   // Somebody did not answer: an old answer is better than none, and nothing new is remembered.
