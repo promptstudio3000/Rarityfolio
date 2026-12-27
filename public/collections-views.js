@@ -1337,6 +1337,24 @@ function labelReader(fields, preset = '', aiOn = true) {
     '<div class="c-label-out" aria-live="polite"></div></div>'
   );
 }
+/**
+ * The photo an item's details were read from stays with the new item as the photo of its label
+ * (role "document"), so a catalogue's picture remains the one shown for it (thumb()).
+ */
+function keepReadPhoto(form, file) {
+  const inp = form.querySelector('.c-form-photo [data-c-photo]');
+  // Only where photos wait for Save, and each read photo once ("Otočit a přečíst znovu" reads it again).
+  if (!inp || inp.dataset.cPhoto || (form._read ||= new WeakSet()).has(file) || [...inp.files].includes(file)) return;
+  form._read.add(file);
+  // A name of its own: a phone calls every camera photo "image.jpg", and roles go by name.
+  const kept = new File([file], 'label-' + Date.now() + '.jpg', { type: file.type || 'image/jpeg', lastModified: file.lastModified });
+  const dt = new DataTransfer();
+  for (const f of inp.files) dt.items.add(f);
+  dt.items.add(kept);
+  inp.files = dt.files;
+  (form._roles ||= new Map()).set(kept.name, 'document');
+  showPicked(inp);
+}
 async function readLabelInto(box, file, turn = 0) {
   const out = box.querySelector('.c-label-out');
   box._file = file;
@@ -1374,6 +1392,30 @@ async function readLabelInto(box, file, turn = 0) {
     out.innerHTML =
       '<p class="muted">' + e(t('Číslo setu jsem na fotce nenašel. Vyfoť přední stranu krabice zblízka, nebo set najdi podle názvu.', 'No set number found in the photo. Photograph the front of the box up close, or find the set by name.')) + '</p>' + tail;
     return;
+  }
+  // A book's ISBN printed on its cover or copyright page finds the book at once, as its barcode
+  // does: nobody has to tick the number and then ask the catalogue for it. The words read from the
+  // label are offered below only when no catalogue knows the number.
+  const codeField = JSON.parse(box.dataset.fields || '[]').find((x) => x.type === 'barcode');
+  if (codeField && text.trim()) {
+    const { barcodesIn } = await import('./label-parse.js');
+    const isbn = barcodesIn(text).find((c) => c.kind === 'isbn');
+    if (isbn) {
+      out.innerHTML = '<p class="muted">' + e(t('Hledám knihu…', 'Looking the book up…')) + '</p>';
+      const book = (await api('v2/items/find?sp=' + sp() + '&code=' + encodeURIComponent(isbn.code)).catch(() => null))?.items?.[0];
+      if (book) {
+        // Found by the reader, not picked: the values are suggestions until the collector confirms them.
+        useFound(form, book, out, { source: 'photo', via: book.source });
+        const code = form.elements['f_' + codeField.key]?.closest('[data-c-barcode]');
+        if (code) {
+          // The catalogue was asked about this number already.
+          code._asked = isbn.code;
+          barcodeChanged(code);
+        }
+        keepReadPhoto(form, file);
+        return;
+      }
+    }
   }
   const list = proposals(text, JSON.parse(box.dataset.fields || '[]'), activeSpace()?.preset, t);
   const current = (name) => form.elements[name]?.value?.trim() || '';
@@ -1425,8 +1467,16 @@ document.addEventListener('click', (ev) => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     const group = el.closest('details.c-group');
     if (group) group.open = true;
+    // A code read from the label is looked up like one written by hand: its answer shows under the field.
+    const code = el.closest('[data-c-barcode]');
+    if (code) {
+      barcodeChanged(code);
+      lookupSoon(code, true);
+    }
     n++;
   }
+  // The label that gave the item its details stays with it.
+  if (n && box._file) keepReadPhoto(form, box._file);
   box.querySelector('.c-label-out').innerHTML = '<p class="muted">' + e(n ? t('Doplněno: ', 'Filled in: ') + n + '. ' + t('Zkontroluj a ulož.', 'Check and save.') : t('Nic nebylo vybráno.', 'Nothing was ticked.')) + '</p>';
 });
 
@@ -1594,7 +1644,8 @@ async function fillFromMusic(box) {
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcLabel = r.source === 'discogs' ? 'Discogs' : 'MusicBrainz';
   suggest(form, filled, { source: 'barcode', via: srcLabel });
-  if (b.cover) form._picture = { url: b.cover, via: srcLabel };
+  // The record's cover goes with the item by link (the server keeps only hosts it knows).
+  if (r.cover) form._picture = { url: r.cover, via: srcLabel };
   note.innerHTML =
     (r.cover ? '<img class="c-isbn-cover" src="' + e(r.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([r.artist, r.title, r.year].filter(Boolean).join(' · ')) +
@@ -1651,6 +1702,8 @@ async function fillFromIsbn(box) {
   for (const d of form.querySelectorAll('details.c-group')) if (filled.some((n) => d.querySelector('[name="' + n + '"]'))) d.open = true;
   const srcLabel = { googlebooks: 'Google Books', dnb: 'DNB', nkp: 'NK ČR', bnf: 'BnF', bnpl: 'BN Polska' }[b.source] || 'Open Library';
   suggest(form, filled, { source: 'barcode', via: srcLabel });
+  // The catalogue's cover goes with the item by link, as when the book is picked from the search.
+  if (b.cover) form._picture = { url: b.cover, via: srcLabel };
   note.innerHTML =
     (b.cover ? '<img class="c-isbn-cover" src="' + e(b.cover) + '" alt="" loading="lazy" data-c-hide-broken>' : '') +
     '<span>' + e([b.title, b.authors.join(', '), b.year].filter(Boolean).join(' · ')) +
