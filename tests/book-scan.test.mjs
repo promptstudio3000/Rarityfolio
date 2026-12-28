@@ -147,6 +147,30 @@ test('a translated edition is not offered under the original title, and no book 
   assert.deepEqual(none.seen.search, []);
 });
 
+test('capitals printed on a cover are written as ordinary words; what was read in mixed case stays', async () => {
+  const shout = web({
+    read: { is_book: true, title: 'NADJA', subtitle: 'ROMAN. NOUVELLE ÉDITION', authors: ['ANDRÉ BRETON', "FLANN O'BRIEN", 'JEAN-PAUL SARTRE', 'J. R. R. TOLKIEN'], isbn: null, publisher: 'PENGUIN BOOKS', year: null, series: 'DAW', edition: null },
+    works: [{ key: '/works/OL1W', title: 'Nadja', author_name: ['André Breton'], first_publish_year: 1928 }],
+  });
+  const r = await scanItem(ann, { space: books, image: jpeg, lang: 'en' }, { fetchImpl: shout.fetchImpl });
+  assert.equal(r.form.title, 'Nadja: Roman. Nouvelle édition');
+  assert.equal(r.form.f_author, "André Breton, Flann O'Brien, Jean-Paul Sartre, J. R. R. Tolkien");
+  assert.equal(r.form.f_publisher, 'Penguin Books');
+  assert.equal(r.form.f_series, 'DAW', 'an acronym is left alone');
+  assert.equal(r.summary, "Nadja: Roman. Nouvelle édition · André Breton, Flann O'Brien, Jean-Paul Sartre, J. R. R. Tolkien");
+  assert.deepEqual(r.items.map((x) => x.title), ['Nadja'], 'the catalogue is still asked and matched');
+  // The model is told so too, and to keep a publisher's line out of the series.
+  const asked = shout.seen.prompts[0].map((m) => m.content).join('\n');
+  assert.match(asked, /ordinary capitalisation/);
+  assert.match(asked, /not the publisher's imprint/);
+
+  const mixed = web({ read: { is_book: true, title: 'Dragonflight', subtitle: null, authors: ['Anne McCaffrey'], isbn: null, publisher: 'HarperCollins', year: null, series: null, edition: null } });
+  const m = await scanItem(ann, { space: books, image: jpeg, lang: 'en' }, { fetchImpl: mixed.fetchImpl });
+  assert.equal(m.form.title, 'Dragonflight');
+  assert.equal(m.form.f_author, 'Anne McCaffrey');
+  assert.equal(m.form.f_publisher, 'HarperCollins');
+});
+
 test('the AI can be on for own collections alone: cards, coins and photo import stay off', async () => {
   const { aiEnabled } = await import('../server/scan-ai.mjs');
   const { visionEnabled } = await import('../server/vision-ai.mjs');
