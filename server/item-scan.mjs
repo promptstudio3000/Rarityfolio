@@ -211,13 +211,21 @@ function bookPrompt(ocrText) {
   "isbn": string | null,    // only digits clearly printed on the book (often above the barcode)
   "publisher": string | null,
   "year": number | null,    // only when printed
-  "series": string | null,  // series and number when printed
+  "series": string | null,  // the story series this volume belongs to and its number ("Dune 2"), not the publisher's imprint or collection
   "edition": string | null  // e.g. "2nd edition" when printed
 }
-Rules: never guess; use null for anything unreadable.`;
+Rules: never guess; use null for anything unreadable or partly hidden. Write titles and names in ordinary capitalisation even when the cover prints them in capitals ("THE HOBBIT" is "The Hobbit", "ANDRÉ BRETON" is "André Breton").`;
 }
 
 const said = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// A cover shouts. The model is asked to write its capitals as ordinary words; where it still
+// hands them over, they are calmed here. Only a text wholly in capitals is touched ("McCaffrey"
+// stays), and nothing as short as an acronym ("DAW").
+const shouts = (s) => s.length > 3 && s === s.toUpperCase() && /\p{Lu}{2}/u.test(s);
+/** A name: every word with a capital ("ANDRÉ BRETON", "JEAN-PAUL SARTRE", "O'BRIEN"). */
+const calmName = (s) => (shouts(s) ? s.toLowerCase().replace(/(^|[\s\-.'’(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s);
+/** A title as a catalogue writes it: a capital at its start and after a full stop or a colon. */
+const calmTitle = (s) => (shouts(s) ? s.toLowerCase().replace(/(^|[.:!?]\s+)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s);
 // Titles and names compared without case, accents and punctuation.
 const plain = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** The same title, or one of them with a subtitle the other leaves out. */
@@ -242,19 +250,19 @@ function sharesAuthor(a, b) {
  * would replace the one on the cover.
  */
 async function bookRead(read, fields, fetchImpl) {
-  const title = said(read.title, 160);
-  const authors = (Array.isArray(read.authors) ? read.authors : []).map((a) => said(a, 80)).filter(Boolean).slice(0, 4);
+  const title = calmTitle(said(read.title, 160));
+  const authors = (Array.isArray(read.authors) ? read.authors : []).map((a) => calmName(said(a, 80))).filter(Boolean).slice(0, 4);
   const code = normalizeBarcode(said(read.isbn, 32));
   const isbn = code?.kind === 'isbn' ? code.code : null;
   const year = Number(read.year);
   const codeField = fields.find((f) => f.type === 'barcode' && !f.retired);
   const own = new Set(fields.filter((f) => !f.retired).map((f) => 'f_' + f.key));
   const seen = {
-    title: [title, said(read.subtitle, 160)].filter(Boolean).join(': ').slice(0, 200),
+    title: [title, calmTitle(said(read.subtitle, 160))].filter(Boolean).join(': ').slice(0, 200),
     year_from: Number.isInteger(year) && year >= 1400 && year <= new Date().getFullYear() + 1 ? year : null,
     f_author: authors.join(', '),
-    f_publisher: said(read.publisher, 120),
-    f_series: said(read.series, 120),
+    f_publisher: calmName(said(read.publisher, 120)),
+    f_series: calmName(said(read.series, 120)),
     f_edition: said(read.edition, 80),
     ...(codeField && isbn ? { ['f_' + codeField.key]: isbn } : {}),
   };
