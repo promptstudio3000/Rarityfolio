@@ -534,6 +534,20 @@ const DETAIL = new Set([
 ]);
 const isDetail = ({ name, q }) => DETAIL.has(name) || (name === 'cards' && !!q.set) || (name === 'v2-packs' && !!q.set);
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const phoneBar = matchMedia('(max-width: 767px)');
+/** Phone: the new page slides or fades in; the bar stays still, or rises when the last screen had none. */
+function enterPage(kind, run) {
+  const shown = () => $('.tabbar')?.getClientRects().length > 0;
+  const before = shown();
+  run();
+  const page = $('#main > .page');
+  if (page) page.dataset.enter = kind;
+  if (!before && shown())
+    $('.tabbar').animate([{ transform: 'translateY(calc(100% + 48px))' }, { transform: 'none' }], {
+      duration: 300,
+      easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)',
+    });
+}
 /** Called on every hash change, before the new screen renders. */
 function trackNavigation() {
   const to = route();
@@ -573,7 +587,11 @@ function swap(update, final = true) {
   const run = () => {
     if (update() !== false && scroll != null) window.scrollTo(0, final ? scroll : 0);
   };
-  if (kind === 'none' || !document.startViewTransition || calmMotion.matches) return run();
+  if (kind === 'none' || calmMotion.matches) return run();
+  // With the tab bar on screen only the page moves. A view transition would swap the bar for a
+  // picture without its glass and notch for a moment, which looked like a glitch.
+  if (phoneBar.matches) return enterPage(kind, run);
+  if (!document.startViewTransition) return run();
   const root = document.documentElement;
   root.dataset.nav = kind;
   const vt = document.startViewTransition(run);

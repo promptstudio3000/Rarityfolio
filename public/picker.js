@@ -160,7 +160,14 @@ export function pickSheet({ title = '', options = [], value = '', anchor = null,
   // A phone keeps its keyboard down until the search box is tapped.
   const first = search && matchMedia(WIDE).matches ? d.querySelector('[data-picker-q]') : active;
   first?.focus({ preventScroll: true });
-  active?.scrollIntoView({ block: 'center' });
+  // Only the list scrolls. scrollIntoView would also scroll the dialog, whose sheet is still below the
+  // screen at this moment, so on iOS the sheet flew in from the top edge and then jumped down.
+  const list = d.querySelector('.picker-list');
+  if (active) {
+    const a = active.getBoundingClientRect(),
+      l = list.getBoundingClientRect();
+    list.scrollTop += a.top - l.top - (l.height - a.height) / 2;
+  }
 }
 
 /* ---------- Native selects ---------- */

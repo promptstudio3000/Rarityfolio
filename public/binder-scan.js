@@ -5,7 +5,7 @@
 // the collection before the collector says so. The work in progress is kept on this device
 // (IndexedDB), so it can be finished later. Reading: binder-read.js, geometry: card-pages.js.
 import { state, t, e, f, icon, api, href, toast, modal, close, art, plural, cardsWord, message, spaceLink } from './ui.js';
-import { openCamera, closeCamera } from './camera.js';
+import { openCamera, closeCamera, scanBar } from './camera.js';
 import { ensureLocalDetector, decodeImageFile, detWorker } from './scan-detect.js';
 import { readPhoto, readRecording, autoShutter } from './binder-read.js';
 
@@ -308,6 +308,7 @@ function draw(b) {
   const btn = (act, ic, text, cls = 'btn-secondary btn-sm', attrs = '') => '<button type="button" class="btn ' + cls + '" data-bp="' + act + '"' + attrs + '>' + icon(ic, 16) + '<span>' + e(text) + '</span></button>';
   const scroll = b.body.querySelector('.bp-strip')?.scrollLeft || 0;
   b.body.innerHTML =
+    scanBar('data-bp="more"', t('Celý binder', 'Whole binder')) +
     '<div class="bp-review"><section class="panel"><div class="panel-head bp-head"><h2>' +
     e(t('Stránka {0} z {1}', 'Page {0} of {1}', [no, b.pages.length])) +
     '</h2><div class="segmented" role="group" aria-label="' + e(t('Co ukázat', 'What to show')) + '"><button type="button" data-bp="mine" class="' + (b.pictures ? '' : 'is-active') + '">' + e(t('Moje fotka', 'My photo')) +
