@@ -1,10 +1,16 @@
 // Live camera of the scanner, inline on the scanner screen (no separate "Frame your card" step):
 // it starts as soon as the scanner opens, "Rozpoznat" captures the card inside the guide, and the
 // icon in the top-right corner switches between cameras.
-import { t, e, icon, action } from './ui.js';
+import { t, e, icon, action, anchor } from './ui.js';
 import { runScan, cancelScan } from './scan-flow.js';
 
 let session = null;
+
+/** The row on top of a scan's results where the camera is put away (Lot, Binder): back to the camera
+ * (`back` = the attribute its screen listens to), a short text and close. */
+export const scanBar = (back, text) =>
+  '<div class="scan-head"><button type="button" class="icon-btn scan-back" ' + back + ' aria-label="' + e(t('Zpět na sken', 'Back to scanning')) + '">' + icon('left', 22) + '</button><span class="scan-head-text">' + e(text) + '</span>' +
+  anchor('dashboard', {}, icon('x', 20), 'icon-btn scan-exit', 'aria-label="' + e(t('Zavřít skener', 'Close scanner')) + '"') + '</div>';
 
 /** The camera stage of the scanner screen. pack.js puts it at the top of the page. */
 export function cameraStage() {

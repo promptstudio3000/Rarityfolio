@@ -1,7 +1,7 @@
 // Scanner: identify a card (camera, photo or text), pick the exact printing,
 // see its price and add it to a binder or a list. Two modes on one screen: "Rozpoznat kartu"
 // (one card, then the result) and "Live view" (labels over every card on the table, live-scan.js).
-import { cameraStage } from './camera.js';
+import { cameraStage, resumeCamera } from './camera.js';
 import { can, activeSpace } from './collections.js';
 import { summaryPrice } from './price-view.js';
 import { scanPhoto, suggestPrinting, attachPhoto, scanConflict } from './scan-flow.js';
@@ -38,6 +38,16 @@ if (typeof document !== 'undefined')
     const sheet = document.querySelector('.scan-glass #scan-results');
     if (sheet?.innerHTML) sheet.innerHTML = '';
   });
+// The cross on the candidate sheet: away with the suggestions, and from a taken photo back to the camera.
+if (typeof document !== 'undefined')
+  document.addEventListener('click', (ev) => {
+    const cross = ev.target.closest?.('[data-scan-sheet-close]');
+    if (!cross) return;
+    cross.closest('#scan-results').innerHTML = '';
+    if (document.querySelector('#scan-stage')?.dataset.state === 'still') resumeCamera();
+  });
+// The scanner screen a result was opened from (one card, Live view, Lot): the way back leads there.
+let cameFrom = {};
 const printName = (p) => [p.variant, p.edition].filter(Boolean).join(' · ');
 const ORIGINS = () => [
   ['pack', t('Vylosoval jsem (z balíčku)', 'Pulled from a pack')],
@@ -141,11 +151,13 @@ function result(card, q) {
     : anchor('scanner', { find: card.name }, icon('search', 18) + '<span>' + t('Není to ona?', 'Not this one?') + '</span>', 'btn btn-secondary scan-alts-link');
   const head =
     '<div class="scan-head">' +
-    anchor('scanner', {}, icon('left', 18) + '<span>' + t('Skener', 'Scanner') + '</span>', 'back-link') +
+    anchor('scanner', cameFrom, icon('left', 22), 'icon-btn scan-back', 'data-back aria-label="' + e(t('Zpět na sken', 'Back to scanning')) + '"') +
     '<div class="scan-head-actions">' +
     notIt +
     anchor('scanner', { camera: 1 }, label('scan', t('Další', 'Next'), 16), 'btn btn-secondary btn-sm', 'aria-label="' + e(t('Skenovat další', 'Scan next')) + '"') +
-    '</div></div>';
+    '</div>' +
+    anchor('dashboard', {}, icon('x', 20), 'icon-btn scan-exit', 'aria-label="' + e(t('Zavřít skener', 'Close scanner')) + '"') +
+    '</div>';
   if (!card.printings.length)
     return (
       head +
@@ -324,6 +336,7 @@ export async function scanner(q = {}) {
     state.card = state.scanCard = card;
     return result(card, q);
   }
+  cameFrom = { mode: q.mode, lotMode: q.lotMode };
   const live = q.mode === 'live' && can('scanImage');
   const lot = q.mode === 'lot' && can('scanImage');
   const binder = q.mode === 'binder' && can('scanPages');

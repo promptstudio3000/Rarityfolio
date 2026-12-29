@@ -392,7 +392,9 @@ function renderCandidates(rows, { hint, reason, scan = false }) {
         ) +
         '</span></p>'
       : '';
-  target.innerHTML = ordered.length
+  const cross =
+    '<button type="button" class="icon-btn scan-sheet-close" data-scan-sheet-close aria-label="' + e(t('Zavřít a zpět na sken', 'Close and back to scanning')) + '">' + icon('x', 20) + '</button>';
+  target.innerHTML = cross + (ordered.length
     ? '<div class="scan-pick">' +
       mine +
       '<div><p class="quote-print" style="margin-top:16px">' +
@@ -448,7 +450,7 @@ function renderCandidates(rows, { hint, reason, scan = false }) {
                 : t('Zkus název nebo číslo karty, např. 148/193.', 'Try the card name or number, e.g. 148/193.'),
           '',
           'search',
-        );
+        ));
   // After a scan the candidates sit right under the status line: bring both into view.
   const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   const status = document.querySelector('#scan-status');

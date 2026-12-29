@@ -20,7 +20,7 @@ import { publicUrl,
   photo,
   liquidityChip,
 } from './ui.js';
-import { openCamera, closeCamera } from './camera.js';
+import { openCamera, closeCamera, scanBar } from './camera.js';
 import { layoutCards } from './card-pages.js';
 import {
   ensureLocalDetector,
@@ -539,6 +539,7 @@ function renderWorkbench(s, busyText = '') {
   closeCamera(true);
   if (s.stage === 'busy') {
     host.innerHTML =
+      scanBar('data-lot-act="retake"', '') +
       '<div class="panel lot-busy"><span class="spinner"></span><b>' +
       e(busyText || t('Zpracovávám fotku…', 'Processing photo…')) +
       '</b><p class="muted">' +
@@ -773,18 +774,7 @@ function renderWorkbench(s, busyText = '') {
 
   host.innerHTML =
     '<div class="lot-workbench stack">' +
-    '<div class="scan-head">' +
-    '<button type="button" class="btn btn-secondary btn-sm" data-lot-act="retake">' +
-    icon('camera', 16) +
-    '<span>' +
-    t('Nová fotka', 'New photo') +
-    '</span></button>' +
-    '<span class="muted" style="font-size:var(--fs-sm)">' +
-    f(tot.count) +
-    ' ' +
-    t('karet na stole', 'cards on table') +
-    '</span>' +
-    '</div>' +
+    scanBar('data-lot-act="retake"', f(tot.count) + ' ' + t('karet na stole', 'cards on table')) +
     (s.photoCanvas ? '<div class="lot-canvas-wrap"><canvas id="lot-canvas"></canvas></div>' : '') +
     '<section class="panel stack">' +
     modeSeg +
