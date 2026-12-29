@@ -5693,6 +5693,22 @@ fieldset.field legend {
   padding: var(--s-4) var(--s-2);
 }
 
+.scan-results > .scan-sheet-close {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin: -4px -4px -36px auto;
+  background: rgba(18, 10, 36, 0.72);
+  color: #fff;
+}
+.scan-results > .scan-sheet-close ~ .scan-pick .quote-print {
+  min-height: 36px;
+  padding: 8px 44px 0 0;
+}
+
 /* ============ 19 · Scanner v3: camera on the first screen, modes, compact result (pack.js, camera.js, live-scan.js) ============ */
 /* The scanner gets the whole screen: no app header, and on phones no tab bar on the camera. */
 .workspace:has(.page[data-view='scanner']) > .topbar {
@@ -5725,7 +5741,7 @@ fieldset.field legend {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: 10px 12px 28px;
+  padding: calc(var(--safe-t) + 10px) 12px 28px;
   background: linear-gradient(rgba(8, 4, 20, 0.62), transparent);
   pointer-events: none;
 }
@@ -5952,19 +5968,59 @@ fieldset.field legend {
   }
 }
 
-/* Result: back, "Not this one?" and "Scan next" in one row; notes can be closed. */
+/* Result: back, "Not this one?", "Scan next" and close in one row; notes can be closed. The app
+   header and the tab bar are hidden here, so this row is the only way out: it stays on screen while
+   the result scrolls and keeps clear of the phone's status bar. */
 .scan-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s-2);
-  margin-bottom: var(--s-3);
+  margin: calc(var(--s-3) * -1) calc(var(--gutter) * -1) var(--s-3);
+  padding: calc(var(--safe-t) + 8px) var(--gutter) 8px;
+  border-bottom: 1px solid var(--glass-line);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .scan-head-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  justify-content: center;
   gap: var(--s-2);
+  min-width: 0;
+}
+.scan-head-actions .btn {
+  min-width: 0;
+}
+.scan-head-actions .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scan-head-actions .btn {
+  min-height: 44px;
+}
+.scan-head-text {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lot-workbench > .scan-head {
+  margin-bottom: 0;
+}
+.scan-back,
+.scan-exit {
+  flex: none;
+  width: 44px;
+  height: 44px;
 }
 .scan-note {
   margin-bottom: var(--s-3);
