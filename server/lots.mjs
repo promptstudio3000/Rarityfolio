@@ -77,6 +77,7 @@ function referencePrice(printing) {
 
 function askingAmount(row, total, rates) {
   if (row.asking != null) return row.asking;
+  if (total == null) return null;
   const rate = toCzk(1, row.currency, rates);
   return rate ? Math.round(total * row.pct / rate) / 100 : null;
 }
@@ -200,6 +201,8 @@ export function getLot(slugRaw, viewerId = 0) {
 
   let marketTotal = 0;
   let adjustedTotal = 0;
+  let known = false; // a lot without any price has no total, rather than a total of zero
+  let priced = false;
   const items = rawItems.map((it) => {
     const meta = imgMap.get(it.card_id);
     const printing = it.printing_id ? identifiedPrinting(it.card_id, it) : null;
@@ -207,8 +210,8 @@ export function getLot(slugRaw, viewerId = 0) {
     const liveCzk = current ? toCzk(current.amount, current.currency, rates) : null;
     const unitCzk = it.unit_czk ?? liveCzk;
     const reference = liveCzk ?? it.market_czk;
-    if (reference != null) marketTotal += reference * (it.qty || 1);
-    if (unitCzk != null) adjustedTotal += unitCzk * (it.qty || 1);
+    if (reference != null) known = true, marketTotal += reference * (it.qty || 1);
+    if (unitCzk != null) priced = true, adjustedTotal += unitCzk * (it.qty || 1);
     return {
       ...it,
       image: meta?.image || '',
@@ -220,7 +223,7 @@ export function getLot(slugRaw, viewerId = 0) {
     };
   });
 
-  const computedAsking = askingAmount(row, adjustedTotal, rates);
+  const computedAsking = askingAmount(row, priced ? adjustedTotal : null, rates);
   return {
     slug: row.slug,
     mine: viewerId === row.user_id,
@@ -232,8 +235,8 @@ export function getLot(slugRaw, viewerId = 0) {
     asking: computedAsking,
     askingCzk: computedAsking === 0 ? 0 : toCzk(computedAsking, row.currency, rates),
     customAsking: row.asking,
-    marketTotal: Math.round(marketTotal),
-    adjustedTotal: Math.round(adjustedTotal),
+    marketTotal: known ? Math.round(marketTotal) : null,
+    adjustedTotal: priced ? Math.round(adjustedTotal) : null,
     note: row.note,
     photoUrl: row.photo_path ? '/api/lot-photo?slug=' + encodeURIComponent(row.slug) : null,
     views: row.views + (viewerId !== row.user_id ? 1 : 0),
@@ -250,7 +253,9 @@ export function userLots(userId) {
     userId,
   ).map((r) => {
     const items = JSON.parse(r.items || '[]');
-    const total = items.reduce((s, x) => s + (x.unit_czk || x.market_czk || 0) * (x.qty || 1), 0);
+    const total = items.some((x) => (x.unit_czk ?? x.market_czk) != null)
+      ? items.reduce((s, x) => s + (x.unit_czk ?? x.market_czk ?? 0) * (x.qty || 1), 0)
+      : null;
     return {
       slug: r.slug,
       url: '/lot/' + r.slug,
@@ -325,7 +330,7 @@ export function lotPage(pathname, req) {
   const nf = new Intl.NumberFormat('cs');
   const title = `${row.title} · ${ask > 0 ? new Intl.NumberFormat('cs', { style: 'currency', currency: row.currency }).format(ask) + ' · ' : ''}Rarityfolio`;
   const names = items.slice(0, 4).map((x) => x.name).join(', ');
-  const desc = `${count} ověřených Pokémon karet (tržní hodnota ≈ ${nf.format(total)} Kč)${names ? ' · ' + names : ''}.`;
+  const desc = `${count} ověřených Pokémon karet${total > 0 ? ` (tržní hodnota ≈ ${nf.format(total)} Kč)` : ''}${names ? ' · ' + names : ''}.`;
   const base = requestOrigin(req);
   const url = base ? `${base}/lot/${slug}` : '';
   const image = row.photo_path && base ? `${base}/api/lot-photo?slug=${slug}` : base ? `${base}/assets/icon-512.png` : '';

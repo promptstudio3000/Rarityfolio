@@ -57,7 +57,7 @@ async function copyLot(text, confirmation) {
 let L = null;
 
 function czkOf(price) {
-  if (!price?.amount || !price?.currency) return 0;
+  if (!(price?.amount > 0) || !price.currency) return null; // no price is not a price of zero
   const v = inShown(price.amount, price.currency);
   if (v != null && shownCurrency() === 'CZK') return Math.round(v * 100) / 100;
   const rates = state.opts?.fx?.rates || { USD: 23.5, EUR: 25.2 };
@@ -66,22 +66,50 @@ function czkOf(price) {
   return Math.round(price.amount * r * 100) / 100;
 }
 
-const fmtCzk = (v) => money(Math.round(v || 0), 'CZK', 10000);
+const fmtCzk = (v) => (v == null ? '—' : money(Math.round(v), 'CZK', 10000));
+/** What one piece costs in its condition; null while its price is not known. */
+const unitOf = (it) => it.unitCzk ?? (it.marketCzk == null ? null : Math.round(it.marketCzk * (COND_MULT[it.condition] || 1)));
 
 function calcTotals(s) {
   let market = 0,
     adjusted = 0,
-    count = 0;
+    count = 0,
+    known = 0, // cards with a market price
+    priced = 0; // cards with any price, the collector's own included
   for (const it of s.items) {
     if (!it.active) continue;
     const qty = it.qty || 1;
     count += qty;
-    market += (it.marketCzk || 0) * qty;
-    adjusted += (it.unitCzk != null ? it.unitCzk : Math.round((it.marketCzk || 0) * (COND_MULT[it.condition] || 1))) * qty;
+    if (it.marketCzk != null) (market += it.marketCzk * qty), (known += qty);
+    const unit = unitOf(it);
+    if (unit != null) (adjusted += unit * qty), (priced += qty);
   }
-  const pctTotal = Math.round((adjusted * s.pct) / 100);
+  // Without a single known price the sums are unknown (null, shown as a dash), not zero.
+  const pctTotal = priced ? Math.round((adjusted * s.pct) / 100) : null;
   const asking = s.customAsking !== '' && Number.isFinite(Number(s.customAsking)) ? Math.max(0, Number(s.customAsking)) : pctTotal;
-  return { count, market: Math.round(market), adjusted: Math.round(adjusted), pctTotal, asking: Math.round(asking) };
+  return { count, priced, market: known ? Math.round(market) : null, adjusted: priced ? Math.round(adjusted) : null, pctTotal, asking: asking == null ? null : Math.round(asking) };
+}
+/** Why some cards have no price and what to do about it; empty when all have one. */
+function missingNote(s, tot) {
+  if (!tot.count || tot.priced === tot.count) return '';
+  const pick = s.items.some((it) => it.active && unitOf(it) == null && !it.printing_id && it.printings?.length > 1);
+  return (
+    t('Cenu má {0} z {1} karet.', '{0} of {1} cards have a price.', [tot.priced, tot.count]) +
+    ' ' +
+    (pick ? t('Kde chybí, vyber tisk.', 'Pick the printing where it is missing.') : t('Kde chybí, můžeš ji doplnit.', 'You can fill it in where it is missing.'))
+  );
+}
+/** The same for one card, short, next to its name. */
+function missingChip(it) {
+  if (unitOf(it) != null) return '';
+  const why = it.priceLoading
+    ? t('Načítám cenu…', 'Loading price…')
+    : it.priceFailed
+      ? t('Cena se nenačetla', 'Price did not load')
+      : !it.printing_id && it.printings?.length > 1
+        ? t('Vyber tisk pro cenu', 'Pick a printing for the price')
+        : t('Cena není známá', 'Price not known');
+  return '<span class="chip' + (it.priceLoading ? '' : ' warn') + '">' + e(why) + '</span>';
 }
 
 /* ---------- Annotated Table Photo Canvas & Premium Price-Sheet PNG Export ---------- */
@@ -123,7 +151,7 @@ export function renderAnnotatedCanvas(canvas, photoCanvas, items, summary, opts 
     if (it.x == null || it.y == null) return;
     const px = it.x * pw,
       py = it.y * ph;
-    const unit = it.unitCzk != null ? it.unitCzk : Math.round((it.marketCzk || 0) * (COND_MULT[it.condition] || 1));
+    const unit = unitOf(it);
     const title = `#${num} ${it.name}`;
     const sub = `${unit > 0 ? fmtCzk(unit) : '—'}${it.condition && it.condition !== 'NM' ? ' · ' + it.condition : ''}`;
     const fs1 = Math.round(18 * scale),
@@ -179,7 +207,7 @@ export function renderAnnotatedCanvas(canvas, photoCanvas, items, summary, opts 
 
     ctx.fillStyle = 'rgba(226, 214, 255, 0.82)';
     ctx.font = `600 ${fsSm}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-    const metaText = `${summary.count} karet · Tržní hodnota ≈ ${fmtCzk(summary.market)}${summary.shareUrl ? ' · ' + summary.shareUrl.replace(/^https?:\/\//, '') : ' · Rarityfolio'}`;
+    const metaText = `${summary.count} karet${summary.market == null ? '' : ' · Tržní hodnota ≈ ' + fmtCzk(summary.market)}${summary.shareUrl ? ' · ' + summary.shareUrl.replace(/^https?:\/\//, '') : ' · Rarityfolio'}`;
     ctx.fillText(metaText, pad, ph + footerH * 0.72, pw * 0.64);
 
     if (summary.asking > 0) {
@@ -241,7 +269,7 @@ export async function buildPriceSheetPng(items, summary) {
   ctx.fillText(summary.title || `${summary.count}× Pokémon karet`, pad, 82, W - 360);
   ctx.fillStyle = 'rgba(226, 214, 255, 0.78)';
   ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(`${summary.count} karet · Tržní hodnota ≈ ${fmtCzk(summary.market)}`, pad, 110);
+  ctx.fillText(`${summary.count} karet${summary.market == null ? '' : ' · Tržní hodnota ≈ ' + fmtCzk(summary.market)}`, pad, 110);
 
   if (summary.asking > 0) {
     ctx.textAlign = 'right';
@@ -302,7 +330,7 @@ export async function buildPriceSheetPng(items, summary) {
     ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.fillText([it.code, it.number && '#' + it.number, it.condition || 'NM'].filter(Boolean).join(' · '), x + 14, ty + 20, cardW - 28);
 
-    const unit = it.unitCzk != null ? it.unitCzk : Math.round((it.marketCzk || 0) * (COND_MULT[it.condition] || 1));
+    const unit = unitOf(it);
     ctx.fillStyle = '#6ee7b7';
     ctx.font = '800 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.fillText(unit > 0 ? fmtCzk(unit) : '—', x + 14, ty + 45);
@@ -551,7 +579,7 @@ function renderWorkbench(s, busyText = '') {
 
   const tot = calcTotals(s);
   const evalPrice = Number(s.evalAsking) || 0;
-  const evalDiff = evalPrice > 0 ? tot.adjusted - evalPrice : 0;
+  const evalDiff = evalPrice > 0 && tot.adjusted != null ? tot.adjusted - evalPrice : 0;
   const evalPct = evalPrice > 0 ? Math.round((evalDiff / evalPrice) * 100) : 0;
   const evalTone = evalPct >= 20 ? 'ok' : evalPct >= -10 ? 'accent' : 'warn';
   const evalLabel =
@@ -613,7 +641,7 @@ function renderWorkbench(s, busyText = '') {
         '</span><input class="input" type="number" min="0" step="50" data-lot-input="evalAsking" placeholder="např. 2500" value="' +
         e(s.evalAsking) +
         '"></label>' +
-        (evalPrice > 0
+        (evalPrice > 0 && tot.adjusted != null
           ? '<div class="notice lot-verdict is-' +
             evalTone +
             '"><b>' +
@@ -650,7 +678,7 @@ function renderWorkbench(s, busyText = '') {
         '<label class="field"><span class="field-label">' +
         (s.mode === 'buyback' ? t('Vlastní výkupní cena (Kč)', 'Custom buyback offer (CZK)') : t('Vlastní cena za vše (Kč)', 'Custom asking price (CZK)')) +
         '</span><input class="input" type="number" min="0" step="10" data-lot-input="customAsking" placeholder="' +
-        e(String(tot.pctTotal)) +
+        e(tot.pctTotal == null ? '—' : String(tot.pctTotal)) +
         '" value="' +
         e(s.customAsking) +
         '"></label>' +
@@ -693,7 +721,7 @@ function renderWorkbench(s, busyText = '') {
 
   const rowsHtml = s.items
     .map((it, idx) => {
-      const unit = it.unitCzk != null ? it.unitCzk : Math.round((it.marketCzk || 0) * (COND_MULT[it.condition] || 1));
+      const unit = unitOf(it);
       const numLabel = it.active ? '#' + (s.items.slice(0, idx).filter((x) => x.active).length + 1) : '—';
       const altSelect =
         it.alts?.length > 1
@@ -738,6 +766,7 @@ function renderWorkbench(s, busyText = '') {
         e([it.code, it.number && '#' + it.number, it.set_name].filter(Boolean).join(' · ')) +
         '</span>' +
         '<div class="lot-item-meta">' +
+        missingChip(it) +
         liquidityChip(it.liquidity) +
         altSelect +
         (it.printings?.length > 1 ? '<select class="select sm" data-lot-print="' + e(it.uid) + '" aria-label="' + e(t('Tisk', 'Printing')) + '"><option value="">—</option>' +
@@ -755,8 +784,8 @@ function renderWorkbench(s, busyText = '') {
         '<input class="input sm lot-unit-in" type="number" min="0" step="10" data-lot-unit="' +
         e(it.uid) +
         '" value="' +
-        e(String(Math.round(unit))) +
-        '" aria-label="' +
+        e(unit == null ? '' : String(Math.round(unit))) +
+        '" placeholder="—" aria-label="' +
         e(t('Cena v Kč', 'Price CZK')) +
         '">' +
         '<button type="button" class="icon-btn sm" data-lot-toggle="' +
@@ -802,8 +831,9 @@ function renderWorkbench(s, busyText = '') {
     '<div class="lot-summary-ask"><small>' +
     (s.mode === 'portfolio' ? t('Karet k přidání', 'Cards to add') : s.mode === 'buyback' ? t('Výkupní nabídka', 'Buyback offer') : s.mode === 'eval' ? t('Rozdíl vs. inzerát', 'Difference vs. ad') : t('Cena nabídky', 'Asking price')) +
     '</small><b>' +
-    e(s.mode === 'portfolio' ? f(tot.count) + ' ks' : s.mode === 'eval' ? (evalPrice > 0 ? (evalDiff >= 0 ? '+' : '−') + fmtCzk(Math.abs(evalDiff)) : '—') : fmtCzk(tot.asking)) +
+    e(s.mode === 'portfolio' ? f(tot.count) + ' ks' : s.mode === 'eval' ? (evalPrice > 0 && tot.adjusted != null ? (evalDiff >= 0 ? '+' : '−') + fmtCzk(Math.abs(evalDiff)) : '—') : fmtCzk(tot.asking)) +
     '</b></div></div>' +
+    '<p class="fineprint" data-lot-missing>' + e(missingNote(s, tot)) + '</p>' +
     pricingControls +
     shareBox +
     '<div class="lot-export-bar">' +
@@ -919,12 +949,12 @@ function listingText(s) {
     ...s.items
       .filter((x) => x.active)
       .map((x, i) => {
-        const unit = x.unitCzk ?? (x.marketCzk == null ? null : Math.round(x.marketCzk * (COND_MULT[x.condition] || 1)));
+        const unit = unitOf(x);
         return `${i + 1}. ${x.name} (${[x.code, x.number && '#' + x.number].filter(Boolean).join(' ')}) [${x.condition}] — ${unit > 0 ? fmtCzk(unit) : '—'}`;
       }),
     '',
-    t('Tržní hodnota: ≈ {0}', 'Market value: ≈ {0}', [fmtCzk(tot.market)]),
-    t('Cena za vše: {0}', 'Asking price: {0}', [fmtCzk(tot.asking)]),
+    ...(tot.market == null ? [] : [t('Tržní hodnota: ≈ {0}', 'Market value: ≈ {0}', [fmtCzk(tot.market)])]),
+    ...(tot.asking == null ? [] : [t('Cena za vše: {0}', 'Asking price: {0}', [fmtCzk(tot.asking)])]),
   ];
   if (s.note) lines.push('', s.note);
   if (s.shareUrl) lines.push('', t('Ověřený seznam s fotkou a aktuálními cenami: ', 'Verified list with photo & live prices: ') + s.shareUrl);
@@ -1017,12 +1047,14 @@ export async function startLot(root, opts = {}) {
       if (el.dataset.lotUnit) {
         const it = s.items.find((x) => x.uid === el.dataset.lotUnit);
         if (it) {
-          it.unitCzk = Math.max(0, Number(el.value) || 0);
+          it.unitCzk = el.value.trim() === '' ? null : Math.max(0, Number(el.value) || 0);
           const tot = calcTotals(s);
           const cvs = root.querySelector('#lot-canvas');
           if (cvs && s.photoCanvas) renderAnnotatedCanvas(cvs, s.photoCanvas, s.items, { ...tot, title: s.title, mode: s.mode }, { footer: false });
           const vals = root.querySelectorAll('.lot-summary b');
           if (vals[1]) vals[1].textContent = fmtCzk(tot.adjusted);
+          const missing = root.querySelector('[data-lot-missing]');
+          if (missing) missing.textContent = missingNote(s, tot);
           if (vals[2] && s.mode !== 'eval') vals[2].textContent = fmtCzk(tot.asking);
         }
         return;
@@ -1073,12 +1105,20 @@ export async function startLot(root, opts = {}) {
         it.unitCzk = null;
         it.marketCzk = null;
         const chosen = it.printing_id;
+        it.priceLoading = !!chosen;
+        it.priceFailed = false;
         renderWorkbench(s);
         if (chosen) api('card?id=' + encodeURIComponent(it.card_id)).then((card) => {
           if (it.printing_id !== chosen || !root.isConnected) return;
           it.marketCzk = czkOf(card.quotes?.find((p) => p.id === chosen)?.references?.[0]);
+          it.priceLoading = false;
           renderWorkbench(s);
-        }).catch(() => {});
+        }).catch(() => {
+          if (it.printing_id !== chosen || !root.isConnected) return;
+          it.priceLoading = false;
+          it.priceFailed = true;
+          renderWorkbench(s);
+        });
         return;
       }
       if (el.dataset.lotAlbum !== undefined) {
@@ -1105,6 +1145,7 @@ export async function startLot(root, opts = {}) {
           it.variant = it.printings.length === 1 ? it.printings[0].variant : '';
           it.marketCzk = it.printing_id ? czkOf(alt.price) : null;
           it.unitCzk = null;
+          it.priceLoading = it.priceFailed = false;
           it.status = 'certain';
           renderWorkbench(s);
         }
@@ -1234,7 +1275,7 @@ export async function startLot(root, opts = {}) {
               condition: x.condition,
               qty: x.qty || 1,
               market_czk: x.marketCzk,
-              unit_czk: x.unitCzk ?? (x.marketCzk == null ? null : Math.round(x.marketCzk * (COND_MULT[x.condition] || 1))),
+              unit_czk: unitOf(x),
               x: x.x,
               y: x.y,
             })),

@@ -20,12 +20,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const types = { '.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ttf':'font/ttf','.gz':'application/gzip','.jpg':'image/jpeg','.onnx':'application/octet-stream','.wasm':'application/wasm' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
 let offline = false;
+let hold = '', fail = ''; // '/api/…' prefix whose answer waits, or that is cut off once
 (async () => {
   for (let i = 0; i < 60; i++) { try { await fetch('http://localhost:' + PORT + '/api/options'); break; } catch { await wait(500); } }
   const b = await chromium.launch(); const ctx = await b.newContext({ serviceWorkers: 'block' }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type()==='error' && errs.push('console: '+m.text()));
   await p.route('**/*', async r => {
     const u = new URL(r.request().url());
+    if (fail && u.pathname.startsWith(fail)) { fail = ''; return r.abort('connectionreset'); }
+    if (hold && u.pathname.startsWith(hold)) await wait(9000);
     if (u.pathname.startsWith('/api/')) return offline ? r.abort('internetdisconnected') : r.continue();
     if (u.pathname.startsWith('/assets/card-fronts/')) return offline ? r.abort('internetdisconnected') : r.fulfill({ contentType: 'image/png', body: PNG });
     let f = path.join(WWW, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
@@ -74,6 +77,29 @@ let offline = false;
   await p.reload(); await p.waitForTimeout(6000);
   console.log('after sync', await p.evaluate(async () => { const c = await (await fetch('/api/card?id=me06-001')).json(); return { qty: c.printings.find((x) => x.id === 'me06-001:Normal:').qty, note: c.note, pill: document.querySelector('.rf-offline')?.hidden ? '(hidden)' : document.querySelector('.rf-offline')?.textContent }; }));
   console.log('back online banner hidden:', await p.evaluate(() => !document.querySelector('.rf-offline') || document.querySelector('.rf-offline').hidden));
+  // What must not look like an outage: a cancelled request, one dropped connection. A slow answer
+  // says it is slow, and a real outage ends by itself without opening another screen.
+  const pill = () => p.evaluate(() => { const b = document.querySelector('.rf-offline'); return !b || b.hidden ? '' : b.textContent; });
+  const expect = (what, ok, got) => { console.log((ok ? 'ok   ' : 'FAIL ') + what, JSON.stringify(got)); if (!ok) process.exitCode = 1; };
+  const card = '/api/card?id=me06-001';
+  await p.evaluate((u) => fetch(u).then((r) => r.text()), card);
+  hold = '/api/card';
+  const cancelled = await p.evaluate(async (u) => { const c = new AbortController(); setTimeout(() => c.abort(), 200); return fetch(u, { signal: c.signal }).then(() => 'answered', (e) => e.name); }, card);
+  expect('cancelled request: no banner', cancelled === 'AbortError' && !(await pill()), [cancelled, await pill()]);
+  await p.evaluate((u) => fetch(u).then((r) => r.text()), card);
+  expect('slow answer: says slow', /Pomal|Slow/.test(await pill()), await pill());
+  hold = '';
+  await p.waitForTimeout(6000);
+  expect('slow answer arrived: banner gone', !(await pill()), await pill());
+  fail = '/api/card';
+  const again = await p.evaluate((u) => fetch(u).then((r) => r.headers.get('X-Rarityfolio-Offline')), card);
+  expect('one dropped connection: asked again, no banner', again === null && !(await pill()), [again, await pill()]);
+  offline = true;
+  await p.evaluate((u) => fetch(u).then((r) => r.text()), card);
+  expect('server out of reach: says so', /nedostupn|unreachable/.test(await pill()), await pill());
+  offline = false;
+  await p.waitForTimeout(6500);
+  expect('server back: banner gone by itself', !(await pill()), await pill());
   console.log('errors:', errs.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)).slice(0, 8));
   await b.close();
 })().finally(() => {

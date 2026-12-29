@@ -2715,7 +2715,7 @@ export async function valueView(q) {
       actions: '<nav class="segmented">' + CURRENCIES.map((c) => anchor('c-value', { currency: c }, c, c === cur ? 'is-active' : '')).join('') + '</nav>',
     }) +
     '<div class="stats c-stats">' +
-    statBox(money(v.amount, cur, 100), t('Hodnota', 'Value'), ['c-items', { sort: 'value' }]) +
+    statBox(v.priced ? money(v.amount, cur, 100) : '—', t('Hodnota', 'Value'), ['c-items', { sort: 'value' }]) +
     statBox(f(v.priced) + ' / ' + f(v.items), t('Oceněno', 'Priced'), ['c-items', { unpriced: '1' }]) +
     statBox(v.paid ? money(v.paid, cur, 100) : '—', t('Nákup', 'Paid'), ['c-items', {}]) +
     '</div>' +

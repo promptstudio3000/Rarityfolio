@@ -5,6 +5,9 @@
  * - Every successful read of the API (GET /api/..., plus POST /api/start that opens the session)
  *   is saved on the phone (IndexedDB). Without a connection, or when the server does not answer
  *   in time, the saved copy is served and a banner says since when it is.
+ * - The banner tells what is wrong (no connection, server out of reach, slow answer). A request the
+ *   app itself cancelled is no outage, any answer of the server ends the banner, and while it shows
+ *   the server is asked again by itself (screens like the scanner send no saved reads).
  * - Market, trades and live services (scanner, AI, eBay, PSA, push) are never served from the
  *   phone: they always need the server.
  * - Screens used recently are refreshed in the background after each start, so the saved copy
@@ -27,6 +30,7 @@
   var MAX_IMAGES = 4000;
   var REFRESH_RECENT = 40;
   var SLOW_MS = 6000;
+  var RETRY_MS = 500;
 
   /* ---------- IndexedDB ---------- */
   var dbp = null;
@@ -146,6 +150,12 @@
   var banner = null;
   var pending = 0;
   var offlineSince = null;
+  var why = 'offline'; // offline: the phone has no connection; server: no answer; slow: late answer
+  var WHY = {
+    offline: ['Offline · uložená data z ', 'Offline · saved data from '],
+    server: ['Server nedostupný · uložená data z ', 'Server unreachable · saved data from '],
+    slow: ['Pomalé spojení · uložená data z ', 'Slow connection · saved data from '],
+  };
   var note = null;
   var noteTimer = null;
   var changes = function (n) {
@@ -167,7 +177,7 @@
     var text = note;
     if (!text && offlineSince) {
       var time = new Date(offlineSince).toLocaleString(cs() ? 'cs-CZ' : 'en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-      text = (cs() ? 'Offline · uložená sbírka z ' : 'Offline · saved collection from ') + time;
+      text = WHY[why][cs() ? 0 : 1] + time;
       if (pending) text += ' · ' + changes(pending);
     }
     if (!text && pending) text = changes(pending);
@@ -191,14 +201,46 @@
     }
     return banner;
   }
-  function showOffline(savedAt) {
+  function showOffline(savedAt, reason) {
     offlineSince = savedAt;
+    why = navigator.onLine === false ? 'offline' : reason;
     paint();
+    if (!probeTimer) probeLater(PROBE_MS);
   }
   function showOnline() {
     offlineSince = null;
+    clearTimeout(probeTimer);
+    probeTimer = null;
     paint();
     if (pending) replay();
+  }
+  /** Any answer of the server itself, even a refusal, ends the outage (502-504: only the proxy answered). */
+  function reached(res) {
+    if (offlineSince && !(res.status >= 502 && res.status <= 504)) showOnline();
+    return res;
+  }
+
+  /* While the banner shows, ask the server again: after 5 s, then less and less often. */
+  var PROBE_MS = 5000;
+  var PROBE_MAX_MS = 60000;
+  var probeTimer = null;
+  var probing = false;
+  function probeLater(ms) {
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(function () {
+      probe(ms);
+    }, ms);
+  }
+  function probe(ms) {
+    if (!offlineSince || probing) return;
+    if (document.hidden || navigator.onLine === false) return probeLater(ms);
+    probing = true;
+    upstream('/api/health', { cache: 'no-store' })
+      .then(reached, function () {})
+      .then(function () {
+        probing = false;
+        if (offlineSince) probeLater(Math.min(ms * 2, PROBE_MAX_MS));
+      });
   }
 
   /* ---------- API reads and writes ---------- */
@@ -232,8 +274,8 @@
     if (m[2]) headers['X-Collector-Game'] = m[2];
     return { url: '/api/' + m[3], init: { headers: headers, cache: 'no-store' } };
   }
-  function fromSaved(entry) {
-    showOffline(entry.saved);
+  function fromSaved(entry, reason) {
+    showOffline(entry.saved, reason);
     put('responses', Object.assign({}, entry, { used: Date.now() }));
     return new Response(entry.body, {
       status: 200,
@@ -344,6 +386,7 @@
       if (navigator.onLine === false) return Promise.resolve(offlineError());
       return tracked(upstream(input, init).then(
         function (res) {
+          reached(res);
           if (res.ok) refreshSoon();
           if (canQueue && res.status >= 502 && res.status <= 504 && rule.safe(parse(body))) return queueIt();
           return res;
@@ -360,41 +403,57 @@
         return window.fetch.call(self, input, init);
       });
     }
-    if (ONLINE_ONLY.test(name)) return upstream(input, init);
+    if (ONLINE_ONLY.test(name)) return upstream(input, init).then(reached);
     var key = name === 'start' ? 'start' : keyFor(path, init);
     refreshed[key] = true;
     return get('responses', key).then(function (saved) {
-      var network = upstream(input, init).then(function (res) {
-        if (res.ok && epoch === generation && !switching) {
-          showOnline();
-          save(key, res);
-          if (name === 'start') setTimeout(refreshRecent, 4000);
-        }
-        return res;
-      });
+      var cancelled = function (err) {
+        return !!(init && init.signal && init.signal.aborted) || (err && err.name === 'AbortError');
+      };
+      var network = upstream(input, init)
+        .catch(function (err) {
+          // iOS drops open connections when the app goes to the background: try a read once more.
+          if (method !== 'GET' || cancelled(err) || navigator.onLine === false) throw err;
+          return new Promise(function (ok) {
+            setTimeout(ok, RETRY_MS);
+          }).then(function () {
+            return upstream(input, init);
+          });
+        })
+        .then(function (res) {
+          reached(res);
+          if (res.ok && epoch === generation && !switching) {
+            showOnline();
+            save(key, res);
+            if (name === 'start') setTimeout(refreshRecent, 4000);
+          }
+          return res;
+        });
       if (!saved) return network;
       if (navigator.onLine === false) {
         network.catch(function () {});
-        return fromSaved(saved);
+        return fromSaved(saved, 'offline');
       }
-      return new Promise(function (ok) {
+      return new Promise(function (ok, fail) {
         var done = false;
         var slow = setTimeout(function () {
           done = true;
-          ok(fromSaved(saved));
+          ok(fromSaved(saved, 'slow'));
         }, SLOW_MS);
         network.then(
           function (res) {
             if (done) return;
             done = true;
             clearTimeout(slow);
-            ok(res.status >= 502 && res.status <= 504 ? fromSaved(saved) : res);
+            ok(res.status >= 502 && res.status <= 504 ? fromSaved(saved, 'server') : res);
           },
-          function () {
+          function (err) {
             if (done) return;
             done = true;
             clearTimeout(slow);
-            ok(fromSaved(saved));
+            // The app no longer wants this answer (another screen or search): that is no outage.
+            if (cancelled(err)) return fail(err);
+            ok(fromSaved(saved, 'server'));
           },
         );
       });
@@ -667,8 +726,10 @@
   }
   window.addEventListener('online', function () {
     replay();
+    probe(PROBE_MS);
   });
   document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) probe(PROBE_MS);
     if (!document.hidden && pending && navigator.onLine !== false) replay();
   });
   setInterval(function () {

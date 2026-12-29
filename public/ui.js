@@ -373,6 +373,7 @@ export async function api(path, data, opts = {}) {
   return json;
 }
 const errors = {
+  offline: ['Server teď není dostupný. Zkontroluj připojení a zkus to znovu.', 'The server cannot be reached. Check your connection and try again.'],
   timeout: ['Server neodpověděl včas. Zkus to znovu.', 'The server did not answer in time. Please try again.'],
   assignment_changed: [
     'Položka se mezitím změnila. Otevři ji znovu.',
@@ -479,9 +480,11 @@ const errors = {
   catalog_lookup_failed: ['Katalog teď neodpovídá. Zkus to za chvíli.', 'The catalogue is not answering. Try again shortly.'],
   music_lookup_failed: ['MusicBrainz je teď přetížený a neodpověděl. Zkus to za chvíli, nebo nahrávku vyplň ručně.', 'MusicBrainz is busy and did not answer. Try again in a moment, or fill the record in by hand.'],
 };
+/** fetch() found no server: every browser words it its own way (Chrome, Safari, Firefox). */
+const unreachable = (err) => err instanceof TypeError && /failed to fetch|load failed|network/i.test(err.message);
 export const message = (err) =>
-  errors[err.message]
-    ? t(...errors[err.message])
+  errors[err.message] || unreachable(err)
+    ? t(...(errors[err.message] || errors.offline))
     : t('Akci se nepodařilo dokončit', 'Could not complete the action') + ' (' + err.message + ')';
 
 /* ---------- Feedback ---------- */

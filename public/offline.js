@@ -11,7 +11,9 @@ export async function offlineCatalogue() {
     '<div class="notice offline-banner">' +
     icon('offline', 18) +
     '<span>' +
-    t('Jsi offline. Katalog je k dispozici, sbírku upravíš po připojení.', 'You are offline. The catalogue works; edit your collection once reconnected.') +
+    (navigator.onLine === false
+      ? t('Jsi offline. Katalog je k dispozici, sbírku upravíš po připojení.', 'You are offline. The catalogue works; edit your collection once reconnected.')
+      : t('Server není dostupný. Katalog funguje, sbírku a ceny uvidíš po připojení.', 'Server unreachable. The catalogue works; your collection and prices return once connected.')) +
     '</span>' +
     action('reconnect', label('refresh', t('Znovu', 'Retry'), 16), 'btn btn-sm btn-secondary') +
     '</div>' +
