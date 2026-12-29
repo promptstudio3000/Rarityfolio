@@ -7041,6 +7041,9 @@ button.nav-label:hover {
   background: var(--surface-2);
   font-variant-numeric: tabular-nums;
 }
+[data-lot-missing]:empty {
+  display: none;
+}
 .lot-summary small {
   display: block;
   color: var(--text-3);

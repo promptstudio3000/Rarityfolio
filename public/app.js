@@ -910,7 +910,8 @@ async function boot() {
       await offlineCatalogue();
     } catch {
       $('#main').innerHTML = empty(
-        t('Jsi offline', 'You are offline'),
+        // The device may well be online while only the server is out of reach.
+        navigator.onLine === false ? t('Jsi offline', 'You are offline') : t('Server není dostupný', 'Server unreachable'),
         t('Pro sbírku je potřeba spojení se serverem.', 'Your collection needs a connection to the server.'),
         action('reconnect', label('refresh', t('Připojit znovu', 'Reconnect')), 'btn btn-primary'),
         'offline',
